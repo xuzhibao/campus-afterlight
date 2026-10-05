@@ -1,3 +1,4 @@
+import {STORY_CHAPTERS} from './rpg-story-content.js';
 import { ROOMS, SKILLS, ITEMS, RECIPES, QUESTS, ACTIVITIES } from './mud-data.js';
 import { createExtensions, deriveCombatStats, FACILITIES, SPECIALIZATIONS, EXPEDITION_MODES, DISPATCHES, CONTRACTS, ACHIEVEMENTS, facilityCost, periodKey } from './rpg-systems.js';
 import { makeGear, gearStats, validateGear, rollAffixes, salvageYield, gearSalePrice, qualityRank, QUALITIES } from './rpg-loot.js';
@@ -102,6 +103,7 @@ export class MudGame {
     s.story.claimed = Array.isArray(save.story?.claimed) ? [...new Set(save.story.claimed.filter(id => STORY_OBJECTIVES.some(o => o.id === id)))] : [];
     s.story.legacyAccess = save.story?.legacyAccess === true || (save.version === 1 && (s.level >= 3 || save.zoneId === 'reactor'));
     for (const c of STORY_CHOICES) if (save.story?.choices?.[c.id] === true) s.story.choices[c.id] = true;
+    for(const chapter of STORY_CHAPTERS){const selected=save.story?.choices?.['chapter-'+chapter.id];if(chapter.branches.some(b=>b.id===selected))s.story.choices['chapter-'+chapter.id]=selected;}
     s.journal.processedEvents = Array.isArray(save.journal?.processedEvents) ? [...new Set(save.journal.processedEvents.filter(v => typeof v === 'string' && v.length < 150))].slice(-2048) : [];
     for (const [session, sequence] of Object.entries(validObject(save.journal?.eventWatermarks) ? save.journal.eventWatermarks : {})) if (/^[a-zA-Z0-9:_-]{1,130}$/.test(session) && !['__proto__', 'constructor', 'prototype'].includes(session)) s.journal.eventWatermarks[session] = integer(sequence, 0, 0, 1e12);
     s.journal.objectiveKeys = (Array.isArray(save.journal?.objectiveKeys) ? save.journal.objectiveKeys : []).filter(id => typeof id === 'string' && id.length < 150).slice(0, 2000);
@@ -258,7 +260,7 @@ export class MudGame {
       if (s.expedition.autoSupply) this._autoSupply();
       if (s.expedition.autoHeal && s.hp <= s.maxHp * .55 && s.inventory.medkit && s.cooldowns.heal <= 0) this.use('medkit');
       if (this._offline && (s.hp < s.maxHp * s.expedition.retreatHp || !s.inventory.medkit || this._time < s.risk.injuryUntil)) s.risk.safeRecovery = true;
-      s.session.offlineEfficiency = this._offline ? (s.risk.safeRecovery ? .25 : mode.offlineEfficiency) : 1;
+      s.session.offlineEfficiency = this._offline ? (s.risk.safeRecovery ? .25 : Math.min(.95,mode.offlineEfficiency+this.getStoryEffects().offlineEfficiency)) : 1;
       if (this._offline && s.risk.safeRecovery) { this._add('scrap', 1); s.credits += 1; this._xp(2); this._count('scavenges'); s.hp = Math.min(s.maxHp, s.hp + 2); return; }
       const damage = Math.max(2, Math.round((5 + (s.expedition.zone === 'reactor' ? 20 : 10) + s.expedition.depth * 3 + this._random() * 8) * mode.damage * (1 + s.risk.exposure * .004) * (1 - stats.damageReduction) - stats.attack * .2 - s.skills.combat.level));
       if (this._offline && s.hp - damage <= s.maxHp * s.expedition.retreatHp) { s.risk.safeRecovery = true; this._add('scrap', 1); this.log('远征队判断补给不足，已撤至安全点进行低效回收。', 'danger'); return; }
@@ -277,11 +279,11 @@ export class MudGame {
     if (eventId && !this._claimEvent(eventId)) return { ok: false, message: '此战斗事件已经结算。', duplicate: true };
     const multiplier = type === 'brute' ? 2 : type === 'runner' ? 1.3 : 1;
     const mode = EXPEDITION_MODES.find(m => m.id === this.state.expedition.mode);
-    const efficiency = offline ? mode.offlineEfficiency : 1;
+    const effects=this.getStoryEffects();const efficiency = offline ? Math.min(.95,mode.offlineEfficiency+effects.offlineEfficiency) : 1;
     const scale = mode.reward * (1 + (this.state.expedition.depth - 1) * .12) * efficiency;
     const credits = Math.max(1, Math.round((zone === 'reactor' ? 8 : 5) * multiplier * scale * (boss ? 4 : 1)));
     const xp = Math.max(1, Math.round(((zone === 'reactor' ? 18 : 12) * multiplier + this.state.skills.combat.level - 1) * scale * (boss ? 4 : 1)));
-    this.state.credits += credits; this._xp(xp); const scrap = mode.id === 'salvage' ? 3 : 1; if (!offline || this._random() < efficiency) this._add('scrap', scrap); this._count('kills');
+    this.state.credits += credits; this._xp(xp); const baseScrap=mode.id==='salvage'?3:1,expectedScrap=baseScrap*effects.materialMultiplier;const scrap=Math.floor(expectedScrap)+(this._random()<expectedScrap%1?1:0); if (!offline || this._random() < efficiency) this._add('scrap', scrap); this._count('kills');
     if (this._random() < (zone === 'reactor' ? .28 : .1) * efficiency) this._add('circuit', 1);
     if (elite) this._count('elites'); if (boss) this._count('bosses');
     if ((elite && this._random() < .18) || boss) this._add('core', boss ? 2 : 1);
@@ -292,7 +294,7 @@ export class MudGame {
     const drops = [];
     this.state.risk.exposure = Math.min(100, this.state.risk.exposure + (zone === 'reactor' ? 1 : .3) * (1 - this.getCombatStats().contaminationResistance) * (offline ? .2 : 1));
     this.state.loot.pity = Math.min(20, this.state.loot.pity + 1);
-    if (boss || this.state.loot.pity >= 20 || this._random() < mode.gearChance * (elite ? 1.5 : 1) * efficiency) { const g = this._rollGear({ zone, elite, boss }); drops.push({ type: 'gear', gear: g }); }
+    if (boss || this.state.loot.pity >= 20 || this._random() < Math.max(0,mode.gearChance+effects.gearChance) * (elite ? 1.5 : 1) * efficiency) { const g = this._rollGear({ zone, elite, boss }); drops.push({ type: 'gear', gear: g }); }
     this.log(`击败${type === 'brute' ? '装甲感染体' : type === 'runner' ? '疾行感染体' : '感染体'}，经验 +${xp}，信用点 +${credits}，废料 +1。`, 'combat');
     return { ok: true, message: '击杀收益已发放。', xp, credits, drops };
   }
@@ -337,7 +339,7 @@ export class MudGame {
   }
   _reward(reward) { if (reward.credits) this.state.credits = Math.min(1e6, this.state.credits + reward.credits); if (reward.xp) this._xp(reward.xp); if (reward.reputation) this.state.reputation = Math.min(10000, this.state.reputation + reward.reputation); for (const [id, n] of Object.entries(reward.items || {})) this._add(id, n); }
   _gear(uid) { return this.state.gearBag.find(g => g.uid === uid); }
-  getCombatStats() { const stats = deriveCombatStats(this.state, ITEMS, uid => gearStats(this._gear(uid), ITEMS)); stats.expeditionMode = this.state.expedition.mode; if (this._time < this.state.risk.injuryUntil) { stats.damage *= .8; stats.rangeDamage *= .8; } return stats; }
+  getCombatStats() { const stats = deriveCombatStats(this.state, ITEMS, uid => gearStats(this._gear(uid), ITEMS)); const effects=this.getStoryEffects();stats.damage*=effects.damageMultiplier;stats.rangeDamage*=effects.damageMultiplier;stats.turretDamage*=effects.turretMultiplier;stats.noiseMultiplier=effects.noiseMultiplier;stats.contaminationResistance=Math.max(0,Math.min(.95,stats.contaminationResistance+effects.pollutionResistance));stats.pollutionResistance=stats.contaminationResistance;stats.expeditionMode = this.state.expedition.mode; if (this._time < this.state.risk.injuryUntil) { stats.damage *= .8; stats.rangeDamage *= .8; } return stats; }
   _wearGear(amount) { for (const uid of Object.values(this.state.equippedGear)) { const g = this._gear(uid); if (g) g.durability = Math.max(0, g.durability - amount); } }
   _rollGear(context) {
     const s = this.state; const uid = `gear-${(++s.journal.sequence).toString(36)}-${Math.floor(this._random() * 4294967295).toString(36)}`;
@@ -409,7 +411,29 @@ export class MudGame {
   getObjectives() { return objectivesFor(this.state).map(o => ({ ...o, roomId: o.goal === 'trained' ? 'clinic' : o.goal === 'scavenges' ? 'shelter' : o.goal === 'dungeons' ? 'stadium' : o.goal.includes('facility') || ['infrastructure', 'stableInfrastructure', 'crafted', 'worldRepair'].includes(o.goal) ? 'workshop' : 'gate', action: o.goal === 'trained' ? 'train' : o.goal === 'scavenges' ? 'scavenge' : o.goal === 'dungeons' ? 'dungeon' : o.goal.includes('facility') || ['infrastructure', 'stableInfrastructure', 'worldRepair'].includes(o.goal) ? 'facilities' : o.goal === 'crafted' ? 'craft' : 'expedition' })); }
   getUnlocks() { const u = unlocksFor(this.state); u.services.specialization = this.state.total.trained >= 4 || !!this.state.specialization || this.state.story.legacyAccess; u.zones = ['campus', 'outskirts', ...(this.state.level >= 3 && (this.state.story.claimed.includes('ch2-grid') || this.state.story.legacyAccess) ? ['reactor'] : [])]; return u; }
   claimObjective(id) { if (this._blocked()) return this._blocked(); const o = this.getObjectives().find(o => o.id === id); if (!o?.canClaim) return { ok: false, message: '目标尚未完成、前置章节未领取或奖励已领取。' }; this.state.story.claimed.push(id); this._reward(o.reward); return this._result(true, `目标完成：${o.name}。新的成长路线已解锁。`); }
-  resolveStoryChoice(id) { if (this._blocked()) return this._blocked(); const c = STORY_CHOICES.find(c => c.id === id); if (!c || this.state.story.choices[id]) return { ok: false, message: '此选择不存在或已经完成。' }; if (!this.state.story.claimed.includes('ch1-patrol')) return { ok: false, message: '先完成第一章调查。' }; if (!this._pay(c.cost)) return { ok: false, message: '选择所需资源不足。' }; this.state.story.choices[id] = true; this._reward(c.reward); return this._result(true, `已选择：${c.name}。`); }
+  getStoryChoices(){
+    const gates=STORY_CHAPTERS.map(c=>STORY_OBJECTIVES.filter(o=>o.chapter===c.id).at(-1)?.id);
+    return STORY_CHAPTERS.map(c=>({...clone(c),unlocked:this.state.story.claimed.includes(gates[c.id-1]),selected:this.state.story.choices['chapter-'+c.id]||null}));
+  }
+  getStoryEffects(){
+    const effects={offlineEfficiency:0,gearChance:0,pollutionResistance:0,noiseMultiplier:1,materialMultiplier:1,damageMultiplier:1,turretMultiplier:1,contractMultiplier:1};
+    for(const chapter of STORY_CHAPTERS){const selected=chapter.branches.find(b=>b.id===this.state.story.choices['chapter-'+chapter.id]);for(const [key,value] of Object.entries(selected?.effects||{})){if(['offlineEfficiency','gearChance','pollutionResistance'].includes(key))effects[key]+=value;else if(key in effects)effects[key]*=value;}}
+    return effects;
+  }
+  resolveStoryChoice(id){
+    if(this._blocked())return this._blocked();
+    const chapter=this.getStoryChoices().find(c=>c.branches.some(b=>b.id===id));
+    if(chapter){
+      if(!chapter.unlocked)return {ok:false,message:'请先完成本章调查目标。'};
+      if(chapter.selected===id)return {ok:false,message:'当前已经执行此方案。'};
+      const branch=chapter.branches.find(b=>b.id===id);if(!this._pay(branch.cost))return {ok:false,message:'方案所需资源不足。'};
+      this.state.story.choices['chapter-'+chapter.id]=id;return this._result(true,'校园方案已调整：'+branch.name+'。同章效果会替换，成长与地图解锁保留。');
+    }
+    const c=STORY_CHOICES.find(c=>c.id===id);if(!c||this.state.story.choices[id])return {ok:false,message:'此选择不存在或已经完成。'};
+    if(!this.state.story.claimed.includes('ch1-patrol'))return {ok:false,message:'先完成第一章调查。'};
+    if(!this._pay(c.cost))return {ok:false,message:'选择所需资源不足。'};
+    this.state.story.choices[id]=true;this._reward(c.reward);return this._result(true,'已选择：'+c.name+'。');
+  }
   getNpcStatus(roomId = this.state.roomId) {
     const r = roomById[roomId]; if (!r) return null; const u = this.getUnlocks().services;
     const map = { shelter: ['contracts'], clinic: ['recover', 'specialization'], library: ['training', 'specialization'], canteen: ['shop', 'autoSupply'], workshop: ['crafting', 'repair', 'enhance', 'reforge', 'facilities', 'dispatch'], stadium: ['dungeon', 'contracts'] };
@@ -424,7 +448,7 @@ export class MudGame {
     const requirements = []; if (!this.getUnlocks().zones.includes(zone)) requirements.push('完成第二章供能目标以解锁地下设施。'); if (this.state.level < requiredLevel) requirements.push(`角色等级 ${requiredLevel}`);
     if (mode.id === 'elite' && !this.state.story.claimed.includes('ch1-patrol') && !this.state.story.legacyAccess) requirements.push('完成第一章边界调查。');
     if (mode.id === 'containment' && !this.state.story.claimed.includes('ch2-grid') && !this.state.story.legacyAccess) requirements.push('完成第二章基础设施修复。');
-    return { zone, depth, mode: mode.id, name: mode.name, duration: mode.duration, offlineEfficiency: mode.offlineEfficiency, risk, damagePerCycle: Math.round(damage), supplies, expected: { xp: Math.round((zone === 'reactor' ? 18 : 12) * scale), credits: Math.round((zone === 'reactor' ? 8 : 5) * scale), scrap: mode.id === 'salvage' ? 3 : 1, circuit: zone === 'reactor' ? .28 : .1 }, gearChance: mode.gearChance, requirements, sustainable: damage * 5 < this.state.hp + supplies * stats.heal, safeFallbackEfficiency: .25 };
+    return { zone, depth, mode: mode.id, name: mode.name, duration: mode.duration, offlineEfficiency: Math.min(.95,mode.offlineEfficiency+this.getStoryEffects().offlineEfficiency), risk, damagePerCycle: Math.round(damage), supplies, expected: { xp: Math.round((zone === 'reactor' ? 18 : 12) * scale), credits: Math.round((zone === 'reactor' ? 8 : 5) * scale), scrap: mode.id === 'salvage' ? 3 : 1, circuit: zone === 'reactor' ? .28 : .1 }, gearChance: Math.max(0,mode.gearChance+this.getStoryEffects().gearChance), requirements, sustainable: damage * 5 < this.state.hp + supplies * stats.heal, safeFallbackEfficiency: .25 };
   }
   configureExpedition(options = {}) {
     if (this._blocked()) return this._blocked(); const current = this.state.expedition; const zone = options.zone ?? current.zone, mode = options.mode ?? current.mode;
@@ -443,7 +467,7 @@ export class MudGame {
       return { ...c, ...p, canClaim: p.accepted && !p.claimed && p.progress >= c.target, expiresAt }; });
   }
   acceptContract(id) { if (this._blocked()) return this._blocked(); const c = this.getContracts().find(c => c.id === id); if (!c || c.accepted) return { ok: false, message: '悬赏不存在或已接取。' }; this.state.contracts[id].accepted = true; return this._result(true, `接取${c.name}。`); }
-  claimContract(id) { if (this._blocked()) return this._blocked(); const c = this.getContracts().find(c => c.id === id); if (!c?.canClaim) return { ok: false, message: '悬赏尚未完成或已领取。' }; this.state.contracts[id].claimed = true; this._reward(c.reward); return this._result(true, `领取${c.name}奖励。`); }
+  claimContract(id) { if (this._blocked()) return this._blocked(); const c = this.getContracts().find(c => c.id === id); if (!c?.canClaim) return { ok: false, message: '悬赏尚未完成或已领取。' }; this.state.contracts[id].claimed = true; this._reward({...c.reward,credits:Math.round(c.reward.credits*this.getStoryEffects().contractMultiplier)}); return this._result(true, `领取${c.name}奖励。`); }
   getDispatchStatus(id) { const d = DISPATCHES.find(d => d.id === id); if (!d) return null; const current = this.state.dispatches.find(v => v.id === id); return { ...d, unlocked: this.getUnlocks().services.dispatch, current: current ? { ...current, remaining: Math.max(0, (current.endsAt - this._time) / 1000) } : null }; }
   dispatch(id) { if (this._blocked()) return this._blocked(); const d = this.getDispatchStatus(id); if (!d || !d.unlocked || d.current) return { ok: false, message: '派遣未解锁或该队伍已经出发。' }; if (!this._pay(d.cost)) return { ok: false, message: '派遣资源不足。' }; this.state.dispatches.push({ id, startedAt: this._time, endsAt: this._time + d.duration * 1000 }); return this._result(true, `${d.name}出发，${d.duration} 秒后自动领取回收物资。`); }
   _processDispatches() { const completed = this.state.dispatches.filter(d => d.endsAt <= this._time); this.state.dispatches = this.state.dispatches.filter(d => d.endsAt > this._time); for (const current of completed) { const d = DISPATCHES.find(d => d.id === current.id); if (d) { for (const [id, n] of Object.entries(d.reward)) this._add(id, n); this._count('dispatches'); this.log(`${d.name}完成，物资已入库。`, 'loot'); } } }
