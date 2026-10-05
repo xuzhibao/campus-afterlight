@@ -1,0 +1,133 @@
+/* Persistent 3D town HUD. The dungeon keeps its existing stylesheet. */
+body.rpg-mode{--surface:rgba(20,29,30,.94);--line:rgba(174,194,188,.22);--muted:#b2c1bc;--green:#8bc4ac;background:#101b1b;color:#eef2e8}
+.rpg-mode #app{min-height:0;width:100%;height:100dvh}
+.rpg-mode .vignette{background:linear-gradient(90deg,#14202265,transparent 28%,transparent 69%,#14202255),linear-gradient(0deg,#0e1b2066,transparent 27%,transparent 80%,#14202255)}
+.rpg-mode .topbar{z-index:12;height:88px;background:linear-gradient(#132022f5,#192829db)}
+.rpg-mode .top-actions .secondary{min-height:44px;padding:10px 16px;border-color:#7b969177;background:#213431;font-size:12px}
+.rpg-mode .icon-btn{width:44px;height:44px}
+.rpg-mode .top-status{font-size:12px;gap:14px;color:#d3e0d8}
+.rpg-mode #level-top{font:600 13px ui-monospace,monospace;color:var(--orange);border-left:1px solid var(--line);padding-left:14px}
+.rpg-mode button:disabled{cursor:not-allowed;opacity:.45}
+.rpg-mode button:focus-visible{outline:2px solid #f5bd7e;outline-offset:3px}
+.town-card,.rpg-panel{position:absolute;z-index:8;background:var(--surface);border:1px solid var(--line);border-radius:7px;box-shadow:0 8px 25px #05141538;backdrop-filter:blur(8px)}
+.town-card{top:110px;left:32px;width:235px;padding:18px}
+.town-card h2{font-size:18px;letter-spacing:1px;margin:12px 0 20px}
+.town-card .eyebrow{font-size:9px;letter-spacing:1.4px}
+.rpg-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0;font-size:12px;line-height:1.6}
+.rpg-row>span{color:#bfcec7}
+.rpg-row>b{font:500 12px ui-monospace,monospace;white-space:nowrap;color:#dbe5d8}
+.rpg-meter{height:5px;overflow:hidden;background:#3a484440;border:1px solid #839b8229;border-radius:3px;margin:7px 0 14px}
+.rpg-meter>span{display:block;width:0;height:100%;background:#93c9ad;transition:width .2s linear}
+.rpg-meter #energy-fill{background:#8caec2}
+.rpg-note{font-size:12px;color:#bcc9c1;line-height:1.85;margin:10px 0;overflow-wrap:anywhere}
+.town-card #activity-status{border-top:1px solid var(--line);padding-top:12px;margin:14px 0 12px;color:#d0dbc9}
+.world-select{display:grid;grid-template-columns:1fr;gap:6px;margin:12px 0}
+.world-select button{min-height:37px;border:1px solid #77978a44;background:#233431;padding:7px 12px;border-radius:4px;text-align:left;font-size:12px}
+.world-select button.active{background:#496c5d5c;border-color:#88c2a6;color:#dcebdd}
+.rpg-panel{top:100px;right:24px;width:330px;max-height:calc(100dvh - 220px);overflow:auto;overscroll-behavior:contain;padding:17px;scrollbar-width:thin;scrollbar-color:#647f74 #1b2a28}
+.rpg-panel>.rpg-row{margin-bottom:10px}
+.rpg-panel h2{font-size:16px;margin:0;font-weight:600;letter-spacing:1px}
+.rpg-panel #close-menu{width:36px;height:36px;border:1px solid var(--line);border-radius:4px;color:#bdcdc5;font-size:23px;line-height:1}
+.rpg-tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:12px}
+.rpg-tabs button{flex:1 0 27%;min-height:36px;padding:7px 8px;font-size:12px;border-radius:4px;border:1px solid #7c998752;color:#b9cbc1;background:#283b3455}
+.rpg-tabs button.active{border-color:#dfa96d;color:#f1c599;background:#8058364f}
+.rpg-content{font-size:13px;line-height:1.7}
+.rpg-content h3{font-size:14px;font-weight:600;letter-spacing:.5px;margin:20px 0 9px;color:#e3e9dd}
+.rpg-content>.rpg-note:first-child{margin-top:0}
+.rpg-content>.rpg-button+.rpg-button{margin-top:6px}
+.npc-actions{display:flex;flex-direction:column;gap:6px}
+.rpg-button{display:block;min-height:40px;width:100%;padding:9px 12px;border:1px solid #749b885e;background:#2a3f354f;color:#dbe6cf;border-radius:4px;text-align:left;font-size:12px;line-height:1.6}
+.rpg-mode .rpg-button:hover:enabled,.rpg-mode .world-select button:hover,.rpg-mode .rpg-tabs button:hover{background:#3e574c}
+.item-card,.skill-card,.quest-card{margin:9px 0;padding:12px;border:1px solid #7d9f813a;border-radius:5px;background:#293b344a}
+.item-card h3,.skill-card h3,.quest-card h3{margin:0 0 7px;font-size:13px}
+.item-card .rpg-note,.skill-card .rpg-note,.quest-card .rpg-note{font-size:12px;margin:7px 0 10px}
+.item-card .rpg-row strong,.skill-card .rpg-row strong{font-weight:500;color:#e1e9d8}
+.skill-card .rpg-meter{margin:9px 0 3px}
+.quest-card>p:not(.rpg-note){color:#d7ba89;font:12px ui-monospace,monospace;margin:10px 0}
+#app.menu-collapsed .rpg-panel{display:none}
+#npc-labels{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.npc-label{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;min-height:36px;padding:7px 12px;border:1px solid #add3ad8c;border-radius:4px;background:#182e27e8;color:#e4eedb;font-size:11px;white-space:nowrap;box-shadow:0 3px 9px #0a161c38;line-height:1.7}
+.npc-label::after{content:'';position:absolute;top:100%;left:50%;height:13px;border-left:1px solid #b6d0a388;pointer-events:none}
+.npc-label small{display:block;font-size:9px;color:#a9c5b0;letter-spacing:.5px}
+.rpg-mode .npc-label:hover{background:#34503b;border-color:#e2bd83}
+.npc-hint{position:absolute;bottom:220px;left:50%;transform:translateX(-50%);z-index:3;max-width:min(520px,70vw);padding:8px 15px;border-radius:4px;background:#142721c9;color:#d8e5cf;border:1px solid #93b98744;text-align:center;font-size:12px;line-height:1.7;pointer-events:none}
+.rpg-log{position:absolute;bottom:155px;left:32px;max-width:360px;z-index:3;color:#d5e1c9;font-size:12px;line-height:1.9;pointer-events:none;padding:9px 12px;border-left:2px solid #799b70;background:linear-gradient(90deg,#132620d9,#13262000)}
+.rpg-log:empty{display:none}
+.rpg-log p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+.rpg-mode .camera-controls{z-index:6;background:var(--surface)}
+.rpg-mode .camera-buttons button{font-size:22px;line-height:1}
+.rpg-mode .camera-buttons #detail-btn{font-size:11px}
+.rpg-mode .view-info{font-size:9px}
+.rpg-mode .bottom-bar{z-index:10;background:rgba(20,30,29,.97)}
+.rpg-mode .quick-slots button{width:96px;min-height:44px;font-size:12px}
+.rpg-mode .quick-slots button span{white-space:nowrap}
+.rpg-mode .toggle{min-height:44px;font-size:12px}
+.rpg-mode .toggle[aria-pressed=true]{background:#456a4a66;color:#e2edd5;border-color:#a4c487}
+.rpg-mode .toggle b{font-size:11px}
+.rpg-mode .auto-group>span{font-size:12px}
+.rpg-mode .keyboard-hint{font-size:10px;color:#b4c7af}
+.rpg-mode .toast,.rpg-toast{position:absolute;left:50%;bottom:264px!important;transform:translateX(-50%);max-width:min(600px,90%);padding:11px 18px;z-index:25;color:#f0e6d0;border-color:#c8a97670;background:#283a2cef;font-size:12px;text-align:center;white-space:normal;pointer-events:none}
+.rpg-mode .modal{z-index:40}
+.rpg-mode .loading{z-index:50}
+@media(max-width:1100px) and (min-width:761px){
+ .town-card{left:20px;width:210px;padding:15px}
+ .rpg-panel{right:20px;width:300px}
+ .rpg-mode .quick-slots button{width:82px}
+ .rpg-log{left:20px;max-width:245px;font-size:11px}
+ .npc-hint{max-width:360px;font-size:11px}
+ .rpg-mode .auto-group>span{display:none}
+}
+@media(max-width:760px){
+ .rpg-mode .topbar{height:70px;padding:12px;gap:8px}
+ .rpg-mode .brand{gap:8px}
+ .rpg-mode .brand-name{font-size:15px;letter-spacing:2px}
+ .rpg-mode .brand-name small{font-size:7px;letter-spacing:.5px}
+ .rpg-mode .top-actions{gap:6px}
+ .rpg-mode .top-actions .secondary{min-height:44px;padding:9px 10px;font-size:11px}
+ .town-card{top:84px;left:12px;width:150px;padding:11px}
+ .town-card h2{font-size:13px;margin:0 0 10px;letter-spacing:0}
+ .town-card .eyebrow{display:none}
+ .town-card .rpg-row{font-size:10px;gap:4px}
+ .town-card .rpg-row>b{font-size:10px}
+ .town-card .rpg-meter{margin:5px 0 10px;height:4px}
+ .town-card #activity-status{font-size:10px;line-height:1.6;padding-top:8px;margin:8px 0}
+ .town-card .world-select{display:none}
+ .town-card>.rpg-button{min-height:44px;font-size:11px;padding:7px}
+ .rpg-panel{top:84px;right:12px;width:calc(100% - 24px);max-height:52dvh;padding:14px;z-index:14;background:#172725f5;backdrop-filter:blur(10px)}
+ .rpg-panel h2{font-size:15px}
+ .rpg-panel #close-menu{width:44px;height:44px}
+ .rpg-tabs{gap:7px;padding-bottom:10px;margin-bottom:10px}
+ .rpg-tabs button{min-height:44px;font-size:13px}
+ .rpg-button,.world-select button{min-height:44px;font-size:13px}
+ .rpg-content{font-size:14px}
+ .rpg-content h3{font-size:15px}
+ .rpg-note,.item-card .rpg-note,.skill-card .rpg-note,.quest-card .rpg-note{font-size:13px;line-height:1.8}
+ .rpg-content .rpg-row{font-size:13px}
+ .npc-label{min-height:44px;font-size:10px;padding:7px 9px;max-width:160px;overflow-wrap:anywhere;white-space:normal;text-align:center}
+ .npc-label small{font-size:9px}
+ .npc-hint{bottom:235px;max-width:calc(100% - 24px);width:max-content;font-size:10px;padding:7px 11px}
+ .rpg-log{bottom:275px;left:12px;max-width:calc(100% - 24px);padding:5px 8px;font-size:10px;line-height:1.8}
+ .rpg-log p:not(:last-child){display:none}
+ .rpg-mode #mobile-pad{bottom:115px;left:12px;z-index:11}
+ .rpg-mode #mobile-pad button{width:44px;height:44px;margin:2px;background:#1d342ddd;font-size:20px}
+ .rpg-mode .camera-controls{right:12px;left:auto;bottom:115px;transform:none;z-index:11;padding:6px}
+ .rpg-mode .camera-buttons{gap:4px}
+ .rpg-mode .camera-buttons button{width:44px;height:44px}
+ .rpg-mode .camera-buttons #detail-btn{display:none}
+ .rpg-mode .view-info{font-size:8px}
+ .rpg-mode .bottom-bar{left:8px;right:8px;bottom:max(12px,env(safe-area-inset-bottom));padding:8px;gap:6px;min-height:68px}
+ .rpg-mode .quick-slots{gap:5px;flex:1;min-width:0}
+ .rpg-mode .quick-slots button{width:auto;min-width:0;flex:1;min-height:44px;height:44px;padding:5px 3px;justify-content:center;font-size:10px}
+ .rpg-mode .quick-slots kbd{display:none}
+ .rpg-mode .auto-group{gap:0;margin-left:0}
+ .rpg-mode .auto-group>span{display:none}
+ .rpg-mode .toggle{min-height:44px;gap:4px;padding:0 8px;font-size:11px}
+ .rpg-mode .toggle b{font-size:10px}
+ .rpg-mode .toast,.rpg-toast{bottom:300px!important;font-size:12px;width:max-content;max-width:calc(100% - 24px)}
+ .rpg-mode .modal-inner{max-height:85dvh;overflow:auto;font-size:13px}
+ .rpg-mode .modal p{font-size:13px}
+}
+@media(max-width:360px){.rpg-mode .brand-name{font-size:13px}.rpg-mode .brand-name small{display:none}.rpg-mode .top-actions .secondary{padding:8px;font-size:10px}.rpg-mode .brand-mark{width:24px}.rpg-mode .quick-slots button{font-size:9px}.rpg-mode #mobile-pad{left:8px}.rpg-mode .camera-controls{right:8px}.rpg-mode .toggle{padding:0 6px}}
+@media(max-height:650px) and (min-width:761px){.town-card{top:100px;padding:12px}.town-card h2{margin:8px 0 12px}.town-card .world-select{grid-template-columns:repeat(3,1fr);gap:4px}.town-card .world-select button{padding:6px 3px;font-size:10px;text-align:center}.town-card .rpg-note{font-size:11px}.rpg-panel{max-height:calc(100dvh - 215px)}.rpg-log{display:none}.npc-hint{bottom:208px}.rpg-mode .bottom-bar{bottom:33px}.rpg-mode .keyboard-hint{bottom:9px}}
+@media(max-height:600px) and (max-width:760px){.town-card{top:80px;padding:9px}.town-card #activity-status,.town-card>.rpg-button{display:none}.rpg-panel{top:80px;max-height:calc(100dvh - 180px)}.rpg-log{display:none}.npc-hint{bottom:215px}.rpg-mode .toast{bottom:255px!important}}
+@media(prefers-reduced-motion:reduce){.rpg-mode *{transition:none!important;animation:none!important}}

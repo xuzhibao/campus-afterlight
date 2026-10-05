@@ -1,0 +1,11 @@
+node_modules/
+.npm-cache/
+dist/
+.playwright-cli/
+*.log
+output/
+.env
+.env.*
+!.env.example
+*.pem
+*.key

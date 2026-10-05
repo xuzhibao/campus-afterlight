@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Box3, Vector3 } from 'three';
+
+const asset = new URL('../public/assets/campus-detail.glb', import.meta.url);
+const bytes = await readFile(asset);
+const compressed = await readFile(new URL('../public/assets/campus-detail.glb.gz', import.meta.url));
+assert.deepEqual(gunzipSync(compressed), bytes);
+const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+const gltf = await new GLTFLoader().parseAsync(buffer, '');
+const meta = JSON.parse(await readFile(new URL('../public/assets/campus-meta.json', import.meta.url), 'utf8'));
+let meshes = 0, triangles = 0, vertices = 0;
+gltf.scene.traverse(object => {
+  if (!object.isMesh) return;
+  meshes++;
+  vertices += object.geometry.attributes.position.count;
+  triangles += object.geometry.index.count / 3;
+  assert.equal(object.geometry.attributes.color.itemSize, 4);
+  assert.equal(object.material.vertexColors, true);
+  assert.equal(object.material.map, null);
+});
+assert.equal(meshes, 1);
+assert.equal(triangles, meta.sourceTriangleCount);
+assert.equal(vertices, meta.lods.detail.vertices);
+const box = new Box3().setFromObject(gltf.scene);
+assert.ok(box.min.distanceTo(new Vector3().fromArray(meta.bounds.min)) < 1e-5);
+assert.ok(box.max.distanceTo(new Vector3().fromArray(meta.bounds.max)) < 1e-5);
+console.log(JSON.stringify({ threeVersion: '0.180.0', loaderParsed: true, meshes, vertices, triangles, fullSourceTriangleCountPreserved: true, exactSourceBounds: true, gzipRoundTrip: true }));

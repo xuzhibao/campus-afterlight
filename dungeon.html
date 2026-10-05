@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#161c19"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>余烬校园 · AFTERLIGHT</title></head>
+<body>
+  <main id="app">
+    <canvas id="world" aria-label="可探索的三维校园生存场景"></canvas>
+    <div class="vignette"></div>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="余烬校园首页"><span class="brand-mark">A<span>↗</span></span><span class="brand-name">余烬校园<small>AFTERLIGHT / CAMPUS SURVIVAL</small></span></a>
+      <div class="top-status"><span class="live-dot"></span><span id="phase-label">南校区 · 信号中断</span><span class="divider"></span><span id="clock">第 01 天 · 17:42</span></div>
+      <nav class="top-actions"><button id="sound-btn" class="icon-btn" aria-label="开启音效" title="音效">♪</button><button id="help-btn" class="icon-btn" aria-label="操作指南" title="操作指南">?</button><button id="pause-btn" class="icon-btn" aria-label="暂停游戏" title="暂停 / Esc">Ⅱ</button></nav>
+    </header>
+    <section class="left-panel">
+      <div class="eyebrow"><span class="live-dot orange"></span> 生存行动 / 001</div>
+      <h1>放学后，<br>世界没有回来。</h1>
+      <p class="intro">熟悉的校园，最后的避难所。<br>搜集物资，穿过尸群，等到撤离。</p>
+      <div class="mission-card">
+        <div class="card-heading"><span>当前目标</span><span class="tiny-code">MISSION 01</span></div>
+        <h2>守住最后一束光</h2><p>坚持 5 分钟，等待撤离信号。</p>
+        <div class="mission-row"><span class="objective-dot"></span><span title="奖励：6 材料、18 经验、20 生命">探索不同补给点</span><b id="loot-progress">0 / 3</b></div>
+        <div class="mission-row"><span class="objective-dot"></span><span title="奖励：4 材料、12 经验">拆除障碍，领取奖励</span><b id="destroy-progress">0 / 2</b></div>
+        <div class="mission-row"><span class="objective-dot"></span><span>在感染者包围中存活</span><b id="survival-progress">00:00</b></div>
+        <div class="mission-progress"><span id="mission-fill"></span></div>
+      </div>
+      <div class="survivor-card"><div class="avatar">01</div><div><strong>校园幸存者</strong><span>消防斧 · 自动迎击</span></div><b id="level">LV. 01</b></div>
+      <div class="vitals"><div class="vital"><div><span><i class="vital-icon">＋</i>生命</span><b id="hp-text">100 / 100</b></div><div class="meter"><span id="hp-fill"></span></div></div><div class="vital stamina"><div><span><i class="vital-icon">ϟ</i>体力</span><b id="stamina-text">100%</b></div><div class="meter"><span id="stamina-fill"></span></div></div><div class="vital hunger"><div><span><i class="vital-icon">◇</i>饱食度</span><b id="hunger-text">100%</b></div><div class="meter"><span id="hunger-fill"></span></div></div></div>
+      <div class="resource-row"><span>回收材料 <b id="resources">0</b></span><span>击退感染者 <b id="kills">0</b></span></div>
+    </section>
+    <aside class="right-panel"><div class="map-card"><div class="card-heading"><span>区域导航</span><span class="tiny-code">N ↑</span></div><canvas id="minimap" width="256" height="300" aria-label="校园小地图，橙色为幸存者，红色为感染者，青色为补给"></canvas><div class="map-caption"><span class="live-dot orange"></span><span id="zone-name">中央广场</span><span id="coords">X 000 / Z 012</span></div><div class="map-legend"><span><i class="legend you"></i>你</span><span><i class="legend loot"></i>补给</span><span><i class="legend danger"></i>感染者</span></div></div>
+      <div class="threat-card"><span class="eyebrow">感染潮 / INCOMING</span><div><strong id="wave">01</strong><span><em id="threat-risk">低风险</em><b id="threat-label">保持警惕</b></span><svg viewBox="0 0 80 32" aria-hidden="true"><path d="M0 25h12l4-12 8 18 9-28 8 21h12l5-11 6 17 6-7h10"/></svg></div></div>
+      <div class="log-card"><div class="card-heading"><span>无线电记录</span><span class="live-dot"></span></div><div id="event-log"><p><time>17:42</time> 校园通信已中断。</p><p><time>17:42</time> 体育场附近发现补给。</p></div></div>
+    </aside>
+    <div id="world-labels"></div>
+    <div class="scene-caption"><span>石家庄学院 · 南校区</span><small>基于本地校园模型 / 生存玩法改编</small></div>
+    <div class="camera-controls" role="group" aria-label="视角控制">
+      <div class="camera-buttons">
+        <button id="rotate-left" aria-label="向左旋转视角" title="向左旋转 / J"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg></button>
+        <button id="rotate-right" aria-label="向右旋转视角" title="向右旋转 / L"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 1 0-3 8m3-15v7h-7"/></svg></button>
+        <button id="reset-view" aria-label="恢复默认视角" title="恢复默认视角 / R"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button id="detail-btn" aria-pressed="true" title="切换精细模型或流畅模型"><span>精细</span></button>
+      </div><div class="view-info"><span id="view-bearing">视角 035°</span><span id="detail-status">远景模型</span></div>
+    </div>
+    <div class="ability-controls" role="group" aria-label="主动生存技能"><div id="field-goals" class="field-goals">探索 0/3 · 拆除 0/2</div><button id="dash-btn" aria-label="闪避" title="空格 / 22 体力 / 短暂无敌"><span>闪避 <kbd>空格</kbd></span><small id="dash-status">22 体力</small></button><button id="trap-btn" aria-label="布置陷阱" title="C / 4 材料 / 范围伤害与减速"><span>陷阱 <kbd>C</kbd></span><small id="trap-status">4 材料 · 0/3</small></button></div>
+    <div id="interaction" class="interaction hidden"><kbd>E</kbd><span>搜刮补给</span></div>
+    <section class="bottom-bar"><div class="xp-group"><div><span>成长经验</span><b id="xp-text">0 / 20</b></div><div class="xp-meter"><span id="xp-fill"></span></div></div><div class="quick-slots"><button id="smash-btn" title="F 破坏附近木箱与路障"><span class="slot-icon">╱</span><span>拆除</span><kbd>F</kbd></button><button id="loot-btn" title="E 搜刮附近补给"><span class="slot-icon">▱</span><span>搜刮</span><kbd>E</kbd></button><button id="heal-btn" title="Q 花费材料包扎"><span class="slot-icon">＋</span><span>包扎</span><kbd>Q</kbd></button></div><div class="auto-group"><span>战斗自动进行<small>挂机会自主移动与搜刮</small></span><button id="auto-btn" class="toggle" aria-pressed="false"><i></i>挂机 <b>关闭</b></button></div></section>
+    <div class="keyboard-hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span><span><kbd>Shift</kbd> 冲刺 · <kbd>空格</kbd> 闪避 · <kbd>C</kbd> 陷阱</span><span>右键拖动旋转 · 滚轮缩放</span><span><kbd>J</kbd><kbd>L</kbd> 旋转 · <kbd>R</kbd> 复位</span></div>
+    <div id="start-panel" class="start-panel"><span class="eyebrow">你准备好了吗？</span><button id="start-btn" class="primary" disabled><span id="start-text">加载校园资产…</span><span>↗</span></button><span class="start-footnote">一局 5 分钟 · 自动战斗 · 可破坏环境</span></div>
+    <div id="toast" class="toast hidden" role="status"></div>
+    <div id="dialog" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="modal-inner"><span id="dialog-kicker" class="eyebrow"></span><h2 id="dialog-title"></h2><p id="dialog-desc"></p><div id="dialog-content"></div></div></div>
+    <div id="mobile-pad"><button data-dir="up" aria-label="向前移动">↑</button><div><button data-dir="left" aria-label="向左移动">←</button><button data-dir="down" aria-label="向后移动">↓</button><button data-dir="right" aria-label="向右移动">→</button></div></div>
+    <div id="loading" class="loading"><span></span><b>正在构建校园</b><small>加载地形与建筑资产</small></div>
+  </main><script type="module" src="/src/main.js"></script>
+</body></html>

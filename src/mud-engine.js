@@ -1,0 +1,470 @@
+import { ROOMS, SKILLS, ITEMS, RECIPES, QUESTS, ACTIVITIES } from './mud-data.js';
+import { createExtensions, deriveCombatStats, FACILITIES, SPECIALIZATIONS, EXPEDITION_MODES, DISPATCHES, CONTRACTS, ACHIEVEMENTS, facilityCost, periodKey } from './rpg-systems.js';
+import { makeGear, gearStats, validateGear, rollAffixes, salvageYield, gearSalePrice, qualityRank, QUALITIES } from './rpg-loot.js';
+import { getObjectives as objectivesFor, getUnlocks as unlocksFor, STORY_OBJECTIVES, STORY_CHOICES } from './rpg-progression.js';
+
+const roomById = Object.fromEntries(ROOMS.map(r => [r.id, r]));
+const activityById = Object.fromEntries(ACTIVITIES.map(a => [a.id, a]));
+const numeric = (v, fallback, min = 0, max = 1e6) => Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+const integer = (v, fallback, min = 0, max = 1e6) => Math.floor(numeric(v, fallback, min, max));
+const clone = value => JSON.parse(JSON.stringify(value));
+const validObject = value => value && typeof value === 'object' && !Array.isArray(value);
+const OFFLINE_LIMIT = 8 * 60 * 60;
+
+function fresh(now, seed) {
+  return {
+    ...createExtensions(), version: 2, roomId: 'shelter', name: '校园幸存者', level: 1, xp: 0, xpNext: 40,
+    hp: 100, maxHp: 100, energy: 100, maxEnergy: 100, credits: 35,
+    inventory: { scrap: 4, circuit: 1, ration: 3, medkit: 2, baton: 1, access: 1 },
+    equipment: { weapon: 'baton', armor: null },
+    skills: Object.fromEntries(SKILLS.map(s => [s.id, { level: 1, xp: 0, xpNext: 40 }])),
+    activity: null, trainingSkill: 'survival', quests: Object.fromEntries(QUESTS.map(q => [q.id, { accepted: false, progress: 0, claimed: false }])),
+    logs: [], total: { scavenges: 0, kills: 0, trained: 0, crafted: 0, dungeons: 0, elites: 0, bosses: 0, rareGear: 0, facilityUpgrades: 0, objectives: 0, dispatches: 0, deaths: 0, salvaged: 0 },
+    offline: null, savedAt: now, pendingDungeon: null, clock: 0, cooldowns: { heal: 0, dungeon: 0 }, rng: seed >>> 0 || 1,
+  };
+}
+
+export class MudGame {
+  constructor({ save = null, now = Date.now(), seed = 20261004 } = {}) {
+    now = numeric(now, Date.now(), 0, 1e15);
+    this._time = now;
+    this._logId = 0;
+    this.state = fresh(now, seed);
+    if (typeof save === 'string') { try { save = JSON.parse(save); } catch { save = null; } }
+    if (validObject(save) && [1, 2].includes(save.version)) this._load(save, now);
+    if (!this.state.logs.length) this.log('欢迎回到校园。与主城 NPC 交谈、训练和补给，再通过传送点前往危险区。', 'system');
+  }
+
+  _load(save, now) {
+    const s = this.state;
+    s.roomId = roomById[save.roomId] ? save.roomId : s.roomId;
+    s.name = typeof save.name === 'string' ? save.name.slice(0, 24) : s.name;
+    s.level = integer(save.level, 1, 1, 50); s.maxHp = 100 + (s.level - 1) * 6;
+    s.xpNext = 40 + (s.level - 1) * 22; s.xp = integer(save.xp, 0, 0, s.xpNext - 1);
+    for (const skill of SKILLS) {
+      const stored = save.skills?.[skill.id];
+      if (!validObject(stored)) continue;
+      const level = integer(stored.level, 1, 1, 30);
+      s.skills[skill.id] = { level, xp: integer(stored.xp, 0, 0, level * 40 - 1), xpNext: level * 40 };
+    }
+    s.maxEnergy = 100 + (s.skills.survival.level - 1) * 4;
+    s.hp = numeric(save.hp, s.maxHp, 1, s.maxHp); s.energy = numeric(save.energy, s.maxEnergy, 0, s.maxEnergy);
+    s.credits = integer(save.credits, 35);
+    if (validObject(save.inventory)) s.inventory = Object.fromEntries(Object.keys(ITEMS).map(id => [id, integer(save.inventory[id], 0)]).filter(([, n]) => n > 0));
+    for (const slot of ['weapon', 'armor']) {
+      const id = save.equipment?.[slot];
+      s.equipment[slot] = ITEMS[id]?.slot === slot && s.inventory[id] > 0 ? id : null;
+    }
+    for (const q of QUESTS) {
+      const stored = save.quests?.[q.id];
+      if (validObject(stored)) s.quests[q.id] = { accepted: stored.accepted === true, progress: integer(stored.progress, 0, 0, q.target), claimed: stored.accepted === true && stored.claimed === true };
+    }
+    for (const key of Object.keys(s.total)) s.total[key] = integer(save.total?.[key], 0);
+    this._loadExtensions(save, now);
+    s.trainingSkill = SKILLS.some(k => k.id === save.trainingSkill) ? save.trainingSkill : 'survival';
+    s.clock = numeric(save.clock, 0, 0, 1e12); s.rng = integer(save.rng, s.rng, 1, 4294967295);
+    s.cooldowns.heal = numeric(save.cooldowns?.heal, 0, 0, 5); s.cooldowns.dungeon = numeric(save.cooldowns?.dungeon, 0, 0, 120);
+    if (Array.isArray(save.logs)) s.logs = save.logs.slice(-100).filter(l => validObject(l) && typeof l.text === 'string').map(l => ({ id: ++this._logId, time: numeric(l.time, now, 0, 1e15), text: l.text.slice(0, 300), kind: ['system', 'success', 'combat', 'danger', 'loot', 'info'].includes(l.kind) ? l.kind : 'info' }));
+    const pending = save.pendingDungeon;
+    if (validObject(pending) && typeof pending.token === 'string' && /^echo-[a-z0-9-]{6,80}$/.test(pending.token)) s.pendingDungeon = { token: pending.token, startedAt: numeric(pending.startedAt, now, 0, 1e15), startClock: numeric(pending.startClock, s.clock, 0, 1e12), roomId: 'stadium' };
+    const active = activityById[save.activity?.id];
+    if (!s.pendingDungeon && active && this.availableActivities().some(a => a.id === active.id)) { const duration = active.id === 'patrol' ? EXPEDITION_MODES.find(m => m.id === s.expedition.mode).duration : active.duration; s.activity = { id: active.id, progress: numeric(save.activity.progress, 0, 0, duration - 1e-6), duration }; }
+    const elapsed = Math.min(OFFLINE_LIMIT, Math.max(0, (now - numeric(save.savedAt, now, 0, 1e15)) / 1000));
+    if (elapsed >= 1 && (s.activity || s.dispatches.length) && !s.pendingDungeon) {
+      const before = clone({ total: s.total, inventory: s.inventory, credits: s.credits, xp: s.xp, level: s.level, gear: s.gearBag.length, reputation: s.reputation });
+      this._time = now - elapsed * 1000;
+      this._offline = true; const cycles = this.advance(elapsed, { offline: true }); this._offline = false;
+      const delta = Object.fromEntries(Object.keys(s.total).map(k => [k, s.total[k] - before.total[k]]));
+      const items = Object.fromEntries(Object.keys(ITEMS).map(k => [k, (s.inventory[k] || 0) - (before.inventory[k] || 0)]).filter(([, n]) => n !== 0));
+      const parts = [];
+      if (delta.scavenges) parts.push(`搜刮 ${delta.scavenges} 次`);
+      if (delta.kills) parts.push(`击败 ${delta.kills} 个感染体`);
+      if (delta.trained) parts.push(`训练 ${delta.trained} 次`);
+      parts.push(`信用点 ${s.credits - before.credits >= 0 ? '+' : ''}${s.credits - before.credits}`);
+      s.offline = { seconds: elapsed, cycles, efficiency: s.session.offlineEfficiency, safeRecovery: s.risk.safeRecovery, summary: parts.join('，') + (s.risk.safeRecovery ? '；补给不足，已转低效安全回收' : ''), gains: { ...delta, credits: s.credits - before.credits, items, levels: s.level - before.level, gear: s.gearBag.length - before.gear, reputation: s.reputation - before.reputation } };
+      this.log(`离线结算（最多 8 小时）：${s.offline.summary}。`, 'system');
+    }
+    this._time = now; s.savedAt = now;
+  }
+
+  _loadExtensions(save, now) {
+    const s = this.state;
+    s.specialization = SPECIALIZATIONS.some(b => b.id === save.specialization) ? save.specialization : null;
+    s.reputation = integer(save.reputation, 0, 0, 10000);
+    for (const f of FACILITIES) s.facilities[f.id] = integer(save.facilities?.[f.id], 0, 0, f.maxLevel);
+    const ids = new Set();
+    for (const value of Array.isArray(save.gearBag) ? save.gearBag.slice(0, 100) : []) { const gear = validateGear(value, ITEMS); if (gear && !ids.has(gear.uid)) { s.gearBag.push(gear); ids.add(gear.uid); } }
+    for (const slot of ['weapon', 'armor']) { const uid = save.equippedGear?.[slot]; const g = s.gearBag.find(g => g.uid === uid); if (g && ITEMS[g.baseId].slot === slot) { s.equippedGear[slot] = uid; s.equipment[slot] = g.baseId; } }
+    const exp = save.expedition || {};
+    s.expedition = { zone: ['outskirts', 'reactor'].includes(exp.zone) ? exp.zone : save.zoneId === 'reactor' ? 'reactor' : 'outskirts', depth: integer(exp.depth, 1, 1, 5), mode: EXPEDITION_MODES.some(m => m.id === exp.mode) ? exp.mode : 'patrol', retreatHp: numeric(exp.retreatHp, .3, .15, .8), autoHeal: exp.autoHeal !== false, autoSupply: exp.autoSupply === true };
+    s.risk = { injuryUntil: numeric(save.risk?.injuryUntil, 0, 0, now + 3600000), exposure: numeric(save.risk?.exposure, 0, 0, 100), safeRecovery: save.risk?.safeRecovery === true };
+    s.loot = { pity: integer(save.loot?.pity, 0, 0, 20), capacity: 20 + s.facilities.workshop * 4, filter: { minQuality: QUALITIES.some(q => q.id === save.loot?.filter?.minQuality) ? save.loot.filter.minQuality : 'common', action: ['keep', 'salvage', 'sell'].includes(save.loot?.filter?.action) ? save.loot.filter.action : 'keep' } };
+    s.story.claimed = Array.isArray(save.story?.claimed) ? [...new Set(save.story.claimed.filter(id => STORY_OBJECTIVES.some(o => o.id === id)))] : [];
+    s.story.legacyAccess = save.story?.legacyAccess === true || (save.version === 1 && (s.level >= 3 || save.zoneId === 'reactor'));
+    for (const c of STORY_CHOICES) if (save.story?.choices?.[c.id] === true) s.story.choices[c.id] = true;
+    s.journal.processedEvents = Array.isArray(save.journal?.processedEvents) ? [...new Set(save.journal.processedEvents.filter(v => typeof v === 'string' && v.length < 150))].slice(-2048) : [];
+    for (const [session, sequence] of Object.entries(validObject(save.journal?.eventWatermarks) ? save.journal.eventWatermarks : {})) if (/^[a-zA-Z0-9:_-]{1,130}$/.test(session) && !['__proto__', 'constructor', 'prototype'].includes(session)) s.journal.eventWatermarks[session] = integer(sequence, 0, 0, 1e12);
+    s.journal.objectiveKeys = (Array.isArray(save.journal?.objectiveKeys) ? save.journal.objectiveKeys : []).filter(id => typeof id === 'string' && id.length < 150).slice(0, 2000);
+    s.journal.claimedDungeonWeeks = Array.isArray(save.journal?.claimedDungeonWeeks) ? save.journal.claimedDungeonWeeks.filter(v => typeof v === 'string').slice(-100) : [];
+    s.journal.firstDungeon = save.journal?.firstDungeon === true || s.total.dungeons > 0;
+    s.journal.sequence = integer(save.journal?.sequence, 0, 0, 1e12);
+    for (const c of CONTRACTS) { const entry = save.contracts?.[c.id]; if (validObject(entry) && typeof entry.periodKey === 'string') s.contracts[c.id] = { periodKey: entry.periodKey.slice(0, 30), accepted: entry.accepted === true, progress: integer(entry.progress, 0, 0, c.target), claimed: entry.claimed === true }; }
+    s.dispatches = (Array.isArray(save.dispatches) ? save.dispatches : []).filter(d => DISPATCHES.some(t => t.id === d.id) && Number.isFinite(d.endsAt)).slice(0, 3).map(d => ({ id: d.id, startedAt: numeric(d.startedAt, now, 0, 1e15), endsAt: numeric(d.endsAt, now, 0, 1e15) }));
+    for (const [id, kills] of Object.entries(validObject(save.collection?.enemies) ? save.collection.enemies : {})) if (/^[a-z0-9-]{1,40}$/.test(id)) s.collection.enemies[id] = integer(kills, 0);
+    s.collection.achievements = (Array.isArray(save.collection?.achievements) ? save.collection.achievements : []).filter(id => ACHIEVEMENTS.some(a => a.id === id));
+    s.collection.gear = (Array.isArray(save.collection?.gear) ? save.collection.gear : []).filter(id => ITEMS[id]?.slot);
+    s.collection.zones = [...new Set(['campus', ...(Array.isArray(save.collection?.zones) ? save.collection.zones.filter(id => ['campus', 'outskirts', 'reactor'].includes(id)) : [])])];
+    s.supply.spent = integer(save.supply?.spent, 0); s.supply.purchased = integer(save.supply?.purchased, 0);
+    for (const key of ['zoneId', 'fieldAuto', 'autoCombat', 'worldPlayer', 'fieldSnapshot', 'fieldSession', 'fieldSessions', 'fieldState']) if (save[key] !== undefined) s[key] = clone(save[key]);
+  }
+
+  _random() { let x = this.state.rng; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; this.state.rng = x >>> 0 || 1; return this.state.rng / 4294967296; }
+  log(text, kind = 'info') { this.state.logs.push({ id: ++this._logId, time: this._time, text: String(text).slice(0, 300), kind }); if (this.state.logs.length > 100) this.state.logs.splice(0, this.state.logs.length - 100); }
+  _result(ok, message, extra = {}) { if (ok) this.log(message, 'success'); return { ok, message, ...extra }; }
+  _blocked() { return this.state.pendingDungeon ? { ok: false, message: '副本进行中，请先撤离或完成副本。' } : null; }
+  _add(id, count) { this.state.inventory[id] = Math.min(1e6, (this.state.inventory[id] || 0) + count); }
+  _remove(id, count) { if ((this.state.inventory[id] || 0) < count) return false; this.state.inventory[id] -= count; if (!this.state.inventory[id]) delete this.state.inventory[id]; return true; }
+  _xp(amount) {
+    const s = this.state; s.xp += amount;
+    while (s.xp >= s.xpNext && s.level < 50) { s.xp -= s.xpNext; s.level++; s.xpNext = 40 + (s.level - 1) * 22; s.maxHp += 6; s.hp = Math.min(s.maxHp, s.hp + 18); this.log(`等级提升至 ${s.level}，最大生命 ${s.maxHp}。`, 'success'); }
+    if (s.level === 50) s.xp = Math.min(s.xp, s.xpNext - 1);
+  }
+  _count(goal, amount = 1) {
+    this.state.total[goal] = Math.min(1e6, (this.state.total[goal] || 0) + amount);
+    for (const c of this.getContracts()) { const p = this.state.contracts[c.id]; if (c.goal === goal && p.accepted && !p.claimed) p.progress = Math.min(c.target, p.progress + amount); }
+    for (const q of QUESTS) { const p = this.state.quests[q.id]; if (q.goal === goal && p.accepted && !p.claimed) { const prev = p.progress; p.progress = Math.min(q.target, p.progress + amount); if (prev < q.target && p.progress >= q.target) this.log(`任务「${q.name}」已完成，可以领取奖励。`, 'success'); } }
+  }
+  availableActivities() { const ids = roomById[this.state.roomId].activities; return ACTIVITIES.filter(a => ids.includes(a.id)); }
+  move(roomId) {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    if (!roomById[this.state.roomId].exits.includes(roomId)) return { ok: false, message: '只能前往相邻地点。' };
+    this.state.roomId = roomId; this.state.activity = null;
+    return this._result(true, `抵达${roomById[roomId].name}。`);
+  }
+  startActivity(id) {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    if (!this.availableActivities().some(a => a.id === id)) return { ok: false, message: '此地点没有这项活动。' };
+    if (id === 'train' && !roomById[this.state.roomId].trainingSkills?.includes(this.state.trainingSkill)) this.state.trainingSkill = roomById[this.state.roomId].trainingSkills[0];
+    if (this.state.activity?.id === id) return { ok: true, message: '已经在进行这项活动。' };
+    if (id === 'patrol' && this._time < this.state.risk.injuryUntil && this.state.expedition.mode !== 'salvage') return { ok: false, message: '正在重伤恢复，请先在校医院休整。' };
+    const a = activityById[id]; this.state.activity = { id, progress: 0, duration: id === 'patrol' ? EXPEDITION_MODES.find(m => m.id === this.state.expedition.mode).duration : a.duration };
+    return this._result(true, `开始${a.name}，将持续自动循环。`);
+  }
+  stop() { this.state.activity = null; return this._result(true, '已停止当前挂机活动。'); }
+  train(skillId) {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    if (!roomById[this.state.roomId].trainingSkills?.includes(skillId)) return { ok: false, message: '这里无法训练这项技能。' };
+    if (this.state.skills[skillId].level >= 30) return { ok: false, message: '这项技能已达到最高等级。' };
+    if (this.state.trainingSkill !== skillId && this.state.activity?.id === 'train') this.state.activity = null;
+    this.state.trainingSkill = skillId; return this.startActivity('train');
+  }
+  equip(itemId) {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    const item = ITEMS[itemId]; if (!item?.slot || !this.state.inventory[itemId]) return { ok: false, message: '背包中没有这件装备。' };
+    this.state.equipment[item.slot] = itemId; this.state.equippedGear[item.slot] = null; return this._result(true, `装备${item.name}。`);
+  }
+  use(itemId) {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    const item = ITEMS[itemId]; const s = this.state;
+    if (item?.type !== 'consumable' || !s.inventory[itemId]) return { ok: false, message: '背包中没有可使用的补给。' };
+    if (item.heal && s.cooldowns.heal > 0) return { ok: false, message: `治疗冷却中（${Math.ceil(s.cooldowns.heal)} 秒）。` };
+    if ((item.heal && s.hp >= s.maxHp) || (item.energy && s.energy >= s.maxEnergy)) return { ok: false, message: '状态已满，不需要使用。' };
+    this._remove(itemId, 1);
+    if (item.heal) { s.hp = Math.min(s.maxHp, s.hp + this.getCombatStats().heal); s.cooldowns.heal = 5; }
+    if (item.energy) s.energy = Math.min(s.maxEnergy, s.energy + item.energy + (s.specialization === 'survival' ? 8 : 0));
+    return this._result(true, `使用${item.name}，${item.heal ? '恢复生命' : '恢复体力'}。`);
+  }
+  craft(recipeId) {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    if (this.state.roomId !== 'workshop') return { ok: false, message: '需要在工程实训车间使用工作台。' };
+    const r = RECIPES.find(r => r.id === recipeId); if (!r) return { ok: false, message: '没有这份配方。' };
+    if (Object.entries(r.cost).some(([id, n]) => (this.state.inventory[id] || 0) < n)) return { ok: false, message: '制作材料不足。' };
+    for (const [id, n] of Object.entries(r.cost)) this._remove(id, n);
+    this._add(r.yield.id, r.yield.count); this._count('crafted'); this._xp(6);
+    return this._result(true, `完成${r.name}，获得${ITEMS[r.yield.id].name} ×${r.yield.count}。`);
+  }
+  buy(itemId) {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    if (this.state.roomId !== 'canteen') return { ok: false, message: '请到第一食堂寻找物资交易员。' };
+    const item = ITEMS[itemId]; if (!item?.price) return { ok: false, message: '商店没有这件物品。' };
+    if (this.state.credits < item.price) return { ok: false, message: '信用点不足。' };
+    this.state.credits -= item.price; this._add(itemId, 1); return this._result(true, `购买${item.name}，支出 ${item.price} 信用点。`);
+  }
+  acceptQuest(id) {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    const q = QUESTS.find(q => q.id === id);
+    if (!q || !roomById[this.state.roomId].tasks.includes(id)) return { ok: false, message: '请找到发布这项任务的 NPC。' };
+    if (this.state.quests[id].accepted) return { ok: false, message: '已接取这项任务。' };
+    this.state.quests[id].accepted = true; return this._result(true, `接取任务：${q.name}。`);
+  }
+  claimQuest(id) {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    const q = QUESTS.find(q => q.id === id); const p = this.state.quests[id];
+    if (!q || !p.accepted || p.claimed || p.progress < q.target) return { ok: false, message: '任务尚未完成或奖励已经领取。' };
+    p.claimed = true; this.state.credits += q.reward.credits || 0; this._xp(q.reward.xp || 0);
+    for (const [id, count] of Object.entries(q.reward.items || {})) this._add(id, count);
+    return this._result(true, `领取「${q.name}」奖励：${q.reward.credits} 信用点及补给。`);
+  }
+  talk(name) {
+    const npc = roomById[this.state.roomId].npcs.find(n => n.name === name);
+    return npc ? this._result(true, `${npc.name}：${npc.dialogue}`) : { ok: false, message: '此地点没有这位 NPC。' };
+  }
+  _tick(seconds, regen = true, dispatchRewards = true) {
+    this.state.clock += seconds; this._time += seconds * 1000;
+    for (const key of Object.keys(this.state.cooldowns)) this.state.cooldowns[key] = Math.max(0, this.state.cooldowns[key] - seconds);
+    if (regen) this.state.energy = Math.min(this.state.maxEnergy, this.state.energy + seconds * .3);
+    if (dispatchRewards) this._processDispatches();
+  }
+  advance(seconds, { externalCombat = false, offline = false } = {}) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+    let remaining = Math.min(seconds, 30 * 86400); let cycles = 0;
+    if (this.state.pendingDungeon || (externalCombat && this.state.activity?.id === 'patrol')) { this._tick(remaining, false, !this.state.pendingDungeon); return 0; }
+    const wasOffline = this._offline; this._offline = offline || wasOffline;
+    while (remaining > 1e-8) {
+      const activity = this.state.activity;
+      if (!activity) { this._tick(remaining); break; }
+      const step = Math.min(remaining, activity.duration - activity.progress);
+      this._tick(step); activity.progress += step; remaining -= step;
+      if (activity.progress + 1e-8 >= activity.duration) { activity.progress = 0; cycles++; this._cycle(activity.id); }
+    }
+    this._offline = wasOffline; return cycles;
+  }
+  _cycle(id) {
+    const s = this.state; const room = roomById[s.roomId];
+    const cost = { scavenge: 6, train: 5, patrol: 8, recover: 0 }[id];
+    if (s.energy < cost) {
+      if (s.inventory.ration > 0) { this._remove('ration', 1); s.energy = Math.min(s.maxEnergy, s.energy + 32); this.log('体力不足，自动使用应急口粮。', 'info'); }
+      else { s.energy = Math.min(s.maxEnergy, s.energy + 24); s.hp = Math.min(s.maxHp, s.hp + 6); this.log('体力不足，自动休息一轮后继续。', 'info'); return; }
+    }
+    s.energy -= cost;
+    if (id === 'recover') { s.hp = Math.min(s.maxHp, s.hp + 18 + s.facilities.medical * 4); s.energy = Math.min(s.maxEnergy, s.energy + 24); s.risk.exposure = Math.max(0, s.risk.exposure - 8 - s.facilities.purifier * 2); s.risk.injuryUntil = Math.max(0, s.risk.injuryUntil - 3000 * (1 + s.facilities.medical)); this.log('休整完成，生命、体力与污染得到恢复。', 'info'); }
+    if (id === 'scavenge') {
+      const amount = 2 + Math.floor((s.skills.survival.level - 1) / 3) + (s.specialization === 'survival' ? 1 : 0) + (this._random() < .4 ? 1 : 0);
+      this._add('scrap', amount); s.credits += 3 + room.danger;
+      let extra = '';
+      if (this._random() < .2 + Math.min(.25, s.skills.engineering.level * .02) + (room.id === 'lab' ? .2 : 0)) { this._add('circuit', 1); extra += '、电子元件 ×1'; }
+      if (this._random() < .18) { this._add('ration', 1); extra += '、应急口粮 ×1'; }
+      this._count('scavenges'); this._xp(7); this.log(`搜刮获得金属废料 ×${amount}${extra}，信用点 +${3 + room.danger}。`, 'loot');
+    }
+    if (id === 'train') {
+      const k = s.skills[s.trainingSkill]; if (k.level >= 30) { this.stop(); return; }
+      k.xp += 12; this._count('trained'); this._xp(3);
+      while (k.xp >= k.xpNext && k.level < 30) { k.xp -= k.xpNext; k.level++; k.xpNext = k.level * 40; this.log(`${SKILLS.find(k => k.id === s.trainingSkill).name}提升至 ${k.level} 级。`, 'success'); }
+      s.maxEnergy = 100 + (s.skills.survival.level - 1) * 4;
+      this.log(`完成技能训练，${SKILLS.find(k => k.id === s.trainingSkill).name}经验 +12。`, 'info');
+    }
+    if (id === 'patrol') {
+      const mode = EXPEDITION_MODES.find(m => m.id === s.expedition.mode); const stats = this.getCombatStats();
+      if (s.expedition.autoSupply) this._autoSupply();
+      if (s.expedition.autoHeal && s.hp <= s.maxHp * .55 && s.inventory.medkit && s.cooldowns.heal <= 0) this.use('medkit');
+      if (this._offline && (s.hp < s.maxHp * s.expedition.retreatHp || !s.inventory.medkit || this._time < s.risk.injuryUntil)) s.risk.safeRecovery = true;
+      s.session.offlineEfficiency = this._offline ? (s.risk.safeRecovery ? .25 : mode.offlineEfficiency) : 1;
+      if (this._offline && s.risk.safeRecovery) { this._add('scrap', 1); s.credits += 1; this._xp(2); this._count('scavenges'); s.hp = Math.min(s.maxHp, s.hp + 2); return; }
+      const damage = Math.max(2, Math.round((5 + (s.expedition.zone === 'reactor' ? 20 : 10) + s.expedition.depth * 3 + this._random() * 8) * mode.damage * (1 + s.risk.exposure * .004) * (1 - stats.damageReduction) - stats.attack * .2 - s.skills.combat.level));
+      if (this._offline && s.hp - damage <= s.maxHp * s.expedition.retreatHp) { s.risk.safeRecovery = true; this._add('scrap', 1); this.log('远征队判断补给不足，已撤至安全点进行低效回收。', 'danger'); return; }
+      s.hp -= damage;
+      if (s.hp <= 0) { this._revive(); return; }
+      const elite = mode.id === 'elite' || mode.id === 'containment';
+      this.rewardWorldKill({ type: elite ? 'brute' : 'zombie', zone: s.expedition.zone, elite, offline: this._offline });
+      this.log(`清剿结束，受到 ${damage} 点伤害，生命 ${Math.ceil(s.hp)}/${s.maxHp}。`, 'combat');
+    }
+  }
+  _revive() { const s = this.state; s.roomId = 'clinic'; s.zoneId = 'campus'; s.activity = null; s.hp = Math.ceil(s.maxHp * .5); s.energy = Math.max(s.energy, 25); s.risk.injuryUntil = this._time + Math.max(15000, 60000 - s.facilities.medical * 8000); const loss = Math.min(25, Math.floor(s.credits * .03)); s.credits -= loss; this._wearGear(12); this._count('deaths'); this.log(`救援终端将你送回校医院。救援费 ${loss} 信用点，装备损耗，短暂重伤；请先休整。`, 'danger'); }
+  applyWorldHealth(hp) { if (!Number.isFinite(hp) || this.state.pendingDungeon) return { ok: false, message: '生命值无效。' }; this.state.hp = Math.max(0, Math.min(this.state.maxHp, hp)); if (this.state.hp <= 0) { this._revive(); return { ok: true, message: '已撤回校医院。', revived: true }; } return { ok: true, message: '生命状态已同步。' }; }
+  rewardWorldKill({ type = 'zombie', zone = 'outskirts', eventId = null, elite = false, boss = false, offline = false } = {}) {
+    if (this.state.pendingDungeon) return { ok: false, message: '副本收益将在撤离时统一结算。' };
+    if (!['outskirts', 'reactor'].includes(zone)) return { ok: false, message: '主城是安全区。' };
+    if (eventId && !this._claimEvent(eventId)) return { ok: false, message: '此战斗事件已经结算。', duplicate: true };
+    const multiplier = type === 'brute' ? 2 : type === 'runner' ? 1.3 : 1;
+    const mode = EXPEDITION_MODES.find(m => m.id === this.state.expedition.mode);
+    const efficiency = offline ? mode.offlineEfficiency : 1;
+    const scale = mode.reward * (1 + (this.state.expedition.depth - 1) * .12) * efficiency;
+    const credits = Math.max(1, Math.round((zone === 'reactor' ? 8 : 5) * multiplier * scale * (boss ? 4 : 1)));
+    const xp = Math.max(1, Math.round(((zone === 'reactor' ? 18 : 12) * multiplier + this.state.skills.combat.level - 1) * scale * (boss ? 4 : 1)));
+    this.state.credits += credits; this._xp(xp); const scrap = mode.id === 'salvage' ? 3 : 1; if (!offline || this._random() < efficiency) this._add('scrap', scrap); this._count('kills');
+    if (this._random() < (zone === 'reactor' ? .28 : .1) * efficiency) this._add('circuit', 1);
+    if (elite) this._count('elites'); if (boss) this._count('bosses');
+    if ((elite && this._random() < .18) || boss) this._add('core', boss ? 2 : 1);
+    const enemyId = boss ? `${zone}-boss` : elite ? `${zone}-elite` : ['runner', 'brute'].includes(type) ? type : 'zombie';
+    this.state.collection.enemies[enemyId] = (this.state.collection.enemies[enemyId] || 0) + 1;
+    if (!this.state.collection.zones.includes(zone)) this.state.collection.zones.push(zone);
+    this._wearGear(offline ? .2 : .6);
+    const drops = [];
+    this.state.risk.exposure = Math.min(100, this.state.risk.exposure + (zone === 'reactor' ? 1 : .3) * (1 - this.getCombatStats().contaminationResistance) * (offline ? .2 : 1));
+    this.state.loot.pity = Math.min(20, this.state.loot.pity + 1);
+    if (boss || this.state.loot.pity >= 20 || this._random() < mode.gearChance * (elite ? 1.5 : 1) * efficiency) { const g = this._rollGear({ zone, elite, boss }); drops.push({ type: 'gear', gear: g }); }
+    this.log(`击败${type === 'brute' ? '装甲感染体' : type === 'runner' ? '疾行感染体' : '感染体'}，经验 +${xp}，信用点 +${credits}，废料 +1。`, 'combat');
+    return { ok: true, message: '击杀收益已发放。', xp, credits, drops };
+  }
+  prepareDungeon() {
+    const blocked = this._blocked(); if (blocked) return blocked;
+    const s = this.state;
+    if (s.roomId !== 'stadium') return { ok: false, message: '请前往运动场集结区的副本传送点。' };
+    if (s.cooldowns.dungeon > 0) return { ok: false, message: `传送装置充能中（${Math.ceil(s.cooldowns.dungeon)} 秒）。` };
+    if (!s.inventory.access) return { ok: false, message: '需要一张回声门禁卡。' };
+    if (s.hp < s.maxHp * .4 || this._time < s.risk.injuryUntil) return { ok: false, message: '生命过低或正在重伤恢复，请先休整。' };
+    this._remove('access', 1); s.activity = null; s.cooldowns.dungeon = 120;
+    const token = `echo-${Math.floor(this._time).toString(36)}-${Math.floor(this._random() * 4294967295).toString(36)}`;
+    s.pendingDungeon = { token, startedAt: this._time, startClock: s.clock, roomId: 'stadium' };
+    return this._result(true, '传送已启动。副本期间主城挂机暂停。', { token });
+  }
+  resolveDungeon({ token, won, kills = 0, time = 0 } = {}) {
+    const s = this.state;
+    if (!s.pendingDungeon || token !== s.pendingDungeon.token || typeof won !== 'boolean') return { ok: false, message: '副本结算凭证无效或已使用。' };
+    const pending = s.pendingDungeon; s.pendingDungeon = null; s.roomId = 'stadium'; s.activity = null;
+    kills = integer(kills, 0, 0, 150); time = numeric(time, 0, 0, 1800);
+    s.cooldowns.dungeon = Math.max(0, s.cooldowns.dungeon - Math.max(0, time - (s.clock - pending.startClock)));
+    if (won) {
+      this._count('dungeons'); this._count('kills', kills); const first = !s.journal.firstDungeon; const week = periodKey('weekly', this._time); const weekly = !s.journal.claimedDungeonWeeks.includes(week);
+      const credits = 60 + Math.min(60, kills * 2) + (first ? 60 : 0) + (weekly ? 40 : 0); s.credits += credits; this._xp(45 + Math.min(100, kills * 3)); this._add('circuit', 3); this._add('scrap', 10); if (first) this._add('access', 1); if (weekly) { this._add('core', 1); s.journal.claimedDungeonWeeks.push(week); }
+      s.journal.firstDungeon = true; this._rollGear({ zone: 'reactor', boss: first, elite: true }); s.reputation += first ? 8 : 2;
+      return this._result(true, `回声副本${first ? '首通' : '通关'}：信用点 +${credits}，电子元件 +3，废料 +10${weekly ? '，本周额外核心 +1' : ''}。`, { first, weekly });
+    }
+    s.hp = Math.max(1, Math.min(s.hp, Math.ceil(s.maxHp * .6))); return this._result(true, '已安全撤离副本。整理补给后可以再次尝试。');
+  }
+
+  _claimEvent(id) {
+    if (typeof id !== 'string' || !id.length || id.length > 149) return false;
+    if (this.state.journal.processedEvents.includes(id)) return false;
+    const sequenced = id.match(/^([a-zA-Z0-9:_-]+):(\d+)$/);
+    if (sequenced && !['__proto__', 'constructor', 'prototype'].includes(sequenced[1])) { const seq = Number(sequenced[2]); if (!Number.isSafeInteger(seq) || seq <= (this.state.journal.eventWatermarks[sequenced[1]] ?? -1)) return false; this.state.journal.eventWatermarks[sequenced[1]] = seq; }
+    this.state.journal.processedEvents.push(id); if (this.state.journal.processedEvents.length > 2048) this.state.journal.processedEvents.shift(); return true;
+  }
+  _pay(cost) {
+    if (Object.entries(cost).some(([id, n]) => !Number.isFinite(n) || n < 0 || (id === 'credits' ? this.state.credits : this.state.inventory[id] || 0) < n)) return false;
+    for (const [id, n] of Object.entries(cost)) if (id === 'credits') this.state.credits -= n; else this._remove(id, n);
+    return true;
+  }
+  _reward(reward) { if (reward.credits) this.state.credits = Math.min(1e6, this.state.credits + reward.credits); if (reward.xp) this._xp(reward.xp); if (reward.reputation) this.state.reputation = Math.min(10000, this.state.reputation + reward.reputation); for (const [id, n] of Object.entries(reward.items || {})) this._add(id, n); }
+  _gear(uid) { return this.state.gearBag.find(g => g.uid === uid); }
+  getCombatStats() { const stats = deriveCombatStats(this.state, ITEMS, uid => gearStats(this._gear(uid), ITEMS)); stats.expeditionMode = this.state.expedition.mode; if (this._time < this.state.risk.injuryUntil) { stats.damage *= .8; stats.rangeDamage *= .8; } return stats; }
+  _wearGear(amount) { for (const uid of Object.values(this.state.equippedGear)) { const g = this._gear(uid); if (g) g.durability = Math.max(0, g.durability - amount); } }
+  _rollGear(context) {
+    const s = this.state; const uid = `gear-${(++s.journal.sequence).toString(36)}-${Math.floor(this._random() * 4294967295).toString(36)}`;
+    const g = makeGear({ uid, depth: s.expedition.depth, pity: s.loot.pity, ...context }, () => this._random());
+    if (qualityRank(g.quality) >= 1) { s.loot.pity = 0; this._count('rareGear'); }
+    if (!s.collection.gear.includes(g.baseId)) s.collection.gear.push(g.baseId);
+    const filtered = qualityRank(g.quality) < qualityRank(s.loot.filter.minQuality);
+    const overflow = s.gearBag.length >= s.loot.capacity;
+    if ((filtered && s.loot.filter.action === 'sell')) { s.credits += gearSalePrice(g); this.log(`自动出售${ITEMS[g.baseId].name}，信用点 +${gearSalePrice(g)}。`, 'loot'); }
+    else if ((filtered && s.loot.filter.action === 'salvage') || overflow) { const yieldItems = salvageYield(g); for (const [id, n] of Object.entries(yieldItems)) this._add(id, n); this._count('salvaged'); this.log(`${overflow ? '背包已满，' : ''}自动分解${ITEMS[g.baseId].name}，保留回收材料。`, 'loot'); }
+    else { s.gearBag.push(g); this.log(`获得${QUALITIES.find(q => q.id === g.quality).name}装备：${ITEMS[g.baseId].name}。`, 'loot'); }
+    return clone(g);
+  }
+  setLootFilter({ minQuality = 'common', action = 'keep', autoSalvage = false, autoSell = false } = {}) {
+    if (this._blocked()) return this._blocked(); if (autoSalvage) action = 'salvage'; else if (autoSell) action = 'sell';
+    if (!QUALITIES.some(q => q.id === minQuality) || !['keep', 'salvage', 'sell'].includes(action)) return { ok: false, message: '掉落筛选设置无效。' };
+    this.state.loot.filter = { minQuality, action }; return this._result(true, '掉落筛选已更新；背包满时自动分解新掉落，避免丢失材料。');
+  }
+  equipGear(uid) {
+    if (this._blocked()) return this._blocked(); const g = this._gear(uid); if (!g) return { ok: false, message: '背包中没有这件装备。' };
+    const slot = ITEMS[g.baseId].slot; this.state.equippedGear[slot] = uid; this.state.equipment[slot] = g.baseId; return this._result(true, `装备${ITEMS[g.baseId].name}。`);
+  }
+  getGearActionQuote(action, uid) {
+    const g = this._gear(uid); const fail = reason => ({ ok: false, reason, cost: {} });
+    if (!g) return fail('装备不存在。'); if (this._blocked()) return fail(this._blocked().message);
+    let cost = {}, returns = {};
+    if (action === 'repair') { if (g.durability >= g.maxDurability) return fail('装备耐久已满。'); cost = { credits: Math.max(2, Math.ceil((100 - g.durability) * .35)), scrap: Math.max(1, Math.ceil((100 - g.durability) / 25)) }; }
+    else if (action === 'enhance') { if (!this.getUnlocks().services.enhance) return fail('需要一级改装工坊。'); if (g.enhance >= 8) return fail('强化已达 +8。'); cost = { credits: Math.floor(30 * 1.65 ** g.enhance), scrap: 3 + g.enhance * 2, circuit: 1 + Math.floor(g.enhance / 2), ...(g.enhance >= 4 ? { core: 1 } : {}) }; }
+    else if (action === 'reforge') { if (!this.getUnlocks().services.reforge) return fail('需要二级工坊与 20 声望。'); if (g.quality === 'common') return fail('普通装备没有可改造词条。'); cost = { credits: 60 + g.enhance * 10, circuit: 3, scrap: 5 }; }
+    else if (action === 'salvage' || action === 'sell') { if (Object.values(this.state.equippedGear).includes(uid)) return fail('请先更换已装备物品。'); returns = action === 'salvage' ? salvageYield(g) : { credits: gearSalePrice(g) }; }
+    else return fail('未知装备操作。');
+    const affordable = Object.entries(cost).every(([id, n]) => (id === 'credits' ? this.state.credits : this.state.inventory[id] || 0) >= n);
+    return { ok: affordable, reason: affordable ? '' : '资源不足。', cost, returns, nextEnhance: Math.min(8, g.enhance + 1), maxEnhance: 8 };
+  }
+  repairGear(uid) { const q = this.getGearActionQuote('repair', uid); if (!q.ok) return { ok: false, message: q.reason }; if (!this._pay(q.cost)) return { ok: false, message: '资源不足。' }; this._gear(uid).durability = 100; return this._result(true, '装备耐久已恢复。'); }
+  enhanceGear(uid) { const q = this.getGearActionQuote('enhance', uid); if (!q.ok) return { ok: false, message: q.reason }; if (!this._pay(q.cost)) return { ok: false, message: '资源不足。' }; this._gear(uid).enhance++; return this._result(true, `强化成功，装备达到 +${this._gear(uid).enhance}。`); }
+  reforgeGear(uid) { const q = this.getGearActionQuote('reforge', uid); if (!q.ok) return { ok: false, message: q.reason }; if (!this._pay(q.cost)) return { ok: false, message: '资源不足。' }; const g = this._gear(uid); g.affixes = rollAffixes(g.quality, () => this._random()); return this._result(true, '装备词条已重新改造；品质与强化保持。'); }
+  salvageGear(uid) { const q = this.getGearActionQuote('salvage', uid); if (!q.ok) return { ok: false, message: q.reason }; this.state.gearBag = this.state.gearBag.filter(g => g.uid !== uid); for (const [id, n] of Object.entries(q.returns)) this._add(id, n); this._count('salvaged'); return this._result(true, '装备已分解为材料。'); }
+  sellItem(id, count = 1) {
+    if (this._blocked()) return this._blocked(); if (this.state.roomId !== 'canteen') return { ok: false, message: '请前往食堂交易员出售物资。' };
+    if (this._gear(id)) { const q = this.getGearActionQuote('sell', id); if (!q.ok) return { ok: false, message: q.reason }; this.state.gearBag = this.state.gearBag.filter(g => g.uid !== id); this.state.credits += q.returns.credits; return this._result(true, `出售装备，信用点 +${q.returns.credits}。`); }
+    if (!Number.isInteger(count) || count < 1 || count > 1e6 || !ITEMS[id] || (this.state.inventory[id] || 0) < count) return { ok: false, message: '出售数量无效或库存不足。' };
+    const equipped = Object.entries(this.state.equipment).some(([slot, base]) => base === id && !this.state.equippedGear[slot]);
+    if (equipped && this.state.inventory[id] - count < 1) return { ok: false, message: '请保留或更换当前装备。' };
+    const value = Math.max(1, Math.floor((ITEMS[id].price || (id === 'core' ? 25 : 8)) * .3)); this._remove(id, count); this.state.credits = Math.min(1e6, this.state.credits + value * count);
+    return this._result(true, `出售${ITEMS[id].name} ×${count}，信用点 +${value * count}。`);
+  }
+  getSpecializationQuote(id) {
+    if (!SPECIALIZATIONS.some(b => b.id === id)) return { ok: false, reason: '没有这项专精。', cost: {} };
+    if (this.state.specialization === id) return { ok: false, reason: '已经选择这项专精。', cost: {} };
+    if (!this.getUnlocks().services.specialization) return { ok: false, reason: '先完成四轮技能训练。', cost: {} };
+    const cost = this.state.specialization ? { credits: 120, scrap: 12, circuit: 2 } : {};
+    const ok = Object.entries(cost).every(([key, n]) => (key === 'credits' ? this.state.credits : this.state.inventory[key] || 0) >= n);
+    return { ok, reason: ok ? '' : '改选资源不足。', cost };
+  }
+  chooseSpecialization(id) { if (this._blocked()) return this._blocked(); const q = this.getSpecializationQuote(id); if (!q.ok) return { ok: false, message: q.reason }; if (!this._pay(q.cost)) return { ok: false, message: '资源不足。' }; this.state.specialization = id; return this._result(true, `专精已切换为${SPECIALIZATIONS.find(b => b.id === id).name}。`); }
+  getFacilityStatus(id) {
+    const f = FACILITIES.find(f => f.id === id); if (!f) return null; const level = this.state.facilities[id]; const cost = facilityCost(f, level);
+    const prerequisite = id === 'grid' ? this.state.facilities.workshop >= 1 : id === 'purifier' ? this.state.facilities.grid >= 1 : true;
+    const unlocked = level < f.maxLevel && this.state.reputation >= f.reputation && prerequisite;
+    return { ...f, level, cost, unlocked, reason: level >= f.maxLevel ? '已达最高等级。' : !prerequisite ? '先恢复前置设施。' : this.state.reputation < f.reputation ? `需要 ${f.reputation} 声望。` : '' };
+  }
+  upgradeFacility(id) {
+    if (this._blocked()) return this._blocked(); if (this.state.roomId !== 'workshop') return { ok: false, message: '请前往工程实训车间升级设施。' };
+    const f = this.getFacilityStatus(id); if (!f || !f.unlocked) return { ok: false, message: f?.reason || '设施不存在。' };
+    if (!this._pay(f.cost)) return { ok: false, message: '设施升级资源不足。' };
+    this.state.facilities[id]++; this.state.loot.capacity = 20 + this.state.facilities.workshop * 4; this._count('facilityUpgrades'); return this._result(true, `${f.name}升级至 ${this.state.facilities[id]} 级。`);
+  }
+  getObjectives() { return objectivesFor(this.state).map(o => ({ ...o, roomId: o.goal === 'trained' ? 'clinic' : o.goal === 'scavenges' ? 'shelter' : o.goal === 'dungeons' ? 'stadium' : o.goal.includes('facility') || ['infrastructure', 'stableInfrastructure', 'crafted', 'worldRepair'].includes(o.goal) ? 'workshop' : 'gate', action: o.goal === 'trained' ? 'train' : o.goal === 'scavenges' ? 'scavenge' : o.goal === 'dungeons' ? 'dungeon' : o.goal.includes('facility') || ['infrastructure', 'stableInfrastructure', 'worldRepair'].includes(o.goal) ? 'facilities' : o.goal === 'crafted' ? 'craft' : 'expedition' })); }
+  getUnlocks() { const u = unlocksFor(this.state); u.services.specialization = this.state.total.trained >= 4 || !!this.state.specialization || this.state.story.legacyAccess; u.zones = ['campus', 'outskirts', ...(this.state.level >= 3 && (this.state.story.claimed.includes('ch2-grid') || this.state.story.legacyAccess) ? ['reactor'] : [])]; return u; }
+  claimObjective(id) { if (this._blocked()) return this._blocked(); const o = this.getObjectives().find(o => o.id === id); if (!o?.canClaim) return { ok: false, message: '目标尚未完成、前置章节未领取或奖励已领取。' }; this.state.story.claimed.push(id); this._reward(o.reward); return this._result(true, `目标完成：${o.name}。新的成长路线已解锁。`); }
+  resolveStoryChoice(id) { if (this._blocked()) return this._blocked(); const c = STORY_CHOICES.find(c => c.id === id); if (!c || this.state.story.choices[id]) return { ok: false, message: '此选择不存在或已经完成。' }; if (!this.state.story.claimed.includes('ch1-patrol')) return { ok: false, message: '先完成第一章调查。' }; if (!this._pay(c.cost)) return { ok: false, message: '选择所需资源不足。' }; this.state.story.choices[id] = true; this._reward(c.reward); return this._result(true, `已选择：${c.name}。`); }
+  getNpcStatus(roomId = this.state.roomId) {
+    const r = roomById[roomId]; if (!r) return null; const u = this.getUnlocks().services;
+    const map = { shelter: ['contracts'], clinic: ['recover', 'specialization'], library: ['training', 'specialization'], canteen: ['shop', 'autoSupply'], workshop: ['crafting', 'repair', 'enhance', 'reforge', 'facilities', 'dispatch'], stadium: ['dungeon', 'contracts'] };
+    return { roomId, name: r.npcs[0]?.name || r.name, role: r.npcs[0]?.role || '校园设施', dialogue: r.npcs[0]?.dialogue || r.description, reputation: this.state.reputation, services: (map[roomId] || []).map(id => ({ id, name: id, unlocked: u[id] !== false, reason: u[id] === false ? '完成训练、提高声望或升级前置设施。' : '' })) };
+  }
+  getExpeditionPreview(zone = this.state.expedition.zone, depth = this.state.expedition.depth, modeId = this.state.expedition.mode) {
+    const mode = EXPEDITION_MODES.find(m => m.id === modeId) || EXPEDITION_MODES[1]; depth = integer(depth, 1, 1, 5); const stats = this.getCombatStats();
+    const rawDamage = (zone === 'reactor' ? 28 : 18) * (1 + (depth - 1) * .22) * mode.damage;
+    const damage = Math.max(1, rawDamage * (1 - stats.damageReduction) - stats.attack * .18);
+    const supplies = this.state.inventory.medkit || 0; const risk = damage > stats.maxHp * .3 || depth >= 4 && stats.contaminationResistance < .3 ? '高' : damage > stats.maxHp * .13 ? '中' : '低';
+    const scale = mode.reward * (1 + (depth - 1) * .12); const requiredLevel = zone === 'reactor' ? 3 + depth - 1 : Math.max(1, depth - 1);
+    const requirements = []; if (!this.getUnlocks().zones.includes(zone)) requirements.push('完成第二章供能目标以解锁地下设施。'); if (this.state.level < requiredLevel) requirements.push(`角色等级 ${requiredLevel}`);
+    if (mode.id === 'elite' && !this.state.story.claimed.includes('ch1-patrol') && !this.state.story.legacyAccess) requirements.push('完成第一章边界调查。');
+    if (mode.id === 'containment' && !this.state.story.claimed.includes('ch2-grid') && !this.state.story.legacyAccess) requirements.push('完成第二章基础设施修复。');
+    return { zone, depth, mode: mode.id, name: mode.name, duration: mode.duration, offlineEfficiency: mode.offlineEfficiency, risk, damagePerCycle: Math.round(damage), supplies, expected: { xp: Math.round((zone === 'reactor' ? 18 : 12) * scale), credits: Math.round((zone === 'reactor' ? 8 : 5) * scale), scrap: mode.id === 'salvage' ? 3 : 1, circuit: zone === 'reactor' ? .28 : .1 }, gearChance: mode.gearChance, requirements, sustainable: damage * 5 < this.state.hp + supplies * stats.heal, safeFallbackEfficiency: .25 };
+  }
+  configureExpedition(options = {}) {
+    if (this._blocked()) return this._blocked(); const current = this.state.expedition; const zone = options.zone ?? current.zone, mode = options.mode ?? current.mode;
+    if (!['outskirts', 'reactor'].includes(zone) || !EXPEDITION_MODES.some(m => m.id === mode) || (options.depth !== undefined && (!Number.isInteger(options.depth) || options.depth < 1 || options.depth > 5))) return { ok: false, message: '远征配置无效。' };
+    const depth = options.depth ?? current.depth; const p = this.getExpeditionPreview(zone, depth, mode); if (p.requirements.length) return { ok: false, message: p.requirements.join('；') };
+    if (options.autoSupply === true && !this.getUnlocks().services.autoSupply) return { ok: false, message: '自动补给需要电网一级与 15 声望。' };
+    this.state.expedition = { zone, depth, mode, retreatHp: numeric(options.retreatHp, current.retreatHp, .15, .8), autoHeal: options.autoHeal === undefined ? current.autoHeal : options.autoHeal === true, autoSupply: options.autoSupply === undefined ? current.autoSupply : options.autoSupply === true };
+    this.state.risk.safeRecovery = false;
+    if (this.state.activity?.id === 'patrol') { this.state.activity.duration = p.duration; this.state.activity.progress = 0; }
+    return this._result(true, `远征策略：${p.name}，深度 ${depth}，离线效率 ${Math.round(p.offlineEfficiency * 100)}%。`);
+  }
+  getOfflineReport() { return this.state.offline ? clone(this.state.offline) : null; }
+  getContracts() {
+    return CONTRACTS.map(c => { const key = periodKey(c.period, this._time); let p = this.state.contracts[c.id]; if (!p || p.periodKey !== key) p = this.state.contracts[c.id] = { periodKey: key, accepted: false, progress: 0, claimed: false };
+      const unit = c.period === 'daily' ? 86400000 : 7 * 86400000; const shift = c.period === 'weekly' ? 3 * 86400000 : 0; const expiresAt = (Math.floor((this._time + shift) / unit) + 1) * unit - shift;
+      return { ...c, ...p, canClaim: p.accepted && !p.claimed && p.progress >= c.target, expiresAt }; });
+  }
+  acceptContract(id) { if (this._blocked()) return this._blocked(); const c = this.getContracts().find(c => c.id === id); if (!c || c.accepted) return { ok: false, message: '悬赏不存在或已接取。' }; this.state.contracts[id].accepted = true; return this._result(true, `接取${c.name}。`); }
+  claimContract(id) { if (this._blocked()) return this._blocked(); const c = this.getContracts().find(c => c.id === id); if (!c?.canClaim) return { ok: false, message: '悬赏尚未完成或已领取。' }; this.state.contracts[id].claimed = true; this._reward(c.reward); return this._result(true, `领取${c.name}奖励。`); }
+  getDispatchStatus(id) { const d = DISPATCHES.find(d => d.id === id); if (!d) return null; const current = this.state.dispatches.find(v => v.id === id); return { ...d, unlocked: this.getUnlocks().services.dispatch, current: current ? { ...current, remaining: Math.max(0, (current.endsAt - this._time) / 1000) } : null }; }
+  dispatch(id) { if (this._blocked()) return this._blocked(); const d = this.getDispatchStatus(id); if (!d || !d.unlocked || d.current) return { ok: false, message: '派遣未解锁或该队伍已经出发。' }; if (!this._pay(d.cost)) return { ok: false, message: '派遣资源不足。' }; this.state.dispatches.push({ id, startedAt: this._time, endsAt: this._time + d.duration * 1000 }); return this._result(true, `${d.name}出发，${d.duration} 秒后自动领取回收物资。`); }
+  _processDispatches() { const completed = this.state.dispatches.filter(d => d.endsAt <= this._time); this.state.dispatches = this.state.dispatches.filter(d => d.endsAt > this._time); for (const current of completed) { const d = DISPATCHES.find(d => d.id === current.id); if (d) { for (const [id, n] of Object.entries(d.reward)) this._add(id, n); this._count('dispatches'); this.log(`${d.name}完成，物资已入库。`, 'loot'); } } }
+  buySupplies({ medkit = 2, ration = 2 } = {}) {
+    if (this._blocked()) return this._blocked(); if (this.state.roomId !== 'canteen' && !this.getUnlocks().services.autoSupply) return { ok: false, message: '需要食堂交易员或已解锁自动补给。' };
+    medkit = integer(medkit, 2, 0, 10); ration = integer(ration, 2, 0, 10); const credits = medkit * ITEMS.medkit.price + ration * ITEMS.ration.price;
+    if (!credits || !this._pay({ credits })) return { ok: false, message: '补给数量为空或信用点不足。' };
+    this._add('medkit', medkit); this._add('ration', ration); this.state.supply.spent += credits; this.state.supply.purchased += medkit + ration; return this._result(true, `补给送达，支出 ${credits} 信用点。`);
+  }
+  _autoSupply() { if (!this.getUnlocks().services.autoSupply) return; if ((this.state.inventory.medkit || 0) < 1 && this.state.credits >= ITEMS.medkit.price) this.buySupplies({ medkit: 1, ration: 0 }); }
+  getCollection() {
+    return { enemies: Object.entries(this.state.collection.enemies).map(([id, kills]) => ({ id, name: id.includes('boss') ? '地区核心首领' : id.includes('elite') ? '精英感染体' : id === 'brute' ? '装甲感染体' : id === 'runner' ? '疾行感染体' : '感染体', kills })),
+      gear: Object.entries(ITEMS).filter(([, i]) => i.slot).map(([id, i]) => ({ id, name: i.name, discovered: this.state.collection.gear.includes(id) || !!this.state.inventory[id] })),
+      achievements: ACHIEVEMENTS.map(a => ({ ...a, progress: Math.min(a.target, this.state.total[a.goal] || 0), claimed: this.state.collection.achievements.includes(a.id), canClaim: (this.state.total[a.goal] || 0) >= a.target && !this.state.collection.achievements.includes(a.id) })) };
+  }
+  claimAchievement(id) { if (this._blocked()) return this._blocked(); const a = this.getCollection().achievements.find(a => a.id === id); if (!a?.canClaim) return { ok: false, message: '成就尚未完成或已领取。' }; this.state.collection.achievements.push(id); this.state.reputation += a.reward; return this._result(true, `成就「${a.name}」奖励：声望 +${a.reward}。`); }
+  recordObjective({ id, zone = 'outskirts', eventId = null, rewardKey = null } = {}) {
+    if (this._blocked()) return this._blocked(); if (!['outskirts', 'reactor'].includes(zone) || typeof id !== 'string') return { ok: false, message: '地图目标无效。' };
+    const key = rewardKey ? `objective:${zone}:${rewardKey}` : eventId; if (!key || this.state.journal.objectiveKeys.includes(key) || !this._claimEvent(key)) return { ok: false, message: '该地图目标已记录或缺少凭证。', duplicate: true }; this.state.journal.objectiveKeys.push(key);
+    this._count('objectives'); this._reward({ credits: 12, xp: 10, reputation: 2, items: { scrap: 2 } }); if (/purif|clean/.test(id)) this.state.risk.exposure = Math.max(0, this.state.risk.exposure - 15);
+    return this._result(true, '地图设施目标已完成并计入校园修复记录。');
+  }
+  exportSave(now = Date.now()) { const save = clone(this.state); save.savedAt = numeric(now, this._time, 0, 1e15); save.offline = null; this.state.savedAt = save.savedAt; return save; }
+}

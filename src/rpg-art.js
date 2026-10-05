@@ -1,0 +1,13 @@
+// Original vector equipment illustrations, drawn for the campus setting.
+const drawings={
+ scrap:'<path fill="#899496" stroke="#d1d0bb" d="M12 22l21-9 15 8-9 29-21-4z"/><path fill="#475359" d="M18 26l21-7-8 24-11-2z"/><path stroke="#b8aaa0" d="M29 19l-7 23m12-15l7 3m-24 1l10 4"/><circle cx="37" cy="38" r="4" fill="#b78151"/>',
+ circuit:'<rect x="13" y="12" width="38" height="40" rx="3" fill="#36564e" stroke="#93afa0"/><path stroke="#c6a765" d="M16 22h13v9m19-12H36v12M16 44h14v-8m18 9H36v-9M22 15v7m22 26v-9"/><rect x="26" y="26" width="15" height="14" fill="#202a2d" stroke="#c0a86f"/><path stroke="#81c0ca" d="M30 30h7v6h-7z"/><circle cx="45" cy="17" r="2" fill="#f1be73"/>',
+ ration:'<path fill="#bda575" stroke="#e2d1a5" d="M17 12h30l-2 40H19z"/><path fill="#5d6653" d="M20 16h24v7H20zm1 24h22v8H21z"/><path fill="#ebe0bd" d="M25 27h14v9H25z"/><path stroke="#7b7156" d="M17 12l4-3h22l4 3M27 31h10"/>',
+ medkit:'<rect x="10" y="23" width="44" height="29" rx="5" fill="#914846" stroke="#dab3a3"/><path fill="none" stroke="#c3c0ac" stroke-width="3" d="M24 23v-8h16v8"/><path fill="#ebe5cb" d="M28 28h8v7h7v8h-7v7h-8v-7h-7v-8h7z"/><path stroke="#683837" d="M13 27v20m38-20v20"/>',
+ baton:'<path stroke="#161c21" stroke-width="10" d="M18 49L45 13"/><path stroke="#b3b9ba" stroke-width="6" d="M26 37l19-24"/><path stroke="#56666d" stroke-width="8" d="M17 50l10-13"/><path stroke="#d2bb87" stroke-width="2" d="M18 45l6 4m-4-8l6 4M39 19l5 3"/>',
+ shockbaton:'<path stroke="#263039" stroke-width="11" d="M17 51L44 14"/><path stroke="#a6b5b9" stroke-width="6" d="M27 37l17-23"/><path stroke="#7caaa8" stroke-width="9" d="M30 31l8-11"/><path stroke="#96e4e7" stroke-width="2" d="M28 29l8 5m-4-10l8 5m-9-7l10 1 2-9M44 7l4 3-1 5"/><path stroke="#c5aa71" d="M18 45l6 4m-4-8l6 4"/>',
+ armor:'<path fill="#5c6a70" stroke="#aab6b5" d="M20 10l12 5 12-5 8 13-7 7v23H19V30l-7-7z"/><path fill="#34444b" stroke="#909c95" d="M24 23h16v24H24z"/><path stroke="#bcad80" d="M25 30h14m-14 7h14m-14 7h14M20 13l-3 10m27-10l3 10"/><path fill="#95b5b1" d="M28 18h8v4h-8z"/>',
+ access:'<rect x="11" y="16" width="42" height="31" rx="3" fill="#a8a899" stroke="#e1d1a4"/><path fill="#31454e" d="M14 21h36v7H14z"/><rect x="17" y="33" width="10" height="8" fill="#c8ae68"/><path stroke="#405658" d="M32 33h14m-14 4h10m-10 4h14"/>'
+};
+export function itemArt(id){return `<svg class="item-art" viewBox="0 0 64 64" aria-hidden="true"><g stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${drawings[id]||drawings.scrap}</g></svg>`;}
+export const crest='<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M4 4h32v25L20 44 4 29z" fill="#202d34" stroke="#b49c6a"/><path d="M11 28l9-17 9 17h-6l-3-6-3 6z" fill="#ccb784"/><path d="M11 33h18" stroke="#76a6ac"/></svg>';

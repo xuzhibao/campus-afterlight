@@ -1,0 +1,3043 @@
+{
+  "source": "mcmap.obj",
+  "coordinateSystem": {
+    "up": "Y",
+    "north": "negative Z",
+    "northVerified": false,
+    "unit": "meter"
+  },
+  "bounds": {
+    "min": [
+      -378.1369934082031,
+      0.0,
+      -535.0960083007812
+    ],
+    "max": [
+      379.1400146484375,
+      70.0,
+      536.1170043945312
+    ],
+    "size": [
+      757.2769775390625,
+      70.0,
+      1071.2130126953125
+    ]
+  },
+  "recommendedTransform": {
+    "scale": 0.1680338064108243,
+    "groundY": 3,
+    "position": [
+      -0.08427073806524277,
+      -0.5041014192324729,
+      -0.08578093349933624
+    ],
+    "formula": "world = source * scale + position"
+  },
+  "mapBoundsXZ": {
+    "min": [
+      -378.1369934082031,
+      -535.0960083007812
+    ],
+    "max": [
+      379.1400146484375,
+      536.1170043945312
+    ]
+  },
+  "suggestedSpawn": {
+    "source": [
+      0,
+      3,
+      -230
+    ],
+    "world": [
+      -0.08427073806524277,
+      0.0,
+      -38.73355640798893
+    ],
+    "description": "Central plaza between the original two main academic blocks; confirm walkability in runtime."
+  },
+  "runtime": {
+    "file": "campus.glb",
+    "bytes": 22697660,
+    "triangles": 440439,
+    "vertices": 644853,
+    "drawCalls": 1,
+    "horizontalClusteringMeters": 2,
+    "notes": "All regions retained; tiny detail may collapse in the LOD."
+  },
+  "sourceTriangleCount": 929610,
+  "buildings": [
+    {
+      "id": "north_admin",
+      "sourceName": "P0_north_admin",
+      "bounds": {
+        "min": [
+          164.072998,
+          3.0,
+          -374.985992
+        ],
+        "max": [
+          256.916992,
+          36.401001,
+          -291.821991
+        ],
+        "size": [
+          92.843994,
+          33.401001,
+          83.164001
+        ]
+      },
+      "worldBounds": {
+        "min": [
+          27.48553964511032,
+          0.0,
+          -63.09610451999825
+        ],
+        "max": [
+          43.08646935931405,
+          5.6124973359617485,
+          -49.12174087561465
+        ]
+      },
+      "triangleCount": 4012,
+      "labelVerified": false
+    },
+    {
+      "id": "activity_center",
+      "sourceName": "P0_activity_center",
+      "bounds": {
+        "min": [
+          163.917007,
+          3.0,
+          -167.429993
+        ],
+        "max": [
+          286.023987,
+          35.422001,
+          99.949997
+        ],
+        "size": [
+          122.10698,
+          32.422001,
+          267.37999
+        ]
+      },
+      "worldBounds": {
+        "min": [
+          27.459327883614492,
+          0.0,
+          -28.219679964627
+        ],
+        "max": [
+          47.97742852234488,
+          5.447992239485552,
+          16.709197513161133
+        ]
+      },
+      "triangleCount": 3372,
+      "labelVerified": false
+    },
+    {
+      "id": "stadium",
+      "sourceName": "P0_stadium",
+      "bounds": {
+        "min": [
+          -168.778,
+          3.0,
+          95.245003
+        ],
+        "max": [
+          12.458,
+          28.997,
+          307.631989
+        ],
+        "size": [
+          181.236,
+          25.997,
+          212.386986
+        ]
+      },
+      "worldBounds": {
+        "min": [
+          -28.444680516471344,
+          0.0,
+          15.918599462201044
+        ],
+        "max": [
+          2.0090944222008065,
+          4.368374865262199,
+          51.60679315190349
+        ]
+      },
+      "triangleCount": 15964,
+      "labelVerified": false
+    }
+  ],
+  "materials": [
+    {
+      "name": "stone",
+      "rgb": [
+        0.4923,
+        0.4923,
+        0.4923
+      ],
+      "texture": "tex/stone.png"
+    },
+    {
+      "name": "grass_block_top",
+      "rgb": [
+        0.28,
+        0.48,
+        0.19
+      ],
+      "texture": "tex/grass_block_top_y.png"
+    },
+    {
+      "name": "dirt",
+      "rgb": [
+        0.5265,
+        0.3776,
+        0.2627
+      ],
+      "texture": "tex/dirt.png"
+    },
+    {
+      "name": "grass_block_side",
+      "rgb": [
+        0.36,
+        0.43,
+        0.22
+      ],
+      "texture": "tex/grass_block_side_y.png"
+    },
+    {
+      "name": "cobblestone",
+      "rgb": [
+        0.5011,
+        0.4992,
+        0.5004
+      ],
+      "texture": "tex/cobblestone.png"
+    },
+    {
+      "name": "oak_planks",
+      "rgb": [
+        0.6361,
+        0.513,
+        0.3083
+      ],
+      "texture": "tex/oak_planks.png"
+    },
+    {
+      "name": "spruce_planks",
+      "rgb": [
+        0.4507,
+        0.3327,
+        0.1904
+      ],
+      "texture": "tex/spruce_planks.png"
+    },
+    {
+      "name": "oak_sapling",
+      "rgb": [
+        0.304,
+        0.4179,
+        0.1598
+      ],
+      "texture": "tex/oak_sapling.png"
+    },
+    {
+      "name": "spruce_sapling",
+      "rgb": [
+        0.1756,
+        0.2359,
+        0.1437
+      ],
+      "texture": "tex/spruce_sapling.png"
+    },
+    {
+      "name": "birch_sapling",
+      "rgb": [
+        0.5017,
+        0.6308,
+        0.3118
+      ],
+      "texture": "tex/birch_sapling.png"
+    },
+    {
+      "name": "jungle_sapling",
+      "rgb": [
+        0.1865,
+        0.3181,
+        0.0655
+      ],
+      "texture": "tex/jungle_sapling.png"
+    },
+    {
+      "name": "acacia_sapling",
+      "rgb": [
+        0.4655,
+        0.4624,
+        0.0927
+      ],
+      "texture": "tex/acacia_sapling.png"
+    },
+    {
+      "name": "dark_oak_sapling",
+      "rgb": [
+        0.2398,
+        0.3557,
+        0.1207
+      ],
+      "texture": "tex/dark_oak_sapling.png"
+    },
+    {
+      "name": "bedrock",
+      "rgb": [
+        0.3338,
+        0.3338,
+        0.3338
+      ],
+      "texture": "tex/bedrock.png"
+    },
+    {
+      "name": "water_still",
+      "rgb": [
+        0.1475,
+        0.2437,
+        0.9608
+      ],
+      "texture": "tex/water_still_y.png"
+    },
+    {
+      "name": "water_flow",
+      "rgb": [
+        0.1412,
+        0.2319,
+        0.9608
+      ],
+      "texture": "tex/water_flow_y.png"
+    },
+    {
+      "name": "lava_still",
+      "rgb": [
+        0.8504,
+        0.41,
+        0.1033
+      ],
+      "texture": "tex/lava_still.png"
+    },
+    {
+      "name": "lava_flow",
+      "rgb": [
+        0.8129,
+        0.3601,
+        0.0808
+      ],
+      "texture": "tex/lava_flow.png"
+    },
+    {
+      "name": "sand",
+      "rgb": [
+        0.8594,
+        0.8126,
+        0.6396
+      ],
+      "texture": "tex/sand.png"
+    },
+    {
+      "name": "gravel",
+      "rgb": [
+        0.5174,
+        0.4998,
+        0.4961
+      ],
+      "texture": "tex/gravel.png"
+    },
+    {
+      "name": "coal_ore",
+      "rgb": [
+        0.4144,
+        0.415,
+        0.4132
+      ],
+      "texture": "tex/coal_ore.png"
+    },
+    {
+      "name": "oak_log",
+      "rgb": [
+        0.4278,
+        0.3338,
+        0.1988
+      ],
+      "texture": "tex/oak_log.png"
+    },
+    {
+      "name": "oak_log_top",
+      "rgb": [
+        0.5939,
+        0.4771,
+        0.2863
+      ],
+      "texture": "tex/oak_log_top.png"
+    },
+    {
+      "name": "spruce_log",
+      "rgb": [
+        0.2307,
+        0.1477,
+        0.0663
+      ],
+      "texture": "tex/spruce_log.png"
+    },
+    {
+      "name": "spruce_log_top",
+      "rgb": [
+        0.4267,
+        0.3152,
+        0.1836
+      ],
+      "texture": "tex/spruce_log_top.png"
+    },
+    {
+      "name": "birch_log",
+      "rgb": [
+        0.8492,
+        0.8432,
+        0.8247
+      ],
+      "texture": "tex/birch_log.png"
+    },
+    {
+      "name": "birch_log_top",
+      "rgb": [
+        0.7578,
+        0.7036,
+        0.53
+      ],
+      "texture": "tex/birch_log_top.png"
+    },
+    {
+      "name": "jungle_log",
+      "rgb": [
+        0.3342,
+        0.2666,
+        0.0987
+      ],
+      "texture": "tex/jungle_log.png"
+    },
+    {
+      "name": "jungle_log_top",
+      "rgb": [
+        0.5865,
+        0.4287,
+        0.277
+      ],
+      "texture": "tex/jungle_log_top.png"
+    },
+    {
+      "name": "oak_leaves",
+      "rgb": [
+        0.18,
+        0.4,
+        0.15
+      ],
+      "texture": "tex/oak_leaves_y.png"
+    },
+    {
+      "name": "spruce_leaves",
+      "rgb": [
+        0.18,
+        0.4,
+        0.15
+      ],
+      "texture": "tex/spruce_leaves_y.png"
+    },
+    {
+      "name": "birch_leaves",
+      "rgb": [
+        0.18,
+        0.4,
+        0.15
+      ],
+      "texture": "tex/birch_leaves_y.png"
+    },
+    {
+      "name": "jungle_leaves",
+      "rgb": [
+        0.18,
+        0.4,
+        0.15
+      ],
+      "texture": "tex/jungle_leaves_y.png"
+    },
+    {
+      "name": "sponge",
+      "rgb": [
+        0.768,
+        0.7535,
+        0.2926
+      ],
+      "texture": "tex/sponge.png"
+    },
+    {
+      "name": "wet_sponge",
+      "rgb": [
+        0.671,
+        0.7106,
+        0.2762
+      ],
+      "texture": "tex/wet_sponge.png"
+    },
+    {
+      "name": "glass",
+      "rgb": [
+        0.6895,
+        0.8389,
+        0.8589
+      ],
+      "texture": "tex/glass.png"
+    },
+    {
+      "name": "lapis_block",
+      "rgb": [
+        0.1202,
+        0.2642,
+        0.5494
+      ],
+      "texture": "tex/lapis_block.png"
+    },
+    {
+      "name": "dispenser_front_vertical",
+      "rgb": [
+        0.3865,
+        0.384,
+        0.384
+      ],
+      "texture": "tex/dispenser_front_vertical.png"
+    },
+    {
+      "name": "sandstone_top",
+      "rgb": [
+        0.8778,
+        0.84,
+        0.668
+      ],
+      "texture": "tex/sandstone_top.png"
+    },
+    {
+      "name": "sandstone",
+      "rgb": [
+        0.8488,
+        0.7971,
+        0.6111
+      ],
+      "texture": "tex/sandstone.png"
+    },
+    {
+      "name": "sandstone_bottom",
+      "rgb": [
+        0.8458,
+        0.7924,
+        0.6047
+      ],
+      "texture": "tex/sandstone_bottom.png"
+    },
+    {
+      "name": "chiseled_sandstone",
+      "rgb": [
+        0.8479,
+        0.796,
+        0.6095
+      ],
+      "texture": "tex/chiseled_sandstone.png"
+    },
+    {
+      "name": "cut_sandstone",
+      "rgb": [
+        0.8542,
+        0.8096,
+        0.6267
+      ],
+      "texture": "tex/cut_sandstone.png"
+    },
+    {
+      "name": "MW_bed_feet_top",
+      "rgb": [
+        0.6992,
+        0.1863,
+        0.1572
+      ],
+      "texture": "tex/MW_bed_feet_top.png"
+    },
+    {
+      "name": "MW_bed_head_top",
+      "rgb": [
+        0.7254,
+        0.5036,
+        0.4971
+      ],
+      "texture": "tex/MW_bed_head_top.png"
+    },
+    {
+      "name": "MW_bed_feet_end",
+      "rgb": [
+        0.5434,
+        0.258,
+        0.1747
+      ],
+      "texture": "tex/MW_bed_feet_end.png"
+    },
+    {
+      "name": "MW_bed_feet_side",
+      "rgb": [
+        0.5382,
+        0.2394,
+        0.1672
+      ],
+      "texture": "tex/MW_bed_feet_side.png"
+    },
+    {
+      "name": "MW_bed_head_side",
+      "rgb": [
+        0.6146,
+        0.453,
+        0.3819
+      ],
+      "texture": "tex/MW_bed_head_side.png"
+    },
+    {
+      "name": "MW_bed_head_end",
+      "rgb": [
+        0.7124,
+        0.6701,
+        0.5885
+      ],
+      "texture": "tex/MW_bed_head_end.png"
+    },
+    {
+      "name": "dead_bush",
+      "rgb": [
+        0.4215,
+        0.3095,
+        0.159
+      ],
+      "texture": "tex/dead_bush.png"
+    },
+    {
+      "name": "short_grass",
+      "rgb": [
+        0.4178,
+        0.5632,
+        0.2573
+      ],
+      "texture": "tex/short_grass_y.png"
+    },
+    {
+      "name": "bush",
+      "rgb": [
+        0.3424,
+        0.469,
+        0.2122
+      ],
+      "texture": "tex/bush_y.png"
+    },
+    {
+      "name": "tall_dry_grass",
+      "rgb": [
+        0.7709,
+        0.674,
+        0.4816
+      ],
+      "texture": "tex/tall_dry_grass.png"
+    },
+    {
+      "name": "white_wool",
+      "rgb": [
+        0.916,
+        0.9267,
+        0.9285
+      ],
+      "texture": "tex/white_wool.png"
+    },
+    {
+      "name": "light_blue_wool",
+      "rgb": [
+        0.2277,
+        0.6865,
+        0.8522
+      ],
+      "texture": "tex/light_blue_wool.png"
+    },
+    {
+      "name": "yellow_wool",
+      "rgb": [
+        0.9756,
+        0.7763,
+        0.1554
+      ],
+      "texture": "tex/yellow_wool.png"
+    },
+    {
+      "name": "red_wool",
+      "rgb": [
+        0.6312,
+        0.1542,
+        0.1358
+      ],
+      "texture": "tex/red_wool.png"
+    },
+    {
+      "name": "dandelion",
+      "rgb": [
+        0.5792,
+        0.6755,
+        0.1705
+      ],
+      "texture": "tex/dandelion.png"
+    },
+    {
+      "name": "poppy",
+      "rgb": [
+        0.5045,
+        0.2542,
+        0.148
+      ],
+      "texture": "tex/poppy.png"
+    },
+    {
+      "name": "blue_orchid",
+      "rgb": [
+        0.1855,
+        0.6373,
+        0.6599
+      ],
+      "texture": "tex/blue_orchid.png"
+    },
+    {
+      "name": "azure_bluet",
+      "rgb": [
+        0.6643,
+        0.802,
+        0.4996
+      ],
+      "texture": "tex/azure_bluet.png"
+    },
+    {
+      "name": "brown_mushroom",
+      "rgb": [
+        0.602,
+        0.4581,
+        0.3627
+      ],
+      "texture": "tex/brown_mushroom.png"
+    },
+    {
+      "name": "gold_block",
+      "rgb": [
+        0.9663,
+        0.8169,
+        0.2417
+      ],
+      "texture": "tex/gold_block.png"
+    },
+    {
+      "name": "iron_block",
+      "rgb": [
+        0.8632,
+        0.8628,
+        0.8628
+      ],
+      "texture": "tex/iron_block.png"
+    },
+    {
+      "name": "smooth_stone",
+      "rgb": [
+        0.6223,
+        0.6223,
+        0.6223
+      ],
+      "texture": "tex/smooth_stone.png"
+    },
+    {
+      "name": "smooth_stone_slab_side",
+      "rgb": [
+        0.657,
+        0.657,
+        0.657
+      ],
+      "texture": "tex/smooth_stone_slab_side.png"
+    },
+    {
+      "name": "bricks",
+      "rgb": [
+        0.592,
+        0.3826,
+        0.3257
+      ],
+      "texture": "tex/bricks.png"
+    },
+    {
+      "name": "tnt_side",
+      "rgb": [
+        0.715,
+        0.3457,
+        0.3297
+      ],
+      "texture": "tex/tnt_side.png"
+    },
+    {
+      "name": "tnt_bottom",
+      "rgb": [
+        0.6539,
+        0.2618,
+        0.2088
+      ],
+      "texture": "tex/tnt_bottom.png"
+    },
+    {
+      "name": "obsidian",
+      "rgb": [
+        0.0594,
+        0.0416,
+        0.0963
+      ],
+      "texture": "tex/obsidian.png"
+    },
+    {
+      "name": "torch",
+      "rgb": [
+        0.5445,
+        0.4447,
+        0.2508
+      ],
+      "texture": "tex/torch.png"
+    },
+    {
+      "name": "MWO_chest_top",
+      "rgb": [
+        0.4284,
+        0.3175,
+        0.1447
+      ],
+      "texture": "tex/MWO_chest_top.png"
+    },
+    {
+      "name": "MWO_chest_side",
+      "rgb": [
+        0.4271,
+        0.3185,
+        0.1514
+      ],
+      "texture": "tex/MWO_chest_side.png"
+    },
+    {
+      "name": "MWO_chest_front",
+      "rgb": [
+        0.4152,
+        0.3099,
+        0.148
+      ],
+      "texture": "tex/MWO_chest_front.png"
+    },
+    {
+      "name": "MWO_double_chest_front_left",
+      "rgb": [
+        0.4631,
+        0.3414,
+        0.1535
+      ],
+      "texture": "tex/MWO_double_chest_front_left.png"
+    },
+    {
+      "name": "MWO_double_chest_front_right",
+      "rgb": [
+        0.4473,
+        0.3285,
+        0.144
+      ],
+      "texture": "tex/MWO_double_chest_front_right.png"
+    },
+    {
+      "name": "MWO_double_chest_back_left",
+      "rgb": [
+        0.4546,
+        0.3338,
+        0.1465
+      ],
+      "texture": "tex/MWO_double_chest_back_left.png"
+    },
+    {
+      "name": "MWO_double_chest_back_right",
+      "rgb": [
+        0.4679,
+        0.345,
+        0.1545
+      ],
+      "texture": "tex/MWO_double_chest_back_right.png"
+    },
+    {
+      "name": "MWO_double_chest_top_left",
+      "rgb": [
+        0.4717,
+        0.3435,
+        0.1446
+      ],
+      "texture": "tex/MWO_double_chest_top_left.png"
+    },
+    {
+      "name": "MWO_double_chest_top_right",
+      "rgb": [
+        0.4679,
+        0.3419,
+        0.1423
+      ],
+      "texture": "tex/MWO_double_chest_top_right.png"
+    },
+    {
+      "name": "MWO_chest_latch",
+      "rgb": [
+        0.6284,
+        0.6284,
+        0.6284
+      ],
+      "texture": "tex/MWO_chest_latch.png"
+    },
+    {
+      "name": "MWO_redstone_dust_line0_off",
+      "rgb": [
+        0.1961,
+        0.0,
+        0.0
+      ],
+      "texture": "tex/MWO_redstone_dust_line0_off.png"
+    },
+    {
+      "name": "redstone_dust_line0",
+      "rgb": [
+        0.7892,
+        0.0,
+        0.0
+      ],
+      "texture": "tex/redstone_dust_line0_y.png"
+    },
+    {
+      "name": "MWO_redstone_dust_angled",
+      "rgb": [
+        0.7903,
+        0.0,
+        0.0
+      ],
+      "texture": "tex/MWO_redstone_dust_angled.png"
+    },
+    {
+      "name": "MWO_redstone_dust_three_way",
+      "rgb": [
+        0.7935,
+        0.0,
+        0.0
+      ],
+      "texture": "tex/MWO_redstone_dust_three_way.png"
+    },
+    {
+      "name": "crafting_table_top",
+      "rgb": [
+        0.4697,
+        0.2872,
+        0.1665
+      ],
+      "texture": "tex/crafting_table_top.png"
+    },
+    {
+      "name": "crafting_table_side",
+      "rgb": [
+        0.5042,
+        0.4024,
+        0.2478
+      ],
+      "texture": "tex/crafting_table_side.png"
+    },
+    {
+      "name": "crafting_table_front",
+      "rgb": [
+        0.5068,
+        0.414,
+        0.2758
+      ],
+      "texture": "tex/crafting_table_front.png"
+    },
+    {
+      "name": "wheat_stage0",
+      "rgb": [
+        0.0336,
+        0.5008,
+        0.0611
+      ],
+      "texture": "tex/wheat_stage0.png"
+    },
+    {
+      "name": "wheat_stage3",
+      "rgb": [
+        0.0413,
+        0.513,
+        0.0522
+      ],
+      "texture": "tex/wheat_stage3.png"
+    },
+    {
+      "name": "wheat_stage4",
+      "rgb": [
+        0.1455,
+        0.5211,
+        0.0718
+      ],
+      "texture": "tex/wheat_stage4.png"
+    },
+    {
+      "name": "wheat_stage5",
+      "rgb": [
+        0.2499,
+        0.5061,
+        0.073
+      ],
+      "texture": "tex/wheat_stage5.png"
+    },
+    {
+      "name": "wheat_stage6",
+      "rgb": [
+        0.5568,
+        0.5224,
+        0.146
+      ],
+      "texture": "tex/wheat_stage6.png"
+    },
+    {
+      "name": "wheat_stage7",
+      "rgb": [
+        0.6536,
+        0.5945,
+        0.2869
+      ],
+      "texture": "tex/wheat_stage7.png"
+    },
+    {
+      "name": "farmland_moist",
+      "rgb": [
+        0.3213,
+        0.1744,
+        0.0608
+      ],
+      "texture": "tex/farmland_moist.png"
+    },
+    {
+      "name": "furnace_front",
+      "rgb": [
+        0.3597,
+        0.3578,
+        0.3578
+      ],
+      "texture": "tex/furnace_front.png"
+    },
+    {
+      "name": "furnace_side",
+      "rgb": [
+        0.473,
+        0.4709,
+        0.4709
+      ],
+      "texture": "tex/furnace_side.png"
+    },
+    {
+      "name": "furnace_top",
+      "rgb": [
+        0.4328,
+        0.4303,
+        0.4303
+      ],
+      "texture": "tex/furnace_top.png"
+    },
+    {
+      "name": "oak_door_top",
+      "rgb": [
+        0.5515,
+        0.4346,
+        0.2591
+      ],
+      "texture": "tex/oak_door_top.png"
+    },
+    {
+      "name": "oak_door_bottom",
+      "rgb": [
+        0.544,
+        0.4241,
+        0.2446
+      ],
+      "texture": "tex/oak_door_bottom.png"
+    },
+    {
+      "name": "ladder",
+      "rgb": [
+        0.4888,
+        0.379,
+        0.2144
+      ],
+      "texture": "tex/ladder.png"
+    },
+    {
+      "name": "rail",
+      "rgb": [
+        0.4931,
+        0.4379,
+        0.3473
+      ],
+      "texture": "tex/rail.png"
+    },
+    {
+      "name": "iron_door_top",
+      "rgb": [
+        0.7613,
+        0.7574,
+        0.7574
+      ],
+      "texture": "tex/iron_door_top.png"
+    },
+    {
+      "name": "iron_door_bottom",
+      "rgb": [
+        0.7676,
+        0.7638,
+        0.7638
+      ],
+      "texture": "tex/iron_door_bottom.png"
+    },
+    {
+      "name": "redstone_torch",
+      "rgb": [
+        0.7146,
+        0.2318,
+        0.1735
+      ],
+      "texture": "tex/redstone_torch.png"
+    },
+    {
+      "name": "snow",
+      "rgb": [
+        0.9765,
+        0.997,
+        0.997
+      ],
+      "texture": "tex/snow.png"
+    },
+    {
+      "name": "clay",
+      "rgb": [
+        0.6301,
+        0.6528,
+        0.7037
+      ],
+      "texture": "tex/clay.png"
+    },
+    {
+      "name": "pumpkin_top",
+      "rgb": [
+        0.7769,
+        0.4656,
+        0.0959
+      ],
+      "texture": "tex/pumpkin_top.png"
+    },
+    {
+      "name": "pumpkin_side",
+      "rgb": [
+        0.7668,
+        0.4503,
+        0.0948
+      ],
+      "texture": "tex/pumpkin_side.png"
+    },
+    {
+      "name": "carved_pumpkin",
+      "rgb": [
+        0.5889,
+        0.3304,
+        0.0677
+      ],
+      "texture": "tex/carved_pumpkin.png"
+    },
+    {
+      "name": "netherrack",
+      "rgb": [
+        0.3827,
+        0.1506,
+        0.1506
+      ],
+      "texture": "tex/netherrack.png"
+    },
+    {
+      "name": "nether_portal",
+      "rgb": [
+        0.3491,
+        0.0474,
+        0.753
+      ],
+      "texture": "tex/nether_portal.png"
+    },
+    {
+      "name": "white_stained_glass",
+      "rgb": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "texture": "tex/white_stained_glass.png"
+    },
+    {
+      "name": "orange_stained_glass",
+      "rgb": [
+        0.8471,
+        0.498,
+        0.2
+      ],
+      "texture": "tex/orange_stained_glass.png"
+    },
+    {
+      "name": "pink_stained_glass",
+      "rgb": [
+        0.949,
+        0.498,
+        0.6471
+      ],
+      "texture": "tex/pink_stained_glass.png"
+    },
+    {
+      "name": "stone_bricks",
+      "rgb": [
+        0.4802,
+        0.4777,
+        0.4802
+      ],
+      "texture": "tex/stone_bricks.png"
+    },
+    {
+      "name": "mossy_stone_bricks",
+      "rgb": [
+        0.4527,
+        0.475,
+        0.4123
+      ],
+      "texture": "tex/mossy_stone_bricks.png"
+    },
+    {
+      "name": "cracked_stone_bricks",
+      "rgb": [
+        0.464,
+        0.4614,
+        0.464
+      ],
+      "texture": "tex/cracked_stone_bricks.png"
+    },
+    {
+      "name": "chiseled_stone_bricks",
+      "rgb": [
+        0.4697,
+        0.4663,
+        0.4697
+      ],
+      "texture": "tex/chiseled_stone_bricks.png"
+    },
+    {
+      "name": "mushroom_block_inside",
+      "rgb": [
+        0.7907,
+        0.6673,
+        0.4713
+      ],
+      "texture": "tex/mushroom_block_inside.png"
+    },
+    {
+      "name": "iron_bars",
+      "rgb": [
+        0.5366,
+        0.5459,
+        0.5316
+      ],
+      "texture": "tex/iron_bars.png"
+    },
+    {
+      "name": "glass_pane_top",
+      "rgb": [
+        0.6676,
+        0.8241,
+        0.8522
+      ],
+      "texture": "tex/glass_pane_top.png"
+    },
+    {
+      "name": "lily_pad",
+      "rgb": [
+        0.0876,
+        0.3478,
+        0.1292
+      ],
+      "texture": "tex/lily_pad_y.png"
+    },
+    {
+      "name": "command_block_front",
+      "rgb": [
+        0.7098,
+        0.5329,
+        0.4247
+      ],
+      "texture": "tex/command_block_front.png"
+    },
+    {
+      "name": "command_block_back",
+      "rgb": [
+        0.6814,
+        0.5143,
+        0.4186
+      ],
+      "texture": "tex/command_block_back.png"
+    },
+    {
+      "name": "command_block_side",
+      "rgb": [
+        0.6954,
+        0.5239,
+        0.4222
+      ],
+      "texture": "tex/command_block_side.png"
+    },
+    {
+      "name": "beacon",
+      "rgb": [
+        0.462,
+        0.8664,
+        0.8436
+      ],
+      "texture": "tex/beacon.png"
+    },
+    {
+      "name": "flower_pot",
+      "rgb": [
+        0.4864,
+        0.2703,
+        0.2113
+      ],
+      "texture": "tex/flower_pot.png"
+    },
+    {
+      "name": "daylight_detector_side",
+      "rgb": [
+        0.2619,
+        0.2168,
+        0.1396
+      ],
+      "texture": "tex/daylight_detector_side.png"
+    },
+    {
+      "name": "daylight_detector_top",
+      "rgb": [
+        0.512,
+        0.4559,
+        0.3709
+      ],
+      "texture": "tex/daylight_detector_top.png"
+    },
+    {
+      "name": "quartz_pillar_top",
+      "rgb": [
+        0.922,
+        0.9012,
+        0.8743
+      ],
+      "texture": "tex/quartz_pillar_top.png"
+    },
+    {
+      "name": "quartz_pillar",
+      "rgb": [
+        0.9235,
+        0.9047,
+        0.8784
+      ],
+      "texture": "tex/quartz_pillar.png"
+    },
+    {
+      "name": "quartz_block_side",
+      "rgb": [
+        0.9246,
+        0.9016,
+        0.8743
+      ],
+      "texture": "tex/quartz_block_side.png"
+    },
+    {
+      "name": "quartz_block_top",
+      "rgb": [
+        0.9246,
+        0.9016,
+        0.8743
+      ],
+      "texture": "tex/quartz_block_top.png"
+    },
+    {
+      "name": "chiseled_quartz_block_top",
+      "rgb": [
+        0.9081,
+        0.8885,
+        0.8517
+      ],
+      "texture": "tex/chiseled_quartz_block_top.png"
+    },
+    {
+      "name": "chiseled_quartz_block",
+      "rgb": [
+        0.9093,
+        0.8897,
+        0.8549
+      ],
+      "texture": "tex/chiseled_quartz_block.png"
+    },
+    {
+      "name": "dropper_front_vertical",
+      "rgb": [
+        0.383,
+        0.3802,
+        0.3802
+      ],
+      "texture": "tex/dropper_front_vertical.png"
+    },
+    {
+      "name": "white_terracotta",
+      "rgb": [
+        0.8221,
+        0.6982,
+        0.6327
+      ],
+      "texture": "tex/white_terracotta.png"
+    },
+    {
+      "name": "light_gray_terracotta",
+      "rgb": [
+        0.5304,
+        0.4191,
+        0.3824
+      ],
+      "texture": "tex/light_gray_terracotta.png"
+    },
+    {
+      "name": "white_stained_glass_pane_top",
+      "rgb": [
+        0.9652,
+        0.9652,
+        0.9652
+      ],
+      "texture": "tex/white_stained_glass_pane_top.png"
+    },
+    {
+      "name": "light_blue_stained_glass",
+      "rgb": [
+        0.4,
+        0.6,
+        0.8471
+      ],
+      "texture": "tex/light_blue_stained_glass.png"
+    },
+    {
+      "name": "light_blue_stained_glass_pane_top",
+      "rgb": [
+        0.3836,
+        0.5777,
+        0.818
+      ],
+      "texture": "tex/light_blue_stained_glass_pane_top.png"
+    },
+    {
+      "name": "light_gray_stained_glass",
+      "rgb": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "texture": "tex/light_gray_stained_glass.png"
+    },
+    {
+      "name": "light_gray_stained_glass_pane_top",
+      "rgb": [
+        0.5777,
+        0.5777,
+        0.5777
+      ],
+      "texture": "tex/light_gray_stained_glass_pane_top.png"
+    },
+    {
+      "name": "acacia_leaves",
+      "rgb": [
+        0.18,
+        0.4,
+        0.15
+      ],
+      "texture": "tex/acacia_leaves_y.png"
+    },
+    {
+      "name": "acacia_log",
+      "rgb": [
+        0.4049,
+        0.3787,
+        0.3409
+      ],
+      "texture": "tex/acacia_log.png"
+    },
+    {
+      "name": "acacia_log_top",
+      "rgb": [
+        0.5918,
+        0.3484,
+        0.2163
+      ],
+      "texture": "tex/acacia_log_top.png"
+    },
+    {
+      "name": "prismarine",
+      "rgb": [
+        0.3863,
+        0.6356,
+        0.5719
+      ],
+      "texture": "tex/prismarine.png"
+    },
+    {
+      "name": "light_gray_wool",
+      "rgb": [
+        0.557,
+        0.5575,
+        0.5278
+      ],
+      "texture": "tex/light_gray_wool.png"
+    },
+    {
+      "name": "tall_grass_bottom",
+      "rgb": [
+        0.368,
+        0.4966,
+        0.2271
+      ],
+      "texture": "tex/tall_grass_bottom_y.png"
+    },
+    {
+      "name": "tall_grass_top",
+      "rgb": [
+        0.4337,
+        0.5786,
+        0.2684
+      ],
+      "texture": "tex/tall_grass_top_y.png"
+    },
+    {
+      "name": "rose_bush_bottom",
+      "rgb": [
+        0.3825,
+        0.3286,
+        0.1472
+      ],
+      "texture": "tex/rose_bush_bottom.png"
+    },
+    {
+      "name": "rose_bush_top",
+      "rgb": [
+        0.5139,
+        0.2593,
+        0.1466
+      ],
+      "texture": "tex/rose_bush_top.png"
+    },
+    {
+      "name": "daylight_detector_inverted_top",
+      "rgb": [
+        0.4157,
+        0.4294,
+        0.4413
+      ],
+      "texture": "tex/daylight_detector_inverted_top.png"
+    },
+    {
+      "name": "red_sandstone_bottom",
+      "rgb": [
+        0.728,
+        0.3859,
+        0.1113
+      ],
+      "texture": "tex/red_sandstone_bottom.png"
+    },
+    {
+      "name": "red_sandstone",
+      "rgb": [
+        0.7323,
+        0.3896,
+        0.1144
+      ],
+      "texture": "tex/red_sandstone.png"
+    },
+    {
+      "name": "red_sandstone_top",
+      "rgb": [
+        0.711,
+        0.3836,
+        0.1234
+      ],
+      "texture": "tex/red_sandstone_top.png"
+    },
+    {
+      "name": "spruce_door_bottom",
+      "rgb": [
+        0.4152,
+        0.3152,
+        0.1916
+      ],
+      "texture": "tex/spruce_door_bottom.png"
+    },
+    {
+      "name": "spruce_door_top",
+      "rgb": [
+        0.4176,
+        0.3155,
+        0.1908
+      ],
+      "texture": "tex/spruce_door_top.png"
+    },
+    {
+      "name": "birch_door_bottom",
+      "rgb": [
+        0.8171,
+        0.7609,
+        0.5657
+      ],
+      "texture": "tex/birch_door_bottom.png"
+    },
+    {
+      "name": "birch_door_top",
+      "rgb": [
+        0.8635,
+        0.823,
+        0.692
+      ],
+      "texture": "tex/birch_door_top.png"
+    },
+    {
+      "name": "beetroots_stage1",
+      "rgb": [
+        0.2618,
+        0.5448,
+        0.1618
+      ],
+      "texture": "tex/beetroots_stage1.png"
+    },
+    {
+      "name": "white_shulker_box",
+      "rgb": [
+        0.8452,
+        0.8649,
+        0.8668
+      ],
+      "texture": "tex/white_shulker_box.png"
+    },
+    {
+      "name": "shulker_side_white",
+      "rgb": [
+        0.7953,
+        0.8155,
+        0.8186
+      ],
+      "texture": "tex/shulker_side_white.png"
+    },
+    {
+      "name": "shulker_bottom_white",
+      "rgb": [
+        0.6591,
+        0.6789,
+        0.6828
+      ],
+      "texture": "tex/shulker_bottom_white.png"
+    },
+    {
+      "name": "orange_shulker_box",
+      "rgb": [
+        0.918,
+        0.4173,
+        0.0343
+      ],
+      "texture": "tex/orange_shulker_box.png"
+    },
+    {
+      "name": "shulker_side_orange",
+      "rgb": [
+        0.8338,
+        0.395,
+        0.0497
+      ],
+      "texture": "tex/shulker_side_orange.png"
+    },
+    {
+      "name": "magenta_shulker_box",
+      "rgb": [
+        0.6818,
+        0.2121,
+        0.6415
+      ],
+      "texture": "tex/magenta_shulker_box.png"
+    },
+    {
+      "name": "shulker_side_magenta",
+      "rgb": [
+        0.6314,
+        0.2124,
+        0.6019
+      ],
+      "texture": "tex/shulker_side_magenta.png"
+    },
+    {
+      "name": "shulker_bottom_magenta",
+      "rgb": [
+        0.5224,
+        0.176,
+        0.5028
+      ],
+      "texture": "tex/shulker_bottom_magenta.png"
+    },
+    {
+      "name": "light_blue_shulker_box",
+      "rgb": [
+        0.1933,
+        0.6426,
+        0.8319
+      ],
+      "texture": "tex/light_blue_shulker_box.png"
+    },
+    {
+      "name": "shulker_side_light_blue",
+      "rgb": [
+        0.194,
+        0.6188,
+        0.7524
+      ],
+      "texture": "tex/shulker_side_light_blue.png"
+    },
+    {
+      "name": "shulker_bottom_light_blue",
+      "rgb": [
+        0.1603,
+        0.5146,
+        0.6279
+      ],
+      "texture": "tex/shulker_bottom_light_blue.png"
+    },
+    {
+      "name": "yellow_shulker_box",
+      "rgb": [
+        0.9727,
+        0.7412,
+        0.1154
+      ],
+      "texture": "tex/yellow_shulker_box.png"
+    },
+    {
+      "name": "shulker_side_yellow",
+      "rgb": [
+        0.8585,
+        0.6822,
+        0.1165
+      ],
+      "texture": "tex/shulker_side_yellow.png"
+    },
+    {
+      "name": "shulker_bottom_yellow",
+      "rgb": [
+        0.7118,
+        0.5673,
+        0.0959
+      ],
+      "texture": "tex/shulker_bottom_yellow.png"
+    },
+    {
+      "name": "lime_shulker_box",
+      "rgb": [
+        0.3913,
+        0.677,
+        0.0902
+      ],
+      "texture": "tex/lime_shulker_box.png"
+    },
+    {
+      "name": "shulker_side_lime",
+      "rgb": [
+        0.3787,
+        0.644,
+        0.0783
+      ],
+      "texture": "tex/shulker_side_lime.png"
+    },
+    {
+      "name": "shulker_bottom_lime",
+      "rgb": [
+        0.3127,
+        0.5359,
+        0.0645
+      ],
+      "texture": "tex/shulker_bottom_lime.png"
+    },
+    {
+      "name": "pink_shulker_box",
+      "rgb": [
+        0.9037,
+        0.4778,
+        0.6184
+      ],
+      "texture": "tex/pink_shulker_box.png"
+    },
+    {
+      "name": "shulker_side_pink",
+      "rgb": [
+        0.8246,
+        0.4711,
+        0.579
+      ],
+      "texture": "tex/shulker_side_pink.png"
+    },
+    {
+      "name": "shulker_bottom_pink",
+      "rgb": [
+        0.6827,
+        0.3913,
+        0.4832
+      ],
+      "texture": "tex/shulker_bottom_pink.png"
+    },
+    {
+      "name": "gray_shulker_box",
+      "rgb": [
+        0.2169,
+        0.2306,
+        0.245
+      ],
+      "texture": "tex/gray_shulker_box.png"
+    },
+    {
+      "name": "shulker_side_gray",
+      "rgb": [
+        0.2065,
+        0.2251,
+        0.2358
+      ],
+      "texture": "tex/shulker_side_gray.png"
+    },
+    {
+      "name": "shulker_bottom_gray",
+      "rgb": [
+        0.172,
+        0.1878,
+        0.1956
+      ],
+      "texture": "tex/shulker_bottom_gray.png"
+    },
+    {
+      "name": "white_glazed_terracotta",
+      "rgb": [
+        0.7392,
+        0.8333,
+        0.7957
+      ],
+      "texture": "tex/white_glazed_terracotta.png"
+    },
+    {
+      "name": "orange_glazed_terracotta",
+      "rgb": [
+        0.607,
+        0.5784,
+        0.3606
+      ],
+      "texture": "tex/orange_glazed_terracotta.png"
+    },
+    {
+      "name": "yellow_glazed_terracotta",
+      "rgb": [
+        0.919,
+        0.7542,
+        0.3479
+      ],
+      "texture": "tex/yellow_glazed_terracotta.png"
+    },
+    {
+      "name": "gray_glazed_terracotta",
+      "rgb": [
+        0.3259,
+        0.3542,
+        0.3672
+      ],
+      "texture": "tex/gray_glazed_terracotta.png"
+    },
+    {
+      "name": "light_gray_glazed_terracotta",
+      "rgb": [
+        0.5657,
+        0.6512,
+        0.6586
+      ],
+      "texture": "tex/light_gray_glazed_terracotta.png"
+    },
+    {
+      "name": "cyan_glazed_terracotta",
+      "rgb": [
+        0.2049,
+        0.4656,
+        0.4915
+      ],
+      "texture": "tex/cyan_glazed_terracotta.png"
+    },
+    {
+      "name": "purple_glazed_terracotta",
+      "rgb": [
+        0.4307,
+        0.1877,
+        0.5975
+      ],
+      "texture": "tex/purple_glazed_terracotta.png"
+    },
+    {
+      "name": "black_glazed_terracotta",
+      "rgb": [
+        0.2656,
+        0.1178,
+        0.1263
+      ],
+      "texture": "tex/black_glazed_terracotta.png"
+    },
+    {
+      "name": "white_concrete_powder",
+      "rgb": [
+        0.8852,
+        0.8921,
+        0.8935
+      ],
+      "texture": "tex/white_concrete_powder.png"
+    }
+  ],
+  "collisionRectangles": [
+    {
+      "sourceXZ": [
+        -210.13699340820312,
+        -415.09600830078125,
+        -198.13699340820312,
+        -403.09600830078125
+      ],
+      "worldXZ": [
+        -35.394389608171906,
+        -69.83594323421873,
+        -33.377983931242014,
+        -67.81953755728884
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -166.13699340820312,
+        -407.09600830078125,
+        -162.13699340820312,
+        -395.09600830078125
+      ],
+      "worldXZ": [
+        -28.00090212609564,
+        -68.49167278293214,
+        -27.328766900452344,
+        -66.47526710600225
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -42.136993408203125,
+        -379.09600830078125,
+        -18.136993408203125,
+        -375.09600830078125
+      ],
+      "worldXZ": [
+        -7.164710131153426,
+        -63.786726203429055,
+        -3.1318987772936433,
+        -63.11459097778576
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        109.86300659179688,
+        -379.09600830078125,
+        129.86300659179688,
+        -299.09600830078125
+      ],
+      "worldXZ": [
+        18.376428443291868,
+        -63.786726203429055,
+        21.737104571508354,
+        -50.34402169056311
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -34.136993408203125,
+        -375.09600830078125,
+        109.86300659179688,
+        -351.09600830078125
+      ],
+      "worldXZ": [
+        -5.820439679866832,
+        -63.11459097778576,
+        18.376428443291868,
+        -59.081779623925975
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        161.86300659179688,
+        -375.09600830078125,
+        257.8630065917969,
+        -347.09600830078125
+      ],
+      "worldXZ": [
+        27.114186376654732,
+        -63.11459097778576,
+        43.24543179209386,
+        -58.40964439828268
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -42.136993408203125,
+        -363.09600830078125,
+        -34.136993408203125,
+        -351.09600830078125
+      ],
+      "worldXZ": [
+        -7.164710131153426,
+        -61.09818530085587,
+        -5.820439679866832,
+        -59.081779623925975
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        129.86300659179688,
+        -363.09600830078125,
+        133.86300659179688,
+        -295.09600830078125
+      ],
+      "worldXZ": [
+        21.737104571508354,
+        -61.09818530085587,
+        22.40923979715165,
+        -49.671886464919815
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -38.136993408203125,
+        -351.09600830078125,
+        -18.136993408203125,
+        -319.09600830078125
+      ],
+      "worldXZ": [
+        -6.492574905510129,
+        -59.081779623925975,
+        -3.1318987772936433,
+        -53.70469781877959
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        29.863006591796875,
+        -351.09600830078125,
+        61.863006591796875,
+        -295.09600830078125
+      ],
+      "worldXZ": [
+        4.9337239304259235,
+        -59.081779623925975,
+        10.3108057355723,
+        -49.671886464919815
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        101.86300659179688,
+        -351.09600830078125,
+        109.86300659179688,
+        -299.09600830078125
+      ],
+      "worldXZ": [
+        17.032157992005274,
+        -59.081779623925975,
+        18.376428443291868,
+        -50.34402169056311
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        161.86300659179688,
+        -347.09600830078125,
+        189.86300659179688,
+        -331.09600830078125
+      ],
+      "worldXZ": [
+        27.114186376654732,
+        -58.40964439828268,
+        31.819132956157812,
+        -55.721103495709485
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        225.86300659179688,
+        -347.09600830078125,
+        245.86300659179688,
+        -291.09600830078125
+      ],
+      "worldXZ": [
+        37.868349986947486,
+        -58.40964439828268,
+        41.22902611516397,
+        -48.99975123927651
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        249.86300659179688,
+        -347.09600830078125,
+        257.8630065917969,
+        -291.09600830078125
+      ],
+      "worldXZ": [
+        41.90116134080727,
+        -58.40964439828268,
+        43.24543179209386,
+        -48.99975123927651
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        221.86300659179688,
+        -343.09600830078125,
+        225.86300659179688,
+        -291.09600830078125
+      ],
+      "worldXZ": [
+        37.19621476130419,
+        -57.73750917263938,
+        37.868349986947486,
+        -48.99975123927651
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        245.86300659179688,
+        -343.09600830078125,
+        249.86300659179688,
+        -291.09600830078125
+      ],
+      "worldXZ": [
+        41.22902611516397,
+        -57.73750917263938,
+        41.90116134080727,
+        -48.99975123927651
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        165.86300659179688,
+        -331.09600830078125,
+        189.86300659179688,
+        -291.09600830078125
+      ],
+      "worldXZ": [
+        27.786321602298027,
+        -55.721103495709485,
+        31.819132956157812,
+        -48.99975123927651
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -18.136993408203125,
+        -323.09600830078125,
+        29.863006591796875,
+        -295.09600830078125
+      ],
+      "worldXZ": [
+        -3.1318987772936433,
+        -54.376833044422895,
+        4.9337239304259235,
+        -49.671886464919815
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        61.863006591796875,
+        -323.09600830078125,
+        101.86300659179688,
+        -295.09600830078125
+      ],
+      "worldXZ": [
+        10.3108057355723,
+        -54.376833044422895,
+        17.032157992005274,
+        -49.671886464919815
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -34.136993408203125,
+        -319.09600830078125,
+        -18.136993408203125,
+        -295.09600830078125
+      ],
+      "worldXZ": [
+        -5.820439679866832,
+        -53.70469781877959,
+        -3.1318987772936433,
+        -49.671886464919815
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        101.86300659179688,
+        -299.09600830078125,
+        105.86300659179688,
+        -287.09600830078125
+      ],
+      "worldXZ": [
+        17.032157992005274,
+        -50.34402169056311,
+        17.70429321764857,
+        -48.32761601363322
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        189.86300659179688,
+        -299.09600830078125,
+        221.86300659179688,
+        -291.09600830078125
+      ],
+      "worldXZ": [
+        31.819132956157812,
+        -50.34402169056311,
+        37.19621476130419,
+        -48.99975123927651
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        77.86300659179688,
+        -295.09600830078125,
+        101.86300659179688,
+        -291.09600830078125
+      ],
+      "worldXZ": [
+        12.99934663814549,
+        -49.671886464919815,
+        17.032157992005274,
+        -48.99975123927651
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        89.86300659179688,
+        -291.09600830078125,
+        101.86300659179688,
+        -287.09600830078125
+      ],
+      "worldXZ": [
+        15.015752315075382,
+        -48.99975123927651,
+        17.032157992005274,
+        -48.32761601363322
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -150.13699340820312,
+        -283.09600830078125,
+        -142.13699340820312,
+        -275.09600830078125
+      ],
+      "worldXZ": [
+        -25.31236122352245,
+        -47.65548078798992,
+        -23.968090772235858,
+        -46.311210336703326
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -218.13699340820312,
+        -271.09600830078125,
+        -126.13699340820312,
+        -243.09600830078125
+      ],
+      "worldXZ": [
+        -36.7386600594585,
+        -45.63907511106003,
+        -21.279549869662667,
+        -40.93412853155695
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -218.13699340820312,
+        -243.09600830078125,
+        -158.13699340820312,
+        -179.09600830078125
+      ],
+      "worldXZ": [
+        -36.7386600594585,
+        -40.93412853155695,
+        -26.656631674809045,
+        -30.179964921264194
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        133.86300659179688,
+        -231.09600830078125,
+        141.86300659179688,
+        -219.09600830078125
+      ],
+      "worldXZ": [
+        22.40923979715165,
+        -38.91772285462706,
+        23.753510248438246,
+        -36.901317177697166
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -158.13699340820312,
+        -207.09600830078125,
+        -126.13699340820312,
+        -179.09600830078125
+      ],
+      "worldXZ": [
+        -26.656631674809045,
+        -34.884911500767274,
+        -21.279549869662667,
+        -30.179964921264194
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        97.86300659179688,
+        -167.09600830078125,
+        105.86300659179688,
+        -131.09600830078125
+      ],
+      "worldXZ": [
+        16.360022766361975,
+        -28.1635592443343,
+        17.70429321764857,
+        -22.114342213544628
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        85.86300659179688,
+        -163.09600830078125,
+        97.86300659179688,
+        -131.09600830078125
+      ],
+      "worldXZ": [
+        14.343617089432083,
+        -27.491424018691006,
+        16.360022766361975,
+        -22.114342213544628
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -34.136993408203125,
+        -159.09600830078125,
+        85.86300659179688,
+        -131.09600830078125
+      ],
+      "worldXZ": [
+        -5.820439679866832,
+        -26.819288793047708,
+        14.343617089432083,
+        -22.114342213544628
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        105.86300659179688,
+        -155.09600830078125,
+        133.86300659179688,
+        -91.09600830078125
+      ],
+      "worldXZ": [
+        17.70429321764857,
+        -26.147153567404413,
+        22.40923979715165,
+        -15.392989957111656
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        249.86300659179688,
+        -151.09600830078125,
+        257.8630065917969,
+        100.90399169921875
+      ],
+      "worldXZ": [
+        41.90116134080727,
+        -25.475018341761114,
+        43.24543179209386,
+        16.869500873766608
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        265.8630065917969,
+        -151.09600830078125,
+        273.8630065917969,
+        100.90399169921875
+      ],
+      "worldXZ": [
+        44.58970224338046,
+        -25.475018341761114,
+        45.933972694667055,
+        16.869500873766608
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        165.86300659179688,
+        -147.09600830078125,
+        249.86300659179688,
+        -51.09600830078125
+      ],
+      "worldXZ": [
+        27.786321602298027,
+        -24.802883116117815,
+        41.90116134080727,
+        -8.671637700678684
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        257.8630065917969,
+        -147.09600830078125,
+        265.8630065917969,
+        100.90399169921875
+      ],
+      "worldXZ": [
+        43.24543179209386,
+        -24.802883116117815,
+        44.58970224338046,
+        16.869500873766608
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        161.86300659179688,
+        -139.09600830078125,
+        165.86300659179688,
+        -59.09600830078125
+      ],
+      "worldXZ": [
+        27.114186376654732,
+        -23.45861266483122,
+        27.786321602298027,
+        -10.015908151965279
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -38.136993408203125,
+        -135.09600830078125,
+        -34.136993408203125,
+        -91.09600830078125
+      ],
+      "worldXZ": [
+        -6.492574905510129,
+        -22.786477439187927,
+        -5.820439679866832,
+        -15.392989957111656
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -34.136993408203125,
+        -131.09600830078125,
+        -18.136993408203125,
+        -75.09600830078125
+      ],
+      "worldXZ": [
+        -5.820439679866832,
+        -22.114342213544628,
+        -3.1318987772936433,
+        -12.704449054538468
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        29.863006591796875,
+        -131.09600830078125,
+        61.863006591796875,
+        -79.09600830078125
+      ],
+      "worldXZ": [
+        4.9337239304259235,
+        -22.114342213544628,
+        10.3108057355723,
+        -13.376584280181765
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        101.86300659179688,
+        -131.09600830078125,
+        105.86300659179688,
+        -75.09600830078125
+      ],
+      "worldXZ": [
+        17.032157992005274,
+        -22.114342213544628,
+        17.70429321764857,
+        -12.704449054538468
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -58.136993408203125,
+        -127.09600830078125,
+        -50.136993408203125,
+        -119.09600830078125
+      ],
+      "worldXZ": [
+        -9.853251033726615,
+        -21.44220698790133,
+        -8.50898058244002,
+        -20.097936536614736
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -18.136993408203125,
+        -99.09600830078125,
+        29.863006591796875,
+        -75.09600830078125
+      ],
+      "worldXZ": [
+        -3.1318987772936433,
+        -16.73726040839825,
+        4.9337239304259235,
+        -12.704449054538468
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        61.863006591796875,
+        -99.09600830078125,
+        101.86300659179688,
+        -75.09600830078125
+      ],
+      "worldXZ": [
+        10.3108057355723,
+        -16.73726040839825,
+        17.032157992005274,
+        -12.704449054538468
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        273.8630065917969,
+        -99.09600830078125,
+        277.8630065917969,
+        100.90399169921875
+      ],
+      "worldXZ": [
+        45.933972694667055,
+        -16.73726040839825,
+        46.60610792031035,
+        16.869500873766608
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        105.86300659179688,
+        -91.09600830078125,
+        129.86300659179688,
+        -75.09600830078125
+      ],
+      "worldXZ": [
+        17.70429321764857,
+        -15.392989957111656,
+        21.737104571508354,
+        -12.704449054538468
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        277.8630065917969,
+        -59.09600830078125,
+        281.8630065917969,
+        100.90399169921875
+      ],
+      "worldXZ": [
+        46.60610792031035,
+        -10.015908151965279,
+        47.278243145953645,
+        16.869500873766608
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -218.13699340820312,
+        -55.09600830078125,
+        -210.13699340820312,
+        -47.09600830078125
+      ],
+      "worldXZ": [
+        -36.7386600594585,
+        -9.343772926321982,
+        -35.394389608171906,
+        -7.999502475035387
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        233.86300659179688,
+        -51.09600830078125,
+        249.86300659179688,
+        -47.09600830078125
+      ],
+      "worldXZ": [
+        39.21262043823408,
+        -8.671637700678684,
+        41.90116134080727,
+        -7.999502475035387
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        281.8630065917969,
+        -51.09600830078125,
+        285.8630065917969,
+        0.90399169921875
+      ],
+      "worldXZ": [
+        47.278243145953645,
+        -8.671637700678684,
+        47.95037837159694,
+        0.0661202326841793
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        245.86300659179688,
+        -47.09600830078125,
+        249.86300659179688,
+        100.90399169921875
+      ],
+      "worldXZ": [
+        41.22902611516397,
+        -7.999502475035387,
+        41.90116134080727,
+        16.869500873766608
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        181.86300659179688,
+        -35.09600830078125,
+        189.86300659179688,
+        -27.09600830078125
+      ],
+      "worldXZ": [
+        30.474862504871215,
+        -5.983096798105495,
+        31.819132956157812,
+        -4.6388263468189015
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        285.8630065917969,
+        -23.09600830078125,
+        289.8630065917969,
+        0.90399169921875
+      ],
+      "worldXZ": [
+        47.95037837159694,
+        -3.9666911211756037,
+        48.62251359724024,
+        0.0661202326841793
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        237.86300659179688,
+        -3.09600830078125,
+        245.86300659179688,
+        100.90399169921875
+      ],
+      "worldXZ": [
+        39.88475566387738,
+        -0.6060149929591179,
+        41.22902611516397,
+        16.869500873766608
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        165.86300659179688,
+        0.90399169921875,
+        237.86300659179688,
+        100.90399169921875
+      ],
+      "worldXZ": [
+        27.786321602298027,
+        0.0661202326841793,
+        39.88475566387738,
+        16.869500873766608
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        161.86300659179688,
+        8.90399169921875,
+        165.86300659179688,
+        52.90399169921875
+      ],
+      "worldXZ": [
+        27.114186376654732,
+        1.4103906839707736,
+        27.786321602298027,
+        8.803878166047042
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -170.13699340820312,
+        116.90399169921875,
+        -146.13699340820312,
+        228.90399169921875
+      ],
+      "worldXZ": [
+        -28.673037351738937,
+        19.5580417763398,
+        -24.640225997879153,
+        38.37782809435212
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -134.13699340820312,
+        180.90399169921875,
+        -126.13699340820312,
+        224.90399169921875
+      ],
+      "worldXZ": [
+        -22.62382032094926,
+        30.312205386632552,
+        -21.279549869662667,
+        37.70569286870882
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -146.13699340820312,
+        184.90399169921875,
+        -134.13699340820312,
+        220.90399169921875
+      ],
+      "worldXZ": [
+        -24.640225997879153,
+        30.98434061227585,
+        -22.62382032094926,
+        37.03355764306553
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        181.86300659179688,
+        196.90399169921875,
+        189.86300659179688,
+        204.90399169921875
+      ],
+      "worldXZ": [
+        30.474862504871215,
+        33.00074628920574,
+        31.819132956157812,
+        34.34501674049233
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        217.86300659179688,
+        196.90399169921875,
+        225.86300659179688,
+        204.90399169921875
+      ],
+      "worldXZ": [
+        36.52407953566089,
+        33.00074628920574,
+        37.868349986947486,
+        34.34501674049233
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -166.13699340820312,
+        228.90399169921875,
+        -146.13699340820312,
+        288.90399169921875
+      ],
+      "worldXZ": [
+        -28.00090212609564,
+        38.37782809435212,
+        -24.640225997879153,
+        48.45985647900158
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        -146.13699340820312,
+        244.90399169921875,
+        -142.13699340820312,
+        288.90399169921875
+      ],
+      "worldXZ": [
+        -24.640225997879153,
+        41.066368996925306,
+        -23.968090772235858,
+        48.45985647900158
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        181.86300659179688,
+        264.90399169921875,
+        189.86300659179688,
+        272.90399169921875
+      ],
+      "worldXZ": [
+        30.474862504871215,
+        44.427045125141795,
+        31.819132956157812,
+        45.771315576428385
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    },
+    {
+      "sourceXZ": [
+        217.86300659179688,
+        264.90399169921875,
+        225.86300659179688,
+        272.90399169921875
+      ],
+      "worldXZ": [
+        36.52407953566089,
+        44.427045125141795,
+        37.868349986947486,
+        45.771315576428385
+      ],
+      "reason": "principal elevated structural roof projection",
+      "cellMeters": 4
+    }
+  ],
+  "collisionNotes": "Conservative 4 m structural roof projection from OBJ plus three-building supplement, excluding foliage and stadium field. Courtyards remain unblocked. Roof overhangs can make individual rectangles conservative; review during gameplay.",
+  "licensing": {
+    "suppliedSources": "Provided by user; no accompanying redistribution license.",
+    "minecraftTextures": "Reference-only textures are read to derive average colors; original texture pack is not republished."
+  },
+  "lods": {
+    "overview": {
+      "file": "campus.glb",
+      "bytes": 22697660,
+      "triangles": 440439,
+      "vertices": 644853,
+      "drawCalls": 1,
+      "horizontalClusteringMeters": 2,
+      "notes": "All regions retained; tiny detail may collapse in the LOD."
+    },
+    "detail": {
+      "file": "campus-detail.glb",
+      "gzipFile": "campus-detail.glb.gz",
+      "bytes": 55148412,
+      "gzipBytes": 8034337,
+      "triangles": 929610,
+      "vertices": 1571129,
+      "drawCalls": 1,
+      "horizontalClusteringMeters": 0,
+      "precision": "full source",
+      "transform": {
+        "scale": 0.1680338064108243,
+        "groundY": 3,
+        "position": [
+          -0.08427073806524277,
+          -0.5041014192324729,
+          -0.08578093349933624
+        ],
+        "formula": "world = source * scale + position"
+      },
+      "sourceBounds": {
+        "min": [
+          -378.1369934082031,
+          0.0,
+          -535.0960083007812
+        ],
+        "max": [
+          379.1400146484375,
+          70.0,
+          536.1170043945312
+        ]
+      },
+      "suggestedZoomBelow": 60,
+      "sha256": "e90971bd8ae451a642ec508882ff7fc4e3a812c8d8ab69d4a5d6ef04e1122312",
+      "validation": {
+        "containerValid": true,
+        "allAccessorsFinite": true,
+        "indicesInBounds": true,
+        "singlePrimitive": true,
+        "triangleCount": 929610,
+        "gzipRoundTrip": true,
+        "sourceAndOverviewHashesUnchanged": true
+      },
+      "notes": "Source geometry retained at full precision; same averaged vertex-color palette as overview. Supplemental three-building GLB remains a separate shared asset."
+    }
+  }
+}

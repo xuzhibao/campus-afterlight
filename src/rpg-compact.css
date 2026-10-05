@@ -1,0 +1,93 @@
+/* Small persistent HUD; services and detailed information live in dismissible popups. */
+body.rpg-mode{--surface:rgba(19,29,29,.94);--line:#a7c5b62b;color:#edf1e6;background:#14201d}
+.rpg-mode #app{min-height:0;height:100dvh}
+.rpg-mode [hidden]{display:none!important}
+.rpg-mode #world{outline:none;touch-action:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.rpg-hud{position:absolute;top:max(16px,env(safe-area-inset-top));left:18px;right:18px;z-index:12;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.rpg-hud button{pointer-events:auto}
+.survivor-chip{width:220px;padding:9px 12px;border:1px solid var(--line);border-radius:5px;background:var(--surface);text-align:left;box-shadow:0 2px 9px #07100e22}
+.chip-heading{display:flex;align-items:center;gap:10px;font-size:12px;line-height:18px}
+.chip-heading b{font:600 11px ui-monospace,monospace;color:#ecc795;white-space:nowrap}
+.chip-heading #zone-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip-health{display:flex;align-items:center;gap:9px;margin-top:5px}
+.chip-meter{height:4px;flex:1;background:#667f7244;border-radius:2px;overflow:hidden}
+.chip-meter i{display:block;width:100%;height:100%;background:#a6cbbb;transition:width .2s}
+.chip-health #hp-text{font:10px ui-monospace,monospace;color:#d4e0d6;white-space:nowrap}
+.survivor-chip.low-health{border-color:#e99770}.low-health .chip-meter i{background:#e99770}
+.hud-nav{display:flex;gap:8px}
+.hud-icon,.dock-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;min-width:36px;padding:7px;border:1px solid var(--line);background:var(--surface);border-radius:5px;color:#d9e6dc}
+.hud-icon svg,.dock-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rpg-mode button:focus-visible{outline:2px solid #ecc795;outline-offset:3px}
+.rpg-mode button:disabled{opacity:.45;cursor:default}
+.rpg-panel{position:absolute;top:82px;right:18px;width:350px;max-height:min(510px,calc(100dvh - 170px));z-index:20;padding:14px;background:#172520f5;border:1px solid #9fbcad55;border-radius:6px;box-shadow:0 8px 24px #08110d33;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#5c786a #182620}
+.popup-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}
+.popup-heading h2{font-size:14px;font-weight:500;letter-spacing:.5px;margin:0}
+.popup-heading #close-menu{width:28px;height:28px;border:1px solid var(--line);border-radius:4px;font-size:21px;line-height:1;color:#b5c9bc}
+.rpg-tabs{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.rpg-tabs button{flex:1 0 26%;min-height:30px;padding:5px;font-size:11px;color:#c4d4c7;border:1px solid var(--line);border-radius:3px}
+.rpg-tabs button.active{background:#344b3d;border-color:#acb999;color:#edf1df}
+.rpg-content{font-size:13px;line-height:1.75}
+.rpg-content h3{font-size:13px;font-weight:500;margin:14px 0 7px;color:#e4eadd}
+.rpg-content h3:first-child{margin-top:0}
+.rpg-note{font-size:12px;color:#b4c7b9;line-height:1.75;margin:7px 0 10px;overflow-wrap:anywhere}
+.rpg-button{width:100%;display:block;text-align:left;min-height:32px;border:1px solid #8ba59235;border-radius:3px;padding:6px 10px;font-size:12px;line-height:1.6;background:#2d423329}
+.rpg-button+.rpg-button{margin-top:5px}
+.rpg-button:hover:enabled,.rpg-tabs button:hover{background:#3b5140}
+.rpg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;line-height:1.7}
+.rpg-row>b{font:11px ui-monospace,monospace;color:#dbe5d6;white-space:nowrap}
+.rpg-meter{height:4px;background:#5b6c563d;margin:7px 0;border-radius:2px;overflow:hidden}
+.rpg-meter span{display:block;background:#9bbc96;height:100%}
+.item-card,.skill-card,.quest-card{padding:9px 0;border-bottom:1px solid var(--line);margin:0}
+.item-card .rpg-note,.skill-card .rpg-note,.quest-card .rpg-note{margin:3px 0 6px}
+.item-card .rpg-row strong{font-weight:400;font-size:12px}
+.inventory-row{display:flex;align-items:center;gap:10px;min-height:37px;padding:7px 0;border-bottom:1px solid var(--line)}
+.inventory-row>span{flex:1;font-size:12px}.inventory-row>small{font:11px ui-monospace,monospace;color:#a9c0ad}
+.inventory-row .rpg-button{width:auto;min-height:28px;padding:3px 9px;font-size:11px}
+.rpg-content details{border-top:1px solid var(--line);padding-top:9px;margin-top:12px}
+.rpg-content summary{cursor:pointer;font-size:12px;color:#dce5d5;padding:4px 0;margin-bottom:6px}
+.menu-list{display:grid;gap:5px}.menu-list button{display:flex;justify-content:space-between;align-items:center}
+.menu-list kbd{font:10px ui-monospace,monospace;color:#a7b8a8;border:0;background:none}
+.character-stats{margin:0}.character-stats>div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:8px 0;font-size:12px}
+.character-stats dt{color:#afc3b1}.character-stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.camera-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.camera-row button{min-width:35px;height:33px;padding:6px 10px;border:1px solid var(--line);border-radius:3px;font-size:12px}
+.view-info{display:flex;justify-content:space-between;color:#acc0ae;font-size:11px;margin:8px 0}
+.help-list{padding-left:20px;margin:0}.help-list li{margin-bottom:9px;font-size:12px;color:#c8d8c7}.help-list kbd{font:11px ui-monospace,monospace;color:#f0d7b0}
+.log-list{list-style:none;margin:0;padding:0}.log-list li{border-bottom:1px solid var(--line);padding:7px 0;font-size:12px;color:#c2d0bf}.log-list time{font:10px ui-monospace,monospace;color:#91ab95;margin-right:8px}
+#world-labels{display:none}
+#npc-labels{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.npc-label{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:5px;min-height:28px;padding:4px 6px;border:0;border-radius:4px;background:transparent;pointer-events:auto;color:#eff4df;white-space:nowrap;letter-spacing:0;box-shadow:none;font-size:11px}
+.npc-label::after{display:none}.npc-dot{width:11px;height:11px;border:1px solid #d6e9cc;background:#385d45;border-radius:50%;box-shadow:0 0 0 3px #18322355;flex-shrink:0}
+.npc-name{display:none;padding:3px 6px;border-radius:3px;background:#1a2a20e8}
+.npc-label.nearby .npc-name,.npc-label:hover .npc-name,.npc-label:focus-visible .npc-name{display:block}
+.npc-label.portal-label .npc-dot{background:#4e9da5}.npc-label.portal-label .npc-name{display:block;font-size:10px}
+#app:not(.menu-collapsed) #npc-labels{visibility:hidden}
+.action-dock{position:absolute;z-index:12;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px}
+.dock-button{font-size:11px;padding:7px 10px;min-width:38px}
+.dock-button kbd,.auto-toggle kbd{font:9px ui-monospace,monospace;color:#a9c0ae;border:0;background:none;white-space:nowrap}
+.auto-toggle{display:flex;align-items:center;gap:8px;min-height:36px;padding:7px 12px;background:#283e2fe8;border:1px solid #abbf8e88;border-radius:5px;font-size:12px;white-space:nowrap}
+.auto-toggle b{font-weight:500}.auto-dot{width:6px;height:6px;border-radius:50%;background:#8ba183}
+.auto-toggle[aria-pressed=true]{background:#425f3eea;border-color:#b6d09a}.auto-toggle[aria-pressed=true] .auto-dot{background:#d0eab0;box-shadow:0 0 5px #d3f6aa44}
+.activity-chip{position:absolute;bottom:65px;left:50%;transform:translateX(-50%);z-index:4;max-width:calc(100% - 40px);font-size:11px;line-height:20px;color:#e6edde;background:#1c2c23c9;padding:2px 9px;border-radius:3px;white-space:nowrap;pointer-events:none}
+.keyboard-hint{position:absolute;left:18px;bottom:25px;color:#dce7d2;font-size:10px;letter-spacing:0;text-shadow:0 1px 3px #0c1b10;pointer-events:none}
+.rpg-mode .toast{left:50%;top:86px;bottom:auto!important;transform:translateX(-50%);z-index:25;padding:8px 12px;max-width:min(440px,80vw);font-size:12px;line-height:1.6;color:#eee8d5;background:#24372af2;border:1px solid #b1bd8155;white-space:normal;pointer-events:none}
+#app[data-zone=campus] .field-only,#app:not([data-zone=campus]) .campus-only{display:none}
+.touch-toggle{display:none}
+@media(max-width:760px){
+ .rpg-hud{top:max(12px,env(safe-area-inset-top));left:12px;right:12px}
+ .survivor-chip{width:178px;padding:8px 10px}.chip-heading{font-size:11px;gap:8px}.chip-heading b{font-size:10px}.chip-health #hp-text{font-size:9px}
+ .hud-icon{height:40px;min-width:40px}.hud-nav{gap:8px}
+ .rpg-panel{top:76px;right:12px;width:min(350px,calc(100% - 24px));max-height:calc(100dvh - 190px);padding:13px}
+ .popup-heading #close-menu{width:40px;height:40px}.rpg-tabs button{min-height:36px;font-size:12px}.rpg-button{min-height:40px;font-size:12px}
+ .rpg-content{font-size:13px}.inventory-row{min-height:44px}.inventory-row .rpg-button{min-height:36px}
+ .dock-button{height:40px;min-width:40px;padding:7px}.dock-button kbd,.auto-toggle kbd{display:none}.action-dock{gap:8px;bottom:max(14px,env(safe-area-inset-bottom))}.auto-toggle{min-height:40px;padding:8px 11px}
+ .activity-chip{bottom:63px;font-size:10px}.keyboard-hint{display:none}.rpg-mode .toast{top:77px;max-width:calc(100% - 24px);font-size:12px}
+ .npc-label{min-width:36px;min-height:40px;padding:7px}.npc-label.portal-label .npc-name{display:none}.npc-name{font-size:10px}.npc-dot{width:10px;height:10px}
+ .touch-toggle{position:absolute;left:12px;bottom:14px;display:flex;z-index:13;width:40px;min-width:40px}
+ #mobile-pad:not([hidden]){display:block;position:absolute;bottom:65px;left:12px;text-align:center;z-index:13}
+ #mobile-pad button{width:40px;height:40px;margin:2px;background:#20362ae8;border:1px solid #8ca78955;border-radius:4px;font-size:18px}
+ .camera-row button{min-height:40px;min-width:40px}
+}
+@media(max-width:360px){.survivor-chip{width:163px}.rpg-hud{left:9px;right:9px}.action-dock{gap:6px;left:auto;right:10px;transform:none}.dock-button span{display:none}.touch-toggle{left:9px}}
+@media(max-height:520px){.rpg-panel{top:70px;max-height:calc(100dvh - 145px)}.activity-chip{display:none}}
+@media(prefers-reduced-motion:reduce){.rpg-mode *{transition:none!important;animation:none!important}}

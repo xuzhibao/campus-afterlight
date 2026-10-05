@@ -1,0 +1,190 @@
+import './style.css';
+import './rpg-compact.css';
+import './rpg-classic.css';
+import {itemArt} from './rpg-art.js';
+import {interfaceHTML,PANEL_TITLES,PANEL_KEYS} from './rpg-interface.js';
+import {RpgWorld} from './rpg-world.js';
+import {GameSimulation} from './simulation.js';
+import {createWorldData} from './world-data.js';
+import {ZONES,createExpansionMap} from './expansion-maps.js';
+import {MudGame} from './mud-engine.js';
+import {ROOMS,SKILLS,ITEMS,RECIPES,QUESTS,ACTIVITIES} from './mud-data.js';
+import {SAVE_KEY,RUN_KEY,RESULT_KEY,readJSON,writeJSON} from './mud-storage.js';
+
+document.title='余烬校园 · 主城与远征';
+document.body.innerHTML=interfaceHTML();
+
+document.body.classList.add('playing','rpg-mode');
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const room=id=>ROOMS.find(r=>r.id===id),item=id=>ITEMS[id]?.name||'未装备';
+const loaded=readJSON(localStorage,SAVE_KEY),progress=new MudGame({save:loaded,now:Date.now()});
+let world,simulation,meta,zone='campus',activePanel='npc',selectedRoom=progress.state.roomId,queued=null,toastTimer,menuStamp='',last=performance.now(),clockLast=Date.now(),hudTime=0,saveTime=0,drag=null;
+const keys=new Set(),pad=new Set(),anchors=new Map();
+let inspectedItem='medkit';
+const hint=text=>{$('npc-hint').textContent=text;};
+function notify(text){$('toast').textContent=text;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),3000);}
+
+let popupOpener=null;
+function openPanel(id,{toggle=false}={}){
+  if(!PANEL_TITLES[id])return;
+  if(toggle&&!$('rpg-popup').hidden&&activePanel===id){closePanel(true);return;}
+  if($('rpg-popup').hidden)popupOpener=document.activeElement;
+  if(activePanel!==id)$('rpg-popup').scrollTop=0;
+  activePanel=id;menuStamp='';keys.clear();pad.clear();
+  $('mobile-pad').hidden=true;$('touch-btn').setAttribute('aria-expanded','false');$('touch-btn').setAttribute('aria-label','展开方向按钮');
+  $('rpg-popup').hidden=false;$('app').classList.remove('menu-collapsed');
+  $('menu-btn').setAttribute('aria-expanded','true');$('character-btn').setAttribute('aria-expanded',String(id==='character'));
+  renderMenu();$('close-menu').focus({preventScroll:true});
+}
+function closePanel(restoreFocus=false){
+  $('rpg-popup').hidden=true;$('app').classList.add('menu-collapsed');
+  $('menu-btn').setAttribute('aria-expanded','false');$('character-btn').setAttribute('aria-expanded','false');
+  if(restoreFocus){const target=popupOpener?.isConnected?popupOpener:$('world');target.focus({preventScroll:true});}
+}
+function updateCameraReadout(){
+  if($('view-bearing'))$('view-bearing').textContent=($('world').dataset.viewYaw||'35')+'°';
+  if($('detail-status'))$('detail-status').textContent=zone==='campus'?(world.detailEnabled?'精细校园':'流畅校园'):'扩展地图';
+}
+function cameraAction(id){
+  if(id==='left')world.rotate(-Math.PI/4);if(id==='right')world.rotate(Math.PI/4);if(id==='reset')world.resetView();
+  if(id==='in')world.playZoom=Math.max(15,world.playZoom-8);if(id==='out')world.playZoom=Math.min(120,world.playZoom+8);
+  if(id==='detail'){world.setDetailEnabled(!world.detailEnabled);const b=document.querySelector('[data-camera="detail"]');b?.setAttribute('aria-pressed',String(world.detailEnabled));}
+  updateCameraReadout();
+}
+function interactNearby(){
+  if(zone!=='campus'){simulation.interact();return;}
+  const p=simulation.state.player;
+  const near=world.npcs.slice().sort((a,b)=>Math.hypot(a.position.x-p.x,a.position.z-p.z)-Math.hypot(b.position.x-p.x,b.position.z-p.z))[0];
+  if(near)visit(near.room.id);
+}
+
+function save(){if(!simulation)return false;const data={...progress.exportSave(Date.now()),zoneId:zone,fieldAuto:simulation.state.auto,worldPlayer:{x:simulation.state.player.x,z:simulation.state.player.z}};return writeJSON(localStorage,SAVE_KEY,data);}
+function result(value){if(value?.message)notify(value.message);menuStamp='';save();renderHUD();}
+function moveRoom(id){if(id===progress.state.roomId)return;const queue=[[progress.state.roomId]],seen=new Set();while(queue.length){const path=queue.shift(),tail=path.at(-1);if(tail===id){for(const next of path.slice(1))progress.move(next);return;}if(seen.has(tail))continue;seen.add(tail);room(tail)?.exits.forEach(next=>{if(!seen.has(next))queue.push([...path,next]);});}}
+function visit(id,action=null){
+  if(zone!=='campus')switchZone('campus');
+  if(progress.state.pendingDungeon){notify('请先结算或继续已准备的副本');return;}
+  selectedRoom=id;activePanel='npc';const target=anchors.get(id);if(!target)return;
+  closePanel();queued={id,action};simulation.state.auto=false;progress.stop();
+  if(Math.hypot(simulation.state.player.x-target.x,simulation.state.player.z-target.z)<3)arrive();
+  else if(!simulation.setDestination(target)){queued=null;notify('当前通道暂不可达，请选择附近地面');}
+  else hint('自动前往 '+room(id).name);
+  menuStamp='';
+}
+function arrive(){
+  const pending=queued;if(!pending)return;queued=null;simulation.cancelDestination();moveRoom(pending.id);
+  hint(room(pending.id).name+' · 可交互');
+  if(pending.action)result(pending.action());else openPanel('npc');
+  menuStamp='';save();
+}
+function syncStats(){const p=progress.state,weapon=ITEMS[p.equipment.weapon],armor=ITEMS[p.equipment.armor];simulation.state.maxHp=p.maxHp;simulation.state.hp=p.hp;simulation.state.resources=p.inventory.scrap||0;simulation.stats.damage=15+(weapon?.attack||0)+p.skills.combat.level*2;simulation.stats.rangeDamage=10+p.skills.combat.level*2;simulation.stats.attackInterval=.62/Math.min(1.7,1+p.level*.025);simulation.stats.regen=.4+p.skills.survival.level*.1;simulation.stats.heal=45;simulation.damageReduction=Math.min(.65,(armor?.defense||0)/40+p.skills.engineering.level*.012);}
+function switchZone(id,restore=null,restoreActivity=false){if(!world)return;if(progress.state.pendingDungeon){notify('有一场副本等待结算，请在远征菜单处理');return;}const target=ZONES.find(z=>z.id===id);if(!target)return;if(progress.state.level<target.level){notify('该区域需要角色等级 '+target.level);return;}if(!restoreActivity)progress.stop();queued=null;let data;if(id==='campus'){if(!restoreActivity&&progress.state.roomId!=='clinic')moveRoom('shelter');selectedRoom=progress.state.roomId;data=createWorldData(meta);data.destructibles=[];data.lootSites=[];data.spawn=anchors.get(progress.state.roomId)||{x:0,z:-38.73};}else{const map=world.maps.get(id)||createExpansionMap(id);world.maps.set(id,map);data=map.data;moveRoom(id==='reactor'?'tower':'gate');}
+  simulation=new GameSimulation({...data,mode:id==='campus'?'town':'field',bounds:id==='campus'?95:42,seed:Date.now()>>>0});simulation.state.wave=id==='reactor'?5:1;simulation.start();simulation._waveAt=Infinity;simulation._spawn=id==='campus'?Infinity:3;
+  if(restore&&Number.isFinite(restore.x)&&Number.isFinite(restore.z)&&simulation._free(restore.x,restore.z,.85))Object.assign(simulation.state.player,restore);
+  closePanel();zone=id;world.activate(id,simulation.state.player);world.setupProps(simulation.destructibles,simulation.lootSites);syncStats();simulation.consumeEvents();hint(id==='campus'?'校园安全主城 · 点击 NPC 自动前往':'污染区 · G 开启自动战斗，传送可返回主城');if(id!=='campus'){simulation.state.auto=restoreActivity?loaded?.fieldAuto!==false:true;if(simulation.state.auto)progress.startActivity('patrol');else progress.stop();}menuStamp='';renderHUD();save();notify('已进入 '+target.name);}
+function button(action,id,text,disabled=false){return `<button class="rpg-button" data-action="${action}" data-id="${esc(id)}" ${disabled?'disabled':''}>${esc(text)}</button>`;}
+function npcMenu(){
+  const selected=room(selectedRoom)||room('shelter'),services=[];
+  if(selected.activities.includes('scavenge'))services.push(button('activity','scavenge','持续搜刮'));
+  if(selected.activities.includes('recover'))services.push(button('activity','recover','休整恢复'));
+  for(const id of selected.trainingSkills||[])services.push(button('train',id,'训练 '+SKILLS.find(s=>s.id===id).name));
+  if(selected.id==='workshop')services.push('<button class="rpg-button" data-panel="craft">打开制造配方</button>');
+  if(selected.id==='canteen')services.push('<button class="rpg-button" data-panel="inventory">背包与后勤配给</button>');
+  for(const id of selected.tasks){const q=QUESTS.find(q=>q.id===id),s=progress.state.quests[id];if(!s.claimed)services.push(button(s.accepted?'claim':'accept',id,s.accepted?(s.progress>=q.target?'领取 '+q.name:'任务 '+s.progress+'/'+q.target):'接取 '+q.name,s.accepted&&s.progress<q.target));}
+  return `<h3>${esc(selected.npcs[0]?.name||selected.name)}</h3><p class="rpg-note">${esc(selected.npcs[0]?.dialogue||selected.description)}</p>${services.join('')}<details><summary>其他校园服务 / 自动前往</summary>${ROOMS.filter(r=>r.npcs.length).map(r=>button('visit',r.id,r.npcs[0].name+' · '+r.name)).join('')}</details>`;
+}
+function inventoryMenu(){
+  const s=progress.state,owned=Object.entries(s.inventory).filter(([id,n])=>ITEMS[id]&&n>0);
+  if(!s.inventory[inspectedItem])inspectedItem=owned[0]?.[0]||null;
+  const selected=ITEMS[inspectedItem],equipped=Object.values(s.equipment).includes(inspectedItem);
+  const equipment=`<div class="loadout">${[['weapon','武器'],['armor','护甲']].map(([slot,label])=>`<div class="loadout-slot">${s.equipment[slot]?itemArt(s.equipment[slot]):'<span class="empty-equipment">—</span>'}<div><small>${label}</small><strong>${esc(item(s.equipment[slot]))}</strong></div></div>`).join('')}</div>`;
+  const grid=`<div class="inventory-caption"><span>随身物资 · 点击查看</span><b>${s.credits} 配给</b></div><div class="inventory-grid">${owned.map(([id,count])=>`<button class="item-slot ${id===inspectedItem?'selected':''}" data-inspect="${id}" aria-label="查看${esc(item(id))}" aria-pressed="${id===inspectedItem}" title="${esc(item(id))}">${itemArt(id)}<span class="item-count">${count}</span>${Object.values(s.equipment).includes(id)?'<span class="equipped-mark" title="已装备">◆</span>':''}<span class="item-name">${esc(item(id))}</span></button>`).join('')}${Array.from({length:Math.max(0,8-owned.length)},()=>'<span class="item-slot empty" aria-hidden="true"></span>').join('')}</div>`;
+  const detail=selected?`<div class="item-description"><div class="item-detail-heading"><strong>${esc(selected.name)}</strong><small>${selected.attack?'攻击 +'+selected.attack:selected.defense?'防护 +'+selected.defense:({material:'制造材料',consumable:'消耗品',key:'任务物品'}[selected.type]||'装备')}</small></div><p>${esc(selected.description)}</p>${selected.slot?button('equip',inspectedItem,equipped?'已装备':'装备',equipped):selected.heal||selected.energy?button('use',inspectedItem,'使用'):''}</div>`:'<p class="rpg-note">背包中暂无物资。</p>';
+  return equipment+grid+detail+`<details><summary>后勤配给 / 购物</summary><p class="rpg-note">配给点 ${s.credits} · 购买会自动前往食堂。</p>${Object.entries(ITEMS).filter(([,i])=>i.price>0).map(([id,i])=>button('buy',id,i.name+' · '+i.price+' 配给')).join('')}</details>`;
+}
+function skillsMenu(){return SKILLS.map(s=>{const value=progress.state.skills[s.id];return `<article class="skill-card"><div class="rpg-row"><strong>${esc(s.name)}</strong><b>Lv. ${value.level}</b></div><p class="rpg-note">${esc(s.description)}</p><div class="rpg-meter"><span style="width:${value.xp/value.xpNext*100}%"></span></div><p class="rpg-note">${value.xp} / ${value.xpNext} 熟练度</p>${button('train',s.id,'自动前往并训练')}</article>`;}).join('');}
+function craftMenu(){return RECIPES.map(r=>`<article class="item-card"><h3>${esc(r.name)}</h3><p class="rpg-note">${Object.entries(r.cost).map(([id,n])=>item(id)+' ×'+n).join(' · ')}</p>${button('craft',r.id,'前往工坊并制造')}</article>`).join('');}
+function questsMenu(){return QUESTS.map(q=>{const state=progress.state.quests[q.id]||{},complete=state.progress>=q.target;return `<article class="quest-card"><h3>${esc(q.name)}</h3><p class="rpg-note">${esc(q.description)}</p><p>${state.progress||0} / ${q.target} · ${state.claimed?'已完成':state.accepted?'进行中':'未接取'}</p><p class="rpg-note">奖励 ${q.reward.credits} 配给 · ${q.reward.xp} 经验</p>${state.claimed?'':button(state.accepted?'claim':'accept',q.id,state.accepted?(complete?'领取奖励':'进行中'):'前往 NPC 接取',state.accepted&&!complete)}</article>`;}).join('');}
+function journeyMenu(){const p=progress.state;return ZONES.map(z=>`<article class="quest-card"><div class="rpg-row"><strong>${esc(z.name)}</strong><b>${z.level?'Lv. '+z.level:'安全'}</b></div><p class="rpg-note">${esc(z.description)}</p>${button('zone',z.id,zone===z.id?'当前区域':p.level<z.level?'需要 '+z.level+' 级':'进入区域',zone===z.id||p.level<z.level)}</article>`).join('')+`<details ${p.pendingDungeon?'open':''}><summary>运动场隔离副本</summary><p class="rpg-note">五分钟生存挑战。消耗门禁卡，结束后返回主城结算；副本期间暂停主城挂机。</p>${p.pendingDungeon?button('resumeDungeon','','继续已准备的副本')+button('abandonDungeon','','放弃并结算'):button('dungeon','','前往运动场并进入副本')}</details>`;}
+function menuMenu(){return `<div class="menu-list">${[['character','角色状态','P'],['inventory','背包与配给','B'],['skills','技能训练','K'],['craft','制造','I'],['quests','任务','T'],['npc','校园服务','E'],['journey','地图与远征','M'],['controls','操作与视角',''],['logs','行动记录','N'],['help','操作指南','?']].map(([id,label,key])=>`<button class="rpg-button" data-panel="${id}"><span>${label}</span><kbd>${key}</kbd></button>`).join('')}</div>`;}
+function characterMenu(){const s=progress.state;return `<h3>${esc(s.name)} · Lv. ${s.level}</h3><dl class="character-stats">${[['生命',Math.ceil(s.hp)+' / '+s.maxHp],['行动体力',Math.floor(s.energy)+' / '+s.maxEnergy],['成长经验',s.xp+' / '+s.xpNext],['配给点',s.credits],['金属废料',s.inventory.scrap||0],['武器',item(s.equipment.weapon)],['护甲',item(s.equipment.armor)],['累计击杀',s.total.kills]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="rpg-note">每五秒自动保存。选定的持续活动支持最多八小时离线结算。</p>${button('save','','保存进度')}`;}
+function controlsMenu(){return `<h3>视角</h3><div class="camera-row"><button data-camera="left" aria-label="向左旋转">↶</button><button data-camera="right" aria-label="向右旋转">↷</button><button data-camera="reset">复位</button><button data-camera="in" aria-label="放大场景">＋</button><button data-camera="out" aria-label="缩小场景">−</button><button data-camera="detail" aria-pressed="${world.detailEnabled}">精细</button></div><div class="view-info"><span id="view-bearing">${$('world').dataset.viewYaw||35}°</span><span id="detail-status">${world.detailEnabled?'精细校园':'流畅校园'}</span></div><h3>行动</h3>${zone==='campus'?button('interact','','附近 NPC · E'):button('smash','','拆除附近物件 · F')+button('loot','','搜刮附近物资 · E')+button('trap','','布置陷阱 · C / 4 废料')+button('town','','返回主城')}<p class="rpg-note">WASD 移动 · 右键拖动旋转 · 滚轮缩放 · J / L / R 调整镜头</p><button class="rpg-button" data-panel="help">完整操作指南</button>`;}
+function logsMenu(){return `<ol class="log-list">${progress.state.logs.slice(-30).reverse().map(l=>`<li><time>${new Date(l.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</time>${esc(l.text)}</li>`).join('')}</ol>`;}
+function helpMenu(){return `<ol class="help-list"><li><kbd>WASD</kbd> 或点击地面移动；右键拖动旋转，滚轮缩放。</li><li>靠近 NPC 按 <kbd>E</kbd>，或点击小标记。选定服务后自动前往。</li><li><kbd>G</kbd> 开关挂机；<kbd>Q</kbd> 急救，<kbd>空格</kbd> 闪避，<kbd>C</kbd> 陷阱，<kbd>F</kbd> 拆除。</li><li><kbd>B</kbd> 背包 · <kbd>K</kbd> 技能 · <kbd>I</kbd> 制造 · <kbd>T</kbd> 任务 · <kbd>M</kbd> 地图。</li><li><kbd>P</kbd> 角色 · <kbd>N</kbd> 记录 · <kbd>Tab</kbd> 菜单 · <kbd>Esc</kbd> 关闭窗口。</li><li>手机可直接点击地面，左下按钮可展开方向键；视角按钮在操作菜单。</li></ol>`;}
+function renderMenu(){
+  if(!world||$('rpg-popup').hidden)return;
+  const s=progress.state,stamp=JSON.stringify([activePanel,selectedRoom,zone,s.inventory,s.skills,s.quests,s.equipment,s.pendingDungeon,s.level,inspectedItem,activePanel==='inventory'?s.credits:null,activePanel==='character'?[Math.ceil(s.hp),Math.floor(s.energy),s.xp,s.credits,s.total.kills]:null,activePanel==='logs'?s.logs.at(-1)?.id:null]);
+  if(stamp===menuStamp)return;menuStamp=stamp;
+  const renderers={menu:menuMenu,character:characterMenu,npc:npcMenu,inventory:inventoryMenu,skills:skillsMenu,craft:craftMenu,quests:questsMenu,journey:journeyMenu,controls:controlsMenu,logs:logsMenu,help:helpMenu};
+  $('panel-title').textContent=PANEL_TITLES[activePanel];$('panel-tabs').hidden=!['npc','inventory','skills','craft','quests','journey'].includes(activePanel);
+  const focused=document.activeElement,focusKey=focused?.closest('#rpg-content')?[focused.dataset.action,focused.dataset.id,focused.dataset.panel,focused.dataset.inspect]:null;
+  const focusedSummary=focused?.tagName==='SUMMARY'?focused.textContent:null;
+  const expanded=[...$('rpg-content').querySelectorAll('details[open]')].map(d=>d.querySelector('summary')?.textContent);
+  $('rpg-content').innerHTML=renderers[activePanel]();
+  $('rpg-content').querySelectorAll('details').forEach(d=>{if(expanded.includes(d.querySelector('summary')?.textContent))d.open=true;});
+  if(focusedSummary){[...$('rpg-content').querySelectorAll('summary')].find(s=>s.textContent===focusedSummary)?.focus({preventScroll:true});}
+  else if(focusKey){const next=[...$('rpg-content').querySelectorAll('button')].find(b=>b.dataset.action===focusKey[0]&&b.dataset.id===focusKey[1]&&b.dataset.panel===focusKey[2]&&b.dataset.inspect===focusKey[3]);next?.focus({preventScroll:true});}
+  $('panel-tabs').querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===activePanel));
+}
+function renderHUD(){
+  if(!simulation)return;const s=progress.state;
+  $('app').dataset.zone=zone;$('zone-title').textContent=ZONES.find(z=>z.id===zone).name;$('level-top').textContent='LV. '+s.level;
+  $('hp-text').textContent=Math.ceil(s.hp)+'/'+s.maxHp;$('hp-fill').style.height=s.hp/s.maxHp*100+'%';$('app').classList.toggle('low-health',s.hp<s.maxHp*.4);
+  const energy=zone==='campus'?s.energy:simulation.state.stamina,maxEnergy=zone==='campus'?s.maxEnergy:100;
+  $('energy-text').textContent=Math.floor(energy)+'/'+maxEnergy;$('energy-fill').style.height=energy/maxEnergy*100+'%';$('energy-caption').textContent=zone==='campus'?'体力':'耐力';
+  $('energy-caption').closest('button').setAttribute('aria-label',zone==='campus'?'行动体力':'战斗耐力');$('energy-caption').closest('button').title=zone==='campus'?'训练与挂机消耗的行动体力':'冲刺、闪避和拆除消耗的战斗耐力';
+  $('xp-fill').style.width=Math.min(100,s.xp/s.xpNext*100)+'%';
+  const activity=s.activity&&ACTIVITIES.find(a=>a.id===s.activity.id);
+  $('activity-status').textContent=queued?'前往 '+room(queued.id).name:zone==='campus'?(activity?activity.name+' · '+Math.floor(s.activity.progress)+' / '+s.activity.duration+'s':'校园安全主城'):(simulation.state.auto?'自动战斗':'手动战斗')+' · 击杀 '+s.total.kills;
+  const auto=zone==='campus'?!!s.activity:simulation.state.auto;$('auto-btn').setAttribute('aria-pressed',String(auto));$('auto-btn').querySelector('b').textContent=auto?'挂机中':'挂机';
+  $('auto-btn').title=auto?'停止挂机 / G':'开始挂机 / G';$('heal-btn').title='急救 / Q · 剩余 '+(s.inventory.medkit||0)+' 个';renderMenu();
+}
+function toggleAuto(){if(zone==='campus'){if(progress.state.activity)result(progress.stop());else visit(selectedRoom,()=>progress.startActivity(room(selectedRoom).activities.includes('scavenge')?'scavenge':'recover'));}else{simulation.cancelDestination();simulation.toggleAuto();if(simulation.state.auto)progress.startActivity('patrol');else progress.stop();result({ok:true,message:simulation.state.auto?'自动战斗已开启':'自动战斗已关闭'});}}
+function enterDungeon(){visit('stadium',()=>{const answer=progress.prepareDungeon();if(!answer.ok)return answer;save();writeJSON(localStorage,RUN_KEY,{token:answer.token,startedAt:Date.now()});location.assign('/dungeon.html?expedition=1');return answer;});}
+function combatAction(id){if(!simulation)return;if(id==='heal'){const answer=progress.use('medkit');syncStats();result(answer);}if(id==='dash'){const dir=movement();const moved=Math.hypot(dir.x,dir.z)>.01;const ok=moved?simulation.dash(dir.x,dir.z):simulation.dash();if(!ok)notify('闪避需体力，冷却 3 秒');}if(id==='trap'){if(zone==='campus'){notify('主城安全，无需陷阱');return;}if(!simulation.placeTrap())notify('陷阱需要 4 零件，最多同时 3 个');progress.state.inventory.scrap=simulation.state.resources;save();}}
+function movement(){return world.screenMovement(Number(keys.has('d')||keys.has('arrowright')||pad.has('right'))-Number(keys.has('a')||keys.has('arrowleft')||pad.has('left')),Number(keys.has('s')||keys.has('arrowdown')||pad.has('down'))-Number(keys.has('w')||keys.has('arrowup')||pad.has('up')));}
+function bind(){
+  document.addEventListener('pointerdown',event=>{if(!$('rpg-popup').hidden&&!event.target.closest('#rpg-popup,[data-panel],#menu-btn'))closePanel();});
+  document.addEventListener('click',event=>{
+    const b=event.target.closest('button');if(!b||b.disabled)return;
+    if(b.dataset.inspect){inspectedItem=b.dataset.inspect;renderMenu();return;}
+    if(b.dataset.panel)openPanel(b.dataset.panel,{toggle:!b.closest('#rpg-popup')});
+    if(b.dataset.npc)visit(b.dataset.npc);if(b.dataset.zone)switchZone(b.dataset.zone);if(b.dataset.combat)combatAction(b.dataset.combat);if(b.dataset.camera)cameraAction(b.dataset.camera);
+    const id=b.dataset.id,actions={visit:()=>visit(id),zone:()=>switchZone(id),recover:()=>visit('clinic',()=>progress.startActivity('recover')),activity:()=>visit(selectedRoom,()=>progress.startActivity(id)),train:()=>visit(ROOMS.find(r=>r.trainingSkills?.includes(id))?.id||'workshop',()=>progress.train(id)),equip:()=>result(progress.equip(id)),use:()=>result(progress.use(id)),buy:()=>visit('canteen',()=>progress.buy(id)),craft:()=>visit('workshop',()=>progress.craft(id)),accept:()=>visit(ROOMS.find(r=>r.tasks.includes(id))?.id||'shelter',()=>progress.acceptQuest(id)),claim:()=>result(progress.claimQuest(id)),dungeon:enterDungeon,resumeDungeon:()=>{writeJSON(localStorage,RUN_KEY,{token:progress.state.pendingDungeon.token,startedAt:Date.now()});location.assign('/dungeon.html?expedition=1');},abandonDungeon:()=>result(progress.resolveDungeon({token:progress.state.pendingDungeon.token,won:false,kills:0,time:0})),save:()=>notify(save()?'进度已保存':'保存失败'),help:showHelp,town:()=>switchZone('campus'),interact:interactNearby,smash:()=>simulation.smash(),loot:()=>simulation.interact(),trap:()=>combatAction('trap')};
+    actions[b.dataset.action]?.();
+  });
+  $('menu-btn').onclick=()=>openPanel('menu',{toggle:true});$('close-menu').onclick=()=>closePanel(true);$('auto-btn').onclick=toggleAuto;$('interact-btn').onclick=interactNearby;
+  $('touch-btn').onclick=()=>{const padEl=$('mobile-pad');padEl.hidden=!padEl.hidden;pad.clear();$('touch-btn').setAttribute('aria-expanded',String(!padEl.hidden));$('touch-btn').setAttribute('aria-label',padEl.hidden?'展开方向按钮':'收起方向按钮');};
+  window.addEventListener('keydown',e=>{
+    if(e.target.matches('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+    const k=e.key.toLowerCase();
+    if(k==='escape'){closePanel(true);keys.clear();pad.clear();e.preventDefault();return;}
+    if(k==='tab'){if($('rpg-popup').hidden){openPanel('menu');e.preventDefault();}return;}
+    if(e.repeat)return;
+    if(PANEL_KEYS[k]){e.preventDefault();openPanel(PANEL_KEYS[k],{toggle:true});return;}
+    if(!$('rpg-popup').hidden)return;
+    if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys.add(k);
+    if(k==='g')toggleAuto();if(k==='q')combatAction('heal');if(k===' ')combatAction('dash');if(k==='c')combatAction('trap');if(k==='f'&&zone!=='campus')simulation.smash();
+    if(k==='e')interactNearby();if(k==='j')world.rotate(-Math.PI/12);if(k==='l')world.rotate(Math.PI/12);if(k==='r')world.resetView();
+  });
+  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();pad.clear();save();});
+  $('world').addEventListener('contextmenu',e=>e.preventDefault());
+  $('world').addEventListener('wheel',e=>{e.preventDefault();world.playZoom=Math.max(15,Math.min(120,world.playZoom+e.deltaY*.035));},{passive:false});
+  $('world').addEventListener('pointerdown',e=>{closePanel();drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,rotate:e.button===2||e.shiftKey};$('world').setPointerCapture(e.pointerId);});
+  $('world').addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.rotate)world.rotate(-(e.clientX-drag.x)*.006,(e.clientY-drag.y)*.004);drag.x=e.clientX;drag.y=e.clientY;});
+  $('world').addEventListener('pointerup',e=>{if(!drag)return;if(!drag.rotate&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<8){const point=world.groundPoint(e.clientX,e.clientY);if(point&&simulation.setDestination(point)){queued=null;progress.stop();simulation.state.auto=false;hint('自动寻路到所选位置');}}drag=null;});
+  $('world').addEventListener('pointercancel',()=>drag=null);
+  document.querySelectorAll('[data-dir]').forEach(b=>{b.addEventListener('pointerdown',e=>{pad.add(b.dataset.dir);b.setPointerCapture(e.pointerId);});b.addEventListener('pointerup',()=>pad.delete(b.dataset.dir));b.addEventListener('pointercancel',()=>pad.delete(b.dataset.dir));});window.addEventListener('pagehide',save);
+}
+function showHelp(){openPanel('help');}
+function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const wallNow=Date.now(),elapsed=Math.max(0,(wallNow-clockLast)/1000);clockLast=wallNow;progress.advance(elapsed,{externalCombat:zone!=='campus'&&elapsed<1&&!document.hidden});if(zone!=='campus'&&progress.state.roomId==='clinic'){switchZone('campus');notify('离线行动中受到重伤，已返回校医院。');}const dir=movement();if(Math.hypot(dir.x,dir.z)>.01){queued=null;if(zone==='campus'&&progress.state.activity)progress.stop();}syncStats();simulation.update(dt,{...dir,sprint:keys.has('shift')});if(zone!=='campus'){progress.state.inventory.scrap=simulation.state.resources;progress.applyWorldHealth(simulation.state.hp);if(simulation.state.auto&&progress.state.hp<progress.state.maxHp*.45&&(progress.state.inventory.medkit||0)>0){progress.use('medkit');simulation.state.hp=progress.state.hp;}}
+  for(const event of simulation.consumeEvents()){world.event(event);if(event.type==='kill'&&zone!=='campus')progress.rewardWorldKill({type:event.enemyType,zone});if(event.type==='loot')progress.log('从废弃物资箱中回收了零件。','success');}
+  if(simulation.state.phase==='dead'){notify('生命告急，已送回校医院。装备与成长保留。');switchZone('campus');visit('clinic',()=>progress.startActivity('recover'));}
+  if(queued){const target=anchors.get(queued.id);if(Math.hypot(simulation.state.player.x-target.x,simulation.state.player.z-target.z)<3)arrive();}
+  world.update(simulation.state,simulation,dt);hudTime+=dt;saveTime+=dt;if(hudTime>.2){renderHUD();updateCameraReadout();$('world').dataset.characterLevel=String(progress.state.level);$('world').dataset.auto=String(simulation.state.auto||!!progress.state.activity);hudTime=0;}if(saveTime>5){save();saveTime=0;}requestAnimationFrame(frame);}
+async function init(){try{world=new RpgWorld($('world'));meta=await world.load(message=>$('loading').querySelector('small').textContent=message);const townData=createWorldData(meta),nav=new GameSimulation({...townData,mode:'town'});const points={shelter:[0,-38.73],courtyard:[-4,-30],clinic:[13,-43],canteen:[-5,-34],library:[-13,-38],teaching:[13,-58],lab:[26,-15],workshop:[7,-35],stadium:[-17,28],tower:[-35,-52],gate:[-35,54]};for(const r of ROOMS){const [x,z]=points[r.id],cell=nav._nearestCell(x,z),safe=nav._free(x,z,1)?{x,z}:nav._cellPosition(cell);anchors.set(r.id,safe);if(r.npcs.length)world.addNPC(r,safe);}world.addPortal({x:0,z:-30});
+  const incoming=readJSON(localStorage,RESULT_KEY);if(incoming){const answer=progress.resolveDungeon(incoming);writeJSON(localStorage,SAVE_KEY,progress.exportSave(Date.now()));localStorage.removeItem(RESULT_KEY);localStorage.removeItem(RUN_KEY);if(answer.ok)notify(answer.message);}
+  const id=progress.state.roomId==='clinic'?'campus':loaded?.zoneId&&ZONES.some(z=>z.id===loaded.zoneId)?loaded.zoneId:'campus';if(progress.state.pendingDungeon){simulation=new GameSimulation({...townData,destructibles:[],lootSites:[],mode:'town'});simulation.start();world.activate('campus',simulation.state.player);}else switchZone(id,loaded?.worldPlayer,true);bind();renderHUD();$('loading').classList.add('hidden');if(progress.state.offline?.seconds>1)notify('离线结算：'+progress.state.offline.summary+'，最长 8 小时。');requestAnimationFrame(frame);
+  window.afterlightRpg={getSnapshot:()=>structuredClone({zone,progress:progress.state,combat:simulation.state})};
+}catch(error){console.error(error);$('loading').querySelector('b').textContent='主城载入失败';$('loading').querySelector('small').textContent=error.message;}}
+init();
