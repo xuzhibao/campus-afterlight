@@ -97,9 +97,11 @@ export class GameSimulation {
   exportSnapshot() { return fieldSnapshot(this); }
   restoreSnapshot(snapshot, options) { return restoreFieldSnapshot(this, snapshot, options); }
   resumeSafely() { this.fieldSystems?.resumeSafely(); return this.state; }
-  applyMapEventEffects(effects = {}) {
+  applyMapEventEffects(effects = {}, effectId = null) {
     if(!this.fieldSystems)return false;
     const f=this.state.field;
+    f.appliedStoryEffects||=[];if(effectId&&f.appliedStoryEffects.includes(effectId))return false;
+    if(effectId)f.appliedStoryEffects.push(effectId);if(f.appliedStoryEffects.length>128)f.appliedStoryEffects.shift();
     if(Number.isFinite(effects.noise))f.noise=clamp(f.noise+effects.noise,0,100);
     const exposure=effects.exposure??effects.contamination;
     if(Number.isFinite(exposure))f.contamination=clamp(f.contamination+exposure,0,100);

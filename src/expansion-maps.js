@@ -212,6 +212,10 @@ function reactor() {
     terminals: [{ id: 'reactor-west-grid', name: '西侧电网控制台', x: -23, z: 6, cost: 3 }, { id: 'reactor-east-grid', name: '东侧电网控制台', x: 23, z: 6, cost: 3 }],
     boss: { name: '回声核心守卫', spawn: { x: 0, z: -36 } } };
   b.data.combatAreas = [{ x: -24, z: 11 }, { x: 24, z: 11 }, { x: 0, z: -36 }];
+  // Story choice opens a real maintenance shortcut; smashing is an alternative.
+  block('story-partition-top',-18,1,.8,9,2.5,0x40515c);
+  block('story-partition-bottom',-18,15,.8,13,2.5,0x40515c);
+  b.data.destructibles.push({id:'reactor-story-seal',name:'塌方维护封板',type:'barricade',x:-18,z:7,w:.8,d:3,hp:90,resources:2});
   return b.finish();
 }
 

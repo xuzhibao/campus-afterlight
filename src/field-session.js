@@ -186,6 +186,7 @@ export function fieldSnapshot(simulation) {
   const g = simulation;
   const timer = value => Number.isFinite(value) ? value : null;
   return { version: 1, zoneId: g.zoneId, sessionId: g.sessionId, sequence: g._sequence, seed: g.seed, rng: g._rng, nextId: g._id,
+    originalMapIds:Object.fromEntries(['obstacles','destructibles','lootSites'].map(key=>[key,g._initial[key].map(o=>o.id)])),
     state: structuredClone(g.state), stats: { ...g.stats }, damageReduction: g.damageReduction || 0, ranks: { ...g.ranks },
     obstacles: structuredClone(g.obstacles), destructibles: structuredClone(g.destructibles), lootSites: structuredClone(g.lootSites),
     timers: Object.fromEntries(['_melee','_ranged','_smash','_interact','_spawn','_waveAt','_lastHurt','_flowTimer','_autoTimer','_upgradeTimer','_autoLootTimer'].map(key => [key, timer(g[key])])),
@@ -198,11 +199,18 @@ export function fieldSnapshot(simulation) {
 export function restoreFieldSnapshot(g, snapshot, { safeResume = false } = {}) {
   if (!snapshot || snapshot.version !== 1 || snapshot.zoneId !== g.zoneId || !snapshot.state?.player || !Array.isArray(snapshot.destructibles) || !Array.isArray(snapshot.lootSites)) return false;
   if (![snapshot.state.player.x, snapshot.state.player.z, snapshot.state.hp, snapshot.state.time].every(Number.isFinite)) return false;
+  for(const key of ['obstacles','destructibles','lootSites'])if(!Array.isArray(snapshot[key])||snapshot[key].length>20000||!snapshot[key].every(o=>o&&typeof o.id==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.z)))return false;
+  if(g.mode==='field'&&(!snapshot.state.field?.boss||!snapshot.state.field?.objectives))return false;
   g.state = structuredClone(snapshot.state); g.stats = { ...g.stats, ...snapshot.stats }; g.ranks = { ...snapshot.ranks };
   g.sessionId = String(snapshot.sessionId || g.sessionId); g._sequence = Math.max(0, Math.floor(snapshot.sequence || 0));
   g.seed = snapshot.seed >>> 0 || 1; g._rng = snapshot.rng >>> 0 || 1; g._id = Math.max(0, Math.floor(snapshot.nextId || 0));
   g.damageReduction = snapshot.damageReduction || 0;
-  g.obstacles = structuredClone(snapshot.obstacles); g.destructibles = structuredClone(snapshot.destructibles); g.lootSites = structuredClone(snapshot.lootSites);
+  // Merge new content into old saves while keeping destroyed props and consumed loot.
+  const merge=(fresh,saved)=>{const byId=new Map(saved.map(o=>[o.id,o]));return [...fresh.map(o=>structuredClone(byId.get(o.id)||o)),...saved.filter(o=>!fresh.some(f=>f.id===o.id)).map(o=>structuredClone(o))];};
+  const known=new Set(snapshot.originalMapIds?.obstacles||snapshot.obstacles.map(o=>o.id));
+  for(const terminal of g.fieldSystems?.rules.terminals||[])if(snapshot.state.field?.objectives?.[terminal.id])for(const id of terminal.removeObstacleIds||[])known.add(id);
+  g.obstacles=[...structuredClone(snapshot.obstacles),...g._initial.obstacles.filter(o=>!known.has(o.id)).map(o=>({...o}))];
+  g.destructibles=merge(g._initial.destructibles,snapshot.destructibles);g.lootSites=merge(g._initial.lootSites,snapshot.lootSites);
   for (const [key, value] of Object.entries(snapshot.timers || {})) if (key in g && /^_[a-zA-Z]+$/.test(key)) g[key] = value === null ? Infinity : value;
   g._visited = new Set(snapshot.visited || []); g._dashDirection = { ...snapshot.dashDirection }; g._warnedWave = snapshot.warnedWave || 0;
   g._destination = snapshot.destination; g._destinationPath = structuredClone(snapshot.destinationPath || []); g._autoPath = structuredClone(snapshot.autoPath || []);

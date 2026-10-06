@@ -37,5 +37,5 @@ export function interfaceHTML(){return `<main id="app" class="menu-collapsed" da
 <div id="loading" class="loading"><span></span><b>正在载入校园主城</b><small>本地 3D 地形与持久角色</small></div>
 </main>`;}
 
-export const PANEL_TITLES={menu:'菜单',character:'角色',npc:'校园服务',inventory:'背包',skills:'技能与专精',craft:'制造',quests:'目标与任务',journey:'地图与远征',controls:'操作与视角',logs:'行动记录',help:'操作指南',facilities:'校园修复',dispatch:'派遣与自动化',collection:'图鉴与成就',offline:'离线报告',saves:'保存与转移'};
+export const PANEL_TITLES={mapEvent:'现场调查',menu:'菜单',character:'角色',npc:'校园服务',inventory:'背包',skills:'技能与专精',craft:'制造',quests:'目标与任务',journey:'地图与远征',controls:'操作与视角',logs:'行动记录',help:'操作指南',facilities:'校园修复',dispatch:'派遣与自动化',collection:'图鉴与成就',offline:'离线报告',saves:'保存与转移'};
 export const PANEL_KEYS={b:'inventory',k:'skills',i:'craft',t:'quests',o:'quests',m:'journey',p:'character',n:'logs','?':'help'};

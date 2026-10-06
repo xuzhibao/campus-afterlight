@@ -1,3 +1,4 @@
+import {MAP_EVENT_COOLDOWN,mapEventsFor,mapEventEffects,mapEventReward} from './rpg-map-events.js';
 import {STORY_CHAPTERS} from './rpg-story-content.js';
 import { ROOMS, SKILLS, ITEMS, RECIPES, QUESTS, ACTIVITIES } from './mud-data.js';
 import { createExtensions, deriveCombatStats, FACILITIES, SPECIALIZATIONS, EXPEDITION_MODES, DISPATCHES, CONTRACTS, ACHIEVEMENTS, facilityCost, periodKey } from './rpg-systems.js';
@@ -104,6 +105,7 @@ export class MudGame {
     s.story.legacyAccess = save.story?.legacyAccess === true || (save.version === 1 && (s.level >= 3 || save.zoneId === 'reactor'));
     for (const c of STORY_CHOICES) if (save.story?.choices?.[c.id] === true) s.story.choices[c.id] = true;
     for(const chapter of STORY_CHAPTERS){const selected=save.story?.choices?.['chapter-'+chapter.id];if(chapter.branches.some(b=>b.id===selected))s.story.choices['chapter-'+chapter.id]=selected;}
+    s.story.mapEvents={};for(const e of [...mapEventsFor('outskirts'),...mapEventsFor('reactor')]){const record=save.story?.mapEvents?.[e.id];if(record&&e.options.some(o=>o.id===record.option))s.story.mapEvents[e.id]={option:record.option,resolvedAt:numeric(record.resolvedAt,0,0,1e15)};}
     s.journal.processedEvents = Array.isArray(save.journal?.processedEvents) ? [...new Set(save.journal.processedEvents.filter(v => typeof v === 'string' && v.length < 150))].slice(-2048) : [];
     for (const [session, sequence] of Object.entries(validObject(save.journal?.eventWatermarks) ? save.journal.eventWatermarks : {})) if (/^[a-zA-Z0-9:_-]{1,130}$/.test(session) && !['__proto__', 'constructor', 'prototype'].includes(session)) s.journal.eventWatermarks[session] = integer(sequence, 0, 0, 1e12);
     s.journal.objectiveKeys = (Array.isArray(save.journal?.objectiveKeys) ? save.journal.objectiveKeys : []).filter(id => typeof id === 'string' && id.length < 150).slice(0, 2000);
@@ -433,6 +435,30 @@ export class MudGame {
     if(!this.state.story.claimed.includes('ch1-patrol'))return {ok:false,message:'先完成第一章调查。'};
     if(!this._pay(c.cost))return {ok:false,message:'选择所需资源不足。'};
     this.state.story.choices[id]=true;this._reward(c.reward);return this._result(true,'已选择：'+c.name+'。');
+  }
+  getMapEvents(zone){
+    const history=this.state.story.mapEvents||{};
+    return mapEventsFor(zone).map(e=>{const record=history[e.id],availableAt=record?record.resolvedAt+MAP_EVENT_COOLDOWN:0;return {...clone(e),resolved:availableAt>this._time,availableAt,selected:record?.option||null,discovered:!!record};});
+  }
+  getMapEventQuote(id,optionId,context={}){
+    if(this._blocked())return this._blocked();
+    const event=this.getMapEvents(context.zone).find(e=>e.id===id),option=event?.options.find(o=>o.id===optionId);
+    if(!event||!option||!this.getUnlocks().zones.includes(context.zone))return {ok:false,message:'此区域没有可用的调查事件。'};
+    const p=context.player;
+    if(!p||![p.x,p.z].every(Number.isFinite)||Math.hypot(event.x-p.x,event.z-p.z)>4.5||typeof context.sessionId!=='string'||!context.sessionId)return {ok:false,message:'请先到达调查点。'};
+    if(event.resolved)return {ok:false,duplicate:true,message:'已完成调查；24 小时后可以再次查看。'};
+    if(Object.entries(option.cost).some(([id,n])=>(id==='credits'?this.state.credits:this.state.inventory[id]||0)<n))return {ok:false,message:'此方案所需资源不足。',cost:clone(option.cost)};
+    return {ok:true,cost:clone(option.cost),reward:mapEventReward(option,!event.discovered),effects:mapEventEffects(option)};
+  }
+  resolveMapEvent(id,optionId,context={}){
+    const quote=this.getMapEventQuote(id,optionId,context);if(!quote.ok)return quote;
+    if(!this._pay(quote.cost))return {ok:false,message:'调查资源不足。'};
+    this.state.story.mapEvents||={};this.state.story.mapEvents[id]={option:optionId,resolvedAt:this._time};
+    this._reward(quote.reward);this._count('events');
+    this.state.risk.exposure=Math.max(0,Math.min(100,this.state.risk.exposure+(quote.effects.contamination||0)));
+    const effectId='story-effect-'+(++this.state.journal.sequence);
+    const event=this.getMapEvents(context.zone).find(e=>e.id===id),name=event.options.find(o=>o.id===optionId).name;
+    return {...this._result(true,event.name+'：'+name+'。环境变化已应用。'),effects:quote.effects,effectId,reward:quote.reward};
   }
   getNpcStatus(roomId = this.state.roomId) {
     const r = roomById[roomId]; if (!r) return null; const u = this.getUnlocks().services;

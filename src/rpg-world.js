@@ -4,8 +4,8 @@ import {createExpansionMap} from './expansion-maps.js';
 import {createActor} from './models.js';
 
 export class RpgWorld extends CampusWorld{
-  constructor(canvas){super(canvas);this.campusScene=this.scene;this.campusSun=this.sun;this.maps=new Map();this.activeZone='campus';this.npcs=[];this.npcLabels=[];this.hazardMeshes=new Map();this.warningMeshes=new Map();this.turretMeshes=new Map();this.terminalLabels=[];}
-  clearDynamic(){for(const collection of [this.enemies,this.props,this.lootMeshes,this.drops,this.trapMeshes,this.hazardMeshes,this.warningMeshes,this.turretMeshes]){for(const mesh of collection.values())this.disposeObject(mesh);collection.clear();}for(const p of this.particles)this.disposeObject(p.mesh);this.particles=[];for(const label of this.terminalLabels)label.el.remove();this.terminalLabels=[];this.terminalDestination=null;}
+  constructor(canvas){super(canvas);this.campusScene=this.scene;this.campusSun=this.sun;this.maps=new Map();this.activeZone='campus';this.npcs=[];this.npcLabels=[];this.hazardMeshes=new Map();this.warningMeshes=new Map();this.turretMeshes=new Map();this.terminalLabels=[];this.storyLabels=[];}
+  clearDynamic(){for(const collection of [this.enemies,this.props,this.lootMeshes,this.drops,this.trapMeshes,this.hazardMeshes,this.warningMeshes,this.turretMeshes]){for(const mesh of collection.values())this.disposeObject(mesh);collection.clear();}for(const p of this.particles)this.disposeObject(p.mesh);this.particles=[];for(const label of this.terminalLabels)label.el.remove();this.terminalLabels=[];this.terminalDestination=null;for(const label of this.storyLabels)label.el.remove();this.storyLabels=[];}
   activate(id,spawn){this.clearDynamic();this.scene.remove(this.player,this.playerMarker);if(id==='campus'){this.scene=this.campusScene;this.sun=this.campusSun;}else{if(!this.maps.has(id))this.maps.set(id,createExpansionMap(id));const map=this.maps.get(id);this.scene=map.scene;this.sun=map.sun;}this.scene.add(this.player,this.playerMarker);this.activeZone=id;this.resetView();this.playZoom=id==='campus'?38:45;this.zoom=this.playZoom;this.target.set(spawn.x,0,spawn.z);this.focus.copy(this.target);this.npcLabels.forEach(label=>label.el.style.display=id==='campus'?'':'none');return id==='campus'?null:this.maps.get(id);}
   addNPC(room,position){const actor=createActor({kind:'survivor',scale:.6});actor.position.set(position.x,0,position.z);actor.userData.roomId=room.id;this.campusScene.add(actor);const el=this.marker(room.npcs[0]?.name||room.name);el.dataset.npc=room.id;el.title=room.name;const npc={room,position,actor,el};this.npcs.push(npc);this.npcLabels.push(npc);return npc;}
   marker(name){const el=document.createElement('button');el.className='npc-label';el.setAttribute('aria-label',name);const dot=document.createElement('span');dot.className='npc-dot';dot.setAttribute('aria-hidden','true');const text=document.createElement('span');text.className='npc-name';text.textContent=name;el.append(dot,text);document.getElementById('npc-labels').appendChild(el);return el;}
@@ -24,6 +24,17 @@ export class RpgWorld extends CampusWorld{
     }
     if(this.portal){const p=new THREE.Vector3(this.portal.position.x,4.5,this.portal.position.z).project(this.camera),el=this.portal.label;el.style.left=((p.x*.5+.5)*innerWidth)+'px';el.style.top=((-p.y*.5+.5)*innerHeight)+'px';el.style.display=this.activeZone==='campus'&&Math.abs(p.x)<.92&&Math.abs(p.y)<.8?'flex':'none';}
     this.renderer.domElement.dataset.zone=this.activeZone;
+  }
+  setStoryEvents(events,onSelect){
+    for(const label of this.storyLabels)label.el.remove();this.storyLabels=[];
+    for(const event of events){const el=this.marker(event.name);el.dataset.storyEvent=event.id;el.title=event.name+' · 点击前往调查';el.addEventListener('click',()=>onSelect(event.id));this.storyLabels.push({event,el});}
+  }
+  updateStoryEvents(events,state){
+    for(const marker of this.storyLabels){const event=events.find(e=>e.id===marker.event.id);if(!event)continue;
+      const p=new THREE.Vector3(event.x,2.2,event.z).project(this.camera),distance=Math.hypot(event.x-state.player.x,event.z-state.player.z);
+      marker.el.style.left=((p.x*.5+.5)*innerWidth)+'px';marker.el.style.top=((-p.y*.5+.5)*innerHeight)+'px';
+      marker.el.style.display=!event.resolved&&Math.abs(p.x)<.92&&Math.abs(p.y)<.8?'flex':'none';marker.el.classList.toggle('nearby',distance<12);
+    }
   }
   groundPoint(clientX,clientY){const rect=this.renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-((clientY-rect.top)/rect.height*2-1)),this.camera);const hit=new THREE.Vector3();return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit)?{x:hit.x,z:hit.z}:null;}
 
@@ -51,7 +62,7 @@ export class RpgWorld extends CampusWorld{
       this.terminalLabels.push({terminal,el});
     }
     for(const {terminal,el}of this.terminalLabels){const p=new THREE.Vector3(terminal.x,2.2,terminal.z).project(this.camera);el.style.left=((p.x*.5+.5)*innerWidth)+'px';el.style.top=((-p.y*.5+.5)*innerHeight)+'px';el.style.display=Math.abs(p.x)<.92&&Math.abs(p.y)<.8?'flex':'none';el.querySelector('.npc-name').textContent=terminal.name+(f.objectives[terminal.id]?' ✓':' · '+Math.max(0,terminal.cost-(simulation.stats.focus==='engineering'?1:0))+'废料');el.classList.toggle('nearby',Math.hypot(terminal.x-state.player.x,terminal.z-state.player.z)<4.5);}
-    if(this.terminalDestination&&Math.hypot(this.terminalDestination.x-state.player.x,this.terminalDestination.z-state.player.z)<3){simulation.interact();this.terminalDestination=null;}
+    if(this.terminalDestination&&Math.hypot(this.terminalDestination.x-state.player.x,this.terminalDestination.z-state.player.z)<3){simulation.interact();this.terminalDestination=null;for(const label of this.storyLabels)label.el.remove();this.storyLabels=[];}
     const warningIds=new Set();
     for(const w of f.warnings){warningIds.add(w.enemyId);let mesh=this.warningMeshes.get(w.enemyId);if(!mesh){mesh=new THREE.Mesh(new THREE.RingGeometry(w.radius-.2,w.radius,48),new THREE.MeshBasicMaterial({color:0xff7555,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));mesh.rotation.x=-Math.PI/2;this.scene.add(mesh);this.warningMeshes.set(w.enemyId,mesh);}mesh.position.set(w.x,.2,w.z);mesh.material.opacity=.55+Math.sin(state.time*15)*.25;}
     for(const[id,mesh]of this.warningMeshes)if(!warningIds.has(id)){this.disposeObject(mesh);this.warningMeshes.delete(id);}

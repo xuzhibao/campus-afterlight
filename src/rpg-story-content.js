@@ -30,16 +30,16 @@ export const MAP_STORY_EVENTS=[
   {id:'broken-broadcast',zone:'outskirts',name:'破损的广播塔',x:-21,z:14,npc:'值班员林澈',text:'信号里混着撤离路线。让它发声可能引来感染体；静默读取需要一枚元件。',options:[
     {id:'broadcast',name:'开启广播',cost:{},reward:{credits:5,circuit:1},noise:30,description:'配给 +5，元件 +1，噪声 +30。'},
     {id:'listen',name:'读取缓存',cost:{circuit:1},reward:{scrap:5},noise:-10,description:'元件 -1，废料 +5，噪声 -10。'}]},
-  {id:'polluted-water',zone:'outskirts',name:'污染水洼',x:20,z:19,npc:'医护终端 H-03',text:'运输箱落进了水里。直接回收省材料，净化后再拿更安全。',options:[
+  {id:'polluted-water',zone:'outskirts',name:'污染水洼',x:18,z:18,npc:'医护终端 H-03',text:'运输箱落进了水里。直接回收省材料，净化后再拿更安全。',options:[
     {id:'retrieve',name:'直接回收',cost:{},reward:{scrap:5,circuit:1},contamination:18,description:'废料 +5，元件 +1，污染 +18。'},
     {id:'filter',name:'过滤取水',cost:{scrap:3},reward:{ration:2},contamination:-15,description:'废料 -3，口粮 +2，污染 -15。'}]},
-  {id:'collapsed-corridor',zone:'reactor',name:'塌方岔路',x:-18,z:7,npc:'巡逻队长许青',text:'封板后是维护通道。拆开封板能缩短路程，但会留下明显的作业声。',options:[
+  {id:'collapsed-corridor',zone:'reactor',name:'塌方岔路',x:-16,z:7,npc:'巡逻队长许青',text:'封板后是维护通道。拆开封板能缩短路程，但会留下明显的作业声。',options:[
     {id:'shortcut',name:'拆出维护通道',cost:{scrap:4},reward:{circuit:2},noise:20,openRoute:true,description:'废料 -4，元件 +2，噪声 +20，打开维护捷径。'},
     {id:'reinforce',name:'加固外侧通道',cost:{scrap:2},reward:{credits:4},contamination:-10,description:'废料 -2，配给 +4，污染 -10。'}]},
   {id:'old-laboratory',zone:'reactor',name:'旧实验室',x:17,z:7,npc:'档案员陆遥',text:'记录仍然完整。带回档案能帮助工坊，封存实验台则能减少暴露。',options:[
     {id:'archive',name:'回收档案',cost:{},reward:{circuit:3},contamination:20,description:'元件 +3，污染 +20。'},
     {id:'seal',name:'封存实验台',cost:{circuit:1},reward:{scrap:3},contamination:-20,description:'元件 -1，废料 +3，污染 -20。'}]},
-  {id:'underground-drain',zone:'reactor',name:'地下排水管',x:0,z:-18,npc:'工程师周衡',text:'备用管道能把污染引走。接泵需要材料，拆阀则会让储液直接释放。',options:[
+  {id:'underground-drain',zone:'reactor',name:'地下排水管',x:-2,z:-14,npc:'工程师周衡',text:'备用管道能把污染引走。接泵需要材料，拆阀则会让储液直接释放。',options:[
     {id:'pump',name:'接入净化泵',cost:{scrap:4,circuit:1},reward:{credits:8},contamination:-25,noise:8,description:'废料 -4，元件 -1，配给 +8，污染 -25，噪声 +8。'},
     {id:'salvage',name:'拆下控制阀',cost:{},reward:{scrap:7},contamination:22,description:'废料 +7，污染 +22。'}]}
 ];
