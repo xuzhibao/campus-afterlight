@@ -1,5 +1,7 @@
 // Field mechanics have no renderer dependency. Offline dispatch deliberately does
 // not call this controller: suspend saves its cursor; resume starts at safe arrival.
+const TIMER_PROPERTIES = ['_melee','_ranged','_smash','_interact','_spawn','_waveAt','_lastHurt','_flowTimer','_autoTimer','_upgradeTimer','_autoLootTimer'];
+const TIMER_KEY_SET = new Set(TIMER_PROPERTIES);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const inside = (p, r) => Math.abs(p.x - r.x) <= r.w / 2 && Math.abs(p.z - r.z) <= r.d / 2;
@@ -195,7 +197,7 @@ export function fieldSnapshot(simulation) {
     originalMapIds:Object.fromEntries(['obstacles','destructibles','lootSites'].map(key=>[key,g._initial[key].map(o=>o.id)])),
     state: structuredClone(g.state), stats: { ...g.stats }, damageReduction: g.damageReduction || 0, ranks: { ...g.ranks },
     obstacles: structuredClone(g.obstacles), destructibles: structuredClone(g.destructibles), lootSites: structuredClone(g.lootSites),
-    timers: Object.fromEntries(['_melee','_ranged','_smash','_interact','_spawn','_waveAt','_lastHurt','_flowTimer','_autoTimer','_upgradeTimer','_autoLootTimer'].map(key => [key, timer(g[key])])),
+    timers: Object.fromEntries(TIMER_PROPERTIES.map(key => [key, timer(g[key])])),
     visited: [...g._visited], dashDirection: { ...g._dashDirection }, warnedWave: g._warnedWave,
     destination: g._destination ? { ...g._destination } : null, destinationPath: structuredClone(g._destinationPath), autoPath: structuredClone(g._autoPath),
     flow: g._flow ? Array.from(g._flow) : null, pendingEvents: structuredClone(g._events),
@@ -206,7 +208,13 @@ export function restoreFieldSnapshot(g, snapshot, { safeResume = false } = {}) {
   if (!snapshot || snapshot.version !== 1 || snapshot.zoneId !== g.zoneId || !snapshot.state?.player || !Array.isArray(snapshot.destructibles) || !Array.isArray(snapshot.lootSites)) return false;
   if (![snapshot.state.player.x, snapshot.state.player.z, snapshot.state.hp, snapshot.state.time].every(Number.isFinite)) return false;
   for(const key of ['obstacles','destructibles','lootSites'])if(!Array.isArray(snapshot[key])||snapshot[key].length>20000||!snapshot[key].every(o=>o&&typeof o.id==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.z)))return false;
-  if(g.mode==='field'&&(!snapshot.state.field?.boss||!snapshot.state.field?.objectives))return false;
+  for(const key of ['enemies','effects','drops','traps'])if(!Array.isArray(snapshot.state[key]))return false;
+  for(const value of Object.values(snapshot.stats||{}))if(typeof value==='number'?!Number.isFinite(value):typeof value!=='string')return false;
+  if(snapshot.timers!=null&&(typeof snapshot.timers!=='object'||Array.isArray(snapshot.timers)))return false;
+  for(const [key,value] of Object.entries(snapshot.timers||{}))if(!TIMER_KEY_SET.has(key)||(value!==null&&!Number.isFinite(value)))return false;
+  if(snapshot.flow!=null&&(!Array.isArray(snapshot.flow)||snapshot.flow.length!==(g._grid?.length??2304)))return false;
+  if(snapshot.visited!==undefined&&!Array.isArray(snapshot.visited))return false;
+  if(g.mode==='field'&&(!snapshot.state.field?.boss||!snapshot.state.field?.objectives||!Array.isArray(snapshot.state.field.warnings)||!Array.isArray(snapshot.state.field.turrets)))return false;
   g.state = structuredClone(snapshot.state); g.stats = { ...g.stats, ...snapshot.stats }; g.ranks = { ...snapshot.ranks };
   g.sessionId = String(snapshot.sessionId || g.sessionId); g._sequence = Math.max(0, Math.floor(snapshot.sequence || 0));
   g.seed = snapshot.seed >>> 0 || 1; g._rng = snapshot.rng >>> 0 || 1; g._id = Math.max(0, Math.floor(snapshot.nextId || 0));
@@ -217,7 +225,7 @@ export function restoreFieldSnapshot(g, snapshot, { safeResume = false } = {}) {
   for(const terminal of g.fieldSystems?.rules.terminals||[])if(snapshot.state.field?.objectives?.[terminal.id])for(const id of terminal.removeObstacleIds||[])known.add(id);
   g.obstacles=[...structuredClone(snapshot.obstacles),...g._initial.obstacles.filter(o=>!known.has(o.id)).map(o=>({...o}))];
   g.destructibles=merge(g._initial.destructibles,snapshot.destructibles);g.lootSites=merge(g._initial.lootSites,snapshot.lootSites);
-  for (const [key, value] of Object.entries(snapshot.timers || {})) if (key in g && /^_[a-zA-Z]+$/.test(key)) g[key] = value === null ? Infinity : value;
+  for (const [key, value] of Object.entries(snapshot.timers || {})) if (TIMER_KEY_SET.has(key)) g[key] = value === null ? Infinity : value;
   g._visited = new Set(snapshot.visited || []); g._dashDirection = { ...snapshot.dashDirection }; g._warnedWave = snapshot.warnedWave || 0;
   g._destination = snapshot.destination; g._destinationPath = structuredClone(snapshot.destinationPath || []); g._autoPath = structuredClone(snapshot.autoPath || []);
   g._events = structuredClone(snapshot.pendingEvents || []); g._buildGrid(); g._flow = snapshot.flow ? new Int16Array(snapshot.flow) : g._makeFlow(g.state.player);
