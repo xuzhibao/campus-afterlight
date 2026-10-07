@@ -173,6 +173,12 @@ export class FieldSystems {
   }
   resumeSafely() {
     const g = this.game, s = g.state, f = s.field;
+    // A lethal field run can be snapshotted while still in the 'dead' phase
+    // (the snapshot is exported before the clinic revival runs). Safely resuming
+    // it must hand back a live, playable run instead of an immediate repeat
+    // evacuation, so clear the dead phase and restore the rescue health floor.
+    if (s.phase === 'dead') s.phase = 'playing';
+    if (s.hp <= 0) s.hp = Math.max(1, Math.ceil(s.maxHp * 0.5));
     s.enemies = []; s.effects = []; s.drops = []; s.traps = []; s.player = { ...g._initial.spawn, angle: 0 };
     s.dashTime = 0; s.hunger = Math.max(s.hunger, 60); f.warnings = []; f.turrets = [];
     f.noise = 0; f.contamination = 0; f.electricActive = false; f.electricWarning = false;
