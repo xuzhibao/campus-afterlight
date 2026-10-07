@@ -51,6 +51,7 @@ export class GameSimulation {
       magnet: 3.2, lootBonus: 0, regen: 0.7, heal: 45, cleave: 2, smashDamage: 25,
       dashCost: 22, dashInterval: 3, trapMultiplier: 1, trapSlow: 4, trapInterval: 8, trapCost: 4 };
     this.ranks = {};
+    this.damageReduction = 0;
     this.state = {
       phase: 'ready', time: 0, wave: 1, kills: 0, level: 1, xp: 0, xpNext: 24,
       hp: 100, maxHp: 100, stamina: 100, hunger: 100, resources: 6,
@@ -259,7 +260,7 @@ export class GameSimulation {
 
   _damagePlayer(amount, hit = true) {
     if (hit && this.state.dashTime > 0) return;
-    if (hit && this.mode === 'field') amount *= 1 - clamp(this.damageReduction || 0,0,.75);
+    if (hit) amount *= 1 - clamp(this.damageReduction || 0,0,.75);
     this.state.hp = Math.max(0, this.state.hp - amount);
     if (hit) { this._lastHurt = this.state.time; this._event('hurt', { amount, ...this.state.player }); }
     if (this.state.hp <= 0 && this.state.phase === 'playing') this._phase('dead');
