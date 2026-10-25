@@ -1,3 +1,4 @@
+import { DUNGEON_RULES, dungeonWear, validateDungeonReport } from './rpg-dungeon-rules.js';
 import { worldKillRewards } from './rpg-rewards.js';
 import {MAP_EVENT_COOLDOWN,mapEventsFor,mapEventEffects,mapEventReward} from './rpg-map-events.js';
 import {STORY_CHAPTERS} from './rpg-story-content.js';
@@ -74,7 +75,7 @@ export class MudGame {
     s.cooldowns.heal = numeric(save.cooldowns?.heal, 0, 0, 5); s.cooldowns.dungeon = numeric(save.cooldowns?.dungeon, 0, 0, 120);
     if (Array.isArray(save.logs)) s.logs = save.logs.slice(-100).filter(l => validObject(l) && typeof l.text === 'string').map(l => ({ id: ++this._logId, time: numeric(l.time, now, 0, 1e15), text: l.text.slice(0, 300), kind: ['system', 'success', 'combat', 'danger', 'loot', 'info'].includes(l.kind) ? l.kind : 'info' }));
     const pending = save.pendingDungeon;
-    if (validObject(pending) && typeof pending.token === 'string' && /^echo-[a-z0-9-]{6,80}$/.test(pending.token)) s.pendingDungeon = { token: pending.token, startedAt: numeric(pending.startedAt, now, 0, 1e15), startClock: numeric(pending.startClock, s.clock, 0, 1e12), roomId: 'stadium' };
+    if (validObject(pending) && typeof pending.token === 'string' && /^echo-[a-z0-9-]{6,80}$/.test(pending.token)) s.pendingDungeon = { token: pending.token, startedAt: numeric(pending.startedAt, now, 0, 1e15), startClock: numeric(pending.startClock, s.clock, 0, 1e12), roomId: 'stadium' , gearUids: Array.isArray(pending.gearUids) ? [...new Set(pending.gearUids.filter(uid => s.gearBag.some(g => g.uid === uid)))].slice(0, 2) : Object.values(s.equippedGear).filter(Boolean) };
     const active = activityById[save.activity?.id];
     if (!s.pendingDungeon && active && this.availableActivities().some(a => a.id === active.id)) { const duration = active.id === 'patrol' ? EXPEDITION_MODES.find(m => m.id === s.expedition.mode).duration : active.duration; s.activity = { id: active.id, progress: numeric(save.activity.progress, 0, 0, duration - 1e-6), duration }; }
     const elapsed = Math.min(OFFLINE_LIMIT, Math.max(0, (now - numeric(save.savedAt, now, 0, 1e15)) / 1000));
@@ -123,6 +124,7 @@ export class MudGame {
     s.journal.objectiveKeys = (Array.isArray(save.journal?.objectiveKeys) ? save.journal.objectiveKeys : []).filter(id => typeof id === 'string' && id.length < 150).slice(0, 2000);
     s.journal.claimedDungeonWeeks = Array.isArray(save.journal?.claimedDungeonWeeks) ? save.journal.claimedDungeonWeeks.filter(v => typeof v === 'string').slice(-100) : [];
     s.journal.firstDungeon = save.journal?.firstDungeon === true || s.total.dungeons > 0;
+    s.journal.lastDungeon = validateDungeonReport(save.journal?.lastDungeon);
     s.journal.sequence = integer(save.journal?.sequence, 0, 0, 1e12);
     for (const c of CONTRACTS) { const entry = save.contracts?.[c.id]; if (validObject(entry) && typeof entry.periodKey === 'string') s.contracts[c.id] = { periodKey: entry.periodKey.slice(0, 30), accepted: entry.accepted === true, progress: integer(entry.progress, 0, 0, c.target), claimed: entry.claimed === true }; }
     s.dispatches = (Array.isArray(save.dispatches) ? save.dispatches : []).filter(d => DISPATCHES.some(t => t.id === d.id) && Number.isFinite(d.endsAt)).slice(0, 3).map(d => ({ id: d.id, startedAt: numeric(d.startedAt, now, 0, 1e15), endsAt: numeric(d.endsAt, now, 0, 1e15) }));
@@ -317,7 +319,7 @@ export class MudGame {
       this.log(`清剿结束，受到 ${damage} 点伤害，生命 ${Math.ceil(s.hp)}/${s.maxHp}。`, 'combat');
     }
   }
-  _revive() { const s = this.state; s.roomId = 'clinic'; s.zoneId = 'campus'; s.activity = null; s.hp = Math.ceil(s.maxHp * .5); s.energy = Math.max(s.energy, 25); s.risk.injuryUntil = this._time + Math.max(15000, 60000 - s.facilities.medical * 8000); const loss = Math.min(25, Math.floor(s.credits * .03)); s.credits -= loss; this._wearGear(12); this._count('deaths'); this.log(`救援终端将你送回校医院。救援费 ${loss} 信用点，装备损耗，短暂重伤；请先休整。`, 'danger'); }
+  _revive({ gearUids } = {}) { const s = this.state; s.roomId = 'clinic'; s.zoneId = 'campus'; s.activity = null; s.hp = Math.ceil(s.maxHp * .5); s.energy = Math.max(s.energy, 25); s.risk.injuryUntil = this._time + Math.max(15000, 60000 - s.facilities.medical * 8000); const loss = Math.min(25, Math.floor(s.credits * .03)); s.credits -= loss; this._wearGear(12, gearUids); this._count('deaths'); this.log(`救援终端将你送回校医院。救援费 ${loss} 信用点，装备损耗，短暂重伤；请先休整。`, 'danger'); }
   applyWorldHealth(hp) { if (!Number.isFinite(hp) || this.state.pendingDungeon) return { ok: false, message: '生命值无效。' }; if (hp < this.state.hp) this.state.risk.lastCombatAt = this._time; this.state.hp = Math.max(0, Math.min(this.state.maxHp, hp)); if (this.state.hp <= 0) { this._revive(); return { ok: true, message: '已撤回校医院。', revived: true }; } return { ok: true, message: '生命状态已同步。' }; }
   rewardWorldKill({ type = 'zombie', zone = 'outskirts', eventId = null, elite = false, boss = false, offline = false } = {}) {
     if (this.state.pendingDungeon) return { ok: false, message: '副本收益将在撤离时统一结算。' };
@@ -344,6 +346,16 @@ export class MudGame {
     return { ok: true, message: '击杀收益已发放。', xp, credits, materials, drops };
   }
   getWorldKillQuote(options = {}) { return worldKillRewards(this.state, { ...options, effects: this.getStoryEffects() }); }
+  getDungeonEntryQuote() {
+    const s = this.state, rules = { ...DUNGEON_RULES };
+    const fail = reason => ({ ok: false, reason, rules });
+    if (this._blocked()) return fail(this._blocked().message);
+    if (s.cooldowns.dungeon > 0) return fail(`传送装置充能中（${Math.ceil(s.cooldowns.dungeon)} 秒）。`);
+    if (!s.inventory.access) return fail('需要一张回声门禁卡。');
+    if (s.hp < s.maxHp * .4 || this._time < s.risk.injuryUntil) return fail('生命过低或正在重伤恢复，请先休整。');
+    return { ok: true, cost: { access: 1 }, rules };
+  }
+  getDungeonReport() { return this.state.journal.lastDungeon ? clone(this.state.journal.lastDungeon) : null; }
   prepareDungeon() {
     const blocked = this._blocked(); if (blocked) return blocked;
     const s = this.state;
@@ -353,22 +365,42 @@ export class MudGame {
     if (s.hp < s.maxHp * .4 || this._time < s.risk.injuryUntil) return { ok: false, message: '生命过低或正在重伤恢复，请先休整。' };
     this._remove('access', 1); s.activity = null; s.cooldowns.dungeon = 120;
     const token = `echo-${Math.floor(this._time).toString(36)}-${Math.floor(this._random() * 4294967295).toString(36)}`;
-    s.pendingDungeon = { token, startedAt: this._time, startClock: s.clock, roomId: 'stadium' };
+    s.pendingDungeon = { token, startedAt: this._time, startClock: s.clock, roomId: 'stadium', gearUids: Object.values(s.equippedGear).filter(Boolean) };
     return this._result(true, '传送已启动。副本期间主城挂机暂停。', { token });
   }
-  resolveDungeon({ token, won, kills = 0, time = 0 } = {}) {
+  resolveDungeon({ token, won, kills = 0, time = 0, hp, outcome } = {}) {
     const s = this.state;
     if (!s.pendingDungeon || token !== s.pendingDungeon.token || typeof won !== 'boolean') return { ok: false, message: '副本结算凭证无效或已使用。' };
+    if (outcome !== undefined && (!['won', 'defeat', 'retreat'].includes(outcome) || (outcome === 'won') !== won)) return { ok: false, message: '副本结果与结算状态不一致。' };
+    if (hp !== undefined && (!Number.isFinite(hp) || hp < 0 || (won && hp === 0) || (outcome === 'defeat' && hp > 0))) return { ok: false, message: '副本生命状态无效。' };
+    outcome = won ? 'won' : outcome === 'defeat' || hp === 0 ? 'defeat' : 'retreat';
     const pending = s.pendingDungeon; s.pendingDungeon = null; s.roomId = 'stadium'; s.activity = null;
-    kills = integer(kills, 0, 0, 150); time = numeric(time, 0, 0, 1800);
+    kills = integer(kills, 0, 0, 150); time = numeric(time, 0, 0, DUNGEON_RULES.duration);
+    const wear = dungeonWear({ won, time });
+    const beforeWear = (pending.gearUids ?? Object.values(s.equippedGear)).map(uid => ({ uid, durability: this._gear(uid)?.durability })).filter(g => Number.isFinite(g.durability));
+    this._wearGear(wear, pending.gearUids);
+    if (Number.isFinite(hp)) s.hp = Math.min(s.maxHp, Math.max(1, hp));
+    const report = { token, outcome, seconds: time, kills, hp: s.hp, maxHp: s.maxHp, wear, rescueFee: 0, credits: 0, coreShard: 0, core: 0, first: false, weekly: false, settledAt: this._time };
+    const finish = (message, extra = {}) => {
+      report.hp = s.hp; report.maxHp = s.maxHp; report.wear = Math.max(0, ...beforeWear.map(g => g.durability - (this._gear(g.uid)?.durability ?? g.durability))); s.journal.lastDungeon = clone(report);
+      return this._result(true, message, { ...extra, report: clone(report) });
+    };
     s.cooldowns.dungeon = Math.max(0, s.cooldowns.dungeon - Math.max(0, time - (s.clock - pending.startClock)));
     if (won) {
       this._count('dungeons'); this._count('kills', kills); const first = !s.journal.firstDungeon; const week = periodKey('weekly', this._time); const weekly = !s.journal.claimedDungeonWeeks.includes(week);
       const credits = 60 + Math.min(60, kills * 2) + (first ? 60 : 0) + (weekly ? 40 : 0); s.credits += credits; this._xp(45 + Math.min(100, kills * 3)); this._add('circuit', 3); this._add('scrap', 10); this._add('coreShard', 2); if (first) this._add('access', 1); if (weekly) { this._add('core', 1); s.journal.claimedDungeonWeeks.push(week); }
       s.journal.firstDungeon = true; this._rollGear({ zone: 'reactor', boss: first, elite: true }); s.reputation += first ? 8 : 2;
-      return this._result(true, `回声副本${first ? '首通' : '通关'}：信用点 +${credits}，电子元件 +3，废料 +10，隔离碎片 +2${weekly ? '，本周额外核心 +1' : ''}。`, { first, weekly });
+      Object.assign(report, { credits, coreShard: 2, core: weekly ? 1 : 0, first, weekly });
+      return finish(`回声副本${first ? '首通' : '通关'}：信用点 +${credits}，电子元件 +3，废料 +10，隔离碎片 +2${weekly ? '，本周额外核心 +1' : ''}；实例装备按本局损耗结算，带回当前生命。`, { first, weekly });
     }
-    s.hp = Math.max(1, Math.min(s.hp, Math.ceil(s.maxHp * .6))); return this._result(true, '已安全撤离副本。整理补给后可以再次尝试。');
+    if (outcome === 'defeat') {
+      const creditsBefore = s.credits;
+      this._revive({ gearUids: pending.gearUids });
+      report.wear += DUNGEON_RULES.rescueExtraWear; report.rescueFee = creditsBefore - s.credits;
+      return finish(`副本重伤，已送回校医院：救援费 ${report.rescueFee} 配给，装备损耗已记录；本次没有通关奖励。`);
+    }
+    if (!Number.isFinite(hp)) s.hp = Math.max(1, Math.min(s.hp, Math.ceil(s.maxHp * .6)));
+    return finish(`已主动撤离，保留当前生命，装备损耗已记录；没有通关奖励，整理补给后可以再次尝试。`);
   }
 
   _claimEvent(id) {
@@ -386,7 +418,7 @@ export class MudGame {
   _reward(reward) { if (reward.credits) this.state.credits = Math.min(1e6, this.state.credits + reward.credits); if (reward.xp) this._xp(reward.xp); if (reward.reputation) this.state.reputation = Math.min(10000, this.state.reputation + reward.reputation); for (const [id, n] of Object.entries(reward.items || {})) this._add(id, n); }
   _gear(uid) { return this.state.gearBag.find(g => g.uid === uid); }
   getCombatStats() { const stats = deriveCombatStats(this.state, ITEMS, uid => gearStats(this._gear(uid), ITEMS)); const effects=this.getStoryEffects();stats.damage*=effects.damageMultiplier;stats.rangeDamage*=effects.damageMultiplier;stats.turretDamage*=effects.turretMultiplier;stats.noiseMultiplier=effects.noiseMultiplier;stats.contaminationResistance=Math.max(0,Math.min(.95,stats.contaminationResistance+effects.pollutionResistance));stats.pollutionResistance=stats.contaminationResistance;stats.expeditionMode = this.state.expedition.mode; if (this._time < this.state.risk.injuryUntil) { stats.damage *= .8; stats.rangeDamage *= .8; } return stats; }
-  _wearGear(amount) { for (const uid of Object.values(this.state.equippedGear)) { const g = this._gear(uid); if (g) g.durability = Math.max(0, g.durability - amount); } }
+  _wearGear(amount, uids = Object.values(this.state.equippedGear)) { for (const uid of new Set(uids)) { const g = this._gear(uid); if (g) g.durability = Math.max(0, g.durability - amount); } }
   _rollGear(context) {
     const s = this.state; const uid = `gear-${(++s.journal.sequence).toString(36)}-${Math.floor(this._random() * 4294967295).toString(36)}`;
     const g = makeGear({ uid, depth: s.expedition.depth, pity: s.loot.pity, ...context }, () => this._random());
