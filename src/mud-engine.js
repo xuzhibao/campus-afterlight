@@ -13,6 +13,11 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const validObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const OFFLINE_LIMIT = 8 * 60 * 60;
 
+function expeditionDamage(s, stats, { zone = s.expedition.zone, depth = s.expedition.depth, mode = s.expedition.mode, roll = .5 } = {}) {
+  const policy = EXPEDITION_MODES.find(m => m.id === mode) || EXPEDITION_MODES[1];
+  return Math.max(2, Math.round((5 + (zone === 'reactor' ? 20 : 10) + depth * 3 + roll * 8) * policy.damage * (1 + s.risk.exposure * .004) * (1 - stats.damageReduction) - stats.attack * .2 - s.skills.combat.level));
+}
+
 function fresh(now, seed) {
   return {
     ...createExtensions(), version: 2, roomId: 'shelter', name: '校园幸存者', level: 1, xp: 0, xpNext: 40,
@@ -75,6 +80,8 @@ export class MudGame {
     if (elapsed >= 1 && (s.activity || s.dispatches.length) && !s.pendingDungeon) {
       const before = clone({ total: s.total, inventory: s.inventory, credits: s.credits, xp: s.xp, level: s.level, gear: s.gearBag.length, reputation: s.reputation });
       this._time = now - elapsed * 1000;
+      s.session.offlineActions = { combat: 0, recovery: 0, rest: 0 };
+      const suppliesBefore = s.supply.spent;
       this._offline = true; const cycles = this.advance(elapsed, { offline: true }); this._offline = false;
       const delta = Object.fromEntries(Object.keys(s.total).map(k => [k, s.total[k] - before.total[k]]));
       const items = Object.fromEntries(Object.keys(ITEMS).map(k => [k, (s.inventory[k] || 0) - (before.inventory[k] || 0)]).filter(([, n]) => n !== 0));
@@ -83,7 +90,11 @@ export class MudGame {
       if (delta.kills) parts.push(`击败 ${delta.kills} 个感染体`);
       if (delta.trained) parts.push(`训练 ${delta.trained} 次`);
       parts.push(`信用点 ${s.credits - before.credits >= 0 ? '+' : ''}${s.credits - before.credits}`);
-      s.offline = { seconds: elapsed, cycles, efficiency: s.session.offlineEfficiency, safeRecovery: s.risk.safeRecovery, summary: parts.join('，') + (s.risk.safeRecovery ? '；补给不足，已转低效安全回收' : ''), gains: { ...delta, credits: s.credits - before.credits, items, levels: s.level - before.level, gear: s.gearBag.length - before.gear, reputation: s.reputation - before.reputation } };
+      const actions = { ...s.session.offlineActions };
+      if (actions.recovery) parts.push(`安全回收 ${actions.recovery} 轮${s.risk.safeRecovery ? '，仍在避险' : '，已恢复巡逻'}`);
+      if (actions.rest) parts.push(`体力休息 ${actions.rest} 轮`);
+      const fallbackReason = actions.recovery ? '生命接近撤退线或处于重伤期时安全回收；生命恢复至安全范围后自动继续巡逻。' : '';
+      s.offline = { seconds: elapsed, cycles, actions, supplySpent: s.supply.spent - suppliesBefore, efficiency: s.session.offlineEfficiency, safeRecovery: s.risk.safeRecovery, fallbackReason, summary: parts.join('，'), gains: { ...delta, credits: s.credits - before.credits, items, levels: s.level - before.level, gear: s.gearBag.length - before.gear, reputation: s.reputation - before.reputation } };
       this.log(`离线结算（最多 8 小时）：${s.offline.summary}。`, 'system');
     }
     this._time = now; s.savedAt = now;
@@ -99,7 +110,7 @@ export class MudGame {
     for (const slot of ['weapon', 'armor']) { const uid = save.equippedGear?.[slot]; const g = s.gearBag.find(g => g.uid === uid); if (g && ITEMS[g.baseId].slot === slot) { s.equippedGear[slot] = uid; s.equipment[slot] = g.baseId; } }
     const exp = save.expedition || {};
     s.expedition = { zone: ['outskirts', 'reactor'].includes(exp.zone) ? exp.zone : save.zoneId === 'reactor' ? 'reactor' : 'outskirts', depth: integer(exp.depth, 1, 1, 5), mode: EXPEDITION_MODES.some(m => m.id === exp.mode) ? exp.mode : 'patrol', retreatHp: numeric(exp.retreatHp, .3, .15, .8), autoHeal: exp.autoHeal !== false, autoSupply: exp.autoSupply === true };
-    s.risk = { injuryUntil: numeric(save.risk?.injuryUntil, 0, 0, now + 3600000), exposure: numeric(save.risk?.exposure, 0, 0, 100), safeRecovery: save.risk?.safeRecovery === true };
+    s.risk = { injuryUntil: numeric(save.risk?.injuryUntil, 0, 0, now + 3600000), exposure: numeric(save.risk?.exposure, 0, 0, 100), safeRecovery: save.risk?.safeRecovery === true, lastCombatAt: numeric(save.risk?.lastCombatAt, numeric(save.savedAt, now, 0, now), 0, now) };
     s.loot = { pity: integer(save.loot?.pity, 0, 0, 20), capacity: 20 + s.facilities.workshop * 4, filter: { minQuality: QUALITIES.some(q => q.id === save.loot?.filter?.minQuality) ? save.loot.filter.minQuality : 'common', action: ['keep', 'salvage', 'sell'].includes(save.loot?.filter?.action) ? save.loot.filter.action : 'keep' } };
     s.story.claimed = Array.isArray(save.story?.claimed) ? [...new Set(save.story.claimed.filter(id => STORY_OBJECTIVES.some(o => o.id === id)))] : [];
     s.story.legacyAccess = save.story?.legacyAccess === true || (save.version === 1 && (s.level >= 3 || save.zoneId === 'reactor'));
@@ -214,7 +225,14 @@ export class MudGame {
     return npc ? this._result(true, `${npc.name}：${npc.dialogue}`) : { ok: false, message: '此地点没有这位 NPC。' };
   }
   _tick(seconds, regen = true, dispatchRewards = true) {
+    const previousTime = this._time;
     this.state.clock += seconds; this._time += seconds * 1000;
+    if (this._offline && this.state.activity?.id === 'patrol') {
+      const restingFrom = Math.max(previousTime, (this.state.risk.lastCombatAt ?? previousTime) + 6000);
+      const recoverySeconds = Math.max(0, (this._time - restingFrom) / 1000);
+      this.state.hp = Math.min(this.state.maxHp, this.state.hp + recoverySeconds * this.getCombatStats().regen);
+      if (this.state.risk.safeRecovery) this.state.risk.exposure = Math.max(0, this.state.risk.exposure - seconds * (.03 + this.state.facilities.purifier * .01));
+    }
     for (const key of Object.keys(this.state.cooldowns)) this.state.cooldowns[key] = Math.max(0, this.state.cooldowns[key] - seconds);
     if (regen) this.state.energy = Math.min(this.state.maxEnergy, this.state.energy + seconds * .3);
     if (dispatchRewards) this._processDispatches();
@@ -236,9 +254,10 @@ export class MudGame {
   _cycle(id) {
     const s = this.state; const room = roomById[s.roomId];
     const cost = { scavenge: 6, train: 5, patrol: 8, recover: 0 }[id];
+    if (id === 'patrol' && s.expedition.autoSupply) this._autoSupply();
     if (s.energy < cost) {
       if (s.inventory.ration > 0) { this._remove('ration', 1); s.energy = Math.min(s.maxEnergy, s.energy + 32); this.log('体力不足，自动使用应急口粮。', 'info'); }
-      else { s.energy = Math.min(s.maxEnergy, s.energy + 24); s.hp = Math.min(s.maxHp, s.hp + 6); this.log('体力不足，自动休息一轮后继续。', 'info'); return; }
+      else { if (this._offline && s.session.offlineActions) s.session.offlineActions.rest++; s.energy = Math.min(s.maxEnergy, s.energy + 24); s.hp = Math.min(s.maxHp, s.hp + 6); this.log('体力不足，自动休息一轮后继续。', 'info'); return; }
     }
     s.energy -= cost;
     if (id === 'recover') { s.hp = Math.min(s.maxHp, s.hp + 18 + s.facilities.medical * 4); s.energy = Math.min(s.maxEnergy, s.energy + 24); s.risk.exposure = Math.max(0, s.risk.exposure - 8 - s.facilities.purifier * 2); s.risk.injuryUntil = Math.max(0, s.risk.injuryUntil - 3000 * (1 + s.facilities.medical)); this.log('休整完成，生命、体力与污染得到恢复。', 'info'); }
@@ -259,13 +278,28 @@ export class MudGame {
     }
     if (id === 'patrol') {
       const mode = EXPEDITION_MODES.find(m => m.id === s.expedition.mode); const stats = this.getCombatStats();
-      if (s.expedition.autoSupply) this._autoSupply();
+      s.session.offlineEfficiency = this._offline ? Math.min(.95, mode.offlineEfficiency + this.getStoryEffects().offlineEfficiency) : 1;
       if (s.expedition.autoHeal && s.hp <= s.maxHp * .55 && s.inventory.medkit && s.cooldowns.heal <= 0) this.use('medkit');
-      if (this._offline && (s.hp < s.maxHp * s.expedition.retreatHp || !s.inventory.medkit || this._time < s.risk.injuryUntil)) s.risk.safeRecovery = true;
-      s.session.offlineEfficiency = this._offline ? (s.risk.safeRecovery ? .25 : Math.min(.95,mode.offlineEfficiency+this.getStoryEffects().offlineEfficiency)) : 1;
-      if (this._offline && s.risk.safeRecovery) { this._add('scrap', 1); s.credits += 1; this._xp(2); this._count('scavenges'); s.hp = Math.min(s.maxHp, s.hp + 2); return; }
-      const damage = Math.max(2, Math.round((5 + (s.expedition.zone === 'reactor' ? 20 : 10) + s.expedition.depth * 3 + this._random() * 8) * mode.damage * (1 + s.risk.exposure * .004) * (1 - stats.damageReduction) - stats.attack * .2 - s.skills.combat.level));
-      if (this._offline && s.hp - damage <= s.maxHp * s.expedition.retreatHp) { s.risk.safeRecovery = true; this._add('scrap', 1); this.log('远征队判断补给不足，已撤至安全点进行低效回收。', 'danger'); return; }
+      if (this._offline) {
+        const maxDamage = expeditionDamage(s, stats, { roll: 1 });
+        const retreatHp = s.maxHp * s.expedition.retreatHp;
+        const recoveryTarget = s.maxHp * Math.min(1, Math.max(.7, s.expedition.retreatHp + .15));
+        const unsafe = this._time < s.risk.injuryUntil || s.hp - maxDamage <= retreatHp;
+        if (unsafe) {
+          if (!s.risk.safeRecovery) this.log('生命接近撤退线，暂转安全回收；恢复后将继续巡逻。', 'info');
+          s.risk.safeRecovery = true;
+        } else if (s.risk.safeRecovery && s.hp >= recoveryTarget) {
+          s.risk.safeRecovery = false;
+          this.log('生命已恢复至安全范围，继续原远征计划。', 'info');
+        }
+        if (s.risk.safeRecovery) {
+          if (s.session.offlineActions) s.session.offlineActions.recovery++;
+          this._add('scrap', 1); s.credits += 1; this._xp(2); this._count('scavenges'); return;
+        }
+      }
+      const damage = expeditionDamage(s, stats, { roll: this._random() });
+      s.risk.lastCombatAt = this._time;
+      if (this._offline && s.session.offlineActions) s.session.offlineActions.combat++;
       s.hp -= damage;
       if (s.hp <= 0) { this._revive(); return; }
       const elite = mode.id === 'elite' || mode.id === 'containment';
@@ -274,7 +308,7 @@ export class MudGame {
     }
   }
   _revive() { const s = this.state; s.roomId = 'clinic'; s.zoneId = 'campus'; s.activity = null; s.hp = Math.ceil(s.maxHp * .5); s.energy = Math.max(s.energy, 25); s.risk.injuryUntil = this._time + Math.max(15000, 60000 - s.facilities.medical * 8000); const loss = Math.min(25, Math.floor(s.credits * .03)); s.credits -= loss; this._wearGear(12); this._count('deaths'); this.log(`救援终端将你送回校医院。救援费 ${loss} 信用点，装备损耗，短暂重伤；请先休整。`, 'danger'); }
-  applyWorldHealth(hp) { if (!Number.isFinite(hp) || this.state.pendingDungeon) return { ok: false, message: '生命值无效。' }; this.state.hp = Math.max(0, Math.min(this.state.maxHp, hp)); if (this.state.hp <= 0) { this._revive(); return { ok: true, message: '已撤回校医院。', revived: true }; } return { ok: true, message: '生命状态已同步。' }; }
+  applyWorldHealth(hp) { if (!Number.isFinite(hp) || this.state.pendingDungeon) return { ok: false, message: '生命值无效。' }; if (hp < this.state.hp) this.state.risk.lastCombatAt = this._time; this.state.hp = Math.max(0, Math.min(this.state.maxHp, hp)); if (this.state.hp <= 0) { this._revive(); return { ok: true, message: '已撤回校医院。', revived: true }; } return { ok: true, message: '生命状态已同步。' }; }
   rewardWorldKill({ type = 'zombie', zone = 'outskirts', eventId = null, elite = false, boss = false, offline = false } = {}) {
     if (this.state.pendingDungeon) return { ok: false, message: '副本收益将在撤离时统一结算。' };
     if (!['outskirts', 'reactor'].includes(zone)) return { ok: false, message: '主城是安全区。' };
@@ -467,14 +501,17 @@ export class MudGame {
   }
   getExpeditionPreview(zone = this.state.expedition.zone, depth = this.state.expedition.depth, modeId = this.state.expedition.mode) {
     const mode = EXPEDITION_MODES.find(m => m.id === modeId) || EXPEDITION_MODES[1]; depth = integer(depth, 1, 1, 5); const stats = this.getCombatStats();
-    const rawDamage = (zone === 'reactor' ? 28 : 18) * (1 + (depth - 1) * .22) * mode.damage;
-    const damage = Math.max(1, rawDamage * (1 - stats.damageReduction) - stats.attack * .18);
+    const damage = expeditionDamage(this.state, stats, { zone, depth, mode: mode.id });
+    const maxDamage = expeditionDamage(this.state, stats, { zone, depth, mode: mode.id, roll: 1 });
     const supplies = this.state.inventory.medkit || 0; const risk = damage > stats.maxHp * .3 || depth >= 4 && stats.contaminationResistance < .3 ? '高' : damage > stats.maxHp * .13 ? '中' : '低';
-    const scale = mode.reward * (1 + (depth - 1) * .12); const requiredLevel = zone === 'reactor' ? 3 + depth - 1 : Math.max(1, depth - 1);
+    const scale = mode.reward * (1 + (depth - 1) * .12), enemyMultiplier = ['elite', 'containment'].includes(mode.id) ? 2 : 1;
+    const efficiency = Math.min(.95, mode.offlineEfficiency + this.getStoryEffects().offlineEfficiency);
+    const rewards = factor => ({ xp: Math.max(1, Math.round(((zone === 'reactor' ? 18 : 12) * enemyMultiplier + this.state.skills.combat.level - 1) * scale * factor)), credits: Math.max(1, Math.round((zone === 'reactor' ? 8 : 5) * enemyMultiplier * scale * factor)), scrap: (mode.id === 'salvage' ? 3 : 1) * this.getStoryEffects().materialMultiplier * factor, circuit: (zone === 'reactor' ? .28 : .1) * factor });
+    const requiredLevel = zone === 'reactor' ? 3 + depth - 1 : Math.max(1, depth - 1);
     const requirements = []; if (!this.getUnlocks().zones.includes(zone)) requirements.push('完成第二章供能目标以解锁地下设施。'); if (this.state.level < requiredLevel) requirements.push(`角色等级 ${requiredLevel}`);
     if (mode.id === 'elite' && !this.state.story.claimed.includes('ch1-patrol') && !this.state.story.legacyAccess) requirements.push('完成第一章边界调查。');
     if (mode.id === 'containment' && !this.state.story.claimed.includes('ch2-grid') && !this.state.story.legacyAccess) requirements.push('完成第二章基础设施修复。');
-    return { zone, depth, mode: mode.id, name: mode.name, duration: mode.duration, offlineEfficiency: Math.min(.95,mode.offlineEfficiency+this.getStoryEffects().offlineEfficiency), risk, damagePerCycle: Math.round(damage), supplies, expected: { xp: Math.round((zone === 'reactor' ? 18 : 12) * scale), credits: Math.round((zone === 'reactor' ? 8 : 5) * scale), scrap: mode.id === 'salvage' ? 3 : 1, circuit: zone === 'reactor' ? .28 : .1 }, gearChance: Math.max(0,mode.gearChance+this.getStoryEffects().gearChance), requirements, sustainable: damage * 5 < this.state.hp + supplies * stats.heal, safeFallbackEfficiency: .25 };
+    return { zone, depth, mode: mode.id, name: mode.name, duration: mode.duration, offlineEfficiency: Math.min(.95,mode.offlineEfficiency+this.getStoryEffects().offlineEfficiency), risk, damagePerCycle: damage, damageRange: [expeditionDamage(this.state, stats, { zone, depth, mode: mode.id, roll: 0 }), maxDamage], supplies, expected: rewards(1), offlineExpected: rewards(efficiency), gearChance: Math.max(0,mode.gearChance+this.getStoryEffects().gearChance), requirements, sustainable: damage * 5 < this.state.hp + supplies * stats.heal, recoveryTarget: Math.min(1, Math.max(.7, this.state.expedition.retreatHp + .15)) };
   }
   configureExpedition(options = {}) {
     if (this._blocked()) return this._blocked(); const current = this.state.expedition; const zone = options.zone ?? current.zone, mode = options.mode ?? current.mode;
@@ -484,7 +521,27 @@ export class MudGame {
     this.state.expedition = { zone, depth, mode, retreatHp: numeric(options.retreatHp, current.retreatHp, .15, .8), autoHeal: options.autoHeal === undefined ? current.autoHeal : options.autoHeal === true, autoSupply: options.autoSupply === undefined ? current.autoSupply : options.autoSupply === true };
     this.state.risk.safeRecovery = false;
     if (this.state.activity?.id === 'patrol') { this.state.activity.duration = p.duration; this.state.activity.progress = 0; }
-    return this._result(true, `远征策略：${p.name}，深度 ${depth}，离线效率 ${Math.round(p.offlineEfficiency * 100)}%。`);
+    return this._result(true, `远征策略：${p.name}，深度 ${depth}，离线单次奖励折算 ${Math.round(p.offlineEfficiency * 100)}%；实际收益受体力与避险影响。`);
+  }
+  getOfflineForecast({ zone = this.state.expedition.zone, depth = this.state.expedition.depth, mode = this.state.expedition.mode, seconds = 3600 } = {}) {
+    if (this.state.pendingDungeon) return { ok: false, message: '副本进行中，主世界离线活动暂停。' };
+    if (!['outskirts', 'reactor'].includes(zone) || !EXPEDITION_MODES.some(m => m.id === mode) || !Number.isInteger(depth) || depth < 1 || depth > 5) return { ok: false, message: '远征配置无效。' };
+    const preview = this.getExpeditionPreview(zone, depth, mode);
+    if (preview.requirements.length) return { ok: false, message: preview.requirements.join('；') };
+    seconds = integer(seconds, 3600, 1, OFFLINE_LIMIT);
+    // Forecast on an isolated save: never spend the player's supplies or advance their RNG.
+    const { fieldSnapshot, fieldSessions, fieldState, worldPlayer, logs, offline, ...source } = this.state;
+    const save = clone({ ...source, logs: [], offline: null, roomId: 'gate', savedAt: this._time });
+    save.expedition = { ...save.expedition, zone, depth, mode };
+    save.activity = { id: 'patrol', progress: 0, duration: preview.duration };
+    if (zone !== this.state.expedition.zone || mode !== this.state.expedition.mode || depth !== this.state.expedition.depth) save.risk.safeRecovery = false;
+    const key = JSON.stringify([seconds, save]);
+    if (this._offlineForecastCache?.key === key) return clone(this._offlineForecastCache.value);
+    const projected = new MudGame({ save, now: this._time + seconds * 1000 });
+    const report = projected.getOfflineReport();
+    const value = { ok: true, ...report, finalHp: projected.state.hp, finalMaxHp: projected.state.maxHp };
+    this._offlineForecastCache = { key, value };
+    return clone(value);
   }
   getOfflineReport() { return this.state.offline ? clone(this.state.offline) : null; }
   getContracts() {
@@ -503,7 +560,12 @@ export class MudGame {
     if (!credits || !this._pay({ credits })) return { ok: false, message: '补给数量为空或信用点不足。' };
     this._add('medkit', medkit); this._add('ration', ration); this.state.supply.spent += credits; this.state.supply.purchased += medkit + ration; return this._result(true, `补给送达，支出 ${credits} 信用点。`);
   }
-  _autoSupply() { if (!this.getUnlocks().services.autoSupply) return; if ((this.state.inventory.medkit || 0) < 1 && this.state.credits >= ITEMS.medkit.price) this.buySupplies({ medkit: 1, ration: 0 }); }
+  _autoSupply() {
+    const s = this.state;
+    if (!this.getUnlocks().services.autoSupply) return;
+    if (s.expedition.autoHeal && s.hp <= s.maxHp * .55 && !s.inventory.medkit && s.credits >= ITEMS.medkit.price) this.buySupplies({ medkit: 1, ration: 0 });
+    if (s.energy < 8 && !s.inventory.ration && s.credits >= ITEMS.ration.price) this.buySupplies({ medkit: 0, ration: 1 });
+  }
   getCollection() {
     return { enemies: Object.entries(this.state.collection.enemies).map(([id, kills]) => ({ id, name: id.includes('boss') ? '地区核心首领' : id.includes('elite') ? '精英感染体' : id === 'brute' ? '装甲感染体' : id === 'runner' ? '疾行感染体' : '感染体', kills })),
       gear: Object.entries(ITEMS).filter(([, i]) => i.slot).map(([id, i]) => ({ id, name: i.name, discovered: this.state.collection.gear.includes(id) || !!this.state.inventory[id] })),

@@ -56,6 +56,6 @@ export const QUESTS = [
 export const ACTIVITIES = [
   { id: 'scavenge', name: '搜刮物资', description: '每 12 秒搜集废料、补给和信用点，消耗 6 体力。', duration: 12 },
   { id: 'train', name: '技能训练', description: '每 8 秒提升所选技能，消耗 5 体力。', duration: 8 },
-  { id: 'patrol', name: '清剿感染体', description: '按远征模式每 12 至 30 秒结算；低生命自动治疗，消耗 8 体力。离线补给耗尽改为安全回收。', duration: 12 },
+  { id: 'patrol', name: '清剿感染体', description: '按远征模式每 12 至 30 秒结算；低生命自动治疗，消耗 8 体力。离线生命不足时安全回收，恢复后自动继续。', duration: 12 },
   { id: 'recover', name: '休整恢复', description: '每 6 秒恢复 18 生命与 24 体力，可以持续挂机。', duration: 6 },
 ];
