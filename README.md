@@ -34,6 +34,8 @@ O 打开目标；可以直接前往当前目标并开始搜刮、训练或整备
 
 付费副本会保存本局进度，刷新后续跑，后台暂停；通关、主动撤离和死亡分别结算实际生命、实例装备损耗及救援费用。结束后需返城整备并使用新门票。远征弹窗可展开上次结果，详见 [副本续跑与成本验证](docs/implementation-2026-10-25-dungeon.md)。
 
+目标弹窗现在显示具体下一步、材料缺口和本次升级等级；可直接前往设施控制台或首领位置，最终修复会提示尚缺的地下设施。`npm run audit:campaign -- --write-report` 从九个新角色验证十二目标，并逐阶段重载角色和地图。实测范围见 [主线规则报告](docs/campaign-current.md) 与 [本轮验证](docs/implementation-2026-10-25-campaign.md)。
+
 详见 [设计说明](docs/rpg-design.md)、[参考体验](docs/reference-study.md)、[验证记录](docs/verification.md)。主入口为 `src/rpg.js`，界面骨架为 `src/rpg-interface.js`，精简样式为 `src/rpg-compact.css`；成长规则为 `src/mud-engine.js`，扩展地图为 `src/expansion-maps.js`。转向前的代码副本位于 `output/backups/mud-pivot/`，本轮 UI 修改前的副本位于 `output/backups/iteration-05-ui/`，原始模型和卫星图保留。
 
 ## 运行
@@ -48,7 +50,7 @@ npm.cmd run dev
 打开终端输出的本地地址，通常是 http://127.0.0.1:5173/，直接进入主城。不能直接双击 HTML，因为浏览器需要通过 HTTP 读取模块和模型。
 
 ```powershell
-npm.cmd test        # 141 项成长、战斗、经济、离线、副本续跑及存档回归
+npm.cmd test        # 151 项成长、目标、战斗、经济、副本及存档回归
 npm.cmd run build  # 生成 dist/ 静态网站
 npm.cmd run preview # 预览生产构建
 ```

@@ -26,7 +26,7 @@ const loaded=readJSON(localStorage,SAVE_KEY);let progress=new MudGame({save:load
 let world,simulation,meta,zone='campus',activePanel='npc',selectedRoom=progress.state.roomId,queued=null,toastTimer,menuStamp='',last=performance.now(),clockLast=Date.now(),hudTime=0,saveTime=0,drag=null;
 const keys=new Set(),pad=new Set(),anchors=new Map();
 let inspectedItem='medkit',selectedGear=null,suspendedAt=null,importingSave=false,importFile=null,pendingStory=null,activeStory=null;
-const makeMenus=()=>createSystemMenus({game:progress,getZone:()=>zone,esc,button,itemArt,getSelectedGear:()=>selectedGear});
+const makeMenus=()=>createSystemMenus({game:progress,getZone:()=>zone,esc,button,itemArt,getSelectedGear:()=>selectedGear,getFieldContext:()=>({zone,field:simulation?.state.field,snapshots:fieldSnapshots})});
 let systemMenus=makeMenus();
 const fieldSnapshots={...(loaded?.fieldSnapshots||{})};
 const hint=text=>{$('npc-hint').textContent=text;};
@@ -198,6 +198,26 @@ function chooseMapOption(optionId){
  if(answer.ok){simulation.applyMapEventEffects(answer.effects,answer.effectId);syncStats();world.updateStoryEvents(progress.getMapEvents(zone),simulation.state);closePanel();}
  result(answer);
 }
+function followObjectiveStep(encoded){
+ const [goal,key]=String(encoded).split('|'),plan=progress.getObjectivePlan(goal,{zone,field:simulation?.state.field,snapshots:fieldSnapshots}),step=plan.steps.find(s=>s.key===key);
+ if(!plan.ok||!step){notify('目标已变化，请重新查看下一步。');return;}
+ if(step.kind==='claim'){result(progress.claimObjective(step.target));return;}
+ if(step.kind==='panel'){openPanel(step.target);return;}
+ if(step.kind==='activity'){visit(step.roomId,()=>progress.startActivity(step.target));return;}
+ if(step.kind==='train'){visit(step.roomId,()=>progress.train(step.target));return;}
+ if(step.kind==='facility'){visit('workshop',()=>progress.upgradeFacility(step.target));return;}
+ if(step.kind==='craft'){visit('workshop',()=>progress.craft(step.target));return;}
+ if(step.kind==='dungeon'){openPanel('journey');return;}
+ if(['zone','terminal','boss'].includes(step.kind)){
+  if(step.mode){const answer=progress.configureExpedition({zone:step.zone,mode:step.mode});if(!answer.ok){result(answer);return;}}
+  if(zone!==step.zone)switchZone(step.zone);
+  if(zone!==step.zone)return;
+  const answer=progress.startActivity('patrol');if(!answer.ok){result(answer);return;}
+  closePanel();simulation.state.auto=true;
+  if(step.point&&!simulation.setDestination(step.point)){notify('当前通道不可达，请先清理障碍或选择附近地面。');return;}
+  hint(step.kind==='terminal'?'自动前往 '+step.label+'，抵达后自动交互':step.kind==='boss'?'前往首领位置，自动战斗已开启':'开始目标清剿');save();
+ }
+}
 function pursueObjective(id){
  const o=progress.getObjectives().find(o=>o.id===id);if(!o)return;
  if(o.action==='scavenge')visit(o.roomId,()=>progress.startActivity('scavenge'));
@@ -249,7 +269,7 @@ function bind(){
     if(b.dataset.panel)openPanel(b.dataset.panel,{toggle:!b.closest('#rpg-popup')});
     if(b.dataset.npc)visit(b.dataset.npc);if(b.dataset.zone)switchZone(b.dataset.zone);if(b.dataset.combat)combatAction(b.dataset.combat);if(b.dataset.camera)cameraAction(b.dataset.camera);
     const id=b.dataset.id,actions={visit:()=>visit(id),zone:()=>switchZone(id),recover:()=>visit('clinic',()=>progress.startActivity('recover')),activity:()=>visit(selectedRoom,()=>progress.startActivity(id)),train:()=>visit(ROOMS.find(r=>r.trainingSkills?.includes(id))?.id||'workshop',()=>progress.train(id)),equip:()=>result(progress.equip(id)),use:()=>result(progress.use(id)),buy:()=>visit('canteen',()=>progress.buy(id)),craft:()=>visit('workshop',()=>progress.craft(id)),accept:()=>visit(ROOMS.find(r=>r.tasks.includes(id))?.id||'shelter',()=>progress.acceptQuest(id)),claim:()=>result(progress.claimQuest(id)),dungeon:enterDungeon,resumeDungeon:()=>{if(!ensureDungeonRun(progress,localStorage)){notify('副本准备保存失败，请检查存储空间。');return;}location.assign('/dungeon.html?expedition=1');},abandonDungeon:()=>{const answer=abandonDungeonRun(progress,localStorage);if(answer.ok){progress=answer.game;systemMenus=makeMenus();switchZone('campus',null,true);}result(answer);},save:()=>notify(save()?'进度已保存':'保存失败'),help:showHelp,town:()=>switchZone('campus'),interact:interactNearby,smash:()=>simulation.smash(),loot:()=>simulation.interact(),trap:()=>combatAction('trap')};
-    const systemActions={pursueObjective:()=>pursueObjective(id),objective:()=>result(progress.claimObjective(id)),story:()=>result(progress.resolveStoryChoice(id)),specialization:()=>visit('clinic',()=>progress.chooseSpecialization(id)),facility:()=>visit('workshop',()=>progress.upgradeFacility(id)),equipGear:()=>result(progress.equipGear(id)),'gear-repair':()=>visit('workshop',()=>progress.repairGear(id)),'gear-enhance':()=>visit('workshop',()=>progress.enhanceGear(id)),'gear-reforge':()=>visit('workshop',()=>progress.reforgeGear(id)),'gear-salvage':()=>result(progress.salvageGear(id)),contractAccept:()=>result(progress.acceptContract(id)),contractClaim:()=>result(progress.claimContract(id)),dispatch:()=>visit('workshop',()=>progress.dispatch(id)),achievement:()=>result(progress.claimAchievement(id)),supplies:()=>visit('canteen',()=>progress.buySupplies()),mapChoice:()=>chooseMapOption(id),exportSave:exportPortable,importSave:()=>importPortable(importFile)};
+    const systemActions={objectiveStep:()=>followObjectiveStep(id),pursueObjective:()=>pursueObjective(id),objective:()=>result(progress.claimObjective(id)),story:()=>result(progress.resolveStoryChoice(id)),specialization:()=>visit('clinic',()=>progress.chooseSpecialization(id)),facility:()=>visit('workshop',()=>progress.upgradeFacility(id)),equipGear:()=>result(progress.equipGear(id)),'gear-repair':()=>visit('workshop',()=>progress.repairGear(id)),'gear-enhance':()=>visit('workshop',()=>progress.enhanceGear(id)),'gear-reforge':()=>visit('workshop',()=>progress.reforgeGear(id)),'gear-salvage':()=>result(progress.salvageGear(id)),contractAccept:()=>result(progress.acceptContract(id)),contractClaim:()=>result(progress.claimContract(id)),dispatch:()=>visit('workshop',()=>progress.dispatch(id)),achievement:()=>result(progress.claimAchievement(id)),supplies:()=>visit('canteen',()=>progress.buySupplies()),mapChoice:()=>chooseMapOption(id),exportSave:exportPortable,importSave:()=>importPortable(importFile)};
     (systemActions[b.dataset.action]||actions[b.dataset.action])?.();
   });
   $('menu-btn').onclick=()=>openPanel('menu',{toggle:true});$('close-menu').onclick=()=>closePanel(true);$('auto-btn').onclick=toggleAuto;$('interact-btn').onclick=interactNearby;

@@ -1,3 +1,4 @@
+import { FIELD_OBJECTIVES } from './rpg-field-objectives.js';
 import * as THREE from 'three';
 
 // Original procedural environments: no external textures or licensed assets.
@@ -131,8 +132,8 @@ function outskirts() {
   for (const z of [11, 33]) box(0xacc167, 27, .075, z, 25, .05, .16);
   for (const [x,z] of [[16,20],[-26,14]]) { box(0x536f63,x,.65,z,.9,1.3,.8); box(0x92d6bb,x,1.08,z+.41,.65,.35,.03,true); }
   b.data.mechanics = { kind: 'wasteland', eliteName: '追声疾行体', hazards: [{ id: 'radiation-edge', x: 27, z: 22, w: 25, d: 22 }],
-    terminals: [{ id: 'outskirts-purifier', name: '辐射净化终端', x: 16, z: 20, cost: 3 }, { id: 'outskirts-relay', name: '撤离信标修复', x: -26, z: 14, cost: 2 }],
-    boss: { name: '撤离区装甲变异体', spawn: { x: 0, z: -35 } } };
+    terminals: structuredClone(FIELD_OBJECTIVES.outskirts.terminals),
+    boss: structuredClone(FIELD_OBJECTIVES.outskirts.boss) };
   b.data.combatAreas = [{ x: -20, z: 3 }, { x: 23, z: -10 }, { x: 0, z: -35 }];
   return b.finish();
 }
@@ -209,8 +210,8 @@ function reactor() {
   b.data.mechanics = { kind: 'facility', pulsePeriod: 14, eliteName: '回声干扰机',
     hazards: [{ id: 'west-conduit', x: -10, z: 0, w: 2.2, d: 82, disabledBy: 'reactor-west-grid' }, { id: 'east-conduit', x: 10, z: 0, w: 2.2, d: 82, disabledBy: 'reactor-east-grid' },
       { id: 'cross-conduit', x: 0, z: -8, w: 82, d: 2.2, disabledBy: 'reactor-east-grid' }],
-    terminals: [{ id: 'reactor-west-grid', name: '西侧电网控制台', x: -23, z: 6, cost: 3 }, { id: 'reactor-east-grid', name: '东侧电网控制台', x: 23, z: 6, cost: 3 }],
-    boss: { name: '回声核心守卫', spawn: { x: 0, z: -36 } } };
+    terminals: structuredClone(FIELD_OBJECTIVES.reactor.terminals),
+    boss: structuredClone(FIELD_OBJECTIVES.reactor.boss) };
   b.data.combatAreas = [{ x: -24, z: 11 }, { x: 24, z: 11 }, { x: 0, z: -36 }];
   // Story choice opens a real maintenance shortcut; smashing is an alternative.
   block('story-partition-top',-18,1,.8,9,2.5,0x40515c);

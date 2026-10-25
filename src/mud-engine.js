@@ -1,3 +1,4 @@
+import { objectivePlan } from './rpg-objective-plans.js';
 import { DUNGEON_RULES, dungeonWear, validateDungeonReport } from './rpg-dungeon-rules.js';
 import { worldKillRewards } from './rpg-rewards.js';
 import {MAP_EVENT_COOLDOWN,mapEventsFor,mapEventEffects,mapEventReward} from './rpg-map-events.js';
@@ -486,6 +487,7 @@ export class MudGame {
     if (!this._pay(f.cost)) return { ok: false, message: '设施升级资源不足。' };
     this.state.facilities[id]++; this.state.loot.capacity = 20 + this.state.facilities.workshop * 4; this._count('facilityUpgrades'); return this._result(true, `${f.name}升级至 ${this.state.facilities[id]} 级。`);
   }
+  getObjectivePlan(id, context) { return objectivePlan(this, id, context); }
   getObjectives() { return objectivesFor(this.state).map(o => ({ ...o, roomId: o.goal === 'trained' ? 'clinic' : o.goal === 'scavenges' ? 'shelter' : o.goal === 'dungeons' ? 'stadium' : o.goal.includes('facility') || ['infrastructure', 'stableInfrastructure', 'crafted', 'worldRepair'].includes(o.goal) ? 'workshop' : 'gate', action: o.goal === 'trained' ? 'train' : o.goal === 'scavenges' ? 'scavenge' : o.goal === 'dungeons' ? 'dungeon' : o.goal.includes('facility') || ['infrastructure', 'stableInfrastructure', 'worldRepair'].includes(o.goal) ? 'facilities' : o.goal === 'crafted' ? 'craft' : 'expedition' })); }
   getUnlocks() { const u = unlocksFor(this.state); u.services.specialization = this.state.total.trained >= 4 || !!this.state.specialization || this.state.story.legacyAccess; u.zones = ['campus', 'outskirts', ...(this.state.level >= 3 && (this.state.story.claimed.includes('ch2-grid') || this.state.story.legacyAccess) ? ['reactor'] : [])]; return u; }
   claimObjective(id) { if (this._blocked()) return this._blocked(); const o = this.getObjectives().find(o => o.id === id); if (!o?.canClaim) return { ok: false, message: '目标尚未完成、前置章节未领取或奖励已领取。' }; this.state.story.claimed.push(id); this._reward(o.reward); return this._result(true, `目标完成：${o.name}。新的成长路线已解锁。`); }
