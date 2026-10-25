@@ -1,3 +1,4 @@
+import { EXPEDITION_MODES, expeditionEnemyDamage } from './rpg-systems.js';
 // Field mechanics have no renderer dependency. Offline dispatch deliberately does
 // not call this controller: suspend saves its cursor; resume starts at safe arrival.
 const TIMER_PROPERTIES = ['_melee','_ranged','_smash','_interact','_spawn','_waveAt','_lastHurt','_flowTimer','_autoTimer','_upgradeTimer','_autoLootTimer'];
@@ -17,11 +18,17 @@ export class FieldSystems {
       eliteCount: 0, nextEliteAt: 45, noiseSpawnAt: 0, warnings: [], turretCooldown: 0, turrets: [],
     };
   }
-  policy({ depth, retreatHp, expeditionMode } = {}) {
+  mode() { return EXPEDITION_MODES.find(m => m.id === this.game.state.field.expeditionMode) || EXPEDITION_MODES[1]; }
+  enemyDamageMultiplier() { return expeditionEnemyDamage(this.mode().id); }
+  policy({ depth, retreatHp, expeditionMode, mode } = {}) {
     const f = this.game.state.field;
     if (Number.isFinite(depth)) f.depth = clamp(Math.round(depth), 1, 5);
     if (Number.isFinite(retreatHp)) f.retreatHp = clamp(retreatHp, .15, .8);
-    if (['salvage', 'patrol', 'elite', 'containment'].includes(expeditionMode)) f.expeditionMode = expeditionMode;
+    const selected = expeditionMode ?? mode;
+    if (EXPEDITION_MODES.some(m => m.id === selected) && f.expeditionMode !== selected) {
+      f.expeditionMode = selected;
+      f.nextEliteAt = this.game.state.time + this.mode().eliteInterval;
+    }
   }
   noise(amount) { const f = this.game.state.field; f.noise = clamp(f.noise + amount * (this.game.stats.noiseMultiplier ?? 1), 0, 100); }
   tick(dt) {
@@ -59,7 +66,7 @@ export class FieldSystems {
       s.auto = false; g.cancelDestination();
       if (!f.retreatComplete) { f.retreatComplete = true; g._event('retreat', { reason: 'arrived', safe: true }); }
     }
-    if (!nearSpawn && !f.retreating && s.time >= f.nextEliteAt) { f.nextEliteAt = s.time + 60; this.spawn('elite'); }
+    if (!nearSpawn && !f.retreating && s.time >= f.nextEliteAt) { f.nextEliteAt = s.time + this.mode().eliteInterval; this.spawn('elite'); }
     const objectives = Object.values(f.objectives);
     if (f.boss.status === 'locked' && objectives.length && objectives.every(Boolean)) {
       f.boss.status = 'ready'; g._event('boss', { phase: 'ready', name: f.boss.name });

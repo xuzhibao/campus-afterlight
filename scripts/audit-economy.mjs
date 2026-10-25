@@ -3,6 +3,8 @@ import {MudGame} from '../src/mud-engine.js';
 import {GameSimulation} from '../src/simulation.js';
 import {createExpansionMap} from '../src/expansion-maps.js';
 import {EXPEDITION_MODES} from '../src/rpg-systems.js';
+import {createWorldData} from '../src/world-data.js';
+import {dungeonRunFor,applyDungeonLoadout} from '../src/rpg-dungeon-loadout.js';
 
 function role(seed,specialization='survival'){
  const g=new MudGame({now:100000,seed});Object.assign(g.state,{level:5,maxHp:124,hp:124,maxEnergy:116,energy:116,xpNext:128,roomId:'gate',credits:150,reputation:20,specialization});
@@ -10,7 +12,7 @@ function role(seed,specialization='survival'){
  Object.assign(g.state.inventory,{scrap:35,circuit:8,medkit:6,ration:10,access:2});Object.assign(g.state.facilities,{medical:1,workshop:1,grid:1});
  g.state.story.claimed=g.getObjectives().filter(o=>o.chapter<=2).map(o=>o.id);return g;
 }
-function capture(g){return {credits:g.state.credits,kills:g.state.total.kills,medkit:g.state.inventory.medkit||0,ration:g.state.inventory.ration||0,scrap:g.state.inventory.scrap||0,circuit:g.state.inventory.circuit||0,gear:g.state.gearBag.length,access:g.state.inventory.access||0,core:g.state.inventory.core||0,deaths:g.state.total.deaths||0};}
+function capture(g){return {credits:g.state.credits,kills:g.state.total.kills,medkit:g.state.inventory.medkit||0,ration:g.state.inventory.ration||0,scrap:g.state.inventory.scrap||0,circuit:g.state.inventory.circuit||0,gear:g.state.gearBag.length,access:g.state.inventory.access||0,core:g.state.inventory.core||0,coreShard:g.state.inventory.coreShard||0,deaths:g.state.total.deaths||0};}
 function diff(g,b){const a=capture(g);return Object.fromEntries(Object.keys(a).map(k=>[k,a[k]-b[k]]));}
 function live({seed,manual=false,mode='patrol',seconds=600}){
  const g=role(seed);g.configureExpedition({zone:'outskirts',mode});g.startActivity('patrol');
@@ -41,46 +43,78 @@ function live({seed,manual=false,mode='patrol',seconds=600}){
 }
 function offline(mode,seed=31,seconds=3600,specialization='survival'){const g=role(seed,specialization);g.configureExpedition({zone:'outskirts',mode});g.startActivity('patrol');const before=capture(g),saved=g.exportSave(100000),next=new MudGame({save:saved,now:100000+seconds*1000});return {kind:'offline',mode,seed,specialization,windowSeconds:seconds,net:diff(next,before),fallback:next.state.risk.safeRecovery,finalHp:next.state.hp,report:next.getOfflineReport()};}
 function dungeon(first){const g=role(31);g.state.roomId='stadium';g.state.journal.firstDungeon=!first;if(!first)g.state.journal.claimedDungeonWeeks.push('w0');const before=capture(g),p=g.prepareDungeon();if(!p.ok)throw new Error(p.message);const result=g.resolveDungeon({token:p.token,won:true,kills:30,time:300});return {kind:first?'dungeon-first':'dungeon-repeat',windowSeconds:300,net:diff(g,before),first:result.first,weekly:result.weekly};}
+function actualDungeon(seed,specialization){
+ const g=role(seed,specialization);g.state.roomId='stadium';const first=seed===31;
+ if(!first){g.state.journal.firstDungeon=true;g.state.journal.claimedDungeonWeeks.push('w0');}
+ const before=capture(g),entry=g.prepareDungeon();if(!entry.ok)throw new Error(entry.message);
+ const meta=JSON.parse(fs.readFileSync(new URL('../public/assets/campus-meta.json',import.meta.url),'utf8'));
+ const sim=new GameSimulation({...createWorldData(meta),seed});applyDungeonLoadout(sim,dungeonRunFor(g,entry.token));sim.start();sim.toggleAuto();
+ let wallSeconds=0;
+ for(;wallSeconds<480&&['playing','upgrade'].includes(sim.state.phase);wallSeconds+=.1){g.advance(.1);sim.update(.1);sim.consumeEvents();}
+ const won=sim.state.phase==='won';g.resolveDungeon({token:entry.token,won,kills:sim.state.kills,time:sim.state.time});
+ return {seed,specialization,first,won,phase:sim.state.phase,wallSeconds:Math.round(wallSeconds),playSeconds:Math.round(sim.state.time),kills:sim.state.kills,net:diff(g,before)};
+}
+const liveSamples=EXPEDITION_MODES.flatMap(({id:mode})=>[31,41,51].flatMap(seed=>[live({seed,mode}),live({seed,mode,manual:true})]));
 const previews=EXPEDITION_MODES.map(m=>{const g=role(31);g.configureExpedition({zone:'outskirts',mode:m.id});return g.getExpeditionPreview();});
-const results={fixture:'Lv5, skills5, survival, medical/workshop/grid1, medkit6/ration10, credits150',previews,live:[31,41,51].flatMap(seed=>[live({seed}),live({seed,manual:true})]),offline:EXPEDITION_MODES.map(m=>offline(m.id)),dungeon:[dungeon(true),dungeon(false)],longOffline:['survival','combat','engineering'].flatMap(build=>EXPEDITION_MODES.flatMap(m=>[31,41,51].map(seed=>offline(m.id,seed,8*3600,build))))};
+const results={fixture:'Lv5, skills5, survival, medical/workshop/grid1, medkit6/ration10, credits150',previews,live:liveSamples.filter(r=>r.mode==='patrol'),liveModes:liveSamples,offline:EXPEDITION_MODES.map(m=>offline(m.id)),dungeon:[dungeon(true),dungeon(false)],dungeonLive:['survival','combat','engineering'].flatMap(build=>[31,41,51].map(seed=>actualDungeon(seed,build))),longOffline:['survival','combat','engineering'].flatMap(build=>EXPEDITION_MODES.flatMap(m=>[31,41,51].map(seed=>offline(m.id,seed,8*3600,build))))};
 fs.mkdirSync('output/economy',{recursive:true});fs.writeFileSync('output/economy/current.json',JSON.stringify(results,null,2));
-console.log(JSON.stringify({live:results.live.map(({kind,seed,net,stopped})=>({kind,seed,net,stopped})),offline:results.offline.map(({mode,net,fallback})=>({mode,net,fallback})),dungeon:results.dungeon},null,2));
+console.log(JSON.stringify({file:'output/economy/current.json',liveSamples:results.liveModes.length,offlineLongSamples:results.longOffline.length,dungeonActualSamples:results.dungeonLive.length,dungeonWins:results.dungeonLive.filter(r=>r.won).length},null,2));
 
 if(process.argv.includes('--write-report')){
  const mean=(rows,key)=>rows.reduce((n,r)=>n+r.net[key],0)/rows.length;
- const table=(label,window,net)=>`| ${label} | ${window} | ${net.credits.toFixed(1)} | ${net.kills.toFixed(1)} | ${net.scrap.toFixed(1)} | ${net.medkit.toFixed(1)} | ${net.ration.toFixed(1)} | ${net.core.toFixed(1)} |`;
  const avg=rows=>Object.fromEntries(Object.keys(rows[0].net).map(k=>[k,mean(rows,k)]));
  const names=Object.fromEntries(EXPEDITION_MODES.map(m=>[m.id,m.name]));
  const builds={survival:'生存',combat:'近战',engineering:'工程'};
- const rows=[table('在线挂机，三种子均值','10 分钟',avg(results.live.filter(r=>r.kind==='online-auto'))),table('脚本主动干预，三种子均值','10 分钟',avg(results.live.filter(r=>r.kind==='scripted-intervention'))),...results.offline.map(r=>table('离线 · '+names[r.mode],'60 分钟',r.net)),...results.dungeon.map(r=>table(r.first?'副本首通含本周奖励':'副本同周重复','5 分钟',r.net))];
- const longRows=Object.entries(builds).flatMap(([build,name])=>EXPEDITION_MODES.map(m=>{const samples=results.longOffline.filter(r=>r.specialization===build&&r.mode===m.id);return `| ${name} · ${m.name} | ${mean(samples,'credits').toFixed(1)} | ${mean(samples,'kills').toFixed(1)} | ${(samples.reduce((n,r)=>n+r.report.actions.recovery,0)/samples.length).toFixed(1)} | ${(samples.reduce((n,r)=>n+r.report.actions.rest,0)/samples.length).toFixed(1)} | ${samples.reduce((n,r)=>n+r.net.deaths,0)} |`;}));
+ const table=(label,window,net)=>`| ${label} | ${window} | ${net.credits.toFixed(1)} | ${net.kills.toFixed(1)} | ${net.scrap.toFixed(1)} | ${net.medkit.toFixed(1)} | ${net.coreShard.toFixed(1)} | ${net.core.toFixed(1)} |`;
+ const short=[table('在线常规，三种子均值','10 分钟',avg(results.live.filter(r=>r.kind==='online-auto'))),table('主动常规，三种子均值','10 分钟',avg(results.live.filter(r=>r.kind==='scripted-intervention'))),...results.offline.map(r=>table('离线 · '+names[r.mode],'60 分钟',r.net)),...results.dungeon.map(r=>table(r.first?'副本首通账目夹具':'副本重复账目夹具','5 分钟',r.net))];
+ const modeRows=EXPEDITION_MODES.flatMap(({id})=>['online-auto','scripted-intervention'].map(kind=>{const rows=results.liveModes.filter(r=>r.mode===id&&r.kind===kind);return `| ${names[id]} · ${kind==='online-auto'?'自动':'脚本操作'} | ${mean(rows,'credits').toFixed(1)} | ${mean(rows,'kills').toFixed(1)} | ${mean(rows,'medkit').toFixed(1)} | ${mean(rows,'coreShard').toFixed(1)} | ${rows.filter(r=>r.stopped).length}/3 |`;}));
+ const longRows=Object.entries(builds).flatMap(([build,name])=>EXPEDITION_MODES.map(m=>{const rows=results.longOffline.filter(r=>r.specialization===build&&r.mode===m.id);return `| ${name} · ${m.name} | ${mean(rows,'credits').toFixed(1)} | ${mean(rows,'kills').toFixed(1)} | ${mean(rows,'coreShard').toFixed(1)} | ${(rows.reduce((n,r)=>n+r.report.actions.recovery,0)/rows.length).toFixed(1)} | ${rows.reduce((n,r)=>n+r.net.deaths,0)} |`;}));
+ const dungeonRows=results.dungeonLive.map(r=>`| ${builds[r.specialization]} / ${r.seed} | ${r.first?'首通':'同周重复'} | ${r.won?'通关':'失败'} | ${r.playSeconds} / ${r.wallSeconds} | ${r.kills} | ${r.net.credits} | ${r.net.access} | ${r.net.coreShard} | ${r.net.core} |`);
  const report=`# 当前规则的实际经济样本
 
-运行 \`npm run audit:economy\` 生成忽略目录 \`output/economy/current.json\`；增加 \`-- --write-report\` 同时更新本报告。
+运行 \`npm run audit:economy\` 生成 \`output/economy/current.json\`；增加 \`-- --write-report\` 同时更新本文。统一角色：五级、生命124/124、体力116/116、三技能五级，医疗/工坊/电网一级，配给150、急救包6、口粮10，基础警棍，没有实例装备。固定种子31/41/51，随机数与正式引擎相同。没有自动采购。手动行为使用机关、闪避和陷阱脚本，不代表真人水平。
 
-统一测试角色：五级、生命 124/124、体力 116/116、三技能五级，医疗/工坊/电网一级，配给 150、急救包 6、口粮 10。短窗口使用生存专精；在线与主动干预测试 31/41/51 三个种子，每局真实模拟十分钟。脚本使用机关、闪避和陷阱，不能代表真人水平。离线使用真实存档加载结算。副本为五分钟、30 击杀、通关的奖励账目，不是实际通关证明。
+## 基础窗口
 
-| 模式 | 窗口 | 配给净变化 | 击杀 | 废料净变化 | 急救包净变化 | 口粮净变化 | 核心净变化 |
+| 模式 | 窗口 | 配给净变化 | 击杀 | 废料净变化 | 急救包净变化 | 碎片净变化 | 完整核心净变化 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-${rows.join('\n')}
+${short.join('\n')}
 
-## 八小时离线窗口
+副本账目夹具单独验证首通/重复奖励；实际胜负与时间见下方独立实战表。账目夹具没有被当作实际通关。
 
-三种专精、四种模式、每组 31/41/51 三种子，共 36 组。表中收益与行动轮次为三种子均值；死亡为三次总计。物品栏容量、过滤及满包回收按真实规则参与结算。没有自动采购，初始补给不足时会有体力休息或安全回收。
+## 四种远征策略的在线实战
 
-| 专精与模式 | 配给净变化 | 击杀 | 安全回收轮次 | 体力休息轮次 | 死亡 |
+每种策略测试三个种子，各自动/脚本操作十分钟，共24组。提前救援或撤回后停止出击，剩余窗口没有虚构收入。表中收益为十分钟预算的均值；停止列为三次中实际提前结束次数。
+
+| 模式与操作 | 配给净变化 | 击杀 | 急救包净变化 | 碎片净变化 | 提前结束 |
+|---|---:|---:|---:|---:|---:|
+${modeRows.join('\n')}
+
+## 三专精八小时离线
+
+每组31/41/51三个种子，共36组。收益、轮次为均值，死亡为三次总计。背包容量、满包回收、污染、升级、补给与安全回收参与实际结算，不按一小时结果乘八。
+
+| 专精与模式 | 配给净变化 | 击杀 | 碎片净变化 | 安全回收轮次 | 死亡 |
 |---|---:|---:|---:|---:|---:|
 ${longRows.join('\n')}
 
-## 规则与边界
+## 真实校园地图副本
 
-离线不再因急救包数量为零永久停战。生命接近撤退线或重伤时回收，等待恢复至安全范围后继续；自然恢复使用角色实际回复属性，受到伤害后有六秒延迟。急救、口粮和已解锁的自动采购继续构成消耗；采购费用计入净收入。
+使用正式校园碰撞、物资点和可破坏物，应用实际主城载装后启动五分钟生存模式，使用游戏自带自动移动、攻击、升级、补给与闪避。三个专精各三个种子，共9局。规则时间暂停于升级选择，经过时间包含自动升级等待；每局最多480秒，只有正式状态won才发通关奖励。种子31按首通结算，41/51按已领本周奖励的重复结算。失败不发碎片，门票仍消耗。
 
-55%–75% 是单次战利品折算，不能解释成在线每小时收益比例。在线包含真实移动、刷怪、机关和精英，抽象离线按策略周期进行。远征弹窗现在使用实际离线引擎试算当前状态的一小时净收入、补给变化和避险轮次，不用名义倍率作承诺。试算不会改变真实存档、随机数或库存。
+| 专精 / 种子 | 奖励档位 | 实际结果 | 规则秒 / 经过秒 | 击杀 | 配给净变化 | 门票净变化 | 碎片净变化 | 核心净变化 |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+${dungeonRows.join('\n')}
 
-本轮修复前，生存专精常规清剿一小时为 349 配给并耗尽 6 个药包；本轮使用五级满状态的样本为 ${results.offline.find(r=>r.mode==='patrol').net.credits} 配给，药包净变化 ${results.offline.find(r=>r.mode==='patrol').net.medkit}。改善来源是自然恢复和可恢复的安全回收，不是提高单次奖励倍率。
+## 收益与资源规则
 
-高阶离线核心供给、长期装备消耗、不同模式在线风险与实际副本机会成本仍需继续校准。表中的八小时收益包括升级和掉落的动态影响，不能线性外推七天。没有真人留存、D1/D7 或全流程通关结论。
+远征模式现在同时影响实际敌袭伤害和精英频率。常规伤害为基准，回收/常规/精英/攻坚分别为0.5625/1/1.625/2.25倍；在线精英间隔90/60/45/30秒。精英/攻坚的收益加成仅发给真实精英或首领，普通敌人保持标准奖励。离线每轮遭遇精英概率0/5%/25%/40%，不会把每轮普通巡逻都算成精英。
+
+精英18%概率回收一片隔离碎片，离线还乘单次效率；首领保证两个完整核心。一级工坊可将6碎片+3元件+12废料凝聚为1核心。副本每次通关保证2碎片，首通、剧情、每周额外奖励另计；三次重复通关可凑一份核心材料，但仍需元件、废料与门票。旧完整核心不转换、不扣除。
+
+55%–75%仅为单次战利品折算，不能解释为每小时收益比例。当前状态的一小时净收益由真实离线试算展示。离线生命不足时暂时回收、自然恢复后继续，不会死亡。高模式更高理论收益并非稳定收益承诺，需结合提前撤回、材料价值和补给成本选择。
+
+这些样本仍不足以证明七天经济或真人留存。实例装备对成功率的影响、长窗口在线重整补给、低端设备操作和完整主线节奏需要继续测量；副本内部自给材料与升级尚不形成主城装备耐久费用，不能把本表视为完整长期成本。
 `;
  fs.writeFileSync('docs/economy-current.md',report);
 }

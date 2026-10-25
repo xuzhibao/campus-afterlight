@@ -157,11 +157,12 @@ test('popup shows net forecast, consumables and actual recovery without promisin
 test('offline reward preview includes combat skill and elite reward multipliers', () => {
   for (const { id: mode, duration } of EXPEDITION_MODES) {
     const g = role({ mode });
-    const preview = g.getExpeditionPreview().offlineExpected;
+    const preview = g.getExpeditionPreview().offlineEncounters;
     const next = resume(g, duration);
     const report = next.getOfflineReport();
     assert.equal(report.actions.combat, 1);
-    assert.equal(report.gains.credits, preview.credits, mode);
-    assert.equal(next.state.xp - g.state.xp, preview.xp, mode);
+    const outcome = report.gains.elites ? preview.elite : preview.normal;
+    assert.equal(report.gains.credits, outcome.credits, mode);
+    assert.equal(next.state.xp - g.state.xp, outcome.xp, mode);
   }
 });

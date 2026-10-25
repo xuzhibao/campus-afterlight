@@ -260,7 +260,7 @@ export class GameSimulation {
 
   _damagePlayer(amount, hit = true) {
     if (hit && this.state.dashTime > 0) return;
-    if (hit) amount *= 1 - clamp(this.damageReduction || 0,0,.75);
+    if (hit) amount *= (this.fieldSystems?.enemyDamageMultiplier() ?? 1) * (1 - clamp(this.damageReduction || 0,0,.75));
     this.state.hp = Math.max(0, this.state.hp - amount);
     if (hit) { this._lastHurt = this.state.time; this._event('hurt', { amount, ...this.state.player }); }
     if (this.state.hp <= 0 && this.state.phase === 'playing') this._phase('dead');

@@ -1,7 +1,8 @@
+import { worldKillRewards } from './rpg-rewards.js';
 import {MAP_EVENT_COOLDOWN,mapEventsFor,mapEventEffects,mapEventReward} from './rpg-map-events.js';
 import {STORY_CHAPTERS} from './rpg-story-content.js';
 import { ROOMS, SKILLS, ITEMS, RECIPES, QUESTS, ACTIVITIES } from './mud-data.js';
-import { createExtensions, deriveCombatStats, FACILITIES, SPECIALIZATIONS, EXPEDITION_MODES, DISPATCHES, CONTRACTS, ACHIEVEMENTS, facilityCost, periodKey } from './rpg-systems.js';
+import { createExtensions, deriveCombatStats, expeditionEnemyDamage, FACILITIES, SPECIALIZATIONS, EXPEDITION_MODES, DISPATCHES, CONTRACTS, ACHIEVEMENTS, facilityCost, periodKey } from './rpg-systems.js';
 import { makeGear, gearStats, validateGear, rollAffixes, salvageYield, gearSalePrice, qualityRank, QUALITIES } from './rpg-loot.js';
 import { getObjectives as objectivesFor, getUnlocks as unlocksFor, STORY_OBJECTIVES, STORY_CHOICES } from './rpg-progression.js';
 
@@ -192,11 +193,20 @@ export class MudGame {
   craft(recipeId) {
     const blocked = this._blocked(); if (blocked) return blocked;
     if (this.state.roomId !== 'workshop') return { ok: false, message: '需要在工程实训车间使用工作台。' };
-    const r = RECIPES.find(r => r.id === recipeId); if (!r) return { ok: false, message: '没有这份配方。' };
-    if (Object.entries(r.cost).some(([id, n]) => (this.state.inventory[id] || 0) < n)) return { ok: false, message: '制作材料不足。' };
+    const quote = this.getCraftQuote(recipeId); if (!quote.ok) return { ok: false, message: quote.reason };
+    const r = RECIPES.find(r => r.id === recipeId);
     for (const [id, n] of Object.entries(r.cost)) this._remove(id, n);
     this._add(r.yield.id, r.yield.count); this._count('crafted'); this._xp(6);
     return this._result(true, `完成${r.name}，获得${ITEMS[r.yield.id].name} ×${r.yield.count}。`);
+  }
+  getCraftQuote(recipeId) {
+    const r = RECIPES.find(r => r.id === recipeId);
+    if (!r) return { ok: false, reason: '没有这份配方。', cost: {} };
+    const cost = { ...r.cost };
+    if (this._blocked()) return { ok: false, reason: this._blocked().message, cost };
+    for (const [id, level] of Object.entries(r.requires || {})) if (this.state.facilities[id] < level) return { ok: false, reason: `需要${FACILITIES.find(f => f.id === id).name} ${level} 级。`, cost };
+    if (Object.entries(cost).some(([id, n]) => (this.state.inventory[id] || 0) < n)) return { ok: false, reason: '制作材料不足。', cost };
+    return { ok: true, cost, yield: { ...r.yield } };
   }
   buy(itemId) {
     const blocked = this._blocked(); if (blocked) return blocked;
@@ -302,7 +312,7 @@ export class MudGame {
       if (this._offline && s.session.offlineActions) s.session.offlineActions.combat++;
       s.hp -= damage;
       if (s.hp <= 0) { this._revive(); return; }
-      const elite = mode.id === 'elite' || mode.id === 'containment';
+      const elite = mode.eliteChance > 0 && this._random() < mode.eliteChance;
       this.rewardWorldKill({ type: elite ? 'brute' : 'zombie', zone: s.expedition.zone, elite, offline: this._offline });
       this.log(`清剿结束，受到 ${damage} 点伤害，生命 ${Math.ceil(s.hp)}/${s.maxHp}。`, 'combat');
     }
@@ -313,16 +323,15 @@ export class MudGame {
     if (this.state.pendingDungeon) return { ok: false, message: '副本收益将在撤离时统一结算。' };
     if (!['outskirts', 'reactor'].includes(zone)) return { ok: false, message: '主城是安全区。' };
     if (eventId && !this._claimEvent(eventId)) return { ok: false, message: '此战斗事件已经结算。', duplicate: true };
-    const multiplier = type === 'brute' ? 2 : type === 'runner' ? 1.3 : 1;
-    const mode = EXPEDITION_MODES.find(m => m.id === this.state.expedition.mode);
-    const effects=this.getStoryEffects();const efficiency = offline ? Math.min(.95,mode.offlineEfficiency+effects.offlineEfficiency) : 1;
-    const scale = mode.reward * (1 + (this.state.expedition.depth - 1) * .12) * efficiency;
-    const credits = Math.max(1, Math.round((zone === 'reactor' ? 8 : 5) * multiplier * scale * (boss ? 4 : 1)));
-    const xp = Math.max(1, Math.round(((zone === 'reactor' ? 18 : 12) * multiplier + this.state.skills.combat.level - 1) * scale * (boss ? 4 : 1)));
-    this.state.credits += credits; this._xp(xp); const baseScrap=mode.id==='salvage'?3:1,expectedScrap=baseScrap*effects.materialMultiplier;const scrap=Math.floor(expectedScrap)+(this._random()<expectedScrap%1?1:0); if (!offline || this._random() < efficiency) this._add('scrap', scrap); this._count('kills');
-    if (this._random() < (zone === 'reactor' ? .28 : .1) * efficiency) this._add('circuit', 1);
-    if (elite) this._count('elites'); if (boss) this._count('bosses');
-    if ((elite && this._random() < .18) || boss) this._add('core', boss ? 2 : 1);
+    const quote = this.getWorldKillQuote({ type, zone, elite, boss, offline });
+    const { credits, xp } = quote;
+    const materials = { scrap: 0, circuit: 0, coreShard: 0, core: quote.cores };
+    this.state.credits += credits; this._xp(xp);
+    if (this._random() < quote.scrapChance) materials.scrap = Math.floor(quote.scrap) + (this._random() < quote.scrap % 1 ? 1 : 0);
+    if (this._random() < quote.circuitChance) materials.circuit = 1;
+    if (quote.shardChance && this._random() < quote.shardChance) materials.coreShard = 1;
+    for (const [id, count] of Object.entries(materials)) if (count) this._add(id, count);
+    this._count('kills'); if (elite) this._count('elites'); if (boss) this._count('bosses');
     const enemyId = boss ? `${zone}-boss` : elite ? `${zone}-elite` : ['runner', 'brute'].includes(type) ? type : 'zombie';
     this.state.collection.enemies[enemyId] = (this.state.collection.enemies[enemyId] || 0) + 1;
     if (!this.state.collection.zones.includes(zone)) this.state.collection.zones.push(zone);
@@ -330,10 +339,11 @@ export class MudGame {
     const drops = [];
     this.state.risk.exposure = Math.min(100, this.state.risk.exposure + (zone === 'reactor' ? 1 : .3) * (1 - this.getCombatStats().contaminationResistance) * (offline ? .2 : 1));
     this.state.loot.pity = Math.min(20, this.state.loot.pity + 1);
-    if (boss || this.state.loot.pity >= 20 || this._random() < Math.max(0,mode.gearChance+effects.gearChance) * (elite ? 1.5 : 1) * efficiency) { const g = this._rollGear({ zone, elite, boss }); drops.push({ type: 'gear', gear: g }); }
-    this.log(`击败${type === 'brute' ? '装甲感染体' : type === 'runner' ? '疾行感染体' : '感染体'}，经验 +${xp}，信用点 +${credits}，废料 +1。`, 'combat');
-    return { ok: true, message: '击杀收益已发放。', xp, credits, drops };
+    if (boss || this.state.loot.pity >= 20 || this._random() < quote.gearChance) { const g = this._rollGear({ zone, elite, boss }); drops.push({ type: 'gear', gear: g }); }
+    this.log(`击败${type === 'brute' ? '装甲感染体' : type === 'runner' ? '疾行感染体' : '感染体'}，经验 +${xp}，信用点 +${credits}，废料 +${materials.scrap}${materials.coreShard ? '，隔离碎片 +1' : ''}${materials.core ? '，隔离核心 +'+materials.core : ''}。`, 'combat');
+    return { ok: true, message: '击杀收益已发放。', xp, credits, materials, drops };
   }
+  getWorldKillQuote(options = {}) { return worldKillRewards(this.state, { ...options, effects: this.getStoryEffects() }); }
   prepareDungeon() {
     const blocked = this._blocked(); if (blocked) return blocked;
     const s = this.state;
@@ -354,9 +364,9 @@ export class MudGame {
     s.cooldowns.dungeon = Math.max(0, s.cooldowns.dungeon - Math.max(0, time - (s.clock - pending.startClock)));
     if (won) {
       this._count('dungeons'); this._count('kills', kills); const first = !s.journal.firstDungeon; const week = periodKey('weekly', this._time); const weekly = !s.journal.claimedDungeonWeeks.includes(week);
-      const credits = 60 + Math.min(60, kills * 2) + (first ? 60 : 0) + (weekly ? 40 : 0); s.credits += credits; this._xp(45 + Math.min(100, kills * 3)); this._add('circuit', 3); this._add('scrap', 10); if (first) this._add('access', 1); if (weekly) { this._add('core', 1); s.journal.claimedDungeonWeeks.push(week); }
+      const credits = 60 + Math.min(60, kills * 2) + (first ? 60 : 0) + (weekly ? 40 : 0); s.credits += credits; this._xp(45 + Math.min(100, kills * 3)); this._add('circuit', 3); this._add('scrap', 10); this._add('coreShard', 2); if (first) this._add('access', 1); if (weekly) { this._add('core', 1); s.journal.claimedDungeonWeeks.push(week); }
       s.journal.firstDungeon = true; this._rollGear({ zone: 'reactor', boss: first, elite: true }); s.reputation += first ? 8 : 2;
-      return this._result(true, `回声副本${first ? '首通' : '通关'}：信用点 +${credits}，电子元件 +3，废料 +10${weekly ? '，本周额外核心 +1' : ''}。`, { first, weekly });
+      return this._result(true, `回声副本${first ? '首通' : '通关'}：信用点 +${credits}，电子元件 +3，废料 +10，隔离碎片 +2${weekly ? '，本周额外核心 +1' : ''}。`, { first, weekly });
     }
     s.hp = Math.max(1, Math.min(s.hp, Math.ceil(s.maxHp * .6))); return this._result(true, '已安全撤离副本。整理补给后可以再次尝试。');
   }
@@ -504,14 +514,15 @@ export class MudGame {
     const damage = expeditionDamage(this.state, stats, { zone, depth, mode: mode.id });
     const maxDamage = expeditionDamage(this.state, stats, { zone, depth, mode: mode.id, roll: 1 });
     const supplies = this.state.inventory.medkit || 0; const risk = damage > stats.maxHp * .3 || depth >= 4 && stats.contaminationResistance < .3 ? '高' : damage > stats.maxHp * .13 ? '中' : '低';
-    const scale = mode.reward * (1 + (depth - 1) * .12), enemyMultiplier = ['elite', 'containment'].includes(mode.id) ? 2 : 1;
-    const efficiency = Math.min(.95, mode.offlineEfficiency + this.getStoryEffects().offlineEfficiency);
-    const rewards = factor => ({ xp: Math.max(1, Math.round(((zone === 'reactor' ? 18 : 12) * enemyMultiplier + this.state.skills.combat.level - 1) * scale * factor)), credits: Math.max(1, Math.round((zone === 'reactor' ? 8 : 5) * enemyMultiplier * scale * factor)), scrap: (mode.id === 'salvage' ? 3 : 1) * this.getStoryEffects().materialMultiplier * factor, circuit: (zone === 'reactor' ? .28 : .1) * factor });
+    const normal = this.getWorldKillQuote({ zone, depth, mode: mode.id, offline: true });
+    const elite = this.getWorldKillQuote({ zone, depth, mode: mode.id, type: 'brute', elite: true, offline: true });
+    const average = key => normal[key] * (1 - mode.eliteChance) + elite[key] * mode.eliteChance;
+    const offlineExpected = { xp: average('xp'), credits: average('credits'), scrap: average('scrap') * normal.efficiency, circuit: normal.circuitChance };
     const requiredLevel = zone === 'reactor' ? 3 + depth - 1 : Math.max(1, depth - 1);
     const requirements = []; if (!this.getUnlocks().zones.includes(zone)) requirements.push('完成第二章供能目标以解锁地下设施。'); if (this.state.level < requiredLevel) requirements.push(`角色等级 ${requiredLevel}`);
     if (mode.id === 'elite' && !this.state.story.claimed.includes('ch1-patrol') && !this.state.story.legacyAccess) requirements.push('完成第一章边界调查。');
     if (mode.id === 'containment' && !this.state.story.claimed.includes('ch2-grid') && !this.state.story.legacyAccess) requirements.push('完成第二章基础设施修复。');
-    return { zone, depth, mode: mode.id, name: mode.name, duration: mode.duration, offlineEfficiency: Math.min(.95,mode.offlineEfficiency+this.getStoryEffects().offlineEfficiency), risk, damagePerCycle: damage, damageRange: [expeditionDamage(this.state, stats, { zone, depth, mode: mode.id, roll: 0 }), maxDamage], supplies, expected: rewards(1), offlineExpected: rewards(efficiency), gearChance: Math.max(0,mode.gearChance+this.getStoryEffects().gearChance), requirements, sustainable: damage * 5 < this.state.hp + supplies * stats.heal, recoveryTarget: Math.min(1, Math.max(.7, this.state.expedition.retreatHp + .15)) };
+    return { zone, depth, mode: mode.id, name: mode.name, duration: mode.duration, offlineEfficiency: Math.min(.95,mode.offlineEfficiency+this.getStoryEffects().offlineEfficiency), risk, damagePerCycle: damage, damageRange: [expeditionDamage(this.state, stats, { zone, depth, mode: mode.id, roll: 0 }), maxDamage], supplies, expected: this.getWorldKillQuote({ zone, depth, mode: mode.id }), offlineExpected, offlineEncounters: { eliteChance: mode.eliteChance, normal, elite }, incomingDamageMultiplier: expeditionEnemyDamage(mode.id), eliteInterval: mode.eliteInterval, gearChance: Math.max(0,mode.gearChance+this.getStoryEffects().gearChance), requirements, sustainable: damage * 5 < this.state.hp + supplies * stats.heal, recoveryTarget: Math.min(1, Math.max(.7, this.state.expedition.retreatHp + .15)) };
   }
   configureExpedition(options = {}) {
     if (this._blocked()) return this._blocked(); const current = this.state.expedition; const zone = options.zone ?? current.zone, mode = options.mode ?? current.mode;

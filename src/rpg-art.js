@@ -1,5 +1,7 @@
 // Original vector equipment illustrations, drawn for the campus setting.
 const drawings={
+ coreShard:'<path fill="#5e999c" stroke="#c1e0d5" d="M18 14l15 7-5 20-15-9zm22 15l11 11-12 13-9-11z"/><path stroke="#b1d5cd" d="M22 20l-3 10m21 6l4 5"/>',
+ core:'<path fill="#41626b" stroke="#b4d6cb" d="M32 8l20 12v24L32 56 12 44V20z"/><path fill="#91c5bd" stroke="#d4ead8" d="M32 19l10 7v13l-10 7-10-7V26z"/>',
  scrap:'<path fill="#899496" stroke="#d1d0bb" d="M12 22l21-9 15 8-9 29-21-4z"/><path fill="#475359" d="M18 26l21-7-8 24-11-2z"/><path stroke="#b8aaa0" d="M29 19l-7 23m12-15l7 3m-24 1l10 4"/><circle cx="37" cy="38" r="4" fill="#b78151"/>',
  circuit:'<rect x="13" y="12" width="38" height="40" rx="3" fill="#36564e" stroke="#93afa0"/><path stroke="#c6a765" d="M16 22h13v9m19-12H36v12M16 44h14v-8m18 9H36v-9M22 15v7m22 26v-9"/><rect x="26" y="26" width="15" height="14" fill="#202a2d" stroke="#c0a86f"/><path stroke="#81c0ca" d="M30 30h7v6h-7z"/><circle cx="45" cy="17" r="2" fill="#f1be73"/>',
  ration:'<path fill="#bda575" stroke="#e2d1a5" d="M17 12h30l-2 40H19z"/><path fill="#5d6653" d="M20 16h24v7H20zm1 24h22v8H21z"/><path fill="#ebe0bd" d="M25 27h14v9H25z"/><path stroke="#7b7156" d="M17 12l4-3h22l4 3M27 31h10"/>',

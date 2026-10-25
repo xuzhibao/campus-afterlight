@@ -28,7 +28,8 @@ export const ITEMS = {
   shockbaton: { name: '脉冲电击棍', type: 'equipment', slot: 'weapon', attack: 18, description: '用备用电容改装的武器，显著降低清剿风险。', price: 90 },
   armor: { name: '复合防护背心', type: 'equipment', slot: 'armor', defense: 8, description: '废料板和织物拼成的防护装备。', price: 60 },
   access: { name: '回声门禁卡', type: 'key', description: '运动场地下副本的一次性准入卡。', price: 40 },
-  core: { name: '隔离核心', type: 'material', description: '从精英与核心设施回收的稀有强化材料。', price: 0 },
+  coreShard: { name: '隔离碎片', type: 'material', description: '精英回收物与副本通关材料；六片配合元件、废料可在一级工坊凝聚核心。', price: 0 },
+  core: { name: '隔离核心', type: 'material', description: '首领掉落或工坊凝聚的稀有强化材料；剧情与周常也可获得。', price: 0 },
   steelblade: { name: '合金长刃', type: 'equipment', slot: 'weapon', attack: 16, description: '废墟守卫遗留的重型近战武器，仅通过掉落获得。', price: 0 },
   scoutvest: { name: '侦察防护服', type: 'equipment', slot: 'armor', defense: 10, description: '适合长时间污染区回收的轻型护甲，仅通过掉落获得。', price: 0 },
   arcblade: { name: '电弧切割刃', type: 'equipment', slot: 'weapon', attack: 24, description: '地下设施的维护武器，有更高的改造潜力。', price: 0 },
@@ -41,6 +42,7 @@ export const RECIPES = [
   { id: 'armor', name: '制作复合防护背心', cost: { scrap: 12, circuit: 1 }, yield: { id: 'armor', count: 1 } },
   { id: 'shockbaton', name: '改装脉冲电击棍', cost: { scrap: 10, circuit: 4 }, yield: { id: 'shockbaton', count: 1 } },
   { id: 'access', name: '复制回声门禁卡', cost: { scrap: 4, circuit: 2 }, yield: { id: 'access', count: 1 } },
+  { id: 'core', name: '凝聚隔离核心', requires: { workshop: 1 }, cost: { coreShard: 6, circuit: 3, scrap: 12 }, yield: { id: 'core', count: 1 } },
 ];
 
 export { SPECIALIZATIONS, FACILITIES, EXPEDITION_MODES, DISPATCHES, CONTRACTS, ACHIEVEMENTS } from './rpg-systems.js';

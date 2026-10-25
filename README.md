@@ -28,7 +28,9 @@ O 打开目标；可以直接前往当前目标并开始搜刮、训练或整备
 
 新增两张扩展地图均为原创程序化 3D 几何，不依赖资源包下载。六处现场调查会改变噪声、污染或维护捷径；阅读选择时暂停现场战斗。每处结算后 24 小时可重做，首次发现获得声望。破坏路障可打开探索通道；装备已有数值效果，手持外观尚未随装备变化。校园服务点与末世剧情为虚构配置，不表示实拍建筑名称复原。离线战斗按周期计算，不重放 3D 战斗；后台标签页按离线规则推进，旧副本仍自动暂停。低端手机精细模型帧率尚未量化。
 
-本轮地图事件、副本成长接入与经济样本见 [10 月 6 日验证](docs/implementation-2026-10-06.md) 和 [实际经济样本](docs/economy-current.md)。`npm run audit:economy` 可重新运行样本，`npm run audit:economy -- --write-report` 同时更新收益报告；包含三种专精、四模式各三种子的八小时离线对照。
+本轮地图事件、副本成长接入与经济样本见 [10 月 6 日验证](docs/implementation-2026-10-06.md) 和 [实际经济样本](docs/economy-current.md)。`npm run audit:economy` 可重新运行样本，`npm run audit:economy -- --write-report` 同时更新收益报告；包含24组在线策略、36组八小时离线和9局真实校园副本。
+
+远征高收益同时伴随更强敌袭与更频繁的精英，精英/攻坚策略的额外奖励仅适用于真实精英和首领。精英可能掉落隔离碎片；一级工坊可用六碎片、三元件和十二废料凝聚核心。每次副本通关固定奖励两碎片，首领与剧情/周奖励仍可提供完整核心，旧核心保留。详见 [风险与稀有材料验证](docs/implementation-2026-10-25-economy.md)。
 
 详见 [设计说明](docs/rpg-design.md)、[参考体验](docs/reference-study.md)、[验证记录](docs/verification.md)。主入口为 `src/rpg.js`，界面骨架为 `src/rpg-interface.js`，精简样式为 `src/rpg-compact.css`；成长规则为 `src/mud-engine.js`，扩展地图为 `src/expansion-maps.js`。转向前的代码副本位于 `output/backups/mud-pivot/`，本轮 UI 修改前的副本位于 `output/backups/iteration-05-ui/`，原始模型和卫星图保留。
 
@@ -44,7 +46,7 @@ npm.cmd run dev
 打开终端输出的本地地址，通常是 http://127.0.0.1:5173/，直接进入主城。不能直接双击 HTML，因为浏览器需要通过 HTTP 读取模块和模型。
 
 ```powershell
-npm.cmd test        # 114 项成长、地图、剧情、离线、存档及集成回归
+npm.cmd test        # 126 项成长、战斗、经济、地图、离线、存档及集成回归
 npm.cmd run build  # 生成 dist/ 静态网站
 npm.cmd run preview # 预览生产构建
 ```
