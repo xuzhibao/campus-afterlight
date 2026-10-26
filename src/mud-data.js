@@ -20,6 +20,7 @@ export const SKILLS = [
 ];
 
 export const ITEMS = {
+  repairkit: {name:'便携维修包',type:'consumable',price:0,repair:40,description:'工程协助组解锁制作；恢复已装备实例装备各40耐久，耐久全满时不消耗。'},
   scrap: { name: '金属废料', type: 'material', description: '从损坏设施中拆出的通用材料。', price: 5 },
   circuit: { name: '电子元件', type: 'material', description: '仍可使用的电路板与控制芯片。', price: 14 },
   ration: { name: '应急口粮', type: 'consumable', energy: 32, description: '恢复 32 点体力。', price: 12 },
@@ -44,6 +45,7 @@ export const ITEMS = {
 };
 
 export const RECIPES = [
+  {id:'repairkit',name:'便携维修包',requires:{workshop:3},community:'machinists',cost:{scrap:10,circuit:2},yield:{id:'repairkit',count:1}},
   { id: 'medkit', name: '组装急救包', cost: { scrap: 3, ration: 1 }, yield: { id: 'medkit', count: 1 } },
   { id: 'armor', name: '制作复合防护背心', cost: { scrap: 12, circuit: 1 }, yield: { id: 'armor', count: 1 } },
   { id: 'shockbaton', name: '改装脉冲电击棍', cost: { scrap: 10, circuit: 4 }, yield: { id: 'shockbaton', count: 1 } },

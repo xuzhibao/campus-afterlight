@@ -12,13 +12,15 @@ from pathlib import Path
 parser = argparse.ArgumentParser()
 parser.add_argument('request', type=Path)
 parser.add_argument('response', type=Path)
+parser.add_argument('--provider', choices=['commandcode', 'cline'], default='commandcode')
 args = parser.parse_args()
-key = os.environ.get('COMMANDCODE_API_KEY')
+host, prefix, credential = {'commandcode': ('api.commandcode.ai', '/provider/v1', 'COMMANDCODE_API_KEY'), 'cline': ('api.cline.bot', '/api/v1', 'CLINE_API_KEY')}[args.provider]
+key = os.environ.get(credential)
 if not key:
     raise SystemExit('Missing process credential; no request sent.')
 payload = json.loads(args.request.read_text(encoding='utf-8-sig'))
-connection = http.client.HTTPSConnection('api.commandcode.ai', timeout=180)
-connection.request('POST', '/provider/v1/chat/completions',
+connection = http.client.HTTPSConnection(host, timeout=120)
+connection.request('POST', prefix + '/chat/completions',
                    body=json.dumps(payload, ensure_ascii=False).encode(),
                    headers={'Authorization': 'Bearer ' + key,
                             'Content-Type': 'application/json'})

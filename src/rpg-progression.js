@@ -45,6 +45,6 @@ export function getObjectives(s) {
 export function getUnlocks(s) {
   const requirements = worldRepairRequirements(s);
   return { zones: ['campus', 'outskirts', ...(s.level >= 3 ? ['reactor'] : [])], chapters: [1, ...(s.story.claimed.includes('ch1-patrol') ? [2] : []), ...(s.story.claimed.includes('ch2-grid') ? [3] : []), ...(s.story.claimed.includes('ch3-echo') ? [4] : [])],
-    services: { shop: true, crafting: true, specialization: true, repair: true, enhance: s.facilities.workshop >= 1, reforge: s.facilities.workshop >= 2 && s.reputation >= 20, dispatch: s.facilities.grid >= 1 && s.reputation >= 10, autoSupply: s.facilities.grid >= 1 && s.reputation >= 15 },
+    services: { community: s.story.claimed.includes('ch4-repair'), shop: true, crafting: true, specialization: true, repair: true, enhance: s.facilities.workshop >= 1, reforge: s.facilities.workshop >= 2 && s.reputation >= 20, dispatch: s.facilities.grid >= 1 && s.reputation >= 10, autoSupply: s.facilities.grid >= 1 && s.reputation >= 15 },
     worldRepair: { ready: requirements.every(r => r.current >= r.target), completed: s.story.claimed.includes('ch4-repair'), requirements } };
 }

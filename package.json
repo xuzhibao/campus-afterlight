@@ -10,7 +10,8 @@
     "test": "node --test tests/*.test.js",
     "audit:economy": "node scripts/audit-economy.mjs",
     "audit:campaign": "node scripts/audit-campaign.mjs",
-    "audit:research": "node scripts/audit-research.mjs"
+    "audit:research": "node scripts/audit-research.mjs",
+    "audit:community": "node scripts/audit-community.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

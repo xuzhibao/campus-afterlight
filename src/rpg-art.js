@@ -11,6 +11,6 @@ const drawings={
  armor:'<path fill="#5c6a70" stroke="#aab6b5" d="M20 10l12 5 12-5 8 13-7 7v23H19V30l-7-7z"/><path fill="#34444b" stroke="#909c95" d="M24 23h16v24H24z"/><path stroke="#bcad80" d="M25 30h14m-14 7h14m-14 7h14M20 13l-3 10m27-10l3 10"/><path fill="#95b5b1" d="M28 18h8v4h-8z"/>',
  access:'<rect x="11" y="16" width="42" height="31" rx="3" fill="#a8a899" stroke="#e1d1a4"/><path fill="#31454e" d="M14 21h36v7H14z"/><rect x="17" y="33" width="10" height="8" fill="#c8ae68"/><path stroke="#405658" d="M32 33h14m-14 4h10m-10 4h14"/>'
 };
-const prototypeArt={rescuehook:'baton',filtercoat:'armor',pulsespear:'shockbaton',shockplate:'armor',coilcarbine:'shockbaton',relayrig:'armor'};
+const prototypeArt={repairkit:'scrap',rescuehook:'baton',filtercoat:'armor',pulsespear:'shockbaton',shockplate:'armor',coilcarbine:'shockbaton',relayrig:'armor'};
 export function itemArt(id){return `<svg class="item-art" viewBox="0 0 64 64" aria-hidden="true"><g stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${drawings[id]||drawings[prototypeArt[id]]||drawings.scrap}</g></svg>`;}
 export const crest='<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M4 4h32v25L20 44 4 29z" fill="#202d34" stroke="#b49c6a"/><path d="M11 28l9-17 9 17h-6l-3-6-3 6z" fill="#ccb784"/><path d="M11 33h18" stroke="#76a6ac"/></svg>';

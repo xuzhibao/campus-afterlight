@@ -38,6 +38,8 @@ O 打开目标；可以直接前往当前目标并开始搜刮、训练或整备
 
 校园修复后可在工坊开启原型研究：巡护者侧重恢复，脉冲突击提供近战暴击与闪避窗口，中继工兵强化陷阱及炮台。深层精英、首领与付费副本通关积累研究记录；交付付费样品补齐两件套，之后追求品质、词条和强化。路线与规则按需展开，详见 [原型研究验证](docs/implementation-2026-10-26-research.md)。`npm run audit:research -- --write-report` 验证新档主线后的七次离线回归；[样本报告](docs/research-current.md)保留收支及当前限制。
 
+修复校园后可从“幸存者与校园”协调接引，选择较快但补给投入更多的护送或较慢的隐蔽路线，离线自动安置。三协助组共七人，分别解锁主动开启的自动制药、实际采购优惠和便携维修包配方；校园会出现各组代表。`npm run audit:community -- --write-report` 验证三个新档的完整资源与服务路径，详见 [接引验证](docs/implementation-2026-10-26-community.md)。
+
 详见 [设计说明](docs/rpg-design.md)、[参考体验](docs/reference-study.md)、[验证记录](docs/verification.md)。主入口为 `src/rpg.js`，界面骨架为 `src/rpg-interface.js`，精简样式为 `src/rpg-compact.css`；成长规则为 `src/mud-engine.js`，扩展地图为 `src/expansion-maps.js`。转向前的代码副本位于 `output/backups/mud-pivot/`，本轮 UI 修改前的副本位于 `output/backups/iteration-05-ui/`，原始模型和卫星图保留。
 
 ## 运行
@@ -52,7 +54,7 @@ npm.cmd run dev
 打开终端输出的本地地址，通常是 http://127.0.0.1:5173/，直接进入主城。不能直接双击 HTML，因为浏览器需要通过 HTTP 读取模块和模型。
 
 ```powershell
-npm.cmd test        # 165 项成长、研究、战斗、经济、副本及存档回归
+npm.cmd test        # 174 项成长、接引、研究、战斗、经济及存档回归
 npm.cmd run build  # 生成 dist/ 静态网站
 npm.cmd run preview # 预览生产构建
 ```

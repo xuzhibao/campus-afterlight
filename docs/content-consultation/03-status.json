@@ -1,0 +1,9 @@
+{
+  "provider": "cline",
+  "endpoint": "https://api.cline.bot/api/v1/chat/completions",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "status": 402,
+  "error": "insufficient_credits",
+  "completed": false,
+  "content_received": false
+}

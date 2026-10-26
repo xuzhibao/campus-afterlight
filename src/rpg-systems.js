@@ -1,3 +1,4 @@
+import {createCommunity} from './rpg-community.js';
 import { activePrototypeSets, PROTOTYPE_SETS } from './rpg-prototypes.js';
 // Persisted systems are data driven and renderer independent.
 export const SPECIALIZATIONS = [
@@ -45,6 +46,7 @@ export const ACHIEVEMENTS = [
 
 export function createExtensions() {
   return {
+    community: createCommunity(),
     specialization: null, facilities: { medical: 0, workshop: 0, grid: 0, purifier: 0 }, reputation: 0,
     gearBag: [], equippedGear: { weapon: null, armor: null },
     research: { target: null, progress: Object.fromEntries(PROTOTYPE_SETS.map(s => [s.id, 0])), claims: Object.fromEntries(PROTOTYPE_SETS.map(s => [s.id, 0])) },
