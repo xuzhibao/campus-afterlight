@@ -42,3 +42,7 @@ test('disappearing world targets and moving away interrupt before the action exe
 test('double-click use failures preserve inventory and expose their real reason',()=>{
  const {ui,game}=setup(),before=game.state.inventory.medkit;ui.useOrEquip({itemId:'medkit'});assert.equal(game.state.inventory.medkit,before);assert.match(ui.status,/状态已满/);
 });
+
+test('a stale enemy context cannot inspect a new-region target or a defeated enemy',()=>{
+ for(const mode of ['moved','defeated','gone','alive']){const {ui,context}=setup();let seen=0,actions=[],enemy={hp:10};ui.a.getEnemy=()=>enemy;ui.menu.open=(_x,_y,items)=>actions=items;ui.inspectEnemy=()=>seen++;ui.worldMenu({type:'enemy',id:1,name:'测试目标'},10,10);if(mode==='moved')context.zone='reactor';if(mode==='defeated')enemy.hp=0;if(mode==='gone')enemy=null;actions.find(a=>a.label==='检查敌人').action();assert.equal(seen,mode==='alive'?1:0);if(mode!=='alive')assert.match(ui.status,/离开当前区域/);}
+});

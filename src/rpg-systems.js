@@ -87,6 +87,8 @@ export function deriveCombatStats(s, items, gearStats) {
     contaminationResistance: Math.min(.8, survival * .008 + s.facilities.purifier * .08 + aff('resist') + (build === 'survival' ? .2 : 0) + (patrol ? .12 : 0)),
     pollutionResistance: Math.min(.8, survival * .008 + s.facilities.purifier * .08 + aff('resist') + (build === 'survival' ? .2 : 0) + (patrol ? .12 : 0)),
     magnet: 3.2 + survival * .08 + (build === 'survival' ? 1.5 : 0) + (patrol ? 1 : 0), moveSpeed: 6.5 + aff('speed') + (build === 'combat' ? .3 : 0),
+    armorPenetration:Math.min(.6,aff('armorPenetration')+(build==='combat'?.12:0)),
+    damageType:weapon.damageType==='energy'?'energy':'physical',energyResistance:Math.min(.6,aff('energyResistance')+engineering*.004+(build==='engineering'?.1:0)),
     critChance: assault ? .18 : 0, critMultiplier: 1.65, dashCritBonus: assault ? .22 : 0, dashCritWindow: assault ? 3 : 0,
     retreatHp: s.expedition.retreatHp, depth: s.expedition.depth, focus: build || 'balanced',
   };

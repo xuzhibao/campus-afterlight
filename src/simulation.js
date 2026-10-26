@@ -1,3 +1,4 @@
+import {hitProfile,controlDuration} from './rpg-enemy-traits.js';
 import { FieldSystems, fieldSnapshot, restoreFieldSnapshot } from './field-session.js';
 // Deterministic, renderer-independent campus survival simulation.
 // All positions are metres on the X/Z ground plane. update() accepts seconds.
@@ -49,7 +50,7 @@ export class GameSimulation {
     this.stats = { damage: 19, attackInterval: 0.62, rangeDamage: 13, rangeInterval: 1.65,
       range: 18, meleeRange: 4.4, moveSpeed: 6.5, staminaRegen: 16,
       magnet: 3.2, lootBonus: 0, regen: 0.7, heal: 45, cleave: 2, smashDamage: 25,
-      dashCost: 22, dashInterval: 3, trapMultiplier: 1, trapSlow: 4, trapInterval: 8, trapCost: 4, critChance: 0, critMultiplier: 1.65, dashCritBonus: 0, dashCritWindow: 0 };
+      dashCost: 22, dashInterval: 3, trapMultiplier: 1, trapSlow: 4, trapInterval: 8, trapCost: 4, critChance: 0, critMultiplier: 1.65, dashCritBonus: 0, dashCritWindow: 0, armorPenetration: 0, energyResistance:0, damageType:'physical' };
     this.ranks = {};
     this.damageReduction = 0;
     this.state = {
@@ -88,7 +89,8 @@ export class GameSimulation {
   consumeEvents() { const result = this._events; this._events = []; return result; }
   applyCombatStats(stats = {}) {
     for (const key of Object.keys(this.stats)) if (Number.isFinite(stats[key])) this.stats[key] = stats[key];
-    for (const key of ['turretDamage','turretInterval','turretCost','contaminationResistance','noiseMultiplier']) if (Number.isFinite(stats[key])) this.stats[key] = stats[key];
+    for (const key of ['turretDamage','turretInterval','turretCost','contaminationResistance','noiseMultiplier','armorPenetration']) if (Number.isFinite(stats[key])) this.stats[key] = stats[key];
+    if(['physical','energy'].includes(stats.damageType))this.stats.damageType=stats.damageType;
     if (['survival','engineering','combat','balanced'].includes(stats.focus)) this.stats.focus = stats.focus;
     if (Number.isFinite(stats.damageReduction)) this.damageReduction = clamp(stats.damageReduction,0,.75);
     this.fieldSystems?.policy(stats); return this.stats;
@@ -246,7 +248,8 @@ export class GameSimulation {
       this._autoLootTimer = 0.7; this.interact();
       if (s.hp < s.maxHp * 0.48 && s.resources >= 5) this.heal();
       const pressure = s.enemies.filter(e => distance(e, p) < 7).length;
-      if (pressure >= 3 && s.resources >= 8) this.placeTrap();
+      const resistant=s.enemies.some(e=>e.hp>0&&distance(e,p)<5&&this._lineFree(p,e,.1)&&(hitProfile(e,'melee',this.stats,s.time).multiplier<.99||this.stats.focus==='engineering'&&hitProfile(e,'turret',this.stats,s.time).multiplier<.99));
+      if (pressure>=3&&s.resources>=8||resistant&&s.resources>=this.stats.trapCost+4)this.placeTrap();
       if (this.mode === 'field' && this.stats.focus === 'engineering' && pressure >= 1) this.placeTurret();
       if (pressure >= 2 && s.hp < s.maxHp * 0.7) this.dash(dx, dz);
       const close = this.destructibles.find(d => !d.destroyed && distance(p, d) < 4.4);
@@ -258,11 +261,12 @@ export class GameSimulation {
     else if (this.mode === 'survival' && s.xp >= s.xpNext) this._levelUp();
   }
 
-  _damagePlayer(amount, hit = true) {
+  _damagePlayer(amount, hit = true, damageType='physical') {
     if (hit && this.state.dashTime > 0) return;
     if (hit) amount *= (this.fieldSystems?.enemyDamageMultiplier() ?? 1) * (1 - clamp(this.damageReduction || 0,0,.75));
+    if(damageType==='energy')amount*=1-clamp(this.stats.energyResistance||0,0,.6);
     this.state.hp = Math.max(0, this.state.hp - amount);
-    if (hit) { this._lastHurt = this.state.time; this._event('hurt', { amount, ...this.state.player }); }
+    if (hit) { this._lastHurt = this.state.time; this._event('hurt', { amount, damageType, ...this.state.player }); }
     if (this.state.hp <= 0 && this.state.phase === 'playing') this._phase('dead');
   }
   _effect(type, x, z, ttl, extras = {}) {
@@ -321,8 +325,10 @@ export class GameSimulation {
     const chance = clamp(this.stats.critChance + (this.state.time < (this.state.dashCritUntil || 0) ? this.stats.dashCritBonus : 0), 0, .8);
     const critical = kind === 'melee' && chance > 0 && this._random() < chance;
     if (critical) damage *= this.stats.critMultiplier;
+    if(kind==='trap'&&(enemy.armor>0||enemy.energyResistance>0))enemy.exposedUntil=Math.max(enemy.exposedUntil||0,this.state.time+6);
+    const profile=hitProfile(enemy,kind,this.stats,this.state.time),raw=damage;damage*=profile.multiplier;const absorbed=raw-damage;
     enemy.hp -= damage; enemy.hitFlash = 0.18;
-    this._event('hit', { x: enemy.x, z: enemy.z, amount: damage, targetId: enemy.id, kind, critical });
+    this._event('hit', { x: enemy.x, z: enemy.z, amount: damage, targetId: enemy.id, kind, critical, absorbed, damageType:profile.type });
     this._effect('hit', enemy.x, enemy.z, 0.25);
     if (enemy.hp <= 0) {
       this.state.kills++;
@@ -331,9 +337,9 @@ export class GameSimulation {
       this._event('kill', { x: enemy.x, z: enemy.z, enemyId: enemy.id, enemyType: enemy.type, elite: Boolean(enemy.elite), boss: Boolean(enemy.boss), name: enemy.name });
       this.fieldSystems?.killed(enemy);
     } else if (this.mode === 'field' && this.stats.focus === 'combat' && kind === 'melee') {
-      enemy.slow = Math.max(enemy.slow || 0, .35);
+      enemy.slow = Math.max(enemy.slow || 0, controlDuration(enemy,.35));
       const norm = distance(enemy,this.state.player) || 1;
-      this._move(enemy,(enemy.x-this.state.player.x)/norm*.45,(enemy.z-this.state.player.z)/norm*.45,enemy.radius);
+      this._move(enemy,(enemy.x-this.state.player.x)/norm*controlDuration(enemy,.45),(enemy.z-this.state.player.z)/norm*controlDuration(enemy,.45),enemy.radius);
     }
   }
   _collectDrops() {
@@ -380,7 +386,11 @@ export class GameSimulation {
     target.hp -= this.stats.smashDamage;
     this._effect('smash', target.x, target.z, 0.4);
     this._event('smash', { x: target.x, z: target.z, id: target.id, hp: Math.max(0, target.hp) });
-    if (target.hp <= 0) {
+    this._destroyDestructible(target);
+    return true;
+  }
+  _destroyDestructible(target){
+    if(target.destroyed||target.hp>0)return false;
       target.hp = 0; target.destroyed = true; this.state.destroyed++;
       this.obstacles = this.obstacles.filter(o => o.destructibleId !== target.id && !(o.id !== undefined && o.id === target.id));
       this.state.resources += target.resources ?? 2;
@@ -389,8 +399,8 @@ export class GameSimulation {
       this._event('destroy', { x: target.x, z: target.z, id: target.id, objectType: target.type });
       if (target.unlockLootId) this._event('objective', { id: target.id, name: target.name || '清理探索通道', status: 'complete', rewardKey: `${this.zoneId}:${target.id}`, unlockedLootId: target.unlockLootId });
       this._checkMissions();
-    }
     return true;
+
   }
   heal() {
     const s = this.state;
@@ -422,7 +432,7 @@ export class GameSimulation {
       if (trap.ttl <= 0) return false;
       if (s.time < trap.armedAt || !s.enemies.some(e => e.hp > 0 && distance(e, trap) < 2.4 && this._lineFree(e, trap, 0.1))) return true;
       for (const enemy of s.enemies) if (enemy.hp > 0 && distance(enemy, trap) < 5 && this._lineFree(trap, enemy, 0.1)) {
-        enemy.slow = this.stats.trapSlow; this._hitEnemy(enemy, (24 + this.stats.smashDamage * 0.4) * this.stats.trapMultiplier, 'trap');
+        enemy.slow = Math.max(enemy.slow||0,controlDuration(enemy,this.stats.trapSlow)); this._hitEnemy(enemy, (24 + this.stats.smashDamage * 0.4) * this.stats.trapMultiplier, 'trap');
       }
       this._event('trapTriggered', { x: trap.x, z: trap.z }); return false;
     });
@@ -469,12 +479,12 @@ export class GameSimulation {
     const s = this.state, p = s.player;
     const fieldTarget = this.fieldSystems?.autoTarget();
     const avoidHazard = this.fieldSystems?.avoidHazard();
-    if(avoidHazard&&!s.field?.retreating)return avoidHazard;
     const warned = s.field?.warnings.find(w=>distance(p,w)<w.radius+1);
     if (warned) {
       const a = Math.atan2(p.x-warned.x,p.z-warned.z) || p.angle + Math.PI;
       for(let i=0;i<8;i++){const angle=a+i*Math.PI/4,target={x:p.x+Math.sin(angle)*6,z:p.z+Math.cos(angle)*6};if(this._lineFree(p,target,.85)&&distance(target,warned)>warned.radius+1)return{x:target.x-p.x,z:target.z-p.z};}
     }
+    if(avoidHazard&&!s.field?.retreating)return avoidHazard;
     if (fieldTarget && (s.field?.retreating || this.stats.focus || s.field?.expeditionMode==='containment')) {
       if(this.stats.focus==='combat'&&!s.field?.retreating&&fieldTarget.hp>0&&distance(p,fieldTarget)<this.stats.meleeRange*.7)return{x:0,z:0};
       if(this._autoTimer<=0||!this._autoPath.length){this._autoPath=this._findPath(p,fieldTarget);this._autoTimer=.6;}
@@ -512,7 +522,7 @@ export class GameSimulation {
 
   _rectangles() {
     return [...this.obstacles, ...this.destructibles.filter(d => !d.destroyed && d.collidable !== false && (d.w || d.d || d.radius))
-      .map(d => ({ x: d.x, z: d.z, w: d.w ?? (d.radius ?? 1) * 2, d: d.d ?? (d.radius ?? 1) * 2 }))];
+      .map(d => ({ id:d.id,destructibleId:d.id,x: d.x, z: d.z, w: d.w ?? (d.radius ?? 1) * 2, d: d.d ?? (d.radius ?? 1) * 2 }))];
   }
   _free(x, z, radius) {
     if (x - radius < -this.bounds || x + radius > this.bounds || z - radius < -this.bounds || z + radius > this.bounds) return false;
@@ -535,11 +545,12 @@ export class GameSimulation {
       }
     }
   }
-  _lineFree(a, b, radius) {
+  _lineFree(a, b, radius, ignoredId = null) {
     if (Math.abs(a.x) + radius > this.bounds || Math.abs(a.z) + radius > this.bounds
       || Math.abs(b.x) + radius > this.bounds || Math.abs(b.z) + radius > this.bounds) return false;
     // Slab intersection is continuous: even thin fences block projectiles and paths.
     for (const rect of this._collisionRects) {
+      if(ignoredId!==null&&(rect.id===ignoredId||rect.destructibleId===ignoredId))continue;
       let near = 0, far = 1;
       for (const [axis, size] of [['x', 'w'], ['z', 'd']]) {
         const lo = rect[axis] - rect[size] / 2 - radius;

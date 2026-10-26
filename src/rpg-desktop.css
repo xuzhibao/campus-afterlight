@@ -18,3 +18,7 @@ body.desktop-game{font:var(--game-font)/1.45 "Microsoft YaHei","Noto Sans CJK SC
 .inventory-weight.overloaded{color:var(--game-danger)}
 
 .desktop-game .character-stats dt{color:var(--game-muted)}
+
+.target-inspect{padding:12px;font-size:14px}.target-inspect h3{font-size:14px;margin:0 0 8px}.target-stats{margin:0}.target-stats div{display:flex;justify-content:space-between;gap:8px;min-height:28px;border-bottom:1px solid var(--game-line);align-items:center}.target-stats dt,.target-inspect small{color:var(--game-muted)}.target-stats dd{margin:0;font:13px var(--game-mono)}.target-inspect p{font-size:13px;line-height:1.6}.target-exposed{color:var(--game-selected)}
+
+.desktop-game .enemy-label{border-color:var(--game-danger)}.desktop-game .enemy-label.exposed{border-color:var(--game-selected)}

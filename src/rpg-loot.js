@@ -7,6 +7,7 @@ export const QUALITIES = [
 export const AFFIXES = [
   { id: 'attack', name: '锋锐', min: 1, max: 5 }, { id: 'defense', name: '稳固', min: 1, max: 4 },
   { id: 'haste', name: '迅捷', min: .02, max: .09 }, { id: 'regen', name: '自愈', min: .08, max: .35 },
+  { id: 'armorPenetration', name: '穿透', min:.025, max:.08 }, { id:'energyResistance', name:'绝缘', min:.02, max:.08 },
   { id: 'resist', name: '净化', min: .02, max: .12 }, { id: 'speed', name: '轻盈', min: .08, max: .4 },
 ];
 
@@ -33,6 +34,7 @@ export function gearStats(gear, items) {
   const condition = gear.durability <= 0 ? .35 : gear.durability < 20 ? .7 : 1;
   const stats = { ...base, attack: ((base.attack || 0) * quality.multiplier + gear.enhance * 2) * condition,
     defense: ((base.defense || 0) * quality.multiplier + gear.enhance * 1.2) * condition };
+  stats.armorPenetration=(base.armorPenetration||0)*condition;stats.energyResistance=(base.energyResistance||0)*condition;
   for (const aff of gear.affixes) stats[aff.id] = (stats[aff.id] || 0) + aff.value * condition;
   return stats;
 }
@@ -49,3 +51,5 @@ export function validateGear(value, items) {
   for (const aff of Array.isArray(value.affixes) ? value.affixes.slice(0, 3) : []) { const rule = AFFIXES.find(a => a.id === aff.id); if (rule && !affixes.some(a => a.id === rule.id)) affixes.push({ id: rule.id, value: Math.max(rule.min, n(aff.value, rule.min, rule.max)) }); }
   return { uid: value.uid, baseId: value.baseId, quality, affixes, enhance: Math.floor(n(value.enhance, 0, 8)), durability: n(value.durability, 100, 100), maxDurability: 100 };
 }
+
+export function formatAffix(aff){const name=AFFIXES.find(a=>a.id===aff.id)?.name||aff.id,percent=['haste','resist','armorPenetration','energyResistance'].includes(aff.id);return name+' +'+(percent?Math.round(aff.value*1000)/10+'%':aff.value);}

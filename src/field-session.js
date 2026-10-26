@@ -1,3 +1,4 @@
+import {applyEnemyTrait,ENEMY_TRAITS} from './rpg-enemy-traits.js';
 import { EXPEDITION_MODES, expeditionEnemyDamage } from './rpg-systems.js';
 // Field mechanics have no renderer dependency. Offline dispatch deliberately does
 // not call this controller: suspend saves its cursor; resume starts at safe arrival.
@@ -15,7 +16,7 @@ export class FieldSystems {
       hazardPhase: 'idle', depth: 1, retreatHp: .3, retreating: false,
       objectives: Object.fromEntries((this.rules.terminals || []).map(t => [t.id, false])),
       boss: { status: 'locked', id: null, name: this.rules.boss?.name || '异常体', hp: 0, maxHp: 0 },
-      eliteCount: 0, nextEliteAt: 45, noiseSpawnAt: 0, warnings: [], turretCooldown: 0, turrets: [],
+      explosions: [], eliteCount: 0, nextEliteAt: 45, noiseSpawnAt: 0, warnings: [], turretCooldown: 0, turrets: [],
     };
   }
   mode() { return EXPEDITION_MODES.find(m => m.id === this.game.state.field.expeditionMode) || EXPEDITION_MODES[1]; }
@@ -33,6 +34,7 @@ export class FieldSystems {
   noise(amount) { const f = this.game.state.field; f.noise = clamp(f.noise + amount * (this.game.stats.noiseMultiplier ?? 1), 0, 100); }
   tick(dt) {
     const g = this.game, s = g.state, f = s.field;
+    this.updateExplosions();if(s.phase!=='playing')return;
     f.noise = Math.max(0, f.noise - dt * 1.4);
     f.turretCooldown = Math.max(0, f.turretCooldown - dt);
     f.warnings = f.warnings.filter(w => w.until > s.time);
@@ -54,7 +56,7 @@ export class FieldSystems {
       f.electricWarning = phase === 'warning'; f.electricActive = phase === 'active';
       if (phase !== f.hazardPhase) { f.hazardPhase = phase; g._event('mechanic', { kind: 'electric', phase, duration: phase === 'warning' ? 3 : 2 }); }
       if (phase === 'active' && !nearSpawn && (this.rules.hazards || []).some(h => !f.objectives[h.disabledBy] && inside(s.player, h))) {
-        g._damagePlayer(dt * (8 + f.depth * 2) * (1 - clamp(g.stats.contaminationResistance || 0, 0, .8)), false);
+        g._damagePlayer(dt * (8 + f.depth * 2) * (1 - clamp(g.stats.contaminationResistance || 0, 0, .8)), false,'energy');
       }
     }
     // Retreat is gameplay: current supplies must last, depth increases incoming threats.
@@ -104,9 +106,10 @@ export class FieldSystems {
       name: boss ? f.boss.name : this.rules.eliteName || '异常精英', hp, maxHp: hp,
       radius: boss ? .95 : .7, speed: boss ? 2.6 : 4.1, damage: (boss ? 16 : 10) * (1 + (f.depth - 1) * .12),
       cooldown: 1, abilityCooldown: 3, hitFlash: 0, telegraph: null };
+    applyEnemyTrait(enemy,f.depth,f.eliteCount,boss,g.zoneId);
     g.state.enemies.push(enemy);
-    if (boss) { Object.assign(f.boss, { status: 'alive', id: enemy.id, hp, maxHp: hp }); g._event('boss', { phase: 'spawn', name: enemy.name, enemyId: enemy.id }); }
-    else { f.eliteCount++; g._event('mechanic', { kind: 'elite', phase: 'spawn', name: enemy.name, enemyId: enemy.id }); }
+    if (boss) { Object.assign(f.boss, { status: 'alive', id: enemy.id, hp, maxHp: hp }); g._event('boss', { phase: 'spawn', name: enemy.name, enemyId: enemy.id, trait:enemy.trait }); }
+    else { f.eliteCount++; g._event('mechanic', { kind: 'elite', phase: 'spawn', name: enemy.name, enemyId: enemy.id, trait:enemy.trait }); }
     return true;
   }
   updateSpecialAttacks(dt) {
@@ -118,9 +121,10 @@ export class FieldSystems {
       if (e.telegraph) {
         if (s.time < e.telegraph.until) continue;
         const target = e.telegraph;
-        if (distance(s.player, target) < target.radius && g._lineFree(e, target, .1)) g._damagePlayer(e.damage * (e.boss ? 1.65 : 1.3));
+        if (distance(s.player, target) < target.radius && g._lineFree(e, target, .1)) g._damagePlayer(e.damage * (e.boss ? 1.65 : 1.3),true,this.rules.kind==='facility'?'energy':'physical');
         g._effect('enemyAttack', target.x, target.z, .7, { radius: target.radius });
         g._event('mechanic', { kind: this.rules.kind === 'facility' ? 'shock' : 'charge', phase: 'strike', x: target.x, z: target.z, radius: target.radius, enemyId: e.id });
+        if(['armored','insulated'].includes(e.trait))e.exposedUntil=Math.max(e.exposedUntil||0,s.time+4);
         e.telegraph = null; e.abilityCooldown = e.boss ? 5 : 7;
       } else if (e.abilityCooldown <= 0 && distance(e, s.player) < 15 && distance(s.player, g._initial.spawn) > 5) {
         const warning = { x: s.player.x, z: s.player.z, radius: e.boss ? 4.5 : 2.8, until: s.time + (e.boss ? 1.8 : 1.3), enemyId: e.id };
@@ -129,8 +133,22 @@ export class FieldSystems {
       }
     }
   }
+  updateExplosions(){
+    const g=this.game,s=g.state,f=s.field,ready=f.explosions.filter(b=>b.until<=s.time);
+    f.explosions=f.explosions.filter(b=>b.until>s.time);
+    for(const b of ready){
+      if(distance(s.player,b)<=b.radius&&g._lineFree(b,s.player,.1))g._damagePlayer(b.damage);
+      for(const e of s.enemies.slice())if(e.hp>0&&distance(e,b)<=b.radius&&g._lineFree(b,e,.1))g._hitEnemy(e,b.damage*2,'blast');
+      for(const prop of g.destructibles)if(!prop.destroyed&&distance(prop,b)<=b.radius&&g._lineFree(b,prop,.1,prop.id)){prop.hp-=90;g._destroyDestructible(prop);}
+      g._effect('enemyAttack',b.x,b.z,.7,{radius:b.radius});g._event('mechanic',{kind:'blast',phase:'strike',...b});
+    }
+  }
   killed(enemy) {
     const g = this.game, f = g.state.field;
+    if(enemy.trait==='volatile'){
+      const b={enemyId:'blast-'+enemy.id,x:enemy.x,z:enemy.z,radius:3.6,until:g.state.time+1.3,damage:enemy.damage*1.5};
+      f.explosions.push(b);f.warnings.push({...b});g._event('mechanic',{kind:'blast',phase:'warning',...b});
+    }
     if (enemy.boss) { Object.assign(f.boss, { status: 'defeated', hp: 0 }); g._event('boss', { phase: 'defeated', name: enemy.name, enemyId: enemy.id, rewardKey: `${g.zoneId}:boss` }); }
   }
   placeTurret() {
@@ -189,7 +207,7 @@ export class FieldSystems {
     if (s.phase === 'dead') s.phase = 'playing';
     if (s.hp <= 0) s.hp = Math.max(1, Math.ceil(s.maxHp * 0.5));
     s.enemies = []; s.effects = []; s.drops = []; s.traps = []; s.player = { ...g._initial.spawn, angle: 0 };
-    s.dashTime = 0; s.dashCritUntil = 0; s.hunger = Math.max(s.hunger, 60); f.warnings = []; f.turrets = [];
+    s.dashTime = 0; s.dashCritUntil = 0; s.hunger = Math.max(s.hunger, 60); f.warnings = []; f.explosions=[]; f.turrets = [];
     f.noise = 0; f.contamination = 0; f.electricActive = false; f.electricWarning = false;
     f.retreating = false; f.retreatComplete = false; f.nextEliteAt = s.time + 45;
     if (f.boss.status === 'alive') { f.boss.status = 'ready'; f.boss.id = null; }
@@ -222,7 +240,11 @@ export function restoreFieldSnapshot(g, snapshot, { safeResume = false } = {}) {
   if(snapshot.flow!=null&&(!Array.isArray(snapshot.flow)||snapshot.flow.length!==(g._grid?.length??2304)))return false;
   if(snapshot.visited!==undefined&&!Array.isArray(snapshot.visited))return false;
   if(g.mode==='field'&&(!snapshot.state.field?.boss||!snapshot.state.field?.objectives||!Array.isArray(snapshot.state.field.warnings)||!Array.isArray(snapshot.state.field.turrets)))return false;
+  for(const e of snapshot.state.enemies){if(!e||e.trait!==undefined&&!Object.hasOwn(ENEMY_TRAITS,e.trait))return false;for(const key of ['armor','energyResistance','controlResistance'])if(e[key]!==undefined&&(!Number.isFinite(e[key])||e[key]<0||e[key]>.95))return false;if(e.exposedUntil!==undefined&&!Number.isFinite(e.exposedUntil))return false;}
+  const blasts=snapshot.state.field?.explosions;
+  if(blasts!==undefined&&(!Array.isArray(blasts)||blasts.length>100||blasts.some(b=>!b||!['x','z','radius','until','damage'].every(k=>Number.isFinite(b[k]))||b.radius<=0||b.radius>8||b.damage<0||b.damage>1000||typeof b.enemyId!=='string')))return false;
   g.state = structuredClone(snapshot.state); g.stats = { ...g.stats, ...snapshot.stats }; g.ranks = { ...snapshot.ranks };
+  if(g.state.field)g.state.field.explosions??=[];
   g.sessionId = String(snapshot.sessionId || g.sessionId); g._sequence = Math.max(0, Math.floor(snapshot.sequence || 0));
   g.seed = snapshot.seed >>> 0 || 1; g._rng = snapshot.rng >>> 0 || 1; g._id = Math.max(0, Math.floor(snapshot.nextId || 0));
   g.damageReduction = snapshot.damageReduction || 0;
