@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import { MudGame } from '../src/mud-engine.js';
 import { ROOMS, ITEMS } from '../src/mud-data.js';
@@ -10,7 +11,7 @@ import { dungeonOutcome } from '../src/rpg-dungeon-rules.js';
 
 const START = 1_000_000, LIMIT = 4 * 3600;
 const campus = createWorldData(JSON.parse(fs.readFileSync(new URL('../public/assets/campus-meta.json', import.meta.url), 'utf8')));
-class Campaign {
+export class Campaign {
   constructor(seed, build) {
     this.game = new MudGame({ now: START, seed }); this.seed = seed; this.build = build;
     this.elapsed = 0; this.zone = 'campus'; this.fields = {}; this.definitions = {}; this.milestones = []; this.dungeons = []; this.roundTrips = 0; this.operations = 0; this.samples = {};
@@ -135,6 +136,7 @@ class Campaign {
     return { seed: this.seed, build: this.build, completed: this.game.getUnlocks().worldRepair.completed, blocker, lastGoal, operations: this.operations, milestones: this.milestones, dungeons: this.dungeons, roundTrips: this.roundTrips, samples: this.samples, final: this.summary() };
   }
 }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 const seedArg = process.argv.find(a => a.startsWith('--seed=')), buildArg = process.argv.find(a => a.startsWith('--build='));
 const seeds = seedArg ? [Number(seedArg.split('=')[1])] : [31, 41, 51], builds = buildArg ? [buildArg.split('=')[1]] : ['survival', 'engineering', 'combat'];
 const runs = [];
@@ -155,3 +157,5 @@ ${rows.join('\n')}
 `);
 }
 if (runs.some(r => !r.completed)) process.exitCode = 1;
+
+}

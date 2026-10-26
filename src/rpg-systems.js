@@ -1,3 +1,4 @@
+import { activePrototypeSets, PROTOTYPE_SETS } from './rpg-prototypes.js';
 // Persisted systems are data driven and renderer independent.
 export const SPECIALIZATIONS = [
   { id: 'survival', name: '荒野生存', description: '更强恢复、污染抗性、补给效率与搜刮收益。' },
@@ -46,6 +47,7 @@ export function createExtensions() {
   return {
     specialization: null, facilities: { medical: 0, workshop: 0, grid: 0, purifier: 0 }, reputation: 0,
     gearBag: [], equippedGear: { weapon: null, armor: null },
+    research: { target: null, progress: Object.fromEntries(PROTOTYPE_SETS.map(s => [s.id, 0])), claims: Object.fromEntries(PROTOTYPE_SETS.map(s => [s.id, 0])) },
     expedition: { zone: 'outskirts', depth: 1, mode: 'patrol', retreatHp: .3, autoHeal: true, autoSupply: false },
     risk: { injuryUntil: 0, exposure: 0, safeRecovery: false },
     loot: { pity: 0, capacity: 20, filter: { minQuality: 'common', action: 'keep' } },
@@ -61,6 +63,7 @@ export function deriveCombatStats(s, items, gearStats) {
   const armor = gearStats(s.equippedGear.armor) || items[s.equipment.armor] || {};
   const combat = s.skills.combat.level, survival = s.skills.survival.level, engineering = s.skills.engineering.level;
   const build = s.specialization;
+  const sets = new Set(activePrototypeSets(s).map(s => s.id)), patrol = sets.has('fieldkit'), assault = sets.has('assault'), relay = sets.has('relay');
   const attack = (weapon.attack || 0) + (armor.attack || 0);
   const defense = (armor.defense || 0) + (weapon.defense || 0) + s.facilities.workshop * 1.5;
   const aff = key => (weapon[key] || 0) + (armor[key] || 0);
@@ -72,15 +75,16 @@ export function deriveCombatStats(s, items, gearStats) {
     rangeInterval: Math.max(.7, 1.65 / (1 + engineering * .015 + s.facilities.grid * .05)), range: 18 + survival * .12,
     meleeRange: 4.4 + (build === 'combat' ? .7 : 0), cleave: build === 'combat' ? 3 + Math.floor(combat / 6) : 2,
     damageReduction: Math.min(.7, defense / 45 + engineering * .008 + (build === 'engineering' ? .06 : 0)),
-    regen: .35 + survival * .1 + s.facilities.medical * .1 + aff('regen') + (build === 'survival' ? .65 : 0),
-    heal: 45 + survival * .8 + s.facilities.medical * 4 + (build === 'survival' ? 12 : 0),
-    trapMultiplier: 1 + engineering * .055 + (build === 'engineering' ? .5 : 0),
-    trapInterval: Math.max(3, 8 - engineering * .08 - (build === 'engineering' ? 2 : 0)), trapCost: build === 'engineering' ? 3 : 4,
+    regen: .35 + survival * .1 + s.facilities.medical * .1 + aff('regen') + (build === 'survival' ? .65 : 0) + (patrol ? .85 : 0),
+    heal: 45 + survival * .8 + s.facilities.medical * 4 + (build === 'survival' ? 12 : 0) + (patrol ? 8 : 0),
+    trapMultiplier: (1 + engineering * .055 + (build === 'engineering' ? .5 : 0)) * (relay ? 1.25 : 1),
+    trapInterval: Math.max(3, 8 - engineering * .08 - (build === 'engineering' ? 2 : 0)), trapCost: (build === 'engineering' ? 3 : 4) - (relay ? 1 : 0),
     turretDamage: (9 + engineering * 1.1 + s.facilities.grid * 2) * (build === 'engineering' ? 1.5 : 1),
-    turretInterval: Math.max(.5, 1.2 - s.facilities.grid * .05), turretCost: build === 'engineering' ? 6 : 8,
-    contaminationResistance: Math.min(.8, survival * .008 + s.facilities.purifier * .08 + aff('resist') + (build === 'survival' ? .2 : 0)),
-    pollutionResistance: Math.min(.8, survival * .008 + s.facilities.purifier * .08 + aff('resist') + (build === 'survival' ? .2 : 0)),
-    magnet: 3.2 + survival * .08 + (build === 'survival' ? 1.5 : 0), moveSpeed: 6.5 + aff('speed') + (build === 'combat' ? .3 : 0),
+    turretInterval: Math.max(.5, 1.2 - s.facilities.grid * .05) * (relay ? .8 : 1), turretCost: (build === 'engineering' ? 6 : 8) - (relay ? 2 : 0),
+    contaminationResistance: Math.min(.8, survival * .008 + s.facilities.purifier * .08 + aff('resist') + (build === 'survival' ? .2 : 0) + (patrol ? .12 : 0)),
+    pollutionResistance: Math.min(.8, survival * .008 + s.facilities.purifier * .08 + aff('resist') + (build === 'survival' ? .2 : 0) + (patrol ? .12 : 0)),
+    magnet: 3.2 + survival * .08 + (build === 'survival' ? 1.5 : 0) + (patrol ? 1 : 0), moveSpeed: 6.5 + aff('speed') + (build === 'combat' ? .3 : 0),
+    critChance: assault ? .18 : 0, critMultiplier: 1.65, dashCritBonus: assault ? .22 : 0, dashCritWindow: assault ? 3 : 0,
     retreatHp: s.expedition.retreatHp, depth: s.expedition.depth, focus: build || 'balanced',
   };
 }

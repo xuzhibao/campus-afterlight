@@ -18,11 +18,12 @@ export function rollAffixes(quality, random) {
   return affixes;
 }
 
-export function makeGear({ uid, zone = 'outskirts', depth = 1, elite = false, boss = false, pity = 0 }, random) {
+export function makeGear({ uid, zone = 'outskirts', depth = 1, elite = false, boss = false, pity = 0, baseIds = null, minQuality = null }, random) {
   const guaranteed = boss || pity >= 19;
   const roll = random(); let quality = roll < .015 + depth * .002 ? 'legendary' : roll < .1 + depth * .007 ? 'epic' : roll < .38 + (elite ? .15 : 0) ? 'rare' : 'common';
   if (guaranteed && quality === 'common') quality = 'rare';
-  const pool = zone === 'reactor' ? ['arcblade', 'nanoweave', 'railrifle', 'shockbaton'] : ['shockbaton', 'armor', 'steelblade', 'scoutvest'];
+  if (minQuality && qualityRank(quality) < qualityRank(minQuality)) quality = minQuality;
+  const pool = baseIds?.length ? baseIds : zone === 'reactor' ? ['arcblade', 'nanoweave', 'railrifle', 'shockbaton'] : ['shockbaton', 'armor', 'steelblade', 'scoutvest'];
   return { uid, baseId: pool[Math.floor(random() * pool.length)], quality, affixes: rollAffixes(quality, random), enhance: 0, durability: 100, maxDurability: 100 };
 }
 

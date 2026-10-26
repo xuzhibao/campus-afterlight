@@ -189,7 +189,7 @@ export class FieldSystems {
     if (s.phase === 'dead') s.phase = 'playing';
     if (s.hp <= 0) s.hp = Math.max(1, Math.ceil(s.maxHp * 0.5));
     s.enemies = []; s.effects = []; s.drops = []; s.traps = []; s.player = { ...g._initial.spawn, angle: 0 };
-    s.dashTime = 0; s.hunger = Math.max(s.hunger, 60); f.warnings = []; f.turrets = [];
+    s.dashTime = 0; s.dashCritUntil = 0; s.hunger = Math.max(s.hunger, 60); f.warnings = []; f.turrets = [];
     f.noise = 0; f.contamination = 0; f.electricActive = false; f.electricWarning = false;
     f.retreating = false; f.retreatComplete = false; f.nextEliteAt = s.time + 45;
     if (f.boss.status === 'alive') { f.boss.status = 'ready'; f.boss.id = null; }

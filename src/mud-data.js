@@ -35,6 +35,12 @@ export const ITEMS = {
   arcblade: { name: '电弧切割刃', type: 'equipment', slot: 'weapon', attack: 24, description: '地下设施的维护武器，有更高的改造潜力。', price: 0 },
   railrifle: { name: '磁轨投射器', type: 'equipment', slot: 'weapon', attack: 27, description: '从地下安防单元回收的高能武器。', price: 0 },
   nanoweave: { name: '纳米隔离装甲', type: 'equipment', slot: 'armor', defense: 17, description: '地下区域的高级隔离装备。', price: 0 },
+  rescuehook: { name: '巡护救援钩', type: 'equipment', slot: 'weapon', attack: 17, description: '巡护者原型部件；深层精英或定向研究取得。', price: 0 },
+  filtercoat: { name: '循环滤尘衣', type: 'equipment', slot: 'armor', defense: 12, description: '巡护者原型部件；两件组合改善长时间恢复与污染应对。', price: 0 },
+  pulsespear: { name: '脉冲突击矛', type: 'equipment', slot: 'weapon', attack: 22, description: '脉冲突击原型部件；两件组合支持近战暴击。', price: 0 },
+  shockplate: { name: '跃迁缓冲甲', type: 'equipment', slot: 'armor', defense: 14, description: '脉冲突击原型部件；闪避后创造短暂进攻窗口。', price: 0 },
+  coilcarbine: { name: '中继线圈枪', type: 'equipment', slot: 'weapon', attack: 19, description: '中继工兵原型部件；配合战地工程改变布置节奏。', price: 0 },
+  relayrig: { name: '分布供能背架', type: 'equipment', slot: 'armor', defense: 13, description: '中继工兵原型部件；两件组合降低陷阱与炮台材料消耗。', price: 0 },
 };
 
 export const RECIPES = [

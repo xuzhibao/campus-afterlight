@@ -49,14 +49,14 @@ export class GameSimulation {
     this.stats = { damage: 19, attackInterval: 0.62, rangeDamage: 13, rangeInterval: 1.65,
       range: 18, meleeRange: 4.4, moveSpeed: 6.5, staminaRegen: 16,
       magnet: 3.2, lootBonus: 0, regen: 0.7, heal: 45, cleave: 2, smashDamage: 25,
-      dashCost: 22, dashInterval: 3, trapMultiplier: 1, trapSlow: 4, trapInterval: 8, trapCost: 4 };
+      dashCost: 22, dashInterval: 3, trapMultiplier: 1, trapSlow: 4, trapInterval: 8, trapCost: 4, critChance: 0, critMultiplier: 1.65, dashCritBonus: 0, dashCritWindow: 0 };
     this.ranks = {};
     this.damageReduction = 0;
     this.state = {
       phase: 'ready', time: 0, wave: 1, kills: 0, level: 1, xp: 0, xpNext: 24,
       hp: 100, maxHp: 100, stamina: 100, hunger: 100, resources: 6,
       lootCount: 0, destroyed: 0, auto: false, explored: 0,
-      dashCooldown: 0, dashTime: 0, trapCooldown: 0, traps: [],
+      dashCooldown: 0, dashTime: 0, dashCritUntil: 0, trapCooldown: 0, traps: [],
       missions: { explore: false, salvage: false }, nextWaveIn: 25,
       player: { ...this._initial.spawn, angle: 0 }, enemies: [], effects: [], drops: [], upgrades: [],
     };
@@ -318,8 +318,11 @@ export class GameSimulation {
   }
   _hitEnemy(enemy, damage, kind) {
     if (enemy.hp <= 0) return;
+    const chance = clamp(this.stats.critChance + (this.state.time < (this.state.dashCritUntil || 0) ? this.stats.dashCritBonus : 0), 0, .8);
+    const critical = kind === 'melee' && chance > 0 && this._random() < chance;
+    if (critical) damage *= this.stats.critMultiplier;
     enemy.hp -= damage; enemy.hitFlash = 0.18;
-    this._event('hit', { x: enemy.x, z: enemy.z, amount: damage, targetId: enemy.id, kind });
+    this._event('hit', { x: enemy.x, z: enemy.z, amount: damage, targetId: enemy.id, kind, critical });
     this._effect('hit', enemy.x, enemy.z, 0.25);
     if (enemy.hp <= 0) {
       this.state.kills++;
@@ -401,6 +404,7 @@ export class GameSimulation {
     this._dashDirection = { x: x / length, z: z / length };
     s.player.angle = Math.atan2(x, z); s.stamina -= this.stats.dashCost;
     s.dashTime = 0.22; s.dashCooldown = this.stats.dashInterval;
+    if (this.stats.dashCritBonus > 0) s.dashCritUntil = s.time + this.stats.dashCritWindow;
     this._event('dash', { ...s.player }); return true;
   }
   placeTrap() {
