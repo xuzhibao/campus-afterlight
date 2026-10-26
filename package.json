@@ -11,7 +11,8 @@
     "audit:economy": "node scripts/audit-economy.mjs",
     "audit:campaign": "node scripts/audit-campaign.mjs",
     "audit:research": "node scripts/audit-research.mjs",
-    "audit:community": "node scripts/audit-community.mjs"
+    "audit:community": "node scripts/audit-community.mjs",
+    "audit:plans": "node scripts/audit-plans.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

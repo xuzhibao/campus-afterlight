@@ -1,3 +1,4 @@
+import {maintenanceBudget,reserveMaintenance} from './rpg-maintenance.js';
 import {COMMUNITY_GROUPS,RESCUE_ROUTES,restoreCommunity} from './rpg-community.js';
 import { PROTOTYPE_SETS, RESEARCH_COSTS, RESEARCH_TARGET, researchRequirement, researchMinimumQuality, researchCost, activePrototypeSets, eligibleResearch } from './rpg-prototypes.js';
 import { objectivePlan } from './rpg-objective-plans.js';
@@ -617,9 +618,17 @@ export class MudGame {
     if (this._offlineForecastCache?.key === key) return clone(this._offlineForecastCache.value);
     const projected = new MudGame({ save, now: this._time + seconds * 1000 });
     const report = projected.getOfflineReport();
-    const value = { ok: true, ...report, finalHp: projected.state.hp, finalMaxHp: projected.state.maxHp };
+    const maintenance=maintenanceBudget(projected);
+    const value = { ok: true, ...report, finalHp: projected.state.hp, finalMaxHp: projected.state.maxHp, maintenance, netAfterRepair:reserveMaintenance(report.gains,maintenance) };
     this._offlineForecastCache = { key, value };
     return clone(value);
+  }
+  getOfflineComparison({seconds=3600,zone=this.state.expedition.zone,depth=this.state.expedition.depth}={}) {
+    if(this.state.pendingDungeon)return {ok:false,message:'副本进行中，主世界离线活动暂停。'};
+    if(!['outskirts','reactor'].includes(zone)||!Number.isInteger(depth)||depth<1||depth>5)return {ok:false,message:'远征配置无效。'};
+    seconds=integer(seconds,3600,1,OFFLINE_LIMIT);
+    return {ok:true,zone,depth,seconds,at:this._time,level:this.state.level,initialHp:this.state.hp,initialMaxHp:this.state.maxHp,
+      options:EXPEDITION_MODES.map(mode=>({id:mode.id,name:mode.name,...this.getOfflineForecast({zone,depth,mode:mode.id,seconds})}))};
   }
   getOfflineReport() { return this.state.offline ? clone(this.state.offline) : null; }
   getContracts() {
