@@ -4,7 +4,7 @@ import {createExpansionMap} from './expansion-maps.js';
 import {createActor} from './models.js';
 
 export class RpgWorld extends CampusWorld{
-  constructor(canvas){super(canvas);this.campusScene=this.scene;this.campusSun=this.sun;this.maps=new Map();this.activeZone='campus';this.npcs=[];this.npcLabels=[];this.hazardMeshes=new Map();this.warningMeshes=new Map();this.turretMeshes=new Map();this.terminalLabels=[];this.storyLabels=[];}
+  constructor(canvas){super(canvas);this.campusScene=this.scene;this.campusSun=this.sun;this.maps=new Map();this.activeZone='campus';this.storageActors=new Map();this.npcs=[];this.npcLabels=[];this.hazardMeshes=new Map();this.warningMeshes=new Map();this.turretMeshes=new Map();this.terminalLabels=[];this.storyLabels=[];}
   clearDynamic(){for(const collection of [this.enemies,this.props,this.lootMeshes,this.drops,this.trapMeshes,this.hazardMeshes,this.warningMeshes,this.turretMeshes]){for(const mesh of collection.values())this.disposeObject(mesh);collection.clear();}for(const p of this.particles)this.disposeObject(p.mesh);this.particles=[];for(const label of this.terminalLabels)label.el.remove();this.terminalLabels=[];this.terminalDestination=null;for(const label of this.storyLabels)label.el.remove();this.storyLabels=[];}
   activate(id,spawn){this.clearDynamic();this.scene.remove(this.player,this.playerMarker);if(id==='campus'){this.scene=this.campusScene;this.sun=this.campusSun;}else{if(!this.maps.has(id))this.maps.set(id,createExpansionMap(id));const map=this.maps.get(id);this.scene=map.scene;this.sun=map.sun;}this.scene.add(this.player,this.playerMarker);this.activeZone=id;this.resetView();this.playZoom=id==='campus'?38:45;this.zoom=this.playZoom;this.target.set(spawn.x,0,spawn.z);this.focus.copy(this.target);this.npcLabels.forEach(label=>label.el.style.display=id==='campus'?'':'none');return id==='campus'?null:this.maps.get(id);}
   addNPC(room,position){const actor=createActor({kind:'survivor',scale:.6});actor.position.set(position.x,0,position.z);actor.userData.roomId=room.id;this.campusScene.add(actor);const el=this.marker(room.npcs[0]?.name||room.name);el.dataset.npc=room.id;el.title=room.name;el.style.display=this.activeZone==='campus'?'':'none';const npc={room,position,actor,el};this.npcs.push(npc);this.npcLabels.push(npc);return npc;}
@@ -14,6 +14,7 @@ export class RpgWorld extends CampusWorld{
     this.lastSimulation=simulation;
     super.update(state,simulation,dt);
     this.updateField(state,simulation);
+    this.updateStorageLabels(state);
     const nearest=this.npcs.slice().sort((a,b)=>Math.hypot(a.position.x-state.player.x,a.position.z-state.player.z)-Math.hypot(b.position.x-state.player.x,b.position.z-state.player.z))[0];
     if(this.activeZone==='campus')for(const npc of this.npcLabels){
       const projected=new THREE.Vector3(npc.position.x,2,npc.position.z).project(this.camera);
@@ -24,6 +25,23 @@ export class RpgWorld extends CampusWorld{
     }
     if(this.portal){const p=new THREE.Vector3(this.portal.position.x,4.5,this.portal.position.z).project(this.camera),el=this.portal.label;el.style.left=((p.x*.5+.5)*innerWidth)+'px';el.style.top=((-p.y*.5+.5)*innerHeight)+'px';el.style.display=this.activeZone==='campus'&&Math.abs(p.x)<.92&&Math.abs(p.y)<.8?'flex':'none';}
     this.renderer.domElement.dataset.zone=this.activeZone;
+  }
+  syncStorageObjects(containers){
+    for(const c of containers){if(c.zone!==this.activeZone)continue;if(c.type==='ground'&&!Object.keys(c.items).length&&!c.gear.length)continue;
+      let entry=this.storageActors.get(c.id);
+      if(!entry){const group=new THREE.Group(),locker=c.type==='locker',body=this.box(locker?1.1:.9,locker?1.5:.4,locker?.65:.8,locker?0x58615a:0x756b56);body.position.y=locker?.75:.2;group.add(body);if(locker){const handle=this.box(.06,.25,.04,0xa1a69e);handle.position.set(.3,.8,.35);group.add(handle);}group.userData.storageId=c.id;this.scene.add(group);const el=this.marker(c.name);el.classList.add('storage-label');el.dataset.worldContainer=c.id;entry={actor:group,el,c};this.storageActors.set(c.id,entry);}entry.c=c;
+      entry.actor.position.set(c.x,0,c.z);entry.el.querySelector('.npc-name').textContent=c.name+(c.marked?' · 已标记':'');
+    }
+    for(const entry of this.storageActors.values()){const c=entry.c,empty=c.type==='ground'&&!Object.keys(c.items).length&&!c.gear.length;entry.actor.visible=c.zone===this.activeZone&&!empty;if(c.zone!==this.activeZone||empty)entry.el.style.display='none';}
+  }
+  updateStorageLabels(state){for(const entry of this.storageActors.values()){const c=entry.c;if(c.zone!==this.activeZone||!entry.actor.visible){entry.el.style.display='none';continue;}const p=new THREE.Vector3(c.x,c.type==='locker'?2:1,c.z).project(this.camera),near=Math.hypot(c.x-state.player.x,c.z-state.player.z)<9;entry.el.style.left=((p.x*.5+.5)*innerWidth)+'px';entry.el.style.top=((-p.y*.5+.5)*innerHeight)+'px';entry.el.style.display=near&&Math.abs(p.x)<.95&&Math.abs(p.y)<.9?'flex':'none';}}
+  interactionTarget(clientX,clientY){
+    const rect=this.renderer.domElement.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((clientX-rect.left)/rect.width*2-1,-((clientY-rect.top)/rect.height*2-1)),this.camera);
+    const targets=[...this.storageActors.values()].filter(e=>e.c.zone===this.activeZone&&e.actor.visible).map(e=>({object:e.actor,type:'container',id:e.c.id,name:e.c.name}));
+    if(this.activeZone==='campus')for(const n of this.npcs)targets.push({object:n.actor,type:'npc',id:n.room.id,name:n.room.npcs[0]?.name||n.room.name});
+    for(const [id,object]of this.props)if(object.visible)targets.push({object,type:'destructible',id,name:'障碍物'});for(const [id,object]of this.lootMeshes)if(object.visible)targets.push({object,type:'loot',id,name:'补给点'});
+    let nearest=null;for(const t of targets){const hit=ray.intersectObject(t.object,true)[0];if(hit&&(!nearest||hit.distance<nearest.distance))nearest={...t,distance:hit.distance};}
+    if(nearest)return {type:nearest.type,id:nearest.id,name:nearest.name};return {type:'ground',name:'地面',point:this.groundPoint(clientX,clientY)};
   }
   setStoryEvents(events,onSelect){
     for(const label of this.storyLabels)label.el.remove();this.storyLabels=[];

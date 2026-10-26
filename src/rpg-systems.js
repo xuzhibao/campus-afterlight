@@ -47,6 +47,7 @@ export const ACHIEVEMENTS = [
 export function createExtensions() {
   return {
     community: createCommunity(),
+    storage: {sequence:0,containers:[]},
     specialization: null, facilities: { medical: 0, workshop: 0, grid: 0, purifier: 0 }, reputation: 0,
     gearBag: [], equippedGear: { weapon: null, armor: null },
     research: { target: null, progress: Object.fromEntries(PROTOTYPE_SETS.map(s => [s.id, 0])), claims: Object.fromEntries(PROTOTYPE_SETS.map(s => [s.id, 0])) },

@@ -347,11 +347,11 @@ export class GameSimulation {
     });
   }
 
-  interact() {
+  interact(siteId = null) {
     if (this.state.phase !== 'playing' || this._interact > 0) return false;
-    if (this.fieldSystems?.interact()) { this._interact = .6; return true; }
+    if (!siteId && this.fieldSystems?.interact()) { this._interact = .6; return true; }
     const s = this.state;
-    const site = this.nearbyLoot();
+    const site = this.nearbyLoot(siteId);
     if (!site) return false;
     this._interact = 0.6; site.availableAt = s.time + 85; site.looted = true;
     const amount = 3 + Math.floor(this._random() * 3) + this.stats.lootBonus;
@@ -366,14 +366,14 @@ export class GameSimulation {
     this._checkMissions();
     this._effect('loot', site.x, site.z, 0.75); return true;
   }
-  nearbyLoot() {
+  nearbyLoot(siteId = null) {
     const s = this.state;
-    return this.lootSites.filter(l => (!l.requiresDestroyed || this.destructibles.some(d=>d.id===l.requiresDestroyed&&d.destroyed)) && l.availableAt <= s.time && distance(l, s.player) <= (l.interactRadius ?? 5.5)
+    return this.lootSites.filter(l => (!siteId||l.id===siteId) && (!l.requiresDestroyed || this.destructibles.some(d=>d.id===l.requiresDestroyed&&d.destroyed)) && l.availableAt <= s.time && distance(l, s.player) <= (l.interactRadius ?? 5.5)
       && this._lineFree(s.player, l, 0.05)).sort((a, b) => distance(a, s.player) - distance(b, s.player))[0];
   }
-  smash() {
+  smash(targetId = null) {
     if (this.state.phase !== 'playing' || this._smash > 0 || this.state.stamina < 10) return false;
-    const target = this.destructibles.filter(d => !d.destroyed && distance(d, this.state.player) < (d.smashRadius ?? 5.5))
+    const target = this.destructibles.filter(d => (!targetId||d.id===targetId) && !d.destroyed && distance(d, this.state.player) < (d.smashRadius ?? 5.5))
       .sort((a, b) => distance(a, this.state.player) - distance(b, this.state.player))[0];
     if (!target) return false;
     this._smash = 0.55; this.state.stamina -= 10;

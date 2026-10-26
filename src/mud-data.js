@@ -20,6 +20,7 @@ export const SKILLS = [
 ];
 
 export const ITEMS = {
+  prybar:{name:'撬棍',type:'tool',price:0,description:'用于撬开封闭储物柜；撬锁需要5行动体力。'},
   repairkit: {name:'便携维修包',type:'consumable',price:0,repair:40,description:'工程协助组解锁制作；恢复已装备实例装备各40耐久，耐久全满时不消耗。'},
   scrap: { name: '金属废料', type: 'material', description: '从损坏设施中拆出的通用材料。', price: 5 },
   circuit: { name: '电子元件', type: 'material', description: '仍可使用的电路板与控制芯片。', price: 14 },

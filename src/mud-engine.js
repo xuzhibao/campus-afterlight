@@ -1,3 +1,4 @@
+import {restoreStorage} from './rpg-storage.js';
 import {maintenanceBudget,reserveMaintenance} from './rpg-maintenance.js';
 import {COMMUNITY_GROUPS,RESCUE_ROUTES,restoreCommunity} from './rpg-community.js';
 import { PROTOTYPE_SETS, RESEARCH_COSTS, RESEARCH_TARGET, researchRequirement, researchMinimumQuality, researchCost, activePrototypeSets, eligibleResearch } from './rpg-prototypes.js';
@@ -114,6 +115,7 @@ export class MudGame {
     const ids = new Set();
     for (const value of Array.isArray(save.gearBag) ? save.gearBag.slice(0, 100) : []) { const gear = validateGear(value, ITEMS); if (gear && !ids.has(gear.uid)) { s.gearBag.push(gear); ids.add(gear.uid); } }
     for (const slot of ['weapon', 'armor']) { const uid = save.equippedGear?.[slot]; const g = s.gearBag.find(g => g.uid === uid); if (g && ITEMS[g.baseId].slot === slot) { s.equippedGear[slot] = uid; s.equipment[slot] = g.baseId; } }
+    s.storage=restoreStorage(save.storage,s.gearBag);
     s.community = restoreCommunity(save.community, now);
     s.research.target = PROTOTYPE_SETS.some(set => set.id === save.research?.target) ? save.research.target : null;
     for (const set of PROTOTYPE_SETS) {
