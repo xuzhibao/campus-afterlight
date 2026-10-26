@@ -32,7 +32,7 @@ function fresh(now, seed) {
     equipment: { weapon: 'baton', armor: null },
     skills: Object.fromEntries(SKILLS.map(s => [s.id, { level: 1, xp: 0, xpNext: 40 }])),
     activity: null, trainingSkill: 'survival', quests: Object.fromEntries(QUESTS.map(q => [q.id, { accepted: false, progress: 0, claimed: false }])),
-    logs: [], total: { scavenges: 0, kills: 0, trained: 0, crafted: 0, dungeons: 0, elites: 0, bosses: 0, rareGear: 0, facilityUpgrades: 0, objectives: 0, dispatches: 0, deaths: 0, salvaged: 0 },
+    logs: [], total: { scavenges: 0, kills: 0, trained: 0, crafted: 0, dungeons: 0, elites: 0, bosses: 0, rareGear: 0, facilityUpgrades: 0, objectives: 0, dispatches: 0, deaths: 0, salvaged: 0, prototypeDrops: 0 },
     offline: null, savedAt: now, pendingDungeon: null, clock: 0, cooldowns: { heal: 0, dungeon: 0 }, rng: seed >>> 0 || 1,
   };
 }
@@ -208,24 +208,25 @@ export class MudGame {
     if (item.energy) s.energy = Math.min(s.maxEnergy, s.energy + item.energy + (s.specialization === 'survival' ? 8 : 0));
     return this._result(true, `使用${item.name}，${item.heal ? '恢复生命' : '恢复体力'}。`);
   }
-  craft(recipeId) {
+  craft(recipeId, count = 1) {
     const blocked = this._blocked(); if (blocked) return blocked;
     if (this.state.roomId !== 'workshop') return { ok: false, message: '需要在工程实训车间使用工作台。' };
-    const quote = this.getCraftQuote(recipeId); if (!quote.ok) return { ok: false, message: quote.reason };
+    const quote = this.getCraftQuote(recipeId, count); if (!quote.ok) return { ok: false, message: quote.reason };
     const r = RECIPES.find(r => r.id === recipeId);
-    for (const [id, n] of Object.entries(r.cost)) this._remove(id, n);
-    this._add(r.yield.id, r.yield.count); this._count('crafted'); this._xp(6);
-    return this._result(true, `完成${r.name}，获得${ITEMS[r.yield.id].name} ×${r.yield.count}。`);
+    for (const [id, n] of Object.entries(quote.cost)) this._remove(id, n);
+    this._add(r.yield.id, quote.yield.count); this._count('crafted',count); this._xp(6*count);
+    return this._result(true, `完成${r.name}，获得${ITEMS[r.yield.id].name} ×${quote.yield.count}。`);
   }
-  getCraftQuote(recipeId) {
+  getCraftQuote(recipeId, count = 1) {
+    if(!Number.isInteger(count)||count<1||count>20)return {ok:false,reason:'每批制作数量须为1–20份。',cost:{}};
     const r = RECIPES.find(r => r.id === recipeId);
     if (!r) return { ok: false, reason: '没有这份配方。', cost: {} };
-    const cost = { ...r.cost };
+    const cost = Object.fromEntries(Object.entries(r.cost).map(([id,n])=>[id,n*count]));
     if (this._blocked()) return { ok: false, reason: this._blocked().message, cost };
     if(r.community&&!this.state.community.settled.includes(r.community))return {ok:false,reason:'请先接纳工程协助组。',cost};
     for (const [id, level] of Object.entries(r.requires || {})) if (this.state.facilities[id] < level) return { ok: false, reason: `需要${FACILITIES.find(f => f.id === id).name} ${level} 级。`, cost };
     if (Object.entries(cost).some(([id, n]) => (this.state.inventory[id] || 0) < n)) return { ok: false, reason: '制作材料不足。', cost };
-    return { ok: true, cost, yield: { ...r.yield } };
+    return { ok: true, cost, yield: { ...r.yield, count:r.yield.count*count } };
   }
   buy(itemId) {
     const blocked = this._blocked(); if (blocked) return blocked;
@@ -258,7 +259,8 @@ export class MudGame {
     const previousTime = this._time;
     this.state.clock += seconds; this._time += seconds * 1000; this._processRescue();
     if (this._offline && this.state.activity?.id === 'patrol') {
-      const restingFrom = Math.max(previousTime, (this.state.risk.lastCombatAt ?? previousTime) + 6000);
+      const recoveryDelay=EXPEDITION_MODES.find(m=>m.id===this.state.expedition.mode).offlineRecoveryDelay;
+      const restingFrom = Math.max(previousTime, (this.state.risk.lastCombatAt ?? previousTime) + recoveryDelay*1000);
       const recoverySeconds = Math.max(0, (this._time - restingFrom) / 1000);
       this.state.hp = Math.min(this.state.maxHp, this.state.hp + recoverySeconds * this.getCombatStats().regen);
       if (this.state.risk.safeRecovery) this.state.risk.exposure = Math.max(0, this.state.risk.exposure - seconds * (.03 + this.state.facilities.purifier * .01));
@@ -269,6 +271,7 @@ export class MudGame {
   }
   advance(seconds, { externalCombat = false, offline = false } = {}) {
     if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+    if(externalCombat&&!this.state.pendingDungeon)this._autoMaintainGear();
     let remaining = Math.min(seconds, 30 * 86400); let cycles = 0;
     if (this.state.pendingDungeon || (externalCombat && this.state.activity?.id === 'patrol')) { this._tick(remaining, false, !this.state.pendingDungeon); return 0; }
     const wasOffline = this._offline; this._offline = offline || wasOffline;
@@ -356,7 +359,7 @@ export class MudGame {
     this.state.collection.enemies[enemyId] = (this.state.collection.enemies[enemyId] || 0) + 1;
     if (!this.state.collection.zones.includes(zone)) this.state.collection.zones.push(zone);
     this._recordResearch({ zone, elite, boss });
-    this._wearGear(offline ? .2 : .6);
+    this._wearGear(offline ? .2 : .6); this._autoMaintainGear();
     const drops = [];
     this.state.risk.exposure = Math.min(100, this.state.risk.exposure + (zone === 'reactor' ? 1 : .3) * (1 - this.getCombatStats().contaminationResistance) * (offline ? .2 : 1));
     this.state.loot.pity = Math.min(20, this.state.loot.pity + 1);
@@ -457,6 +460,7 @@ export class MudGame {
     }
     const g = makeGear({ uid, depth: s.expedition.depth, pity: s.loot.pity, ...context, baseIds, minQuality: context.minQuality || (context.keep ? 'rare' : null) }, () => this._random());
     if (qualityRank(g.quality) >= 1) { s.loot.pity = 0; this._count('rareGear'); }
+    if(!context.keep&&PROTOTYPE_SETS.some(set=>set.items.includes(g.baseId)))this._count('prototypeDrops');
     if (!s.collection.gear.includes(g.baseId)) s.collection.gear.push(g.baseId);
     const filtered = qualityRank(g.quality) < qualityRank(s.loot.filter.minQuality);
     const overflow = s.gearBag.length >= s.loot.capacity;
@@ -590,7 +594,7 @@ export class MudGame {
     const requirements = []; if (!this.getUnlocks().zones.includes(zone)) requirements.push('完成第二章供能目标以解锁地下设施。'); if (this.state.level < requiredLevel) requirements.push(`角色等级 ${requiredLevel}`);
     if (mode.id === 'elite' && !this.state.story.claimed.includes('ch1-patrol') && !this.state.story.legacyAccess) requirements.push('完成第一章边界调查。');
     if (mode.id === 'containment' && !this.state.story.claimed.includes('ch2-grid') && !this.state.story.legacyAccess) requirements.push('完成第二章基础设施修复。');
-    return { zone, depth, mode: mode.id, name: mode.name, duration: this.getPatrolDuration(mode.id), offlineEfficiency: Math.min(.95,mode.offlineEfficiency+this.getStoryEffects().offlineEfficiency), risk, damagePerCycle: damage, damageRange: [expeditionDamage(this.state, stats, { zone, depth, mode: mode.id, roll: 0 }), maxDamage], supplies, expected: this.getWorldKillQuote({ zone, depth, mode: mode.id }), offlineExpected, offlineEncounters: { eliteChance: mode.eliteChance, normal, elite }, incomingDamageMultiplier: expeditionEnemyDamage(mode.id), eliteInterval: mode.eliteInterval, gearChance: Math.max(0,mode.gearChance+this.getStoryEffects().gearChance), requirements, sustainable: damage * 5 < this.state.hp + supplies * stats.heal, recoveryTarget: Math.min(1, Math.max(.7, this.state.expedition.retreatHp + .15)) };
+    return { zone, depth, mode: mode.id, name: mode.name, offlineRecoveryDelay:mode.offlineRecoveryDelay, duration: this.getPatrolDuration(mode.id), offlineEfficiency: Math.min(.95,mode.offlineEfficiency+this.getStoryEffects().offlineEfficiency), risk, damagePerCycle: damage, damageRange: [expeditionDamage(this.state, stats, { zone, depth, mode: mode.id, roll: 0 }), maxDamage], supplies, expected: this.getWorldKillQuote({ zone, depth, mode: mode.id }), offlineExpected, offlineEncounters: { eliteChance: mode.eliteChance, normal, elite }, incomingDamageMultiplier: expeditionEnemyDamage(mode.id), eliteInterval: mode.eliteInterval, gearChance: Math.max(0,mode.gearChance+this.getStoryEffects().gearChance), requirements, sustainable: damage * 5 < this.state.hp + supplies * stats.heal, recoveryTarget: Math.min(1, Math.max(.7, this.state.expedition.retreatHp + .15)) };
   }
   configureExpedition(options = {}) {
     if (this._blocked()) return this._blocked(); const current = this.state.expedition; const zone = options.zone ?? current.zone, mode = options.mode ?? current.mode;
@@ -650,6 +654,7 @@ export class MudGame {
   _autoSupply() {
     const s = this.state;
     if (!s.expedition.autoSupply || !this.getUnlocks().services.autoSupply) return;
+    this._autoMaintainGear();
     if(s.community.autoMedicine&&s.community.settled.includes('medics')&&s.expedition.autoHeal&&s.hp<=s.maxHp*.55&&!s.inventory.medkit&&s.inventory.scrap>=3&&s.inventory.ration>=2){
       this._remove('scrap',3);this._remove('ration',1);this._add('medkit',1);this._count('crafted');
     }
@@ -662,7 +667,7 @@ export class MudGame {
   }
   getCommunityStatus() {
     const s=this.state,c=s.community;
-    return {unlocked:s.story.claimed.includes('ch4-repair'),people:COMMUNITY_GROUPS.filter(g=>c.settled.includes(g.id)).reduce((n,g)=>n+g.people,0),autoMedicine:c.autoMedicine,
+    return {unlocked:s.story.claimed.includes('ch4-repair'),people:COMMUNITY_GROUPS.filter(g=>c.settled.includes(g.id)).reduce((n,g)=>n+g.people,0),autoMedicine:c.autoMedicine,autoMaintenance:c.autoMaintenance,
       active:c.active?{...clone(c.active),remaining:Math.max(0,Math.ceil((c.active.endsAt-this._time)/1000))}:null,
       groups:COMMUNITY_GROUPS.map(g=>({...g,settled:c.settled.includes(g.id)})),routes:clone(RESCUE_ROUTES)};
   }
@@ -689,6 +694,18 @@ export class MudGame {
     if(!this.state.community.settled.includes('medics'))return {ok:false,message:'请先接纳医疗协助组。'};
     this.state.community.autoMedicine=enabled===true;
     return this._result(true,enabled?'自动制药已开启；需要同时启用远征自动补给。':'自动制药已关闭。');
+  }
+  setAutoMaintenance(enabled) {
+    if(this._blocked())return this._blocked();
+    if(!this.state.community.settled.includes('machinists'))return {ok:false,message:'请先接纳工程协助组。'};
+    this.state.community.autoMaintenance=enabled===true;
+    return this._result(true,enabled?'自动维护已开启；需启用远征自动补给并备好维修包。':'自动维护已关闭。');
+  }
+  _autoMaintainGear() {
+    const s=this.state;
+    if(!s.expedition.autoSupply||!this.getUnlocks().services.autoSupply||!s.community.autoMaintenance||!s.community.settled.includes('machinists')||s.pendingDungeon||!s.inventory.repairkit)return false;
+    if(!Object.values(s.equippedGear).some(uid=>{const g=this._gear(uid);return g&&g.durability<=20;}))return false;
+    return this.use('repairkit').ok;
   }
   _processRescue() {
     const c=this.state.community,a=c.active;if(!a||a.endsAt>this._time)return;

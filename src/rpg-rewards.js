@@ -14,7 +14,7 @@ export function worldKillRewards(state, { type = 'zombie', zone = 'outskirts', e
     xp: Math.max(1, Math.round(((zone === 'reactor' ? 18 : 12) * enemyMultiplier + state.skills.combat.level - 1) * scale)),
     scrap: (policy.id === 'salvage' ? 3 : 1) * (effects.materialMultiplier ?? 1),
     scrapChance: efficiency, circuitChance: (zone === 'reactor' ? .28 : .1) * efficiency,
-    shardChance: elite && !boss ? .18 * efficiency : 0, cores: boss ? 2 : 0,
+    shardChance: elite && !boss ? (policy.id === 'containment' ? .30 : .18) * efficiency : 0, cores: boss ? 2 : 0,
     gearChance: Math.max(0, gearChance + (effects.gearChance || 0)) * (elite ? 1.5 : 1) * efficiency,
     efficiency,
   };

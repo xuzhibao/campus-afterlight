@@ -13,10 +13,10 @@ export const FACILITIES = [
   { id: 'purifier', name: '校园净化系统', description: '降低污染，稳定高深度远征与世界修复。', maxLevel: 5, baseCost: 75, scrap: 12, circuit: 3, reputation: 15 },
 ];
 export const EXPEDITION_MODES = [
-  { id: 'salvage', name: '稳健回收', description: '材料优先，低风险、低经验。', duration: 16, offlineEfficiency: .55, reward: .75, gearChance: .06, damage: .45, eliteChance: 0, eliteInterval: 90 },
-  { id: 'patrol', name: '常规清剿', description: '持续经验、信用点与装备掉落。', duration: 12, offlineEfficiency: .65, reward: 1, gearChance: .12, damage: .8, eliteChance: .05, eliteInterval: 60 },
-  { id: 'elite', name: '精英猎杀', description: '优先追踪精英；精英奖励提高，敌袭更强。', duration: 18, offlineEfficiency: .7, reward: 1.7, gearChance: .24, damage: 1.3, eliteChance: .25, eliteInterval: 45 },
-  { id: 'containment', name: '核心攻坚', description: '精英与首领的高风险奖励；威胁更频繁，普通敌人仍为标准收益。', duration: 30, offlineEfficiency: .75, reward: 2.7, gearChance: .38, damage: 1.8, eliteChance: .4, eliteInterval: 30 },
+  { id: 'salvage', name: '稳健回收', description: '材料优先，低风险、低经验。', duration: 16, offlineRecoveryDelay: 6, offlineEfficiency: .55, reward: .75, gearChance: .06, damage: .45, eliteChance: 0, eliteInterval: 90 },
+  { id: 'patrol', name: '常规清剿', description: '持续经验、信用点与装备掉落。', duration: 12, offlineRecoveryDelay: 6, offlineEfficiency: .65, reward: 1, gearChance: .12, damage: .8, eliteChance: .05, eliteInterval: 60 },
+  { id: 'elite', name: '精英猎杀', description: '精英与装备优先；校园修复后可追踪原型，高压交火抑制离线回复。', duration: 18, offlineRecoveryDelay: 12, offlineEfficiency: .7, reward: 1.7, gearChance: .36, damage: 1.3, eliteChance: .25, eliteInterval: 45 },
+  { id: 'containment', name: '核心攻坚', description: '侧重隔离碎片与首领攻坚；装备掉落较少，高压交火抑制离线回复。', duration: 30, offlineRecoveryDelay: 24, offlineEfficiency: .75, reward: 2.7, gearChance: .20, damage: 1.8, eliteChance: .4, eliteInterval: 30 },
 ];
 export function expeditionEnemyDamage(mode) {
   const baseline = EXPEDITION_MODES.find(m => m.id === 'patrol');
