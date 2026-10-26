@@ -47,7 +47,7 @@ export const ACHIEVEMENTS = [
 export function createExtensions() {
   return {
     community: createCommunity(),
-    storage: {sequence:0,containers:[]},
+    storage: {sequence:0,containers:[]},market:null,
     specialization: null, facilities: { medical: 0, workshop: 0, grid: 0, purifier: 0 }, reputation: 0,
     gearBag: [], equippedGear: { weapon: null, armor: null },
     research: { target: null, progress: Object.fromEntries(PROTOTYPE_SETS.map(s => [s.id, 0])), claims: Object.fromEntries(PROTOTYPE_SETS.map(s => [s.id, 0])) },
@@ -57,7 +57,7 @@ export function createExtensions() {
     story: { claimed: [], choices: {} }, contracts: {}, dispatches: [],
     collection: { enemies: {}, achievements: [], gear: [], zones: ['campus'] },
     journal: { processedEvents: [], eventWatermarks: {}, objectiveKeys: [], claimedDungeonWeeks: [], firstDungeon: false, sequence: 0 },
-    supply: { spent: 0, purchased: 0 }, session: { offlineEfficiency: 1 },
+    supply: { spent: 0, purchased: 0, blockedReason:null, blockedAt:0 }, session: { offlineEfficiency: 1, supplyBlockedReason:null },
   };
 }
 

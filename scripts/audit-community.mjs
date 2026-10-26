@@ -10,7 +10,7 @@ for(const [build,plan] of plans){
  const must=result=>{if(!result.ok)throw Error(result.message||result.reason);};
  for(const [id,route] of plan){
   let q=g.getRescueQuote(id,route);const missing=Object.fromEntries(['medkit','ration'].map(k=>[k,Math.max(0,q.cost[k]-(g.state.inventory[k]||0))]));
-  const {medkit,ration,...materials}=q.cost;materials.credits+=missing.medkit*g.getShopPrice('medkit')+missing.ration*g.getShopPrice('ration');
+  const {medkit,ration,...materials}=q.cost;materials.credits+=2*(missing.medkit*g.getShopPrice('medkit')+missing.ration*g.getShopPrice('ration'));
   actor.game=g;actor.fund(materials);g=actor.game;
   if(missing.medkit||missing.ration){actor.go('canteen');must(g.buySupplies(missing));}
   actor.go('shelter');g.stop();q=g.getRescueQuote(id,route);
@@ -22,7 +22,7 @@ for(const [build,plan] of plans){
  must(g.setAutoMedicine(true));actor.go('workshop');actor.fund({scrap:20,circuit:4});actor.go('workshop');must(g.craft('repairkit'));must(g.craft('repairkit'));
  actor.go('tower');must(g.configureExpedition({zone:'reactor',depth:3,mode:'patrol',autoSupply:true}));must(g.startActivity('patrol'));
  const start=g.exportSave(g._time);g=new MudGame({save:start,now:start.savedAt+3600000});actor.game=g;const report=g.getOfflineReport();actor.go('workshop');must(g.use('repairkit'));
- if(g.getCommunityStatus().people!==7||g.getShopPrice('medkit')!==18||g.state.total.deaths)throw Error('community outcome invalid');
+ if(g.getCommunityStatus().people!==7||!g.state.community.settled.includes('logistics')||g.state.total.deaths)throw Error('community outcome invalid');
  runs.push({build,mainlineMinutes:Math.round(intro.final.seconds/60),missions,people:g.getCommunityStatus().people,prices:{medkit:g.getShopPrice('medkit'),ration:g.getShopPrice('ration')},patrol:{seconds:report.seconds,kills:report.gains.kills,medkitNet:report.gains.items.medkit||0,creditsNet:report.gains.credits},repairkits:g.state.inventory.repairkit||0,deaths:g.state.total.deaths});
  if(build==='survival'){g.state.name='校园安置服务验证';fs.writeFileSync('output/community/settled.json',encodePortableSave({...g.exportSave(Date.now()),zoneId:'campus'}));}
 }
@@ -30,7 +30,7 @@ fs.writeFileSync('output/community/current.json',JSON.stringify(runs,null,2));
 console.log(JSON.stringify(runs.map(r=>({build:r.build,people:r.people,missions:r.missions.length,prices:r.prices,repairkits:r.repairkits,deaths:r.deaths}))));
 if(process.argv.includes('--write-report'))fs.writeFileSync('docs/community-current.md',`# 校园接引规则样本
 
-运行 npm run audit:community -- --write-report。三个角色分别从正式新档完成主线，按不同顺序接引全部三个协助组。缺少资源时真实搜刮或采购，没有注入人口、解锁、补给或装备。每次离线到达预计返校时刻，检验自动安置；之后真实制作两个维修包，进行一小时离线巡逻，再使用一个包。
+运行 npm run audit:community -- --write-report。三个角色分别从正式新档完成主线，按不同顺序接引全部三个协助组。缺少资源时真实搜刮或采购；采购前按当前单价的两倍预留预算以覆盖批量需求涨价，实际成交仍支付正式报价。没有注入人口、解锁、补给或装备。每次离线到达预计返校时刻，检验自动安置；之后真实制作两个维修包，进行一小时离线巡逻，再使用一个包。
 
 | 专精 | 主线规则分钟 | 接引方案分钟 | 安置人数 | 结余维修包 | 急救包/口粮采购价 | 累计重伤 |
 |---|---:|---|---:|---:|---|---:|

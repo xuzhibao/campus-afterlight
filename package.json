@@ -14,7 +14,8 @@
     "audit:community": "node scripts/audit-community.mjs",
     "audit:plans": "node scripts/audit-plans.mjs",
     "audit:readiness": "node scripts/audit-readiness.mjs",
-    "audit:combat": "node scripts/audit-enemy-traits.mjs"
+    "audit:combat": "node scripts/audit-enemy-traits.mjs",
+    "audit:market": "node scripts/audit-market.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

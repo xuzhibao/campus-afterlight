@@ -39,8 +39,8 @@ test('rescue coexists with training and ordinary dispatch and all arrivals persi
 test('logistics applies the same real prices to manual and automatic supply purchases',()=>{
  const g=role();assert.equal(g.getShopPrice('medkit'),20);settle(g,'logistics');assert.equal(g.getShopPrice('medkit'),18);assert.equal(g.getShopPrice('ration'),11);assert.equal(g.getShopPrice('access'),40);
  g.state.roomId='canteen';let credit=g.state.credits;assert.equal(g.buy('medkit').ok,true);assert.equal(credit-g.state.credits,18);
- credit=g.state.credits;assert.equal(g.buySupplies({medkit:2,ration:2}).ok,true);assert.equal(credit-g.state.credits,58);assert.equal(g.state.supply.spent,58);
- g.state.hp=1;g.state.inventory.medkit=0;g.state.expedition.autoSupply=true;g.state.credits=18;g._autoSupply();assert.equal(g.state.credits,0);assert.equal(g.state.inventory.medkit,1);
+ const quote=g.getMarketQuote({direction:'buy',entries:[{key:'stack:medkit',qty:2},{key:'stack:ration',qty:2}]});assert.equal(quote.total,62);credit=g.state.credits;assert.equal(g.buySupplies({medkit:2,ration:2}).ok,true);assert.equal(credit-g.state.credits,quote.total);assert.equal(g.state.supply.spent,18+quote.total);
+ g.state.hp=1;g.state.inventory.medkit=0;g.state.expedition.autoSupply=true;g.state.credits=g.getShopPrice('medkit');g._autoSupply();assert.equal(g.state.credits,0);assert.equal(g.state.inventory.medkit,1);
 });
 
 test('optional auto medicine pays actual ingredients, preserves the last ration and honors automation gates',()=>{

@@ -1,3 +1,4 @@
+import {MarketUI} from './rpg-market-ui.js';
 import {ENEMY_TRAITS,describeEnemy} from './rpg-enemy-traits.js';
 import {SurvivalUI} from './rpg-inventory-ui.js';
 import {ensureStorage} from './rpg-storage.js';
@@ -42,11 +43,16 @@ const survivalUI=new SurvivalUI({
  approach:point=>{if(!point||!simulation)return false;queued=null;pendingStory=null;progress.stop();simulation.state.auto=false;const candidates=simulation._free(point.x,point.z,.85)?[point]:Array.from({length:16},(_,i)=>({x:point.x+Math.sin(i*Math.PI/8)*1.7,z:point.z+Math.cos(i*Math.PI/8)*1.7})).filter(p=>simulation._free(p.x,p.z,.85)).sort((a,b)=>Math.hypot(a.x-simulation.state.player.x,a.z-simulation.state.player.z)-Math.hypot(b.x-simulation.state.player.x,b.z-simulation.state.player.z));return candidates.some(p=>simulation.setDestination(p));},
  getEnemy:id=>{const e=simulation?.state.enemies.find(e=>e.id===id);return e?{...describeEnemy(e,simulation.state.time),distance:Math.hypot(e.x-simulation.state.player.x,e.z-simulation.state.player.z)}:null;},
  startAutoCombat:()=>{if(zone==='campus'||progress.state.pendingDungeon){notify('请先进入可战斗的野外区域。');return;}if(!simulation.state.auto)toggleAuto();else notify('自动战斗已开启。');},
- repairGear:uid=>visit('workshop',()=>progress.repairGear(uid)),
+ inspectGear:uid=>{selectedGear=uid;openPanel('gears');},repairGear:uid=>visit('workshop',()=>progress.repairGear(uid)),
  npcActions:id=>{const r=room(id),locked=progress.state.pendingDungeon?'副本进行中，先返回结算。':'';return [{label:'交谈 · '+(r.npcs[0]?.name||r.name),reason:locked,action:()=>visit(id)},...(id==='canteen'?[{label:'物资交易',reason:locked,action:()=>visit(id,()=>openPanel('trade'))}]:[]),...(id==='workshop'?[{label:'制造与修理',reason:locked,action:()=>visit(id,()=>openPanel('craft'))}]:[]),...(r.activities.includes('recover')?[{label:'前往休整',reason:locked,action:()=>visit(id,()=>progress.startActivity('recover'))}]:[]),{label:'任务与校园目标',reason:locked,action:()=>visit(id,()=>openPanel('quests'))}];},
  attackProp:id=>environmentAction('prop',id),inspectProp:id=>inspectEnvironment('prop',id),scavengeSite:id=>environmentAction('loot',id),inspectSite:id=>inspectEnvironment('loot',id),
 });
 survivalUI.registerLegacy($('rpg-popup'),$('rpg-popup').querySelector('.popup-heading'),()=>closePanel());
+const marketUI=new MarketUI({getGame:()=>progress,notify,describe:r=>survivalUI.description(r,'设置数量后点击行末按钮交易；抵达后勤员后结算。'),context:()=>{const t=anchors.get('canteen'),p=simulation?.state.player;return {zone,moving:!!simulation?._destination,distance:t&&p?Math.hypot(t.x-p.x,t.z-p.z):Infinity};},
+ isPending:token=>queued?.marketToken===token,cancel:token=>{if(queued?.marketToken===token){queued=null;simulation?.cancelDestination();}},
+ schedule:(job,token,done)=>{if(zone!=='campus')return false;let ran=false;const action=()=>{ran=true;let answer;if(job.type==='orders')answer=progress.deliverMarketOrder(job.key);else{const e=job.request.entries[0];answer=job.type==='buy'?progress.buy(e.key.replace(/^stack:/,''),e.qty,{maxCost:job.request.maxCost}):progress.sellItem(e.key.replace(/^(stack:|gear:)/,''),e.qty,{minReturn:job.request.minReturn});}done(answer);return answer;};visit('canteen',action);if(queued?.action===action){queued.marketToken=token;return true;}return ran;}
+},survivalUI.windows,survivalUI.tip);
+
 function inspectEnvironment(kind,id){const t=(kind==='prop'?simulation.destructibles:simulation.lootSites).find(t=>t.id===id);if(!t){notify('目标不存在。');return;}const w=survivalUI.windows.create({id:'environment-info',title:'环境检查',x:100,y:120,width:330,height:230});const el=document.createElement('pre');el.className='item-description';el.textContent=(t.name||'场景物体')+String.fromCharCode(10)+'距离 '+Math.hypot(t.x-simulation.state.player.x,t.z-simulation.state.player.z).toFixed(1)+' 米'+String.fromCharCode(10)+(kind==='prop'?'结构 '+Math.ceil(t.hp)+(t.destroyed?' · 已破坏':''):'补给类型 '+(t.kind||'supply')+' · 冷却 '+Math.ceil(Math.max(0,t.availableAt-simulation.state.time))+'秒');w.body.replaceChildren(el);}
 function environmentAction(kind,id){const getTarget=()=> (kind==='prop'?simulation.destructibles:simulation.lootSites).find(t=>t.id===id&&(kind==='prop'?!t.destroyed:true));const t=getTarget();if(!t){notify('目标不存在。');return;}
  survivalUI.worldAction({label:(kind==='prop'?'攻击 ':'搜刮 ')+(t.name||'场景物体'),getTarget,range:kind==='prop'?4.5:4.5,duration:kind==='prop'?.55:1.5,
@@ -55,6 +61,7 @@ function environmentAction(kind,id){const getTarget=()=> (kind==='prop'?simulati
 function syncStorageWorld(){if(!simulation||!world)return;const state=ensureStorage(progress);for(const c of state.containers.filter(c=>c.zone===zone&&c.type!=='ground')){const id='storage-'+c.id;if(simulation.obstacles.some(o=>o.id===id))continue;if(!simulation._free(c.x,c.z,1)){const cell=simulation._nearestCell(c.x,c.z),point=simulation._cellPosition(cell);if(point){c.x=point.x;c.z=point.z;}}simulation.obstacles.push({id,x:c.x,z:c.z,w:1.1,d:.75});simulation._buildGrid();}world.syncStorageObjects(state.containers);}
 let popupOpener=null;
 function openPanel(id,{toggle=false}={}){
+  if(id==='trade'){keys.clear();pad.clear();closePanel();marketUI.open();return;}
   if(id==='inventory'){keys.clear();pad.clear();if(toggle)survivalUI.toggleInventory();else survivalUI.openInventory();return;}
   if(!PANEL_TITLES[id])return;
   if(toggle&&!$('rpg-popup').hidden&&activePanel===id){closePanel(true);return;}
@@ -145,7 +152,7 @@ function npcMenu(){
   if(selected.activities.includes('scavenge'))services.push(button('activity','scavenge','持续搜刮'));
   if(selected.activities.includes('recover'))services.push(button('activity','recover','休整恢复'));
   for(const id of selected.trainingSkills||[])services.push(button('train',id,'训练 '+SKILLS.find(s=>s.id===id).name));
-  if(selected.id==='workshop')services.push('<button class="rpg-button" data-panel="craft">打开制造配方</button><button class="rpg-button" data-panel="research">原型研究与套装</button>');
+  if(selected.id==='workshop')services.push('<button class="rpg-button" data-panel="gears">装备维护与改造</button>','<button class="rpg-button" data-panel="craft">打开制造配方</button><button class="rpg-button" data-panel="research">原型研究与套装</button>');
   if(selected.id==='canteen')services.push('<button class="rpg-button" data-panel="trade">背包与后勤配给</button>');
   for(const id of selected.tasks){const q=QUESTS.find(q=>q.id===id),s=progress.state.quests[id];if(!s.claimed)services.push(button(s.accepted?'claim':'accept',id,s.accepted?(s.progress>=q.target?'领取 '+q.name:'任务 '+s.progress+'/'+q.target):'接取 '+q.name,s.accepted&&s.progress<q.target));}
   if(['shelter','clinic','canteen','workshop'].includes(selected.id))services.push('<button class="rpg-button" data-panel="community">幸存者与校园服务</button>');
@@ -178,7 +185,7 @@ function renderMenu(){
   if(!world||$('rpg-popup').hidden)return;
   const s=progress.state,stamp=['menu','saves','help','controls'].includes(activePanel)?JSON.stringify([activePanel,zone]):JSON.stringify([activePanel,selectedRoom,zone,s.inventory,s.skills,s.quests,s.equipment,s.pendingDungeon,s.level,inspectedItem,selectedGear,s.gearBag,s.equippedGear,s.facilities,s.story,s.contracts,s.dispatches,s.collection,s.specialization,s.expedition,s.loot,s.research,s.community,activePanel==='community'?Math.floor(progress._time/60000):null,s.reputation,s.story.mapEvents,activeStory,activePanel==='journey'?[Math.round(s.hp),Math.floor(s.energy),s.credits,Math.round(s.risk.exposure),s.risk.safeRecovery,s.risk.injuryUntil,progress._time<s.risk.injuryUntil]:null,activePanel==='inventory'?s.credits:null,activePanel==='character'?[Math.ceil(s.hp),Math.floor(s.energy),s.xp,s.credits,s.total.kills]:null,activePanel==='logs'?s.logs.at(-1)?.id:null]);
   if(stamp===menuStamp)return;menuStamp=stamp;
-  const renderers={trade:inventoryMenu,comparison:systemMenus.comparison,community:systemMenus.community,mapEvent:mapEventMenu,facilities:systemMenus.facilities,dispatch:systemMenus.dispatch,collection:systemMenus.collection,research:systemMenus.research,offline:systemMenus.offline,saves:systemMenus.saves,menu:menuMenu,character:characterMenu,npc:npcMenu,inventory:inventoryMenu,skills:skillsMenu,craft:craftMenu,quests:questsMenu,journey:journeyMenu,controls:controlsMenu,logs:logsMenu,help:helpMenu};
+  const renderers={trade:inventoryMenu,gears:systemMenus.gears,comparison:systemMenus.comparison,community:systemMenus.community,mapEvent:mapEventMenu,facilities:systemMenus.facilities,dispatch:systemMenus.dispatch,collection:systemMenus.collection,research:systemMenus.research,offline:systemMenus.offline,saves:systemMenus.saves,menu:menuMenu,character:characterMenu,npc:npcMenu,inventory:inventoryMenu,skills:skillsMenu,craft:craftMenu,quests:questsMenu,journey:journeyMenu,controls:controlsMenu,logs:logsMenu,help:helpMenu};
   $('panel-title').textContent=PANEL_TITLES[activePanel];$('panel-tabs').hidden=!['npc','inventory','skills','craft','quests','journey'].includes(activePanel);
   const focused=document.activeElement,focusKey=focused?.closest('#rpg-content')?[focused.dataset.action,focused.dataset.id,focused.dataset.panel,focused.dataset.inspect,focused.id]:null;
   const focusedSummary=focused?.tagName==='SUMMARY'?focused.textContent:null;
@@ -355,7 +362,7 @@ function frame(now){
     if(event.type==='retreat'&&(event.arrived||event.reason==='arrived'))retreat=true;
     if(event.type==='loot')progress.log('从废弃物资箱中回收了零件。','success');
   }
-  survivalUI.update(dt);
+  survivalUI.update(dt);marketUI.update(dt);
   if(retreat){switchZone('campus');notify('远征触及撤退线，已安全回到校园。');}
   if(simulation.state.phase==='dead'){notify('生命告急，已送回校医院。装备与成长保留。');switchZone('campus');visit('clinic',()=>progress.startActivity('recover'));}
   if(queued){const target=anchors.get(queued.id);if(Math.hypot(simulation.state.player.x-target.x,simulation.state.player.z-target.z)<3)arrive();}

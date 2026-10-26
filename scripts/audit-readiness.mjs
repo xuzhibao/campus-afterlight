@@ -7,7 +7,7 @@ const rows=[];fs.mkdirSync('output/readiness',{recursive:true});
 for(const build of ['survival','combat','engineering']){
  const actor=new Campaign(31,build),intro=actor.run();assert.equal(intro.completed,true);let g=actor.game;
  const q=g.getRescueQuote('machinists','supplied'),missing=Object.fromEntries(['ration','medkit'].map(id=>[id,Math.max(0,q.cost[id]-(g.state.inventory[id]||0))]));
- const {ration,medkit,...materials}=q.cost;materials.credits+=missing.ration*g.getShopPrice('ration')+missing.medkit*g.getShopPrice('medkit');actor.fund(materials);
+ const {ration,medkit,...materials}=q.cost;materials.credits+=2*(missing.medkit*g.getShopPrice('medkit')+missing.ration*g.getShopPrice('ration'));actor.fund(materials);
  if(missing.ration||missing.medkit){actor.go('canteen');assert.equal(g.buySupplies(missing).ok,true);}
  actor.go('shelter');g.stop();assert.equal(g.startRescue('machinists','supplied').ok,true);let save=g.exportSave(g._time);g=new MudGame({save,now:g._time+q.duration*1000});actor.game=g;assert.ok(g.state.community.settled.includes('machinists'));
  actor.fund({scrap:150,circuit:30});actor.go('workshop');for(let n=0;n<3;n++)assert.equal(g.craft('repairkit',5).ok,true);
@@ -32,7 +32,7 @@ if(process.argv.includes('--write-report'))fs.writeFileSync('docs/readiness-curr
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 ${rows.map(r=>`| ${r.build} | ${r.name} | ${r.autoMaintenance?'开':'关'} | ${r.credits} | ${r.scrap} | ${r.circuit} | ${r.prototypeDrops} | ${r.rareGear} | ${r.shards} | ${r.repairkits} | ${r.broken} |`).join(String.fromCharCode(10))}
 
-预算口径与方案对照页一致，预留回城修满的报价。消耗已制作的维修包不会再次扣原料，每包的机会成本为10废料+2元件；不能把剩余库存当成免费维护或忽略其消耗。精良以上为本窗口实际掉落记录，含自动分解的物品，不能再折算一次材料收入。所有样本无离线死亡，自动维护不创造物资。
+前置接引的补给采购按当前单价两倍预留真实筹资预算，成交支付逐件动态价。预算口径与方案对照页一致，预留回城修满的报价。消耗已制作的维修包不会再次扣原料，每包的机会成本为10废料+2元件；不能把剩余库存当成免费维护或忽略其消耗。精良以上为本窗口实际掉落记录，含自动分解的物品，不能再折算一次材料收入。所有样本无离线死亡，自动维护不创造物资。
 
 交火后自然回复等待：稳健/常规6秒，精英12秒，攻坚24秒；在安全回收期间，距上次实际交火足够久即可正常恢复。实时战斗仍按实际受击和六秒脱战规则。样本不含主城三维步行和阅读，不证明长期平衡、真人D7或七天内容量。
 `);
