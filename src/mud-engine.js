@@ -277,6 +277,8 @@ export class MudGame {
     if (regen) this.state.energy = Math.min(this.state.maxEnergy, this.state.energy + seconds * .3);
     if (dispatchRewards) this._processDispatches();
   }
+  getTaskRoutes(){return Schedule.getTaskRoutes(this);}
+  addTaskRoute(id){return Schedule.addTaskRoute(this,id);}
   getScheduleView(){return Schedule.view(this);}
   addScheduleStep(step){return Schedule.addStep(this,step);}
   editScheduleStep(index,delta){return Schedule.editStep(this,index,delta);}

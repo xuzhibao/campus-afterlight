@@ -17,7 +17,8 @@
     "audit:combat": "node scripts/audit-enemy-traits.mjs",
     "audit:market": "node scripts/audit-market.mjs",
     "audit:carry": "node scripts/audit-carry.mjs",
-    "audit:schedule": "node scripts/audit-schedule.mjs"
+    "audit:schedule": "node scripts/audit-schedule.mjs",
+    "audit:tasks": "node scripts/audit-task-routes.mjs"
   },
   "dependencies": {
     "three": "0.180.0"
