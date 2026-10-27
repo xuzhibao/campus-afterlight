@@ -1,4 +1,12 @@
-# 余烬校园 · 主城与远征
+# 余烬校园
+
+## 当前P0：压缩包界面与校园基线
+
+主入口已改用ember-campus-source.zip中的UI、PNG图标、完整校园模型和交互源码，模块位于src/ember，运行资产位于public/ember-campus。不再加载此前主城UI。I背包、C人物、M地图、B建筑、J日志、O设置；Q/E旋转视角。
+
+重构进行中：现阶段新入口使用包内参考玩法，旧RPG业务和旧副本仍待适配，旧角色存档保持独立且可从新设置窗口导出。本轮按用户要求停止测试与浏览器验收，只更新预览产物。详细范围与剩余事项见[P0重构记录](docs/p0-archive-refactor.md)。
+
+以下为迁移前迭代记录，快捷键及界面描述不代表当前新主入口。
 
 私有开发仓库： https://github.com/xuzhibao/campus-afterlight
 

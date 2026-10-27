@@ -1,0 +1,17 @@
+{
+  "source": "ember-campus-source.zip",
+  "sha256": "6da8a20e2a88ef786d470389bb93a85b088bba809708ea9c100555e94a7f8309",
+  "priority": "P0",
+  "entry": "src/ember/app.js",
+  "policy": "Archive UI, PNG icons and GLB are authoritative. Existing RPG business modules and saves are retained; UI port must not re-import the old UI stylesheet stack.",
+  "runtimeModels": [
+    {
+      "path": "public/ember-campus/ember-campus-rebuilt.glb",
+      "bytes": 39471100
+    },
+    {
+      "path": "public/ember-campus/ember-south-editable.glb",
+      "bytes": 12807228
+    }
+  ]
+}

@@ -9,3 +9,6 @@ output/
 !.env.example
 *.pem
 *.key
+
+# Pristine extracted archive stays local; canonical source zip and runtime assets are versioned.
+reference/ember-campus-source/
