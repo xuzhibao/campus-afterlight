@@ -1,3 +1,4 @@
+import {createSchedule} from './rpg-schedule.js';
 import {createCommunity} from './rpg-community.js';
 import { activePrototypeSets, PROTOTYPE_SETS } from './rpg-prototypes.js';
 // Persisted systems are data driven and renderer independent.
@@ -46,7 +47,7 @@ export const ACHIEVEMENTS = [
 
 export function createExtensions() {
   return {
-    community: createCommunity(),lastOfflineReport:null,
+    community: createCommunity(),lastOfflineReport:null,schedule:createSchedule(),
     storage: {sequence:0,containers:[]},market:null,carry:{deposited:{},uncollected:{},noticeAt:0},
     specialization: null, facilities: { medical: 0, workshop: 0, grid: 0, purifier: 0 }, reputation: 0,
     gearBag: [], equippedGear: { weapon: null, armor: null },

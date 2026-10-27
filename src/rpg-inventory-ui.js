@@ -48,7 +48,7 @@ export class SurvivalUI{
  destination(p){return p.container===PACK?this.selectedContainer:PACK;}
  moveSelection(p,all){this.startTransfer({from:p.container,to:this.destination(p),entries:this.entries(p,all)});}
  startTransfer(request){if(!request.to){this.feedback('附近没有目标容器；可右键丢到地面。');return;}const q=quoteTransfer(this.game,request,this.context);if(!q.ok){this.feedback(q.reason);return;}this.startAction({kind:'transfer',request,zone:this.context.zone,duration:Math.min(3,.35+q.moves.length*.12),label:'转移 '+q.moves.length+' 类物品'});}
- startAction(action){if(this.action)this.interrupt('前一操作已被新操作替换。');this.menu.close();this.tip.hide();this.action={...action,elapsed:0};this.status='进行中 · '+action.label;this.progress.hidden=false;this.progress.querySelector('span').textContent=action.label;this.render();}
+ startAction(action){this.a.manualAction?.();if(this.action)this.interrupt('前一操作已被新操作替换。');this.menu.close();this.tip.hide();this.action={...action,elapsed:0};this.status='进行中 · '+action.label;this.progress.hidden=false;this.progress.querySelector('span').textContent=action.label;this.render();}
  feedback(message){this.status=message;this.a.notify(message);this.render();}
  interrupt(reason='操作已中断。'){if(!this.action)return false;this.action=null;this.progress.hidden=true;this.a.cancelApproach?.();this.feedback(reason);return true;}
  update(dt){if(!this.a.getContext().ready)return;ensureStorage(this.game);this.uiTime+=dt;const a=this.action;if(a){const c=this.context;if(c.zone!==a.zone){this.interrupt('区域已变化，操作中断。');return;}if(c.inCombat){this.interrupt('附近出现敌人，物品操作中断。');return;}

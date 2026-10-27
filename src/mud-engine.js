@@ -1,3 +1,4 @@
+import * as Schedule from './rpg-schedule.js';
 import {restoreOfflineReport} from './rpg-offline-report.js';
 import {quotePackChange,applyPackChange,receiveItem,carryStatus,depotItems} from './rpg-carry.js';
 import {createMarket,restoreMarket,refreshMarket,marketView,shopUnitPrice,quoteMarketTrade,commitMarketTrade,quoteMarketOrder,commitMarketOrder,sellFilteredGear} from './rpg-market.js';
@@ -84,11 +85,12 @@ export class MudGame {
     if (Array.isArray(save.logs)) s.logs = save.logs.slice(-100).filter(l => validObject(l) && typeof l.text === 'string').map(l => ({ id: ++this._logId, time: numeric(l.time, now, 0, 1e15), text: l.text.slice(0, 300), kind: ['system', 'success', 'combat', 'danger', 'loot', 'info'].includes(l.kind) ? l.kind : 'info' }));
     const pending = save.pendingDungeon;
     if (validObject(pending) && typeof pending.token === 'string' && /^echo-[a-z0-9-]{6,80}$/.test(pending.token)) s.pendingDungeon = { token: pending.token, startedAt: numeric(pending.startedAt, now, 0, 1e15), startClock: numeric(pending.startClock, s.clock, 0, 1e12), roomId: 'stadium' , gearUids: Array.isArray(pending.gearUids) ? [...new Set(pending.gearUids.filter(uid => s.gearBag.some(g => g.uid === uid)))].slice(0, 2) : Object.values(s.equippedGear).filter(Boolean) };
+    if(s.pendingDungeon&&s.schedule.status==='running')Schedule.pause(this,'副本进行中，排程已暂停。');
     const active = activityById[save.activity?.id];
     if (!s.pendingDungeon && active && this.availableActivities().some(a => a.id === active.id)) { const duration = active.id === 'patrol' ? this.getPatrolDuration() : active.duration; s.activity = { id: active.id, progress: numeric(save.activity.progress, 0, 0, duration - 1e-6), duration }; }
     const elapsed = Math.min(OFFLINE_LIMIT, Math.max(0, (now - numeric(save.savedAt, now, 0, 1e15)) / 1000));
-    if (elapsed >= 1 && (s.activity || s.dispatches.length || s.community.active) && !s.pendingDungeon) {
-      const before = clone({ total: s.total, inventory: s.inventory, credits: s.credits, xp: s.xp, level: s.level, gear: s.gearBag.length, reputation: s.reputation, research: s.research.progress, residents: s.community.settled.length });
+    if (elapsed >= 1 && (s.activity || s.dispatches.length || s.community.active || s.schedule.status==='running') && !s.pendingDungeon) {
+      const before = clone({ total: s.total, inventory: s.inventory, credits: s.credits, xp: s.xp, level: s.level, gear: s.gearBag.length, reputation: s.reputation, research: s.research.progress, residents: s.community.settled.length,scheduleCompleted:s.schedule.completed });
       this._time = now - elapsed * 1000;
       s.session.offlineActions = { combat: 0, recovery: 0, rest: 0 };
       const suppliesBefore = s.supply.spent,depotBefore=depotItems(this),uncollectedBefore={...s.carry.uncollected};
@@ -96,7 +98,7 @@ export class MudGame {
       const delta = Object.fromEntries(Object.keys(s.total).map(k => [k, s.total[k] - before.total[k]]));
       const items = Object.fromEntries(Object.keys(ITEMS).map(k => [k, (s.inventory[k] || 0) - (before.inventory[k] || 0)]).filter(([, n]) => n !== 0));
       const depotDelta=Object.fromEntries(Object.entries(depotItems(this)).map(([id,n])=>[id,n-(depotBefore[id]||0)]).filter(([,n])=>n));const uncollectedDelta=Object.fromEntries(Object.entries(s.carry.uncollected).map(([id,n])=>[id,n-(uncollectedBefore[id]||0)]).filter(([,n])=>n));const carriedItems={...items};for(const [id,n]of Object.entries(depotDelta))items[id]=(items[id]||0)+n;
-      const parts = [];
+      const scheduleSteps=s.schedule.completed-before.scheduleCompleted;const parts = [];if(scheduleSteps)parts.push('排程完成 '+scheduleSteps+' 步');
       if (delta.scavenges) parts.push(`搜刮 ${delta.scavenges} 次`);
       if (delta.kills) parts.push(`击败 ${delta.kills} 个感染体`);
       if (delta.trained) parts.push(`训练 ${delta.trained} 次`);
@@ -105,7 +107,7 @@ export class MudGame {
       if (actions.recovery) parts.push(`安全回收 ${actions.recovery} 轮${s.risk.safeRecovery ? '，仍在避险' : '，已恢复巡逻'}`);
       if (actions.rest) parts.push(`体力休息 ${actions.rest} 轮`);
       const fallbackReason = actions.recovery ? '生命接近撤退线或处于重伤期时安全回收；生命恢复至安全范围后自动继续巡逻。' : '';
-      s.offline = { seconds: elapsed, cycles, actions, supplySpent: s.supply.spent - suppliesBefore, efficiency: s.session.offlineEfficiency, safeRecovery: s.risk.safeRecovery, fallbackReason, supplyBlockedReason:s.session.supplyBlockedReason||null, summary: parts.join('，'), gains: { ...delta, credits: s.credits - before.credits, items, carriedItems, depotItems:depotDelta, uncollectedItems:uncollectedDelta, levels: s.level - before.level, gear: s.gearBag.length - before.gear, reputation: s.reputation - before.reputation, residents: s.community.settled.slice(before.residents), research: Object.fromEntries(PROTOTYPE_SETS.map(set => [set.id, s.research.progress[set.id] - before.research[set.id]]).filter(([,n]) => n)) } };
+      s.offline = { seconds: elapsed, cycles, actions, supplySpent: s.supply.spent - suppliesBefore, efficiency: s.session.offlineEfficiency, safeRecovery: s.risk.safeRecovery, fallbackReason, supplyBlockedReason:s.session.supplyBlockedReason||null, summary: parts.join('，'), gains: { ...delta, ...(scheduleSteps?{scheduleSteps}:{}), credits: s.credits - before.credits, items, carriedItems, depotItems:depotDelta, uncollectedItems:uncollectedDelta, levels: s.level - before.level, gear: s.gearBag.length - before.gear, reputation: s.reputation - before.reputation, residents: s.community.settled.slice(before.residents), research: Object.fromEntries(PROTOTYPE_SETS.map(set => [set.id, s.research.progress[set.id] - before.research[set.id]]).filter(([,n]) => n)) } };
       s.lastOfflineReport=clone(s.offline);this.log(`离线结算（最多 8 小时）：${s.offline.summary}。`, 'system');
     }
     this._time = now; s.savedAt = now; this._processRescue();
@@ -119,7 +121,7 @@ export class MudGame {
     const ids = new Set();
     for (const value of Array.isArray(save.gearBag) ? save.gearBag.slice(0, 100) : []) { const gear = validateGear(value, ITEMS); if (gear && !ids.has(gear.uid)) { s.gearBag.push(gear); ids.add(gear.uid); } }
     for (const slot of ['weapon', 'armor']) { const uid = save.equippedGear?.[slot]; const g = s.gearBag.find(g => g.uid === uid); if (g && ITEMS[g.baseId].slot === slot) { s.equippedGear[slot] = uid; s.equipment[slot] = g.baseId; } }
-    s.lastOfflineReport=restoreOfflineReport(save.lastOfflineReport);s.storage=restoreStorage(save.storage,s.gearBag);for(const kind of ['deposited','uncollected'])s.carry[kind]=Object.fromEntries(Object.keys(ITEMS).filter(id=>Number.isFinite(save.carry?.[kind]?.[id])).map(id=>[id,integer(save.carry[kind][id],0,0,1e9)]));s.market=restoreMarket(save.market,numeric(save.savedAt,now,0,now));
+    s.schedule=Schedule.restoreSchedule(save.schedule);s.lastOfflineReport=restoreOfflineReport(save.lastOfflineReport);s.storage=restoreStorage(save.storage,s.gearBag);for(const kind of ['deposited','uncollected'])s.carry[kind]=Object.fromEntries(Object.keys(ITEMS).filter(id=>Number.isFinite(save.carry?.[kind]?.[id])).map(id=>[id,integer(save.carry[kind][id],0,0,1e9)]));s.market=restoreMarket(save.market,numeric(save.savedAt,now,0,now));
     s.community = restoreCommunity(save.community, now);
     s.research.target = PROTOTYPE_SETS.some(set => set.id === save.research?.target) ? save.research.target : null;
     for (const set of PROTOTYPE_SETS) {
@@ -185,7 +187,7 @@ export class MudGame {
     const a = activityById[id]; this.state.activity = { id, progress: 0, duration: id === 'patrol' ? this.getPatrolDuration() : a.duration };
     return this._result(true, `开始${a.name}，将持续自动循环。`);
   }
-  stop() { this.state.activity = null; return this._result(true, '已停止当前挂机活动。'); }
+  stop() { if(this.state.schedule.status==='running')Schedule.pause(this,'手动停止活动，排程已暂停。');this.state.activity = null; return this._result(true, '已停止当前挂机活动。'); }
   train(skillId) {
     const blocked = this._blocked(); if (blocked) return blocked;
     if (!roomById[this.state.roomId].trainingSkills?.includes(skillId)) return { ok: false, message: '这里无法训练这项技能。' };
@@ -275,7 +277,16 @@ export class MudGame {
     if (regen) this.state.energy = Math.min(this.state.maxEnergy, this.state.energy + seconds * .3);
     if (dispatchRewards) this._processDispatches();
   }
-  advance(seconds, { externalCombat = false, offline = false } = {}) {
+  getScheduleView(){return Schedule.view(this);}
+  addScheduleStep(step){return Schedule.addStep(this,step);}
+  editScheduleStep(index,delta){return Schedule.editStep(this,index,delta);}
+  startSchedule(){return Schedule.start(this);}
+  pauseSchedule(reason){return Schedule.pause(this,reason);}
+  stopSchedule(){return Schedule.stop(this);}
+  skipScheduleStep(){return Schedule.skip(this);}
+  arriveSchedule(ticket,context){return Schedule.arrive(this,ticket,context);}
+  advance(seconds,options={}){return this.state.schedule.status==='running'?Schedule.advance(this,seconds,options):this._advanceBase(seconds,options);}
+  _advanceBase(seconds, { externalCombat = false, offline = false } = {}) {
     if (!Number.isFinite(seconds) || seconds <= 0) return 0;
     if(externalCombat&&!this.state.pendingDungeon)this._autoSupply();
     let remaining = Math.min(seconds, 30 * 86400); let cycles = 0;
@@ -608,6 +619,7 @@ export class MudGame {
     return this._result(true, `远征策略：${p.name}，深度 ${depth}，离线单次奖励折算 ${Math.round(p.offlineEfficiency * 100)}%；实际收益受体力与避险影响。`);
   }
   getOfflineForecast({ zone = this.state.expedition.zone, depth = this.state.expedition.depth, mode = this.state.expedition.mode, seconds = 3600 } = {}) {
+    if(this.state.schedule.status==='running')return {ok:false,message:'排程正在运行；请暂停后再比较独立巡逻策略。'};
     if (this.state.pendingDungeon) return { ok: false, message: '副本进行中，主世界离线活动暂停。' };
     if (!['outskirts', 'reactor'].includes(zone) || !EXPEDITION_MODES.some(m => m.id === mode) || !Number.isInteger(depth) || depth < 1 || depth > 5) return { ok: false, message: '远征配置无效。' };
     const preview = this.getExpeditionPreview(zone, depth, mode);
@@ -629,6 +641,7 @@ export class MudGame {
     return clone(value);
   }
   getOfflineComparison({seconds=3600,zone=this.state.expedition.zone,depth=this.state.expedition.depth}={}) {
+    if(this.state.schedule.status==='running')return {ok:false,message:'排程正在运行；请暂停后再比较独立巡逻策略。'};
     if(this.state.pendingDungeon)return {ok:false,message:'副本进行中，主世界离线活动暂停。'};
     if(!['outskirts','reactor'].includes(zone)||!Number.isInteger(depth)||depth<1||depth>5)return {ok:false,message:'远征配置无效。'};
     seconds=integer(seconds,3600,1,OFFLINE_LIMIT);

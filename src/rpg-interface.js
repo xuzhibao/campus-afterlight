@@ -22,4 +22,4 @@ export function interfaceHTML(){return `<main id="app" class="menu-collapsed" da
 </main>`;}
 
 export const PANEL_TITLES={gears:'装备与工坊',trade:'物资交易',mapEvent:'现场调查',menu:'菜单',character:'角色',npc:'校园服务',inventory:'背包',skills:'技能与专精',craft:'制造',quests:'目标与任务',journey:'地图与远征',controls:'操作与视角',logs:'行动记录',help:'操作指南',facilities:'校园修复',dispatch:'派遣与自动化',collection:'图鉴与成就',offline:'离线报告',saves:'保存与转移',community:'幸存者与校园',comparison:'离线方案对照',research:'原型研究'};
-export const PANEL_KEYS={b:'inventory',k:'skills',i:'craft',t:'quests',o:'quests',m:'journey',p:'character',n:'logs','?':'help'};
+export const PANEL_KEYS={y:'schedule',b:'inventory',k:'skills',i:'craft',t:'quests',o:'quests',m:'journey',p:'character',n:'logs','?':'help'};
