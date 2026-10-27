@@ -124,7 +124,7 @@ test('eight hours of offline expeditions preserve life and finite supplies acros
       assert.ok(next.getOfflineReport().actions.recovery > 0);
       for (const n of Object.values(next.state.inventory)) assert.ok(Number.isFinite(n) && n >= 0);
       const saved = next.exportSave(NOW + 8 * 3600_000);
-      assert.equal(new MudGame({ save: saved, now: saved.savedAt }).getOfflineReport(), null);
+      const restored=new MudGame({save:saved,now:saved.savedAt});assert.equal(restored.state.offline,null);assert.equal(restored.getOfflineReport().seconds,8*3600);assert.deepEqual(restored.state.total,next.state.total);assert.deepEqual(restored.state.inventory,next.state.inventory);assert.equal(restored.state.credits,next.state.credits);
     }
   }
 });

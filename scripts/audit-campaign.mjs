@@ -1,3 +1,5 @@
+import {prepareCostAtDepot} from './audit-depot.mjs';
+import {syncWorldResources} from '../src/rpg-carry.js';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import { MudGame } from '../src/mud-engine.js';
@@ -34,11 +36,12 @@ export class Campaign {
     throw new Error('no room route to ' + target);
   }
   must(result) { if (!result?.ok) throw new Error(result?.message || result?.reason || 'action failed'); return result; }
-  fund(cost) {
+  fund(cost,{keep={}}={}) {
+    this.equipBest();prepareCostAtDepot(this,{...cost,...keep});
     const enough = () => Object.entries(cost || {}).every(([id, n]) => (id === 'credits' ? this.game.state.credits : this.game.state.inventory[id] || 0) >= n);
     if (enough()) return;
     this.go('lab'); this.must(this.game.startActivity('scavenge'));
-    while (!enough()) this.tick(12);
+    while (!enough()){this.tick(12);if(!enough()&&this.game.getCarryStatus().free<.5){this.game.stop();prepareCostAtDepot(this,{...cost,...keep});if(!enough()){this.go('lab');this.must(this.game.startActivity('scavenge'));}}}
     this.game.stop();
   }
   recover() {
@@ -78,7 +81,7 @@ export class Campaign {
     for (let t = 0; t < 600 && !complete(); t += .1) {
       this.tick(.1, { externalCombat: true }); sim.applyCombatStats(this.game.getCombatStats()); sim.setFieldPolicy(this.game.state.expedition);
       sim.state.maxHp = this.game.state.maxHp; sim.state.hp = this.game.state.hp; sim.state.resources = this.game.state.inventory.scrap || 0;
-      sim.update(.1); this.game.state.inventory.scrap = sim.state.resources;
+      sim.update(.1); sim.state.resources=syncWorldResources(this.game,sim.state.resources);
       const health = this.game.applyWorldHealth(sim.state.hp); let retreat = false;
       if (this.game.state.hp < this.game.state.maxHp * .45 && this.game.state.inventory.medkit) this.game.use('medkit');
       for (const event of sim.consumeEvents()) {

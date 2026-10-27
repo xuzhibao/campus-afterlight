@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MudGame } from '../src/mud-engine.js';
 import { GameSimulation } from '../src/simulation.js';
+import {transferItems,ensureStorage,PACK} from '../src/rpg-storage.js';
 import { PROTOTYPE_SETS } from '../src/rpg-prototypes.js';
 import { createSystemMenus } from '../src/rpg-system-menus.js';
 
@@ -11,7 +12,7 @@ function role(){
  Object.assign(g.state,{roomId:'workshop',level:10,maxHp:154,hp:154,xpNext:238,credits:10000,reputation:90});
  g.state.story.claimed=g.getObjectives().map(o=>o.id);
  Object.assign(g.state.facilities,{workshop:3,grid:3,medical:3,purifier:3});
- Object.assign(g.state.inventory,{scrap:1000,circuit:1000,core:100,access:5,medkit:20,ration:20});
+ Object.assign(g.state.inventory,{scrap:750,circuit:200,core:50,access:5,medkit:2,ration:2});
  g.state.expedition={...g.state.expedition,zone:'reactor',depth:3,mode:'elite'};return g;
 }
 function pair(g,id){
@@ -46,7 +47,7 @@ test('twenty records produce a paid rare-or-better missing piece and the next de
  // Protect sample delivery from both an aggressive filter and random prototypes earned along the way.
  g.setLootFilter({minQuality:'legendary',action:'salvage'});
  for(let i=0;i<40;i++)kill(g,i);
- const before=g.state.inventory.core;
+ const depot=ensureStorage(g).containers.find(c=>c.id==='campus-depot');assert.equal(transferItems(g,{from:PACK,to:depot.id,entries:[{key:'stack:scrap',qty:200}]},{zone:'campus',position:{x:depot.x,z:depot.z}}).ok,true);const before=g.state.inventory.core;
  const first=g.claimResearch('assault');assert.equal(first.ok,true);assert.equal(first.gear.baseId,'pulsespear');
  assert.notEqual(first.gear.quality,'common');assert.ok(g.state.gearBag.some(x=>x.uid===first.gear.uid));
  assert.equal(g.state.research.progress.assault,20);assert.equal(g.state.inventory.core,before-1);
@@ -112,7 +113,7 @@ test('offline research and prototype forecasts use the actual engine, remain saf
  const actual=new MudGame({save:g.exportSave(NOW),now:NOW+3600000});
  assert.deepEqual(forecast.gains,actual.getOfflineReport().gains);assert.ok(actual.state.research.progress.assault>0);
  assert.equal(actual.state.total.deaths,0);assert.ok(actual.state.hp>0);
- const next=new MudGame({save:actual.exportSave(NOW+3600000),now:NOW+3600000});assert.equal(next.getOfflineReport(),null);
+ const next=new MudGame({save:actual.exportSave(NOW+3600000),now:NOW+3600000});assert.equal(next.state.offline,null);assert.deepEqual(next.getOfflineReport().gains.items,actual.getOfflineReport().gains.items);assert.deepEqual(next.state.research,actual.state.research);assert.deepEqual(next.state.inventory,actual.state.inventory);assert.equal(next.state.credits,actual.state.credits);
 });
 
 test('dungeon wins add three records exactly once, while failed or pre-repair runs add none',()=>{
@@ -143,7 +144,7 @@ test('repeat deliveries increase research and resource sinks and guarantee named
   assert.equal(quote.required,i<2?20:40+(i-2)*20);
   assert.equal(quote.cost.core,1+Math.floor(i/5));
   const r=g.claimResearch('assault');assert.equal(r.ok,true);qualities.push(r.gear.quality);
-  assert.equal(g.state.research.progress.assault,before-quote.required);
+  assert.equal(g.state.research.progress.assault,before-quote.required);const depot=ensureStorage(g).containers.find(c=>c.id==='campus-depot');assert.equal(transferItems(g,{from:PACK,to:depot.id,entries:[{key:'gear:'+r.gear.uid,qty:1}]},{zone:'campus',position:{x:depot.x,z:depot.z}}).ok,true);
  }
  for(const i of [4,9])assert.ok(['epic','legendary'].includes(qualities[i]));
  assert.equal(qualities[14],'legendary');

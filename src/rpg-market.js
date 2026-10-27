@@ -1,3 +1,4 @@
+import {quotePackChange} from './rpg-carry.js';
 import {ITEMS} from './mud-data.js';
 import {storageRows,PACK} from './rpg-storage.js';
 import {gearSalePrice} from './rpg-loot.js';
@@ -57,6 +58,7 @@ export function quoteMarketTrade(g,request={}){
   moves.push({...row,qty,value});total+=value;
  }
  if(direction==='buy'){
+  const carry=quotePackChange(g,{add:Object.fromEntries(moves.map(r=>[r.itemId,r.qty]))});if(!carry.ok)return carry;
   if(total>g.state.credits)return failure('配给点不足。');if(maxCost!==undefined&&total>maxCost)return failure('报价已上涨，请重新确认。');m.cash=Math.min(2000,m.cash+total);m.purchases+=moves.reduce((n,r)=>n+r.qty,0);
  }else{
   if(total>m.cash)return failure('交易员收购预算不足，请减少数量或等待补货。');if(g.state.credits+total>1e6)return failure('配给点已达上限。');if(minReturn!==undefined&&total<minReturn)return failure('收购报价已下降，请重新确认。');m.cash-=total;m.sales+=moves.reduce((n,r)=>n+r.qty,0);

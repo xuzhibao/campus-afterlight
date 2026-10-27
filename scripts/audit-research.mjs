@@ -1,3 +1,5 @@
+import {prepareCostAtDepot} from './audit-depot.mjs';
+import {depotItems} from '../src/rpg-carry.js';
 import fs from 'node:fs';
 import { Campaign } from './audit-campaign.mjs';
 import { MudGame } from '../src/mud-engine.js';
@@ -5,17 +7,17 @@ import { PROTOTYPE_SETS } from '../src/rpg-prototypes.js';
 import { gearStats, qualityRank } from '../src/rpg-loot.js';
 import { ITEMS } from '../src/mud-data.js';
 
-const resources=g=>({credits:g.state.credits,scrap:g.state.inventory.scrap||0,circuit:g.state.inventory.circuit||0,core:g.state.inventory.core||0,coreShard:g.state.inventory.coreShard||0});
+const resources=g=>Object.fromEntries(['credits','scrap','circuit','core','coreShard'].map(id=>[id,id==='credits'?g.state.credits:(g.state.inventory[id]||0)+(depotItems(g)[id]||0)]));
 function run(build,target){
  const actor=new Campaign(31,build),intro=actor.run();if(!intro.completed)throw new Error(intro.blocker);
- let g=actor.game;const set=PROTOTYPE_SETS.find(s=>s.id===target),days=[];
+ let g=actor.game;const set=PROTOTYPE_SETS.find(s=>s.id===target),days=[];actor.keepGear=set.items;
  const requireOk=result=>{if(!result.ok)throw new Error(result.message);};
  function workshop(){actor.game=g;actor.go('workshop');}
  function afford(cost){
-  workshop();
+  workshop();const coreNeed=Math.max(0,(cost.core||0)-resources(g).core);prepareCostAtDepot(actor,{...cost,coreShard:coreNeed*6,scrap:(cost.scrap||0)+coreNeed*12,circuit:(cost.circuit||0)+coreNeed*3});workshop();
   while((g.state.inventory.core||0)<(cost.core||0)&&g.state.inventory.coreShard>=6&&g.state.inventory.circuit>=3&&g.state.inventory.scrap>=12)requireOk(g.craft('core'));
   const other=Object.fromEntries(Object.entries(cost).filter(([id])=>id!=='core'));
-  actor.fund(other);g=actor.game;workshop();return (g.state.inventory.core||0)>=(cost.core||0);
+  actor.fund(other,{keep:{core:cost.core||0}});g=actor.game;workshop();return (g.state.inventory.core||0)>=(cost.core||0);
  }
  function room(){
   while(g.state.gearBag.length>=g.state.loot.capacity){
@@ -58,7 +60,7 @@ if(process.argv.includes('--write-report')){
 
 运行 npm run audit:research -- --write-report。三个角色各从正式新档完成四章主线，再选定一条研究路线。没有注入研究记录、套装或后期资源。每天模拟24小时后返回，按正式规则只结算其中八小时；共七次。深层巡逻使用真实离线结算，并启用已解锁的自动补给。
 
-第一次回归最多交付两次样品，之后每次最多一次，这是脚本选择，不是系统每日上限。背包满时真实分解未装备的普通路线物品；资源不足时调用正式搜刮或碎片核心加工。保持目标套装，调用真实维修，并尝试强化一件。主城步行和阅读时间不计，离线没有伪造三维炮台或闪避。研究不要求连续登录。
+第一次回归最多交付两次样品，之后每次最多一次，这是脚本选择，不是系统每日上限。背包满时真实分解未装备的普通路线物品；成本准备时保留每个目标部件的最优一件，闲置装备按商人预算真实回收或分解，再通过正式容器账本寄存材料、取回已有原料，材料净值包含寄存仓；资源不足时调用正式搜刮或碎片核心加工。保持目标套装，调用真实维修，并尝试强化一件。主城步行和阅读时间不计，离线没有伪造三维炮台或闪避。研究不要求连续登录。
 
 | 路线 | 回归 | 获得记录 | 本次交付 | 剩余记录 | 当前持有 | 维修配给 | 配给净变化 | 核心净变化 | 累计重伤 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|

@@ -4,14 +4,14 @@ import {MudGame} from '../src/mud-engine.js';
 import {COMMUNITY_GROUPS,RESCUE_ROUTES} from '../src/rpg-community.js';
 import {createSystemMenus} from '../src/rpg-system-menus.js';
 const NOW=1000000;
-function role(){const g=new MudGame({now:NOW,seed:31});Object.assign(g.state,{roomId:'shelter',credits:10000,reputation:100});g.state.story.claimed=g.getObjectives().map(o=>o.id);Object.assign(g.state.inventory,{scrap:1000,circuit:1000,ration:100,medkit:100});Object.assign(g.state.facilities,{workshop:3,medical:3,grid:3,purifier:3});return g;}
+function role(){const g=new MudGame({now:NOW,seed:31});Object.assign(g.state,{roomId:'shelter',credits:10000,reputation:100});g.state.story.claimed=g.getObjectives().map(o=>o.id);Object.assign(g.state.inventory,{scrap:200,circuit:80,ration:24,medkit:20});Object.assign(g.state.facilities,{workshop:3,medical:3,grid:3,purifier:3});return g;}
 function settle(g,id,route='supplied'){g.state.roomId='shelter';assert.equal(g.startRescue(id,route).ok,true);g.advance(RESCUE_ROUTES.find(r=>r.id===route).duration);}
 
 test('rescue requires repaired campus, actual shelter and complete supplies, with no failed deductions',()=>{
  const fresh=new MudGame({now:NOW}),before=structuredClone(fresh.state);assert.equal(fresh.startRescue('medics','quiet').ok,false);assert.deepEqual(fresh.state,before);
  const g=role();g.state.roomId='workshop';assert.equal(g.startRescue('medics','quiet').ok,false);
  g.state.roomId='shelter';g.state.inventory.ration=0;const poor=structuredClone(g.state);assert.equal(g.startRescue('medics','quiet').ok,false);assert.deepEqual(g.state,poor);
- g.state.inventory.ration=100;assert.equal(g.startRescue('medics','quiet').ok,true);assert.equal(g.state.credits,9920);assert.equal(g.state.inventory.ration,96);assert.equal(g.state.inventory.medkit,99);
+ g.state.inventory.ration=24;assert.equal(g.startRescue('medics','quiet').ok,true);assert.equal(g.state.credits,9920);assert.equal(g.state.inventory.ration,20);assert.equal(g.state.inventory.medkit,19);
  const active=structuredClone(g.state);assert.equal(g.startRescue('logistics','supplied').ok,false);assert.deepEqual(g.state,active);
 });
 

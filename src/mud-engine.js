@@ -1,3 +1,5 @@
+import {restoreOfflineReport} from './rpg-offline-report.js';
+import {quotePackChange,applyPackChange,receiveItem,carryStatus,depotItems} from './rpg-carry.js';
 import {createMarket,restoreMarket,refreshMarket,marketView,shopUnitPrice,quoteMarketTrade,commitMarketTrade,quoteMarketOrder,commitMarketOrder,sellFilteredGear} from './rpg-market.js';
 import {restoreStorage} from './rpg-storage.js';
 import {maintenanceBudget,reserveMaintenance} from './rpg-maintenance.js';
@@ -89,21 +91,22 @@ export class MudGame {
       const before = clone({ total: s.total, inventory: s.inventory, credits: s.credits, xp: s.xp, level: s.level, gear: s.gearBag.length, reputation: s.reputation, research: s.research.progress, residents: s.community.settled.length });
       this._time = now - elapsed * 1000;
       s.session.offlineActions = { combat: 0, recovery: 0, rest: 0 };
-      const suppliesBefore = s.supply.spent;
+      const suppliesBefore = s.supply.spent,depotBefore=depotItems(this),uncollectedBefore={...s.carry.uncollected};
       this._offline = true; const cycles = this.advance(elapsed, { offline: true }); this._offline = false;
       const delta = Object.fromEntries(Object.keys(s.total).map(k => [k, s.total[k] - before.total[k]]));
       const items = Object.fromEntries(Object.keys(ITEMS).map(k => [k, (s.inventory[k] || 0) - (before.inventory[k] || 0)]).filter(([, n]) => n !== 0));
+      const depotDelta=Object.fromEntries(Object.entries(depotItems(this)).map(([id,n])=>[id,n-(depotBefore[id]||0)]).filter(([,n])=>n));const uncollectedDelta=Object.fromEntries(Object.entries(s.carry.uncollected).map(([id,n])=>[id,n-(uncollectedBefore[id]||0)]).filter(([,n])=>n));const carriedItems={...items};for(const [id,n]of Object.entries(depotDelta))items[id]=(items[id]||0)+n;
       const parts = [];
       if (delta.scavenges) parts.push(`搜刮 ${delta.scavenges} 次`);
       if (delta.kills) parts.push(`击败 ${delta.kills} 个感染体`);
       if (delta.trained) parts.push(`训练 ${delta.trained} 次`);
       parts.push(`信用点 ${s.credits - before.credits >= 0 ? '+' : ''}${s.credits - before.credits}`);
-      const actions = { ...s.session.offlineActions };
+      if(Object.keys(depotDelta).length)parts.push('负重超出部分已寄存校园后勤');if(Object.keys(uncollectedDelta).length)parts.push('寄存堆叠满，部分物品未收取');const actions = { ...s.session.offlineActions };
       if (actions.recovery) parts.push(`安全回收 ${actions.recovery} 轮${s.risk.safeRecovery ? '，仍在避险' : '，已恢复巡逻'}`);
       if (actions.rest) parts.push(`体力休息 ${actions.rest} 轮`);
       const fallbackReason = actions.recovery ? '生命接近撤退线或处于重伤期时安全回收；生命恢复至安全范围后自动继续巡逻。' : '';
-      s.offline = { seconds: elapsed, cycles, actions, supplySpent: s.supply.spent - suppliesBefore, efficiency: s.session.offlineEfficiency, safeRecovery: s.risk.safeRecovery, fallbackReason, supplyBlockedReason:s.session.supplyBlockedReason||null, summary: parts.join('，'), gains: { ...delta, credits: s.credits - before.credits, items, levels: s.level - before.level, gear: s.gearBag.length - before.gear, reputation: s.reputation - before.reputation, residents: s.community.settled.slice(before.residents), research: Object.fromEntries(PROTOTYPE_SETS.map(set => [set.id, s.research.progress[set.id] - before.research[set.id]]).filter(([,n]) => n)) } };
-      this.log(`离线结算（最多 8 小时）：${s.offline.summary}。`, 'system');
+      s.offline = { seconds: elapsed, cycles, actions, supplySpent: s.supply.spent - suppliesBefore, efficiency: s.session.offlineEfficiency, safeRecovery: s.risk.safeRecovery, fallbackReason, supplyBlockedReason:s.session.supplyBlockedReason||null, summary: parts.join('，'), gains: { ...delta, credits: s.credits - before.credits, items, carriedItems, depotItems:depotDelta, uncollectedItems:uncollectedDelta, levels: s.level - before.level, gear: s.gearBag.length - before.gear, reputation: s.reputation - before.reputation, residents: s.community.settled.slice(before.residents), research: Object.fromEntries(PROTOTYPE_SETS.map(set => [set.id, s.research.progress[set.id] - before.research[set.id]]).filter(([,n]) => n)) } };
+      s.lastOfflineReport=clone(s.offline);this.log(`离线结算（最多 8 小时）：${s.offline.summary}。`, 'system');
     }
     this._time = now; s.savedAt = now; this._processRescue();
   }
@@ -116,7 +119,7 @@ export class MudGame {
     const ids = new Set();
     for (const value of Array.isArray(save.gearBag) ? save.gearBag.slice(0, 100) : []) { const gear = validateGear(value, ITEMS); if (gear && !ids.has(gear.uid)) { s.gearBag.push(gear); ids.add(gear.uid); } }
     for (const slot of ['weapon', 'armor']) { const uid = save.equippedGear?.[slot]; const g = s.gearBag.find(g => g.uid === uid); if (g && ITEMS[g.baseId].slot === slot) { s.equippedGear[slot] = uid; s.equipment[slot] = g.baseId; } }
-    s.storage=restoreStorage(save.storage,s.gearBag);s.market=restoreMarket(save.market,numeric(save.savedAt,now,0,now));
+    s.lastOfflineReport=restoreOfflineReport(save.lastOfflineReport);s.storage=restoreStorage(save.storage,s.gearBag);for(const kind of ['deposited','uncollected'])s.carry[kind]=Object.fromEntries(Object.keys(ITEMS).filter(id=>Number.isFinite(save.carry?.[kind]?.[id])).map(id=>[id,integer(save.carry[kind][id],0,0,1e9)]));s.market=restoreMarket(save.market,numeric(save.savedAt,now,0,now));
     s.community = restoreCommunity(save.community, now);
     s.research.target = PROTOTYPE_SETS.some(set => set.id === save.research?.target) ? save.research.target : null;
     for (const set of PROTOTYPE_SETS) {
@@ -153,7 +156,8 @@ export class MudGame {
   log(text, kind = 'info') { this.state.logs.push({ id: ++this._logId, time: this._time, text: String(text).slice(0, 300), kind }); if (this.state.logs.length > 100) this.state.logs.splice(0, this.state.logs.length - 100); }
   _result(ok, message, extra = {}) { if (ok) this.log(message, 'success'); return { ok, message, ...extra }; }
   _blocked() { return this.state.pendingDungeon ? { ok: false, message: '副本进行中，请先撤离或完成副本。' } : null; }
-  _add(id, count) { this.state.inventory[id] = Math.min(1e6, (this.state.inventory[id] || 0) + count); }
+  _add(id, count) { return receiveItem(this,id,count); }
+  getCarryStatus(){return carryStatus(this);}
   _remove(id, count) { if ((this.state.inventory[id] || 0) < count) return false; this.state.inventory[id] -= count; if (!this.state.inventory[id]) delete this.state.inventory[id]; return true; }
   _xp(amount) {
     const s = this.state; s.xp += amount;
@@ -216,8 +220,7 @@ export class MudGame {
     if (this.state.roomId !== 'workshop') return { ok: false, message: '需要在工程实训车间使用工作台。' };
     const quote = this.getCraftQuote(recipeId, count); if (!quote.ok) return { ok: false, message: quote.reason };
     const r = RECIPES.find(r => r.id === recipeId);
-    for (const [id, n] of Object.entries(quote.cost)) this._remove(id, n);
-    this._add(r.yield.id, quote.yield.count); this._count('crafted',count); this._xp(6*count);
+    const changed=applyPackChange(this,{remove:quote.cost,add:{[r.yield.id]:quote.yield.count}});if(!changed.ok)return {ok:false,message:changed.reason}; this._count('crafted',count); this._xp(6*count);
     return this._result(true, `完成${r.name}，获得${ITEMS[r.yield.id].name} ×${quote.yield.count}。`);
   }
   getCraftQuote(recipeId, count = 1) {
@@ -229,7 +232,7 @@ export class MudGame {
     if(r.community&&!this.state.community.settled.includes(r.community))return {ok:false,reason:'请先接纳工程协助组。',cost};
     for (const [id, level] of Object.entries(r.requires || {})) if (this.state.facilities[id] < level) return { ok: false, reason: `需要${FACILITIES.find(f => f.id === id).name} ${level} 级。`, cost };
     if (Object.entries(cost).some(([id, n]) => (this.state.inventory[id] || 0) < n)) return { ok: false, reason: '制作材料不足。', cost };
-    return { ok: true, cost, yield: { ...r.yield, count:r.yield.count*count } };
+    const carry=quotePackChange(this,{remove:cost,add:{[r.yield.id]:r.yield.count*count}});if(!carry.ok)return {...carry,cost};return { ok: true, cost, yield: { ...r.yield, count:r.yield.count*count } };
   }
   getMarketView(){return marketView(this);}
   getMarketQuote(request){return quoteMarketTrade(this,request);}
@@ -466,10 +469,10 @@ export class MudGame {
     if(!context.keep&&PROTOTYPE_SETS.some(set=>set.items.includes(g.baseId)))this._count('prototypeDrops');
     if (!s.collection.gear.includes(g.baseId)) s.collection.gear.push(g.baseId);
     const filtered = qualityRank(g.quality) < qualityRank(s.loot.filter.minQuality);
-    const overflow = s.gearBag.length >= s.loot.capacity;
+    const overflow = s.gearBag.length >= s.loot.capacity||!quotePackChange(this,{gearAdd:[g.baseId]}).ok;
     if (context.keep) { s.gearBag.push(g); this.log('研究样品已入包：'+ITEMS[g.baseId].name+'。', 'loot'); }
     else if (filtered&&s.loot.filter.action==='sell') { const sold=sellFilteredGear(this,g);if(sold.ok)this.log('自动回收'+ITEMS[g.baseId].name+'，配给 +'+sold.total+'。','loot');else{for(const [id,n]of Object.entries(salvageYield(g)))this._add(id,n);this._count('salvaged');this.log('后勤收购预算不足，改为分解'+ITEMS[g.baseId].name+'，回收材料。','loot');} }
-    else if ((filtered && s.loot.filter.action === 'salvage') || overflow) { const yieldItems = salvageYield(g); for (const [id, n] of Object.entries(yieldItems)) this._add(id, n); this._count('salvaged'); this.log(`${overflow ? '背包已满，' : ''}自动分解${ITEMS[g.baseId].name}，保留回收材料。`, 'loot'); }
+    else if ((filtered && s.loot.filter.action === 'salvage') || overflow) { const yieldItems = salvageYield(g); for (const [id, n] of Object.entries(yieldItems)) this._add(id, n); this._count('salvaged'); this.log(`${overflow ? '随身容量已满，' : ''}自动分解${ITEMS[g.baseId].name}，保留回收材料。`, 'loot'); }
     else { s.gearBag.push(g); this.log(`获得${QUALITIES.find(q => q.id === g.quality).name}装备：${ITEMS[g.baseId].name}。`, 'loot'); }
     return clone(g);
   }
@@ -489,7 +492,7 @@ export class MudGame {
     if (action === 'repair') { if (g.durability >= g.maxDurability) return fail('装备耐久已满。'); cost = { credits: Math.max(2, Math.ceil((100 - g.durability) * .35)), scrap: Math.max(1, Math.ceil((100 - g.durability) / 25)) }; }
     else if (action === 'enhance') { if (!this.getUnlocks().services.enhance) return fail('需要一级改装工坊。'); if (g.enhance >= 8) return fail('强化已达 +8。'); cost = { credits: Math.floor(30 * 1.65 ** g.enhance), scrap: 3 + g.enhance * 2, circuit: 1 + Math.floor(g.enhance / 2), ...(g.enhance >= 4 ? { core: 1 } : {}) }; }
     else if (action === 'reforge') { if (!this.getUnlocks().services.reforge) return fail('需要二级工坊与 20 声望。'); if (g.quality === 'common') return fail('普通装备没有可改造词条。'); cost = { credits: 60 + g.enhance * 10, circuit: 3, scrap: 5 }; }
-    else if (action === 'salvage' || action === 'sell') { if (Object.values(this.state.equippedGear).includes(uid)) return fail('请先更换已装备物品。'); if(action==='salvage')returns=salvageYield(g);else{const q=quoteMarketTrade(this,{direction:'sell',entries:[{key:'gear:'+uid,qty:1}]});if(!q.ok)return fail(q.reason);returns={credits:q.total};} }
+    else if (action === 'salvage' || action === 'sell') { if (Object.values(this.state.equippedGear).includes(uid)) return fail('请先更换已装备物品。'); if(action==='salvage'){returns=salvageYield(g);const q=quotePackChange(this,{gearRemove:[uid],add:returns});if(!q.ok)return fail(q.reason);}else{const q=quoteMarketTrade(this,{direction:'sell',entries:[{key:'gear:'+uid,qty:1}]});if(!q.ok)return fail(q.reason);returns={credits:q.total};} }
     else return fail('未知装备操作。');
     const affordable = Object.entries(cost).every(([id, n]) => (id === 'credits' ? this.state.credits : this.state.inventory[id] || 0) >= n);
     return { ok: affordable, reason: affordable ? '' : '资源不足。', cost, returns, nextEnhance: Math.min(8, g.enhance + 1), maxEnhance: 8 };
@@ -497,7 +500,7 @@ export class MudGame {
   repairGear(uid) { if (this.state.roomId !== 'workshop') return { ok: false, message: '请前往工程实训车间使用工作台。' }; const q = this.getGearActionQuote('repair', uid); if (!q.ok) return { ok: false, message: q.reason }; if (!this._pay(q.cost)) return { ok: false, message: '资源不足。' }; this._gear(uid).durability = 100; this._syncPatrolDuration(); return this._result(true, '装备耐久已恢复。'); }
   enhanceGear(uid) { if (this.state.roomId !== 'workshop') return { ok: false, message: '请前往工程实训车间使用工作台。' }; const q = this.getGearActionQuote('enhance', uid); if (!q.ok) return { ok: false, message: q.reason }; if (!this._pay(q.cost)) return { ok: false, message: '资源不足。' }; this._gear(uid).enhance++; return this._result(true, `强化成功，装备达到 +${this._gear(uid).enhance}。`); }
   reforgeGear(uid) { if (this.state.roomId !== 'workshop') return { ok: false, message: '请前往工程实训车间使用工作台。' }; const q = this.getGearActionQuote('reforge', uid); if (!q.ok) return { ok: false, message: q.reason }; if (!this._pay(q.cost)) return { ok: false, message: '资源不足。' }; const g = this._gear(uid); g.affixes = rollAffixes(g.quality, () => this._random()); return this._result(true, '装备词条已重新改造；品质与强化保持。'); }
-  salvageGear(uid) { const q = this.getGearActionQuote('salvage', uid); if (!q.ok) return { ok: false, message: q.reason }; this.state.gearBag = this.state.gearBag.filter(g => g.uid !== uid); for (const [id, n] of Object.entries(q.returns)) this._add(id, n); this._count('salvaged'); return this._result(true, '装备已分解为材料。'); }
+  salvageGear(uid) { const q = this.getGearActionQuote('salvage', uid); if (!q.ok) return { ok: false, message: q.reason }; const changed=applyPackChange(this,{gearRemove:[uid],add:q.returns});if(!changed.ok)return {ok:false,message:changed.reason}; this._count('salvaged'); return this._result(true, '装备已分解为材料。'); }
   sellItem(id,count=1,options={}) {
     if(this._blocked())return this._blocked();if(this.state.roomId!=='canteen')return {ok:false,message:'请前往食堂交易员出售物资。'};
     const key=this._gear(id)?'gear:'+id:'stack:'+id,r=commitMarketTrade(this,{direction:'sell',entries:[{key,qty:count}],minReturn:options?.minReturn});return r.ok?this._result(true,r.message,{total:r.total}):r;
@@ -632,7 +635,7 @@ export class MudGame {
     return {ok:true,zone,depth,seconds,at:this._time,level:this.state.level,initialHp:this.state.hp,initialMaxHp:this.state.maxHp,
       options:EXPEDITION_MODES.map(mode=>({id:mode.id,name:mode.name,...this.getOfflineForecast({zone,depth,mode:mode.id,seconds})}))};
   }
-  getOfflineReport() { return this.state.offline ? clone(this.state.offline) : null; }
+  getOfflineReport() { return this.state.offline||this.state.lastOfflineReport ? clone(this.state.offline||this.state.lastOfflineReport) : null; }
   getContracts() {
     return CONTRACTS.map(c => { const key = periodKey(c.period, this._time); let p = this.state.contracts[c.id]; if (!p || p.periodKey !== key) p = this.state.contracts[c.id] = { periodKey: key, accepted: false, progress: 0, claimed: false };
       const unit = c.period === 'daily' ? 86400000 : 7 * 86400000; const shift = c.period === 'weekly' ? 3 * 86400000 : 0; const expiresAt = (Math.floor((this._time + shift) / unit) + 1) * unit - shift;
@@ -653,7 +656,7 @@ export class MudGame {
     const s = this.state;
     if (!s.expedition.autoSupply || !this.getUnlocks().services.autoSupply) return;
     this._autoMaintainGear();
-    if(s.community.autoMedicine&&s.community.settled.includes('medics')&&s.expedition.autoHeal&&s.hp<=s.maxHp*.55&&!s.inventory.medkit&&s.inventory.scrap>=3&&s.inventory.ration>=2){
+    if(s.community.autoMedicine&&s.community.settled.includes('medics')&&s.expedition.autoHeal&&s.hp<=s.maxHp*.55&&!s.inventory.medkit&&s.inventory.scrap>=3&&s.inventory.ration>=2&&quotePackChange(this,{remove:{scrap:3,ration:1},add:{medkit:1}}).ok){
       this._remove('scrap',3);this._remove('ration',1);this._add('medkit',1);this._count('crafted');
     }
     const failures=[];if(s.expedition.autoHeal&&s.hp<=s.maxHp*.55&&!s.inventory.medkit){const r=this.buySupplies({medkit:1,ration:0});if(!r.ok)failures.push(r.message);}
@@ -725,8 +728,8 @@ export class MudGame {
     if (action === 'claim' && s.research.progress[id] < required) return fail(`研究记录 ${s.research.progress[id]} / ${required}。`);
     if (action === 'claim' && s.gearBag.length >= s.loot.capacity) return fail('请先清理一个装备空位，样品不会自动出售或分解。');
     if (Object.entries(cost).some(([key,n]) => (key === 'credits' ? s.credits : s.inventory[key] || 0) < n)) return fail('研究所需资源不足。');
-    const missing = set.items.filter(id => !s.gearBag.some(g => g.baseId === id));
-    return { ok: true, cost, required, minQuality, baseId: missing[0] || set.items[s.research.claims[id] % set.items.length] };
+    const missing = set.items.filter(id => !s.gearBag.some(g => g.baseId === id));const baseId=missing[0]||set.items[s.research.claims[id]%set.items.length];if(action==='claim'){const q=quotePackChange(this,{remove:Object.fromEntries(Object.entries(cost).filter(([id])=>id!=='credits')),gearAdd:[baseId]});if(!q.ok)return fail(q.reason);}
+    return { ok: true, cost, required, minQuality, baseId };
   }
   selectResearch(id) {
     if (this.state.roomId !== 'workshop') return { ok: false, message: '请前往工坊设置研究路线。' };

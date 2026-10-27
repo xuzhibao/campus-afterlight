@@ -1,3 +1,4 @@
+import {syncWorldResources} from '../src/rpg-carry.js';
 import fs from 'node:fs';
 import {MudGame} from '../src/mud-engine.js';
 import {GameSimulation} from '../src/simulation.js';
@@ -17,7 +18,7 @@ for(const zone of ['outskirts','reactor'])for(const focus of ['survival','combat
  const g=role(seed,focus,weapon,zone),simulation=new GameSimulation({...createExpansionMap(zone).data,zoneId:zone,mode:'field',bounds:42,seed});simulation.start();simulation.state.auto=true;simulation._waveAt=Infinity;simulation._spawn=3;simulation.consumeEvents();
  const row={zone,focus,weapon,seed,seconds:0,kills:0,elites:0,trapCount:0,trapSpent:0,blocked:0,blasts:0,traits:[],stop:'window-end'},traits=new Set(),before={scrap:g.state.inventory.scrap,medkit:g.state.inventory.medkit,credits:g.state.credits};
  for(let t=0;t<180;t+=.1){
-  g.advance(.1,{externalCombat:true});simulation.applyCombatStats(g.getCombatStats());simulation.setFieldPolicy(g.state.expedition);simulation.state.maxHp=g.state.maxHp;simulation.state.hp=g.state.hp;simulation.state.resources=g.state.inventory.scrap||0;simulation.update(.1);g.state.inventory.scrap=simulation.state.resources;g.applyWorldHealth(simulation.state.hp);
+  g.advance(.1,{externalCombat:true});simulation.applyCombatStats(g.getCombatStats());simulation.setFieldPolicy(g.state.expedition);simulation.state.maxHp=g.state.maxHp;simulation.state.hp=g.state.hp;simulation.state.resources=g.state.inventory.scrap||0;simulation.update(.1);simulation.state.resources=syncWorldResources(g,simulation.state.resources);g.applyWorldHealth(simulation.state.hp);
   if(g.state.hp<g.state.maxHp*.45&&(g.state.inventory.medkit||0)>0)g.use('medkit');
   let retreat=false;for(const e of simulation.consumeEvents()){
    if(e.trait)traits.add(e.trait);

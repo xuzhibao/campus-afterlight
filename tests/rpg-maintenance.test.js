@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MudGame} from '../src/mud-engine.js';
+import {depotItems} from '../src/rpg-carry.js';
 import {maintenanceBudget,reserveMaintenance} from '../src/rpg-maintenance.js';
 import {createSystemMenus} from '../src/rpg-system-menus.js';
 const NOW=1000000;
@@ -20,7 +21,7 @@ test('one-hour forecasts agree with actual settlement and subsequent paid full w
   const f=g.getOfflineForecast({mode}),settled=actual(g,mode,3600);assert.deepEqual(f.gains,settled.getOfflineReport().gains);assert.deepEqual(f.maintenance,maintenanceBudget(settled));
   assert.ok(f.maintenance.cost.credits>=8);assert.equal(f.maintenance.affordable,true);settled.state.roomId='workshop';
   for(const item of f.maintenance.gear)assert.equal(settled.repairGear(item.uid).ok,true);
-  assert.equal(settled.state.credits-before.credits,f.netAfterRepair.credits);assert.equal((settled.state.inventory.scrap||0)-before.inventory.scrap,f.netAfterRepair.items.scrap);
+  assert.equal(settled.state.credits-before.credits,f.netAfterRepair.credits);assert.equal((settled.state.inventory.scrap||0)+(depotItems(settled).scrap||0)-before.inventory.scrap,f.netAfterRepair.items.scrap);
   assert.ok(settled.state.gearBag.filter(x=>Object.values(settled.state.equippedGear).includes(x.uid)).every(x=>x.durability===100));
  }assert.deepEqual(g.state,before);
 });

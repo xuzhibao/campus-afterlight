@@ -1,3 +1,4 @@
+import {syncWorldResources,depotItems} from '../src/rpg-carry.js';
 import fs from 'node:fs';
 import {MudGame} from '../src/mud-engine.js';
 import {GameSimulation} from '../src/simulation.js';
@@ -13,7 +14,7 @@ function role(seed,specialization='survival'){
  Object.assign(g.state.inventory,{scrap:35,circuit:8,medkit:6,ration:10,access:2});Object.assign(g.state.facilities,{medical:1,workshop:1,grid:1});
  g.state.story.claimed=g.getObjectives().filter(o=>o.chapter<=2).map(o=>o.id);return g;
 }
-function capture(g){return {credits:g.state.credits,kills:g.state.total.kills,medkit:g.state.inventory.medkit||0,ration:g.state.inventory.ration||0,scrap:g.state.inventory.scrap||0,circuit:g.state.inventory.circuit||0,gear:g.state.gearBag.length,access:g.state.inventory.access||0,core:g.state.inventory.core||0,coreShard:g.state.inventory.coreShard||0,deaths:g.state.total.deaths||0};}
+function capture(g){return {credits:g.state.credits,kills:g.state.total.kills,medkit:(g.state.inventory.medkit||0)+(depotItems(g).medkit||0),ration:(g.state.inventory.ration||0)+(depotItems(g).ration||0),scrap:(g.state.inventory.scrap||0)+(depotItems(g).scrap||0),circuit:(g.state.inventory.circuit||0)+(depotItems(g).circuit||0),gear:g.state.gearBag.length,access:(g.state.inventory.access||0)+(depotItems(g).access||0),core:(g.state.inventory.core||0)+(depotItems(g).core||0),coreShard:(g.state.inventory.coreShard||0)+(depotItems(g).coreShard||0),deaths:g.state.total.deaths||0};}
 function diff(g,b){const a=capture(g);return Object.fromEntries(Object.keys(a).map(k=>[k,a[k]-b[k]]));}
 function live({seed,manual=false,mode='patrol',seconds=600}){
  const g=role(seed);g.configureExpedition({zone:'outskirts',mode});g.startActivity('patrol');
@@ -29,7 +30,7 @@ function live({seed,manual=false,mode='patrol',seconds=600}){
    if(warning)sim.dash(sim.state.player.x-warning.x,sim.state.player.z-warning.z);
    if(sim.state.enemies.length>=3&&sim.state.resources>=4)sim.placeTrap();
   }
-  sim.update(.1);g.state.inventory.scrap=sim.state.resources;g.applyWorldHealth(sim.state.hp);
+  sim.update(.1);sim.state.resources=syncWorldResources(g,sim.state.resources);g.applyWorldHealth(sim.state.hp);
   if(g.state.expedition.autoHeal&&g.state.hp<g.state.maxHp*.45&&(g.state.inventory.medkit||0)>0)g.use('medkit');
   let retreated=false;
   for(const event of sim.consumeEvents()){
@@ -78,7 +79,7 @@ if(process.argv.includes('--write-report')){
  const gearedRows=results.dungeonGeared.map(r=>`| ${builds[r.specialization]} | ${r.won?'通关':'失败'} | ${r.wallSeconds} | ${r.report.hp.toFixed(1)}/${r.report.maxHp} | ${r.report.wear} | ${r.report.rescueFee} | ${r.repair.credits} / ${r.repair.scrap} | ${r.net.credits} | ${r.net.scrap} |`);
  const report=`# 当前规则的实际经济样本
 
-运行 \`npm run audit:economy\` 生成 \`output/economy/current.json\`；增加 \`-- --write-report\` 同时更新本文。统一角色：五级、生命124/124、体力116/116、三技能五级，医疗/工坊/电网一级，配给150、急救包6、口粮10，基础警棍，没有实例装备。固定种子31/41/51，随机数与正式引擎相同。没有自动采购。手动行为使用机关、闪避和陷阱脚本，不代表真人水平。
+运行 \`npm run audit:economy\` 生成 \`output/economy/current.json\`；增加 \`-- --write-report\` 同时更新本文。统一角色：五级、生命124/124、体力116/116、三技能五级，医疗/工坊/电网一级，配给150、急救包6、口粮10，基础警棍，没有实例装备。固定种子31/41/51，随机数与正式引擎相同。没有自动采购。物资净收益包括随身和真实后勤寄存，只有随身物资可以现场使用；多余材料需返校取回。手动行为使用机关、闪避和陷阱脚本，不代表真人水平。
 
 ## 基础窗口
 
