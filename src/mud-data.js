@@ -20,6 +20,16 @@ export const SKILLS = [
 ];
 
 export const ITEMS = {
+  water:{name:'瓶装饮用水',type:'consumable',weight:.5,description:'补充水分25点。',price:0},
+  food:{name:'豆类罐头',type:'consumable',weight:.35,energy:24,description:'补充饱食度24点，并恢复24体力。',price:0},
+  bandage:{name:'洁净绷带',type:'consumable',weight:.08,heal:8,description:'处理轻伤，恢复8点生命。',price:0},
+  knife:{name:'折叠小刀',type:'equipment',slot:'weapon',weight:.35,attack:6,description:'轻便的随身工具。',price:0},
+  wrench:{name:'活动扳手',type:'equipment',slot:'weapon',weight:1.2,attack:8,description:'沉重的维修工具，可装备到主手。',price:0},
+  coat:{name:'旧式工作外套',type:'equipment',slot:'armor',weight:1.1,defense:3,description:'耐磨工作外套，提供基础防护。',price:0},
+  battery:{name:'通用电池',type:'material',weight:.18,description:'便携电源，保留于校园物品账本。',price:0},
+  book:{name:'校园生存手册',type:'consumable',weight:.4,description:'一次性阅读资料，提供16经验。',price:0},
+  bag:{name:'帆布背包',type:'equipment',weight:.7,description:'随身背包。携行上限随工坊设施提高。',price:0},
+
   prybar:{name:'撬棍',type:'tool',price:0,description:'用于撬开封闭储物柜；撬锁需要5行动体力。'},
   repairkit: {name:'便携维修包',type:'consumable',price:0,repair:40,description:'工程协助组解锁制作；恢复已装备实例装备各40耐久，耐久全满时不消耗。'},
   scrap: { name: '金属废料', type: 'material', description: '从损坏设施中拆出的通用材料。', price: 5 },

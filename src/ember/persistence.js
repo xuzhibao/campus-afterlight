@@ -14,3 +14,4 @@ export function exportLegacyCharacter() {
  let save;try{save=readJSON(localStorage,SAVE_KEY);}catch{return false;}if(!save)return false;
  download(encodePortableSave(save),'ember-campus-legacy-character.json');return true;
 }
+export {CAMPUS_IMPORT_FORMAT,CAMPUS_IMPORT_LIMITS,parseCampusImport} from './import-candidate.js';
