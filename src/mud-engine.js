@@ -43,8 +43,11 @@ function fresh(now, seed) {
 }
 
 export class MudGame {
-  constructor({ save = null, now = Date.now(), seed = 20261004 } = {}) {
+  constructor({ save = null, now = Date.now(), seed = 20261004, scheduleGuard = null, onBeforeOffline = null } = {}) {
     now = numeric(now, Date.now(), 0, 1e15);
+    // Renderer capability guard: return an unavailable reason, or an empty string.
+    this._scheduleGuard = typeof scheduleGuard === 'function' ? scheduleGuard : null;
+    this._onBeforeOffline = typeof onBeforeOffline === 'function' ? onBeforeOffline : null;
     this._time = now;
     this._logId = 0;
     this.state = fresh(now, seed);this.state.market=createMarket(now);
@@ -88,6 +91,14 @@ export class MudGame {
     if(s.pendingDungeon&&s.schedule.status==='running')Schedule.pause(this,'副本进行中，排程已暂停。');
     const active = activityById[save.activity?.id];
     if (!s.pendingDungeon && active && this.availableActivities().some(a => a.id === active.id)) { const duration = active.id === 'patrol' ? this.getPatrolDuration() : active.duration; s.activity = { id: active.id, progress: numeric(save.activity.progress, 0, 0, duration - 1e-6), duration }; }
+    if (this._onBeforeOffline) {
+      const check = this._onBeforeOffline({ save: clone(save), state: clone(s) });
+      if (check && typeof check === 'object' && check.ok === false) {
+        const error = new Error(typeof check.message === 'string' ? check.message : '恢复前检查未通过。');
+        error.restoreCheck = check;
+        throw error;
+      }
+    }
     const elapsed = Math.min(OFFLINE_LIMIT, Math.max(0, (now - numeric(save.savedAt, now, 0, 1e15)) / 1000));
     if (elapsed >= 1 && (s.activity || s.dispatches.length || s.community.active || s.schedule.status==='running') && !s.pendingDungeon) {
       const before = clone({ total: s.total, inventory: s.inventory, credits: s.credits, xp: s.xp, level: s.level, gear: s.gearBag.length, reputation: s.reputation, research: s.research.progress, residents: s.community.settled.length,scheduleCompleted:s.schedule.completed });
@@ -151,7 +162,7 @@ export class MudGame {
     s.collection.gear = (Array.isArray(save.collection?.gear) ? save.collection.gear : []).filter(id => ITEMS[id]?.slot);
     s.collection.zones = [...new Set(['campus', ...(Array.isArray(save.collection?.zones) ? save.collection.zones.filter(id => ['campus', 'outskirts', 'reactor'].includes(id)) : [])])];
     s.supply.spent = integer(save.supply?.spent, 0); s.supply.purchased = integer(save.supply?.purchased, 0);s.supply.blockedReason=typeof save.supply?.blockedReason==='string'?save.supply.blockedReason.slice(0,200):null;s.supply.blockedAt=numeric(save.supply?.blockedAt,0,0,now);
-    for (const key of ['zoneId', 'fieldAuto', 'autoCombat', 'worldPlayer', 'fieldSnapshot', 'fieldSession', 'fieldSessions', 'fieldState']) if (save[key] !== undefined) s[key] = clone(save[key]);
+    for (const key of ['zoneId', 'fieldAuto', 'autoCombat', 'worldPlayer', 'fieldSnapshot', 'fieldSnapshots', 'fieldSession', 'fieldSessions', 'fieldState']) if (save[key] !== undefined) s[key] = clone(save[key]);
   }
 
   _random() { let x = this.state.rng; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; this.state.rng = x >>> 0 || 1; return this.state.rng / 4294967296; }
@@ -628,7 +639,7 @@ export class MudGame {
     if (preview.requirements.length) return { ok: false, message: preview.requirements.join('；') };
     seconds = integer(seconds, 3600, 1, OFFLINE_LIMIT);
     // Forecast on an isolated save: never spend the player's supplies or advance their RNG.
-    const { fieldSnapshot, fieldSessions, fieldState, worldPlayer, logs, offline, ...source } = this.state;
+    const { fieldSnapshot, fieldSnapshots, fieldSessions, fieldState, worldPlayer, logs, offline, ...source } = this.state;
     const save = clone({ ...source, logs: [], offline: null, roomId: 'gate', savedAt: this._time });
     save.expedition = { ...save.expedition, zone, depth, mode };
     save.activity = { id: 'patrol', progress: 0, duration: preview.duration };

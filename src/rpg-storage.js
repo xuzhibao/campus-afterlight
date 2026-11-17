@@ -28,7 +28,7 @@ export function ensureStorage(game){
  for(const seed of STORAGE_SEEDS)if(!s.storage.containers.some(c=>c.id===seed.id))s.storage.containers.push({...copy(seed),items:{},gear:[],searched:seed.searched===true,marked:false});
  return s.storage;
 }
-export const itemWeight=id=>({scrap:.02,circuit:.03,coreShard:.01,core:.08,ration:.3,medkit:.4,repairkit:.6,access:.01,prybar:1.2})[id]??(ITEMS[id]?.slot==='weapon'?1.5:ITEMS[id]?.slot==='armor'?2.8:.1);
+export const itemWeight=id=>({scrap:.02,circuit:.03,coreShard:.01,core:.08,ration:.3,medkit:.4,repairkit:.6,access:.01,prybar:1.2})[id]??ITEMS[id]?.weight??(ITEMS[id]?.slot==='weapon'?1.5:ITEMS[id]?.slot==='armor'?2.8:.1);
 export const itemCategory=id=>ITEMS[id]?.slot==='weapon'?'武器':ITEMS[id]?.slot==='armor'?'防护':ITEMS[id]?.type==='consumable'?'补给':id==='prybar'?'工具':'材料';
 export const packCapacity=g=>25+(g.state.skills.survival.level-1)*.5+g.state.facilities.workshop*2;
 function source(g,id){if(id===PACK)return {items:g.state.inventory,gear:g.state.gearBag,capacity:packCapacity(g),name:'角色背包'};const c=ensureStorage(g).containers.find(c=>c.id===id);return c?.id==='campus-depot'&&c.type==='depot'?{...c,capacity:Infinity}:c;}
@@ -37,10 +37,12 @@ export function storageRows(g,id){
  return [...Object.entries(c.items).filter(([id,n])=>ITEMS[id]&&n>0).map(([itemId,qty])=>({key:'stack:'+itemId,itemId,qty,name:ITEMS[itemId].name,category:itemCategory(itemId),weight:itemWeight(itemId)*qty,unitWeight:itemWeight(itemId),equipped:id===PACK&&Object.values(g.state.equipment).includes(itemId)&&!Object.values(g.state.equippedGear).some(uid=>g.state.gearBag.find(x=>x.uid===uid)?.baseId===itemId),state:ITEMS[itemId].type==='consumable'?'可使用':''})),
  ...c.gear.map(gear=>({key:'gear:'+gear.uid,itemId:gear.baseId,qty:1,name:ITEMS[gear.baseId]?.name||gear.baseId,category:itemCategory(gear.baseId),weight:itemWeight(gear.baseId),unitWeight:itemWeight(gear.baseId),gear:copy(gear),equipped:id===PACK&&Object.values(g.state.equippedGear).includes(gear.uid),state:Math.ceil(gear.durability)+' / '+gear.maxDurability}))];
 }
-export function storageView(g,id,ctx){const c=source(g,id);if(!c)return null;const rows=storageRows(g,id),distance=id===PACK?0:Math.hypot(c.x-ctx.position.x,c.z-ctx.position.z);return {id,name:c.name,capacity:c.capacity,weight:rows.reduce((n,r)=>n+r.weight,0),rows,distance,near:id===PACK||c.zone===ctx.zone&&distance<=3,locked:c.locked||false,searched:id===PACK||c.searched,type:id===PACK?'pack':c.type,marked:c.marked||false};}
+// Renderers may remap a stored container without rewriting its native save coordinates.
+function containerDistance(c,ctx){const p=ctx.containerPositions?.[c.id]||c;return [p.x,p.z,ctx.position?.x,ctx.position?.z].every(Number.isFinite)?Math.hypot(p.x-ctx.position.x,p.z-ctx.position.z):Infinity;}
+export function storageView(g,id,ctx){const c=source(g,id);if(!c)return null;const rows=storageRows(g,id),distance=id===PACK?0:containerDistance(c,ctx);return {id,name:c.name,capacity:c.capacity,weight:rows.reduce((n,r)=>n+r.weight,0),rows,distance,near:id===PACK||c.zone===ctx.zone&&distance<=3,locked:c.locked||false,searched:id===PACK||c.searched,type:id===PACK?'pack':c.type,marked:c.marked||false};}
 function accessible(g,id,ctx){
  const c=source(g,id);if(!c)return '容器不存在。';if(id===PACK)return '';
- if(c.zone!==ctx.zone||Math.hypot(c.x-ctx.position.x,c.z-ctx.position.z)>3)return '距离过远，请走到容器3米内。';
+ if(c.zone!==ctx.zone||containerDistance(c,ctx)>3)return '距离过远，请走到容器3米内。';
  if(c.locked)return '容器已上锁，需要撬棍。';if(!c.searched)return '请先搜刮这个容器。';return '';
 }
 export function quoteTransfer(g,request,ctx){
@@ -64,10 +66,11 @@ export function transferItems(g,request,ctx){
  for(const r of q.moves){if(r.gear){const i=a.gear.findIndex(x=>x.uid===r.gear.uid);b.gear.push(a.gear.splice(i,1)[0]);}else{a.items[r.itemId]-=r.qty;if(!a.items[r.itemId])delete a.items[r.itemId];b.items[r.itemId]=(b.items[r.itemId]||0)+r.qty;}}
  return {ok:true,message:'已转移 '+q.moves.length+' 类物品。',moved:q.moves};
 }
-export function quoteContainer(g,id,action,ctx){
+// allowApproach is a preflight quote only; performContainer always rechecks distance.
+export function quoteContainer(g,id,action,ctx,{allowApproach=false}={}){
  const c=source(g,id),fail=reason=>({ok:false,reason});if(!ctx||!zones.includes(ctx.zone)||![ctx.position?.x,ctx.position?.z].every(Number.isFinite))return fail('世界位置无效。');if(!c||id===PACK)return fail('容器不存在。');if(g.state.pendingDungeon)return fail('副本进行中，无法操作容器。');
  if(ctx.inCombat)return fail('附近有敌人，无法安全搜刮。');
- if(c.zone!==ctx.zone||Math.hypot(c.x-ctx.position.x,c.z-ctx.position.z)>3)return fail('距离过远，请靠近容器。');
+ if(c.zone!==ctx.zone||!allowApproach&&containerDistance(c,ctx)>3)return fail('距离过远，请靠近容器。');
  if(action==='unlock'){if(!c.locked)return fail('容器未上锁。');if(!g.state.inventory.prybar)return fail('缺少撬棍。');if(g.state.energy<5)return fail('需要5行动体力。');return {ok:true,duration:4};}
  if(action==='search'){if(c.locked)return fail('容器已上锁，需要撬棍。');if(c.searched)return fail('已经搜刮过，可直接管理物品。');return {ok:true,duration:2};}
  return fail('不支持此操作。');

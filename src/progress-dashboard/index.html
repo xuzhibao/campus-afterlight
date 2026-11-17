@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="referrer" content="no-referrer" />
+  <title>校园余烬 · 进度仪表盘</title>
+  <link rel="stylesheet" href="./dashboard.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">余</span>
+        <span class="brand-text">
+          <strong>校园余烬</strong>
+          <small>进度仪表盘</small>
+        </span>
+      </div>
+
+      <nav class="nav" id="nav" aria-label="分区导航">
+        <button type="button" class="nav-item" data-target="sec-overview">总览</button>
+        <button type="button" class="nav-item" data-target="sec-project">项目与任务</button>
+        <button type="button" class="nav-item" data-target="sec-baseline">源码基线</button>
+        <button type="button" class="nav-item" data-target="sec-tests">自动测试</button>
+        <button type="button" class="nav-item" data-target="sec-sessions">会话状态</button>
+        <button type="button" class="nav-item" data-target="sec-timeline">时间线与里程碑</button>
+        <button type="button" class="nav-item" data-target="sec-alerts">过程告警</button>
+        <button type="button" class="nav-item" data-target="sec-sources">数据来源</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="conn conn-muted" id="conn-state" aria-live="polite">正在连接…</div>
+        <div class="conn-detail" id="conn-detail"></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="project-name">项目进度</h1>
+          <p class="subtitle" id="project-subtitle">正在读取 /api/progress …</p>
+        </div>
+        <div class="topbar-tools">
+          <label class="search" for="search">
+            <span class="search-label">搜索</span>
+            <input type="search" id="search" placeholder="按任务标题、任务编号、派单编号搜索" autocomplete="off" />
+          </label>
+          <button type="button" class="btn" id="refresh">手动刷新</button>
+        </div>
+      </header>
+
+      <div class="banner-stack" id="banner-stack" role="status" aria-live="polite"></div>
+
+      <section class="section" id="sec-overview">
+        <div class="section-head">
+          <h2>总览</h2>
+          <p class="section-note">验证通道把授权（是否允许执行）、本轮执行（待执行/进行中/已通过/失败）与原“是否执行过”标记分开；任务项计数与任一通道结果都不代表验收结论或 P0 完成。</p>
+        </div>
+        <div class="cards" id="overview-cards"></div>
+      </section>
+
+      <section class="section" id="sec-project">
+        <div class="section-head">
+          <h2>项目与任务</h2>
+          <p class="section-note">主目标状态与任务分组原样展示；任务项计数不等于 P0 完成度。</p>
+        </div>
+        <div id="project-body"></div>
+      </section>
+
+      <section class="section" id="sec-baseline">
+        <div class="section-head">
+          <h2>源码基线</h2>
+          <p class="section-note">只读采用与工作区哈希核对；“一致”仅指字节匹配，不是运行验收。</p>
+        </div>
+        <div id="baseline-body"></div>
+      </section>
+
+      <section class="section" id="sec-tests">
+        <div class="section-head">
+          <h2>自动测试</h2>
+          <p class="section-note">按接口提供的轮次展示；自动测试通过不等于浏览器验收或 P0 完成。</p>
+        </div>
+        <div id="tests-body"></div>
+      </section>
+
+      <section class="section" id="sec-sessions">
+        <div class="section-head">
+          <h2>会话状态</h2>
+          <p class="section-note">任务状态与进程状态分为两个徽章；进程在线或任务已交付都不代表正在执行或已通过验收。默认只显示主会话与进行中/等待中的会话，其余会话在“历史任务”中查看；同一终端只展示其最新任务。</p>
+        </div>
+        <div class="toolbar">
+          <div class="segmented" role="tablist" aria-label="会话视图切换">
+            <button type="button" class="seg seg-active" id="view-current" role="tab" aria-selected="true">当前会话</button>
+            <button type="button" class="seg" id="view-history" role="tab" aria-selected="false">历史任务</button>
+          </div>
+          <div class="summary-chips" id="task-summary"></div>
+        </div>
+        <div id="sessions-body"></div>
+      </section>
+
+      <section class="section" id="sec-timeline">
+        <div class="section-head">
+          <h2>时间线与里程碑</h2>
+          <p class="section-note">源码里程碑与只读采用记录；证据路径仅作文字展示，不生成链接。</p>
+        </div>
+        <div id="timeline-body"></div>
+      </section>
+
+      <section class="section" id="sec-alerts">
+        <div class="section-head">
+          <h2>过程告警</h2>
+          <p class="section-note">接口报告的过程偏差与提醒；未记录不代表没有偏差。末尾的“本地边界提示”由仪表盘按接口授权字段生成，不是接口告警条目。</p>
+        </div>
+        <div id="alerts-body"></div>
+      </section>
+
+      <section class="section" id="sec-sources">
+        <div class="section-head">
+          <h2>数据来源</h2>
+          <p class="section-note">每个来源的可用性与最后成功时间；来源不可用时相关分区不作为通过依据。</p>
+        </div>
+        <div id="sources-body"></div>
+      </section>
+
+      <footer class="foot">
+        <p>只读观测仪表盘：仅同源 GET /api/progress，不执行命令、不写文件、不外链资源。</p>
+        <p>本页面只展示接口提供的证据，不替代验收，也不改变主目标状态；授权、执行与通过三者不互相替代。</p>
+      </footer>
+    </main>
+  </div>
+
+  <script src="./dashboard.js" defer></script>
+</body>
+</html>
