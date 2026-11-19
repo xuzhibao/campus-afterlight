@@ -27,6 +27,13 @@ import {
   repairSafehouseDefenses,
   CRAFT_RECIPES,
   BUILDING_LOOT_TABLE,
+  computeThreatCausalSummary,
+  getNpcScheduleStatus,
+  advanceNpcQuestScavenge,
+  deliverNpcQuestSupply,
+  triggerUtilityOutage,
+  canUseSafehouseWater,
+  repairUtilityOutage,
 } from '../src/ember/pz-survival.js';
 import {
   loadSurvivalData,
@@ -446,5 +453,111 @@ describe('Campus Afterlight Logic Tree v1 (EventBus, A1-A6 Activity State Machin
     assert.deepEqual(CRAFT_RECIPES, raw.recipes, 'CRAFT_RECIPES API must match JSON source');
     assert.deepEqual(BUILDING_LOOT_TABLE, raw.lootTables, 'BUILDING_LOOT_TABLE API must match JSON source');
     assert.deepEqual(getLootTables(), raw.lootTables);
+  });
+
+  it('Round 5 (1): threat & causal HUD summary reports latest noise, approaching zombies with nearest distance, wounds, infection, and permanent trauma', () => {
+    const appSrc = fs.readFileSync(new URL('../src/ember/app.js', import.meta.url), 'utf8');
+    assert.ok(appSrc.includes('id="causal-hud"') && appSrc.includes('renderCausalHud'), 'HUD must include collapsible causal panel');
+
+    const st = {
+      player: { x: 60, z: 377, infection: 18 },
+      options: { difficulty: 'standard' },
+    };
+    const pz = ensurePzState(st);
+    pz.permanentTrauma = 2;
+    pz.parts.leftArm.wound = 'laceration';
+    pz.parts.torso.wound = 'scratch';
+    pz.zombies = [
+      { id: 'z1', x: 65, z: 377, hp: 50, state: 'chase' },
+      { id: 'z2', x: 72, z: 377, hp: 50, state: 'alert' },
+      { id: 'z3', x: 90, z: 377, hp: 50, state: 'idle' },
+    ];
+    emitNoiseRipple(st, 60, 377, 12, '翻找声');
+
+    const summary = computeThreatCausalSummary(st);
+    assert.equal(summary.lastNoise.label, '翻找声');
+    assert.equal(summary.lastNoise.radius, 12);
+    assert.equal(summary.approachingCount, 2);
+    assert.equal(summary.nearestZombieDist, 5);
+    assert.equal(summary.woundCount, 2);
+    assert.equal(summary.infection, 18);
+    assert.equal(summary.permanentTrauma, 2);
+  });
+
+  it('Round 5 (2): NPC daytime/nighttime schedule gates Lin Che 2-step quest chain (scavenge 3 -> deliver supply) and persists in state.pz', () => {
+    const st = {
+      player: { x: 60, z: 377 },
+      logs: [],
+      options: { difficulty: 'standard' },
+    };
+    const pz = ensurePzState(st);
+    pz.clockMinutes = 14 * 60; // daytime
+    assert.equal(getNpcScheduleStatus(st, 'supply').onDuty, true);
+
+    // Step 1: scavenge 3 containers
+    advanceNpcQuestScavenge(st, 1);
+    advanceNpcQuestScavenge(st, 1);
+    assert.equal(pz.npcQuest.step, 1);
+    advanceNpcQuestScavenge(st, 1);
+    assert.equal(pz.npcQuest.step, 2);
+    assert.equal(pz.npcQuest.scavengeCount, 3);
+
+    // Nighttime blocks delivery
+    pz.clockMinutes = 22 * 60;
+    assert.equal(getNpcScheduleStatus(st, 'supply').onDuty, false);
+    const nightFail = deliverNpcQuestSupply(st, () => ({ ok: true }), () => {});
+    assert.equal(nightFail.ok, false, 'Nighttime NPC schedule must block supply delivery');
+
+    // Daytime delivery succeeds and persists completed state across JSON round-trip
+    pz.clockMinutes = 10 * 60;
+    let rewarded = false;
+    const dayOk = deliverNpcQuestSupply(st, () => ({ ok: true }), () => { rewarded = true; });
+    assert.equal(dayOk.ok, true);
+    assert.equal(rewarded, true);
+    const reloaded = JSON.parse(JSON.stringify(st));
+    assert.equal(reloaded.pz.npcQuest.completed, true);
+    assert.equal(reloaded.pz.npcQuest.step, 3);
+  });
+
+  it('Round 5 (3): power/water outages degrade lighting, food spoilage, and water access, and can be repaired with battery/scrap', () => {
+    const st = {
+      player: { x: 60, z: 377 },
+      bag: [{ id: 'f1', type: 'food', qty: 1, dur: 100 }],
+      containers: [],
+      logs: [],
+      options: { difficulty: 'standard' },
+    };
+    const pz = ensurePzState(st);
+    pz.clockMinutes = 22 * 60;
+    pz.flashlightOn = false;
+
+    const normalNight = getNightGameplayMods(st);
+    // Deplete generator fuel & water reserve over 4 days -> auto triggers both outages
+    const daily = consumeSafehouseDaily(st, 4);
+    assert.equal(daily.powerOutage, true, 'Depleted generator fuel must trigger power outage');
+    assert.equal(daily.waterOutage, true, 'Depleted water reserve must trigger water outage');
+
+    const outageNight = getNightGameplayMods(st);
+    assert.ok(outageNight.playerRangeMult < normalNight.playerRangeMult, 'Power outage must further degrade dark-night lighting/range');
+    assert.equal(canUseSafehouseWater(st).ok, false, 'Water outage must block safehouse water usage');
+
+    // Power outage accelerates food spoilage (50/day -> 2 days spoils completely)
+    advanceDailyTimePressure(st, 2);
+    assert.equal(getConsumableEffectiveness(st.bag[0]).usable, false, 'Power outage must accelerate food spoilage to 2 days');
+
+    // Repair power (battery+scrap) & water (scrap)
+    const pRep = repairUtilityOutage(st, 'power', (costs) => {
+      assert.ok(costs.some(c => c.type === 'battery') && costs.some(c => c.type === 'scrap'));
+      return { ok: true };
+    });
+    assert.equal(pRep.ok, true);
+    assert.equal(pz.safehouse.powerOutage, false);
+
+    const wRep = repairUtilityOutage(st, 'water', (costs) => {
+      assert.ok(costs.some(c => c.type === 'scrap' && c.qty === 2));
+      return { ok: true };
+    });
+    assert.equal(wRep.ok, true);
+    assert.equal(canUseSafehouseWater(st).ok, true);
   });
 });

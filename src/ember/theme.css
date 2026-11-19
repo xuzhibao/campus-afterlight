@@ -2380,3 +2380,37 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .worldlabel { font-size: calc(12px * var(--ui-scale)); }
 #quest-tracker, #tutorial-hud { font-size: calc(12px * var(--ui-scale)); }
 .moodle-badge small { font-size: calc(11.5px * var(--ui-scale)); }
+
+#causal-hud {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  width: 248px;
+  z-index: 38;
+  background: rgba(16, 22, 18, 0.9);
+  border: 1px solid rgba(132, 184, 152, 0.35);
+  border-radius: 6px;
+  padding: 6px 9px;
+  color: #e6ecd8;
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: auto;
+}
+#causal-hud .causal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+#causal-hud .causal-head button {
+  padding: 1px 6px;
+  font-size: 11px;
+}
+#causal-hud .causal-body {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  gap: 3px;
+}

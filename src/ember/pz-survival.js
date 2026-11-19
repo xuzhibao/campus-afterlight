@@ -309,7 +309,8 @@ export function createInitialPzState(buildings = []) {
     clockMinutes: 16 * 60 + 42,
     powerGrid: 'generator',
     waterGrid: 'reserve',
-    safehouse: { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, needsRepair: false },
+    safehouse: { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, generatorFuel: 60, maxFuel: 100, needsRepair: false, powerOutage: false, waterOutage: false },
+    npcQuest: { id: 'linche-supply-chain', npcId: 'supply', npcName: '林澈', step: 1, scavengeCount: 0, scavengeTarget: 3, delivered: false, completed: false },
     weaponMods: { spiked: false, electro: false, armorLining: false, suppressor: false },
     skills: {
       melee: { level: 1, xp: 20 },
@@ -500,12 +501,14 @@ export function getNightGameplayMods(state) {
   const pz = ensurePzState(state);
   const { isNight } = formatPzClock(pz);
   const flashlightOn = !!pz.flashlightOn;
+  const powerOutage = !!pz.safehouse?.powerOutage;
   // 夜晚僵尸视觉探测半径 ×0.6；开启手电时探测半径上升至 ×1.35
   const zombieDetectMult = flashlightOn ? 1.35 : (isNight ? 0.6 : 1.0);
-  // 夜晚无手电时玩家有效射程与瞄准精度下降；开启手电可显著恢复
-  const playerRangeMult = isNight ? (flashlightOn ? 0.92 : 0.65) : 1.0;
-  const playerAimMult = isNight ? (flashlightOn ? 0.92 : 0.72) : 1.0;
-  return { isNight, flashlightOn, zombieDetectMult, playerRangeMult, playerAimMult };
+  // 夜晚无手电时玩家有效射程与瞄准精度下降；停电时夜间黑暗进一步削弱照明
+  const outagePenalty = (isNight && powerOutage && !flashlightOn) ? 0.85 : 1.0;
+  const playerRangeMult = (isNight ? (flashlightOn ? 0.92 : 0.65) : 1.0) * outagePenalty;
+  const playerAimMult = (isNight ? (flashlightOn ? 0.92 : 0.72) : 1.0) * outagePenalty;
+  return { isNight, flashlightOn, powerOutage, zombieDetectMult, playerRangeMult, playerAimMult };
 }
 
 export function computeMoodles(state, carryWeight = 0, maxWeight = 25) {
@@ -955,7 +958,8 @@ export function advanceDailyTimePressure(state, daysAdvanced = 1) {
     for (const it of items) {
       if (!it) continue;
       if (it.type === 'food') {
-        it.dur = Math.max(0, (it.dur ?? 100) - 34 * days);
+        const foodDecayPerDay = pz.safehouse?.powerOutage ? 50 : 34;
+        it.dur = Math.max(0, (it.dur ?? 100) - foodDecayPerDay * days);
         if (it.dur <= 0) {
           it.spoiled = true;
           spoiledFood += it.qty || 1;
@@ -986,16 +990,139 @@ export function advanceDailyTimePressure(state, daysAdvanced = 1) {
 }
 
 // 基地循环（最小闭环）：安全屋储水/食物消耗与补充 + 受损后必须修理
+export function triggerUtilityOutage(state, kind = 'power') {
+  const pz = ensurePzState(state);
+  const sh = pz.safehouse ||= { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, generatorFuel: 60, maxFuel: 100, needsRepair: false, powerOutage: false, waterOutage: false };
+  if (kind === 'power') {
+    sh.generatorFuel = 0;
+    sh.powerOutage = true;
+    pz.powerGrid = 'outage';
+    pz.powerOut = true;
+    pz.metaEvent = { kind: 'power_outage', label: '⚡ 安全屋停电（夜间极暗 · 食物加速腐坏 · 需电池+废料修复）', timer: 30 };
+    if (Array.isArray(state.logs)) state.logs.unshift({ at: Date.now(), text: '【停电事件】安全屋发电机燃料耗尽，照明中断且食物腐坏加速，需消耗通用电池×1 + 金属废料×1 修复。' });
+    return { ok: true, kind: 'power', powerOutage: true };
+  }
+  sh.waterReserve = 0;
+  sh.waterOutage = true;
+  pz.waterGrid = 'dry';
+  pz.metaEvent = { kind: 'water_outage', label: '🚰 安全屋停水（净水与水池中断 · 需废料修复管路）', timer: 30 };
+  if (Array.isArray(state.logs)) state.logs.unshift({ at: Date.now(), text: '【停水事件】安全屋储水耗尽、管路干涸，室内净水与灌水暂停，需消耗金属废料×2 修复。' });
+  return { ok: true, kind: 'water', waterOutage: true };
+}
+
+export function canUseSafehouseWater(state) {
+  const pz = ensurePzState(state);
+  if (pz.safehouse?.waterOutage) {
+    return { ok: false, reason: '安全屋当前处于停水状态，管路干涸无法灌水，请先消耗金属废料修复供水！' };
+  }
+  return { ok: true };
+}
+
+export function repairUtilityOutage(state, kind, consumeItemsFn) {
+  const pz = ensurePzState(state);
+  const sh = pz.safehouse ||= { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, generatorFuel: 60, maxFuel: 100, needsRepair: false, powerOutage: false, waterOutage: false };
+  const costs = kind === 'power'
+    ? [{ type: 'battery', qty: 1 }, { type: 'scrap', qty: 1 }]
+    : [{ type: 'scrap', qty: 2 }];
+  const used = consumeItemsFn(costs);
+  if (!used.ok) return used;
+  if (kind === 'power') {
+    sh.powerOutage = false;
+    sh.generatorFuel = Math.max(sh.generatorFuel || 0, 60);
+    pz.powerGrid = 'generator';
+    pz.powerOut = false;
+    return { ok: true, kind: 'power', generatorFuel: sh.generatorFuel, message: '已消耗通用电池×1 与金属废料×1 修复发电机，安全屋恢复供电（燃料 60%）。' };
+  }
+  sh.waterOutage = false;
+  sh.waterReserve = Math.max(sh.waterReserve || 0, 50);
+  pz.waterGrid = 'reserve';
+  return { ok: true, kind: 'water', waterReserve: sh.waterReserve, message: '已消耗金属废料×2 修复供水管路，安全屋恢复储水与净水（储水 50%）。' };
+}
+
 export function consumeSafehouseDaily(state, days = 1) {
   const pz = ensurePzState(state);
-  const sh = pz.safehouse ||= { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, needsRepair: false };
-  sh.waterReserve = Math.max(0, sh.waterReserve - 15 * days);
-  sh.foodReserve = Math.max(0, sh.foodReserve - 12 * days);
-  const shortage = sh.waterReserve <= 0 || sh.foodReserve <= 0;
+  const sh = pz.safehouse ||= { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, generatorFuel: 60, maxFuel: 100, needsRepair: false, powerOutage: false, waterOutage: false };
+  sh.waterReserve = Math.max(0, (sh.waterReserve ?? 60) - 15 * days);
+  sh.foodReserve = Math.max(0, (sh.foodReserve ?? 50) - 12 * days);
+  sh.generatorFuel = Math.max(0, (sh.generatorFuel ?? 60) - 20 * days);
+  if (sh.generatorFuel <= 0 && !sh.powerOutage) triggerUtilityOutage(state, 'power');
+  if (sh.waterReserve <= 0 && !sh.waterOutage) triggerUtilityOutage(state, 'water');
+  const shortage = sh.waterReserve <= 0 || sh.foodReserve <= 0 || sh.generatorFuel <= 0;
   if (shortage && Array.isArray(state.logs)) {
-    state.logs.unshift({ at: Date.now(), text: `【安全屋告急】储水 ${sh.waterReserve}% / 储粮 ${sh.foodReserve}%，请尽快补充物资！` });
+    state.logs.unshift({ at: Date.now(), text: `【安全屋告急】储水 ${sh.waterReserve}% / 储粮 ${sh.foodReserve}% / 发电燃料 ${sh.generatorFuel}%，请尽快补给修复！` });
   }
-  return { ok: true, waterReserve: sh.waterReserve, foodReserve: sh.foodReserve, shortage };
+  return { ok: true, waterReserve: sh.waterReserve, foodReserve: sh.foodReserve, generatorFuel: sh.generatorFuel, powerOutage: !!sh.powerOutage, waterOutage: !!sh.waterOutage, shortage };
+}
+
+// 第5轮 (1)：可读性“威胁与因果”面板数据汇总
+export function computeThreatCausalSummary(state) {
+  const pz = ensurePzState(state);
+  const p = state.player || { x: 0, z: 0 };
+  const lastRipple = (pz.noiseRipples || []).length ? pz.noiseRipples[pz.noiseRipples.length - 1] : null;
+  const lastNoise = lastRipple
+    ? { label: lastRipple.label || '声响', radius: Math.round(lastRipple.radius || 0) }
+    : { label: '平静', radius: Math.round(pz.noiseLevel || 0) };
+  let approachingCount = 0;
+  let nearest = Infinity;
+  for (const z of pz.zombies || []) {
+    if (z.hp <= 0) continue;
+    const d = Math.hypot((z.x ?? 0) - (p.x ?? 0), (z.z ?? 0) - (p.z ?? 0));
+    if (d < nearest) nearest = d;
+    if (z.state === 'chase' || z.state === 'alert') approachingCount++;
+  }
+  const woundCount = Object.values(pz.parts || {}).filter(pt => pt.wound && pt.wound !== 'none').length;
+  return {
+    lastNoise,
+    approachingCount,
+    nearestZombieDist: Number.isFinite(nearest) ? Math.round(nearest * 10) / 10 : null,
+    woundCount,
+    infection: Math.round(p.infection || 0),
+    permanentTrauma: pz.permanentTrauma || 0,
+  };
+}
+
+// 第5轮 (2)：服务 NPC 最小日程（白天在岗 / 夜间休息）与林澈两步委托链
+export function getNpcScheduleStatus(state, npcId = 'supply') {
+  const pz = ensurePzState(state);
+  const { isNight } = formatPzClock(pz);
+  return isNight
+    ? { npcId, onDuty: false, status: '夜间休息', scheduleText: '20:00–06:00 夜间休整（暂离岗位）' }
+    : { npcId, onDuty: true, status: '白天在岗', scheduleText: '06:00–20:00 白天在岗值守' };
+}
+
+export function advanceNpcQuestScavenge(state, delta = 1) {
+  const pz = ensurePzState(state);
+  const q = pz.npcQuest ||= { id: 'linche-supply-chain', npcId: 'supply', npcName: '林澈', step: 1, scavengeCount: 0, scavengeTarget: 3, delivered: false, completed: false };
+  if (q.completed || q.step !== 1) return { ok: true, quest: q, advanced: false };
+  q.scavengeCount = Math.min(q.scavengeTarget, (q.scavengeCount || 0) + Math.max(1, delta));
+  let advanced = false;
+  if (q.scavengeCount >= q.scavengeTarget) {
+    q.step = 2;
+    advanced = true;
+    if (Array.isArray(state.logs)) {
+      state.logs.unshift({ at: Date.now(), text: '【委托推进】已完成林澈委托第 1 步（搜刮 3 次），请在白天向林澈交付补给！' });
+    }
+  }
+  return { ok: true, quest: q, advanced };
+}
+
+export function deliverNpcQuestSupply(state, consumeItemFn, grantRewardFn) {
+  const pz = ensurePzState(state);
+  const q = pz.npcQuest ||= { id: 'linche-supply-chain', npcId: 'supply', npcName: '林澈', step: 1, scavengeCount: 0, scavengeTarget: 3, delivered: false, completed: false };
+  if (q.completed) return { ok: false, message: '林澈的补给委托链已经全部完成。' };
+  const sched = getNpcScheduleStatus(state, q.npcId);
+  if (!sched.onDuty) return { ok: false, message: `${q.npcName}当前处于${sched.status}（20:00–06:00），请白天再交付补给。` };
+  if (q.step < 2) return { ok: false, message: `请先完成第 1 步搜刮目标（当前 ${q.scavengeCount}/${q.scavengeTarget}）。` };
+  const used = consumeItemFn();
+  if (!used.ok) return used;
+  if (grantRewardFn) grantRewardFn();
+  q.delivered = true;
+  q.completed = true;
+  q.step = 3;
+  if (Array.isArray(state.logs)) {
+    state.logs.unshift({ at: Date.now(), text: '【委托完成】已向林澈交付补给，获得小型急救包×1 与金属废料×3！' });
+  }
+  return { ok: true, quest: q, message: '已向林澈交付补给，委托链全部完成！获得小型急救包×1、金属废料×3。' };
 }
 
 export function resupplySafehouse(state, kind, consumeItemFn) {

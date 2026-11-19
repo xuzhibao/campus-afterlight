@@ -4,13 +4,14 @@ import {QUALITIES} from '../rpg-loot.js';
 import {COMMUNITY_GROUPS} from '../rpg-community.js';
 import {PROTOTYPE_SETS} from '../rpg-prototypes.js';
 import {SERVICE_POINTS,servicePoint,serviceName,serviceTab,serviceNpc} from './service-points.js';
+import {getNpcScheduleStatus} from './pz-survival.js';
 
 const tabs=[['goals','主线情势'],['activities','营地驻勤'],['workshop','机械工坊'],['trade','军需集市'],['community','幸存营地'],['records','生存档案']];
 const labels={credits:'配给券',xp:'实战历练',reputation:'营地声望'};
 const unavailable=room=>'据点'+(room?'「'+room+'」':'')+'通道尚未打通，暂时无法派遣。';
 export class CampusServicesUI {
- constructor(bridge,{element,esc,icon,request,changed}){
-  Object.assign(this,{bridge,element,esc,icon,request,changed});this.tab='goals';this.actions=[];this.elapsed=0;this.unavailable='';
+ constructor(bridge,{element,esc,icon,request,changed,getWorldState=null,onDeliverNpcQuest=null}){
+  Object.assign(this,{bridge,element,esc,icon,request,changed,getWorldState,onDeliverNpcQuest});this.tab='goals';this.actions=[];this.elapsed=0;this.unavailable='';
   element.addEventListener('click',e=>{
    const tab=e.target.closest('[data-rpg-tab]');if(tab){this.tab=tab.dataset.rpgTab;this.unavailable='';this.render();return;}
    const b=e.target.closest('[data-rpg-action]');if(!b||b.disabled)return;
@@ -102,6 +103,15 @@ export class CampusServicesUI {
     html+=this.row('防线重建状态','重建工程验收：'+flag(repair.completed)+' · 各项指标就绪：'+flag(repair.ready)+'；全部指标就绪后可在上方签收最终重建奖励。');
     for(const r of repair.requirements)html+=this.row((shown(r.name)?r.name:r.id)+' · '+counted(r.current)+'/'+counted(r.target),'防线工程关键指标');
    }else html+=this.row('防线重建指标','暂无侦测数据');
+   const wState=this.getWorldState?this.getWorldState():null;
+   if(wState?.pz){
+    const sched=getNpcScheduleStatus(wState,'supply');
+    const nq=wState.pz.npcQuest||{npcName:'林澈',step:1,scavengeCount:0,scavengeTarget:3,completed:false};
+    const stepText=nq.completed?'已完成两步委托链（报酬已领）':nq.step===1?`步骤 1/2：搜刮物资箱 (${nq.scavengeCount}/${nq.scavengeTarget})`:'步骤 2/2：白天向林澈交付 1 份水/食物补给';
+    const deliverReason=nq.completed?'委托已完成。':!sched.onDuty?'林澈夜间休息中（20:00–06:00）。':nq.step<2?'需先完成 3 次物资箱搜刮。':'';
+    html+='<div class="sectionlabel">值班联络人日程与委托链</div>';
+    html+=this.row(`${nq.npcName} · ${sched.status}`,`${sched.scheduleText} · ${stepText}`,this.onDeliverNpcQuest?this.button(nq.completed?'已结清':'交付补给',null,()=>this.onDeliverNpcQuest(),deliverReason):'');
+   }
    html+='<div class="sectionlabel">幸存者联络人委托</div>';
    for(const q of QUESTS){
     const p=s.quests[q.id],room=ROOMS.find(r=>r.tasks.includes(q.id)).id,claim=p.accepted;
