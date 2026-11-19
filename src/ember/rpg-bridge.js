@@ -374,7 +374,7 @@ export class CampusRpgBridge {
  }
  itemName(row){const q=row.coreGear;return q?(QUALITIES.find(v=>v.id===q.quality)?.name||'')+' · '+this.defs[row.type].name+(q.enhance?' +'+q.enhance:''):this.defs[row.type]?.name||row.type;}
  itemDescription(row){const g=row.coreGear;return this.defs[row.type]?.desc+(g?'；耐久 '+Math.ceil(g.durability)+'/'+g.maxDurability+'；'+g.affixes.map(formatAffix).join(' · '):'');}
- activityText(){if(this.field?.active)return this.field.status();if(this.game.state.schedule.status==='running'){const v=this.game.getScheduleView();return v.phase+' · '+v.label+' · Y行动排程';}const paused=this.world.pausedRpgActivity,a=this.game.state.activity||paused?.activity;return a?(paused?'[已暂停] ':'')+(ACTIVITIES.find(v=>v.id===a.id)?.name||a.id)+' '+Math.floor(a.progress)+'/'+Math.ceil(a.duration)+' 秒 · T校园事务':'I背包 / C人物 / T校园事务 / 右键交互';}
+ activityText(){if(this.field?.active)return this.field.status();if(this.game.state.schedule.status==='running'){const v=this.game.getScheduleView();return v.phase+' · '+v.label+' · [Y] 巡逻计划';}const paused=this.world.pausedRpgActivity,a=this.game.state.activity||paused?.activity;return a?(paused?'[已暂缓] ':'')+(ACTIVITIES.find(v=>v.id===a.id)?.name||a.id)+' '+Math.floor(a.progress)+'/'+Math.ceil(a.duration)+' 秒 · [T] 营地电台':'[I] 行囊搜刮 · [C] 身体体征 · [T] 营地电台 · [Y] 巡逻计划 · [V] 废墟出征 · 右键现场交互';}
  tick(world,dt){
   if(this.suspendedSave)return false;
   this.elapsed+=dt;if(this.elapsed<.25)return false;const step=this.elapsed;this.elapsed=0;

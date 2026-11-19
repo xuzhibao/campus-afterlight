@@ -1,3 +1,2017 @@
-:root{--bg:#171a1b;--panel:#202425;--title:#2a2e2f;--line:#454b4c;--text:#e2e0d7;--muted:#9da3a0;--accent:#84988b;--danger:#b56a62;--row:30px;--font:"Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px var(--font)}button,input,select{font:inherit;color:inherit}button{height:28px;border:1px solid var(--line);background:#292e2e;cursor:pointer;padding:2px 9px;border-radius:1px}button:hover{background:#3b4841;border-color:#718377}button:active{background:#526255}button:disabled{opacity:.38;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid var(--accent);outline-offset:1px}input,select{background:#191d1e;border:1px solid #3c4342;height:28px;padding:3px 6px;min-width:0}input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent)}input[type=range]{padding:0;accent-color:var(--accent)}img{object-fit:contain;pointer-events:none}#world{position:fixed;width:100%;height:100%;display:block;touch-action:none;outline:0}#hud{position:fixed;inset:0;pointer-events:none}#hud>*{pointer-events:auto}#brand{position:absolute;top:22px;left:24px;text-shadow:0 1px 2px #15251c;pointer-events:none}#brand strong{display:block;font-size:23px;letter-spacing:5px;font-weight:600}#brand small{font:10px ui-monospace,monospace;letter-spacing:3px;color:#d2d9ca}#location{position:absolute;top:28px;left:226px;font-size:12px;padding:3px 12px;border-left:1px solid #d6ddd070;text-shadow:0 1px 2px #222;pointer-events:none}#toolrail{position:absolute;left:24px;top:105px;display:grid;gap:6px}#toolrail button{position:relative;width:38px;height:38px;background:#202425eb;padding:4px}#toolrail img{width:27px;height:27px}#toolrail .key{position:absolute;bottom:0;right:2px;font:9px monospace;color:#ccc}#clock{position:absolute;right:24px;top:22px;text-align:right;text-shadow:0 1px 2px #1b251b;pointer-events:none}#clock strong{font:27px ui-monospace,monospace;letter-spacing:1px}#clock div{font-size:12px;margin-top:5px}#views{position:absolute;top:94px;right:24px;display:flex;gap:1px}#views button{background:#202425e6;font-size:12px;height:27px}#views button.active{border-bottom:2px solid #98ac99;background:#3b4740}#compass{position:absolute;right:30px;top:138px;font:12px monospace;color:#e1e5d6;pointer-events:none}#bottomhud{position:absolute;left:24px;bottom:33px;background:#202425eb;border:1px solid #454b4c;padding:8px 10px;width:264px}#survivor{display:flex;justify-content:space-between;font-size:12px;margin-bottom:7px}#survivor span{color:var(--muted)}.bar{height:4px;background:#151919;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}.bar.red i{background:var(--danger)}#vitals{display:grid;grid-template-columns:1fr 1fr;gap:8px;font:11px monospace}#vitals label{display:flex;justify-content:space-between;margin-bottom:4px}#hotbar{display:flex;gap:4px;margin-top:10px}#hotbar button{position:relative;width:42px;height:40px;padding:3px;background:#1d2223}#hotbar img{width:31px;height:31px}#hotbar em{position:absolute;font:9px monospace;left:2px;top:1px;color:var(--muted)}#footer{position:absolute;bottom:7px;left:24px;right:24px;display:flex;justify-content:space-between;pointer-events:none;font-size:11px;color:#d2dacb;text-shadow:0 1px 2px #000}#status{max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#engine{opacity:.7;font:10px ui-monospace,monospace}.worldlabel{position:absolute;transform:translate(-50%,-100%);font-size:11px;padding:3px 7px;background:#202425d9;border:1px solid #707c6c;border-radius:1px;color:#e3e3d9;white-space:nowrap;pointer-events:none!important}#playerlabel{border:none;background:transparent;text-shadow:0 1px 3px #000;color:#edf2de}#playerlabel::after{content:"";display:block;width:6px;height:6px;background:#d6dfc7;border:1px solid #4c6256;transform:rotate(45deg);margin:3px auto}.win{position:fixed;z-index:10;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-width:290px;min-height:165px;box-shadow:0 2px 5px #0004;max-width:calc(100vw - 12px);max-height:calc(100vh - 48px)}.win.hidden{display:none}.win.minimized{height:31px!important;min-height:31px}.win.minimized>:not(header){display:none}.win>header{height:30px;flex:none;background:var(--title);display:flex;align-items:center;padding-left:9px;cursor:move;user-select:none;border-bottom:1px solid #424a46}.win.focus>header{background:#343d36}.win>header b{font-size:13px;font-weight:500;flex:1;letter-spacing:.5px}.win>header button{height:23px;width:25px;padding:0;border:0;background:none;color:var(--muted);font-size:17px}.win>header button:hover{background:#465047;color:#fff}.win .body{min-height:0;flex:1;display:flex;flex-direction:column;overflow:hidden}.win .resize{position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 62%,#788575 64%,#788575 68%,transparent 70%)}.toolbar{display:flex;gap:6px;padding:7px 8px;border-bottom:1px solid #363d3c;align-items:center}.toolbar input{flex:1;width:80px;font-size:12px}.toolbar select{font-size:12px;max-width:145px}.weightline{padding:5px 9px;font-size:11px;display:flex;justify-content:space-between;background:#1a1f20;color:var(--muted)}.weightline b{color:var(--text);font:12px ui-monospace,monospace}.listhead,.itemrow{display:grid;grid-template-columns:29px minmax(100px,1fr) 38px 56px 52px;align-items:center;gap:3px;padding:0 8px}.listhead{height:24px;flex:none;font-size:10px;color:var(--muted);background:#272c2b;border-bottom:1px solid var(--line)}.itemlist{overflow:auto;min-height:0;flex:1;scrollbar-color:#667266 #1a2020;scrollbar-width:thin}.itemrow{height:var(--row);border-bottom:1px solid #303735;font-size:12px;user-select:none;cursor:default}.itemrow:nth-child(even){background:#242a28}.itemrow:hover{background:#344039}.itemrow.selected{background:#4a5a4d;color:#f0f0e5}.itemrow img{width:27px;height:27px}.itemrow .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.itemrow .num{font:11px ui-monospace,monospace;text-align:right}.itemrow .type{font-size:10px;color:#aeb6ab}.itemrow .state{font-size:10px;color:#b2c3ad;text-align:right}.win footer{padding:6px 8px;display:flex;align-items:center;gap:5px;min-height:38px;border-top:1px solid var(--line);font-size:11px;flex:none}.win footer .hint{margin-left:auto;color:var(--muted);font-size:10px}.win footer button{font-size:12px;height:25px}.dropover{outline:2px solid var(--accent);outline-offset:-2px}.empty{padding:35px 10px;text-align:center;color:var(--muted);font-size:12px}.tabs{display:flex;border-bottom:1px solid var(--line);flex:none}.tabs button{flex:1;height:30px;border:0;border-right:1px solid #414845;background:#202625;font-size:12px}.tabs button.active{background:#3b4940;border-bottom:2px solid #84988b}.sheet{padding:12px;overflow:auto;flex:1;font-size:12px}.sectionlabel{font-size:11px;letter-spacing:1px;color:var(--muted);border-bottom:1px solid #3f4842;margin:12px 0 7px;padding-bottom:5px}.sectionlabel:first-child{margin-top:0}.statrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #333c36}.statrow img{width:30px;height:30px}.statrow small{font-size:10px;color:var(--muted)}.statrow button{height:24px;font-size:11px}.statrow .grow{flex:1}.statrow .bar{margin-top:5px}.healthbody{display:flex;gap:16px}.silhouette{width:112px;height:195px;position:relative;flex:none;background:#191f1e}.silhouette span{position:absolute;display:block;background:#738677;border:1px solid #9aab99}.silhouette .head{width:25px;height:28px;border-radius:50%;left:44px;top:12px}.silhouette .torso{width:38px;height:67px;left:37px;top:45px}.silhouette .arm{width:13px;height:65px;top:48px}.silhouette .arm.left{left:20px;transform:rotate(7deg);background:#956e64}.silhouette .arm.right{right:20px;transform:rotate(-7deg)}.silhouette .leg{width:16px;height:65px;top:114px}.silhouette .leg.left{left:38px}.silhouette .leg.right{right:38px}.healthbody .details{flex:1}.details p{margin:0 0 9px;line-height:1.7}.muted{color:var(--muted)}.warning{color:#d49b87}.mapcanvas{width:100%;height:100%;background:#29362c;display:block}.buildingrow{border-bottom:1px solid #364036;padding:8px;display:flex;gap:7px;align-items:center}.buildingrow>span{flex:1}.buildingrow b{display:block;font-weight:500;font-size:12px}.buildingrow small{color:var(--muted);font-size:10px}.buildingrow button{font-size:11px;height:25px}.logentry{font-size:11px;padding:7px 0;border-bottom:1px solid #303b33;line-height:1.6}.logentry time{font:10px monospace;color:#8eaa8d;margin-right:7px}.queue{position:fixed;right:24px;bottom:34px;width:280px;background:#202425ef;border:1px solid #586653;padding:8px;z-index:7}.queue.hidden{display:none}.queuehead{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted)}.queuehead button{height:19px;padding:0 5px;font-size:11px}.queue strong{display:block;font-size:13px;font-weight:500;margin:7px 0}.queue small{font-size:11px;color:var(--muted)}.queue .bar{margin:7px 0;height:3px}.queue .controls{display:flex;gap:5px;margin-top:9px}.queue .controls button{height:24px;font-size:11px}.queue.collapsed .qbody{display:none}#menu{position:fixed;z-index:3000;background:#242a27;border:1px solid #768071;min-width:192px;padding:4px;box-shadow:2px 3px 7px #0005}#menu.hidden{display:none}#menu h4{font-size:11px;margin:0;padding:5px 7px 8px;color:var(--muted);font-weight:400;border-bottom:1px solid #455043}#menu button{display:block;width:100%;height:auto;min-height:28px;text-align:left;font-size:12px;background:transparent;border:0;padding:5px 8px}#menu button:hover{background:#4a5c48}#menu button:disabled{opacity:.5}#menu button small{display:block;font-size:10px;color:#bd9b8c;margin-top:2px}#menu .divider{border-top:1px solid #424c40;margin:3px 4px}#tooltip{position:fixed;z-index:2900;width:238px;background:#1e2421;border:1px solid #6f7b67;padding:10px;pointer-events:none;font-size:11px;line-height:1.7;box-shadow:1px 3px 8px #0005}#tooltip.hidden{display:none}#tooltip strong{font-size:13px;font-weight:500}#tooltip .tiphead{display:flex;align-items:center;gap:8px;border-bottom:1px solid #48503e;padding-bottom:6px;margin-bottom:5px}#tooltip img{width:38px;height:38px}#toast{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);max-width:510px;background:#202823f2;border:1px solid #667561;padding:9px 15px;font-size:12px;z-index:3500;pointer-events:none;line-height:1.7;opacity:0;transition:opacity .15s}#toast.show{opacity:1}#toast.error{border-color:#986e5d}#loading{position:fixed;inset:0;background:#1c2320;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text);gap:15px}#loading b{font-size:25px;letter-spacing:8px;font-weight:500}#loading small{color:var(--muted);font-size:12px}#loading progress{accent-color:#84988b;width:260px;height:3px}#loading.hidden{display:none}.dialog-overlay{position:fixed;inset:0;z-index:4000;background:#0003;display:flex;align-items:center;justify-content:center}.dialog-overlay.hidden{display:none}.dialog{width:320px;background:var(--panel);border:1px solid #7b8476;padding:14px}.dialog h3{font-size:14px;margin:0 0 13px;font-weight:500}.dialog input{width:100%;margin:10px 0}.dialog p{font-size:12px;color:var(--muted);line-height:1.7}.dialog .buttons{display:flex;gap:6px;justify-content:flex-end}.kbd{font:10px monospace;border:1px solid #697162;padding:1px 4px;color:#c1cab9}@media(max-width:1000px){#brand strong{font-size:19px}#location{display:none}#clock{right:12px}#toolrail{left:12px}#brand{left:12px}#views{right:12px}#footer{left:12px;right:12px}#engine{display:none}.worldlabel{font-size:10px}#bottomhud{left:12px;bottom:30px;width:245px}.queue{right:12px;width:250px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ==========================================================================
+   EMBER CAMPUS // FIELD SURVIVOR RIG UI SYSTEM (v3.0 Diegetic Survival Overhaul)
+   References: Project Zomboid (B42) · Escape from Tarkov · S.T.A.L.K.E.R. 2
+   Aesthetic: Weathered Military Field Terminal, Stamped Brass Plates,
+              Diegetic Shield Moodles, Anatomical Blueprint & Tactical Rig
+   ========================================================================== */
 
-.submenu{position:fixed;min-width:190px;background:#242a27;border:1px solid #768071;padding:4px;box-shadow:2px 3px 7px #0005}.itemrow{font-size:13px}.listhead{font-size:11px}
+:root {
+  --bg: #0d110e;
+  --panel: rgba(19, 24, 20, 0.94);
+  --panel-solid: #151a16;
+  --panel-elevated: #1c231e;
+  --panel-recessed: #0e1310;
+  --title: linear-gradient(180deg, #273028 0%, #19201b 100%);
+  --title-focus: linear-gradient(180deg, #353f32 0%, #202820 100%);
+  --frame-outer: #080b09;
+  --frame-mid: #3e483b;
+  --frame-hi: rgba(208, 190, 140, 0.36);
+  --line: rgba(154, 166, 142, 0.24);
+  --line-strong: rgba(218, 176, 94, 0.62);
+  --text: #e8e4d5;
+  --muted: #9aa392;
+  --brass: #d4b475;
+  --accent: #e59b38;
+  --accent-soft: rgba(229, 155, 56, 0.16);
+  --teal: #76b888;
+  --teal-soft: rgba(118, 184, 136, 0.16);
+  --sage: #8fb896;
+  --danger: #d4483b;
+  --danger-soft: rgba(212, 72, 59, 0.20);
+  --row: 38px;
+  --radius-lg: 3px;
+  --radius-md: 2px;
+  --radius-sm: 2px;
+  --shadow-lg:
+    0 22px 52px rgba(0, 0, 0, 0.88),
+    0 0 0 1px var(--frame-outer),
+    inset 0 1px 0 rgba(235, 224, 192, 0.14),
+    inset 0 0 0 1px rgba(180, 172, 140, 0.08);
+  --shadow-md:
+    0 10px 26px rgba(0, 0, 0, 0.78),
+    0 0 0 1px var(--frame-outer),
+    inset 0 1px 0 rgba(235, 224, 192, 0.12);
+  --font: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
+  --noise-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='80' height='80' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+}
+
+/* Tactile Mechanical Field Switches & Buttons */
+button {
+  height: 29px;
+  border: 1px solid #4a5444;
+  background:
+    linear-gradient(180deg, #2d362d 0%, #1d241e 100%);
+  color: var(--text);
+  cursor: pointer;
+  padding: 3px 11px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s, transform 0.08s;
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(235, 225, 195, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55);
+}
+
+button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3c483a 0%, #283128 100%);
+  border-color: var(--brass);
+  color: #fff;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(212, 180, 117, 0.25),
+    inset 0 1px 0 rgba(255, 240, 200, 0.22);
+}
+
+button:active:not(:disabled) {
+  background: linear-gradient(180deg, #1b221c 0%, #262f27 100%);
+  border-color: var(--accent);
+  transform: translateY(1px);
+}
+
+button:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+input, select {
+  background: var(--panel-recessed);
+  border: 1px solid #3c4638;
+  border-radius: 2px;
+  height: 29px;
+  padding: 4px 9px;
+  min-width: 0;
+  color: var(--text);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+input:hover, select:hover {
+  border-color: #5a6854;
+}
+
+input:focus, select:focus {
+  border-color: var(--brass);
+  outline: none;
+}
+
+input[type=checkbox] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+input[type=range] {
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+img {
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* 3D World Canvas & Diegetic Helmet/Field Lens Vignette */
+#world {
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  outline: 0;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 48%, transparent 62%, rgba(6, 9, 7, 0.54) 100%),
+    linear-gradient(180deg, rgba(8, 12, 9, 0.42) 0%, transparent 96px, transparent calc(100% - 96px), rgba(8, 12, 9, 0.55) 100%);
+}
+
+#hud > * {
+  pointer-events: auto;
+}
+
+/* ==========================================================================
+   TOP-LEFT: DIEGETIC MILITARY FIELD PLAQUE (#brand & #location)
+   ========================================================================== */
+#brand {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  height: 56px;
+  padding: 8px 18px 8px 16px;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, rgba(34, 41, 34, 0.95) 0%, rgba(20, 25, 21, 0.96) 100%);
+  border: 1px solid var(--frame-mid);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+
+#brand::after {
+  content: "⊕";
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 8px;
+  color: rgba(212, 180, 117, 0.45);
+}
+
+#brand strong {
+  display: block;
+  font-size: 19px;
+  letter-spacing: 3.5px;
+  font-weight: 800;
+  color: var(--text);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+#brand small {
+  display: block;
+  margin-top: 2px;
+  font: 700 9.5px var(--mono);
+  letter-spacing: 2px;
+  color: var(--brass);
+}
+
+#location {
+  position: absolute;
+  top: 16px;
+  left: 192px;
+  height: 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 7px 16px;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, rgba(26, 32, 27, 0.92) 0%, rgba(17, 21, 18, 0.94) 100%);
+  border: 1px solid var(--frame-mid);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+
+#location .muted {
+  font: 600 10px var(--mono);
+  letter-spacing: 1px;
+  color: var(--brass);
+  margin-top: 3px;
+}
+
+/* ==========================================================================
+   LEFT VERTICAL SURVIVAL BELT & PDA DOCK (#toolrail)
+   ========================================================================== */
+#toolrail {
+  position: absolute;
+  left: 18px;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 6px;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, rgba(25, 31, 26, 0.95) 0%, rgba(16, 20, 17, 0.96) 100%);
+  border: 1px solid var(--frame-mid);
+  box-shadow: var(--shadow-lg);
+}
+
+#toolrail::before {
+  content: "RIG // SYS";
+  display: block;
+  text-align: center;
+  font: 700 8px var(--mono);
+  letter-spacing: 1px;
+  color: var(--brass);
+  padding-bottom: 3px;
+  margin-bottom: 1px;
+  border-bottom: 1px solid rgba(212, 180, 117, 0.22);
+}
+
+#toolrail button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(180deg, #1b221c 0%, #111612 100%);
+  border: 1px solid #394235;
+  border-radius: 2px;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+#toolrail button::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #2f382d;
+  box-shadow: inset 0 1px 1px rgba(0,0,0,0.8);
+}
+
+#toolrail button:hover {
+  background: linear-gradient(180deg, #2d382d 0%, #1c241c 100%);
+  border-color: var(--brass);
+  transform: translateX(2px);
+}
+
+#toolrail button.active-win {
+  background: linear-gradient(180deg, #383322 0%, #242218 100%);
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 10px rgba(229, 155, 56, 0.25),
+    0 0 8px rgba(229, 155, 56, 0.25);
+}
+
+#toolrail button.active-win::before {
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+
+#toolrail img {
+  width: 28px;
+  height: 28px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7));
+}
+
+#toolrail .key {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  font: 700 8.5px/1 var(--mono);
+  color: #e8dec0;
+  background: #1a1f1a;
+  padding: 1.5px 3.5px;
+  border: 1px solid rgba(212, 180, 117, 0.42);
+}
+
+/* ==========================================================================
+   TOP-RIGHT: SURVIVOR FIELD DIGITAL WATCH & LENSATIC COMPASS (#clock, #views, #compass)
+   ========================================================================== */
+#clock {
+  position: absolute;
+  right: 18px;
+  top: 16px;
+  padding: 8px 16px;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, #1b221c 0%, #111612 100%);
+  border: 1px solid var(--frame-mid);
+  text-align: right;
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
+#clock strong {
+  display: inline-block;
+  font: 700 23px/1.05 var(--mono);
+  letter-spacing: 2px;
+  color: #d8e8c8;
+  background: #0b100c;
+  padding: 2px 8px;
+  border: 1px solid #2e3b2f;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 0 8px rgba(140, 210, 145, 0.35);
+}
+
+#clock div {
+  font: 600 10.5px var(--mono);
+  color: var(--brass);
+  margin-top: 4px;
+  letter-spacing: 0.4px;
+}
+
+#views {
+  position: absolute;
+  top: 102px;
+  right: 18px;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--panel);
+  border: 1px solid var(--frame-mid);
+  box-shadow: var(--shadow-md);
+}
+
+#views button {
+  background: #141915;
+  border: 1px solid #2b3329;
+  font-size: 11.5px;
+  height: 26px;
+  padding: 0 11px;
+  color: var(--muted);
+  box-shadow: none;
+}
+
+#views button:hover {
+  color: var(--text);
+  border-color: var(--brass);
+}
+
+#views button.active {
+  background: linear-gradient(180deg, #3c3422 0%, #282317 100%);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+#compass {
+  position: absolute;
+  right: 22px;
+  top: 144px;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, #1d261f 0%, #0e130f 100%);
+  border: 2px solid #4a5442;
+  border-radius: 50%;
+  font: 700 10.5px var(--mono);
+  color: var(--accent);
+  box-shadow: var(--shadow-md), inset 0 0 6px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   PROJECT ZOMBOID (PZ) DIEGETIC SHIELD MOODLES RAIL (#moodlerail)
+   ========================================================================== */
+#moodlerail {
+  position: absolute;
+  right: 18px;
+  top: 194px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  z-index: 15;
+  pointer-events: auto;
+}
+
+.moodle-badge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px 5px 6px;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, #232922 0%, #151914 100%);
+  border: 1px solid #4a5442;
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 245, 215, 0.12);
+  color: var(--text);
+  cursor: help;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+
+.moodle-badge:hover {
+  transform: translateX(-3px);
+  border-color: var(--brass);
+}
+
+/* PZ Octagonal Medallion Frame */
+.moodle-badge .m-icon {
+  width: 36px;
+  height: 36px;
+  background: radial-gradient(circle, #2a3329 0%, #141914 100%);
+  border: 1.5px solid #5a6650;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.85);
+}
+
+.moodle-badge .m-icon svg {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+
+.moodle-badge .m-info {
+  min-width: 82px;
+  max-width: 118px;
+}
+
+.moodle-badge .m-info b {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f2ecd9;
+  line-height: 1.2;
+  letter-spacing: 0.3px;
+}
+
+.moodle-badge .m-info small {
+  display: block;
+  font: 600 9.5px var(--mono);
+  color: var(--brass);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+/* 4-Pip Severity Meter on Moodle */
+.moodle-pips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 2px;
+}
+
+.moodle-pips i {
+  display: block;
+  width: 4px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(0, 0, 0, 0.6);
+}
+
+.moodle-pips i.on {
+  background: var(--brass);
+}
+
+.moodle-badge.warn {
+  border-color: #9e7332;
+  background: linear-gradient(180deg, #2e2518 0%, #1c1710 100%);
+}
+.moodle-badge.warn .m-icon {
+  border-color: var(--accent);
+  background: radial-gradient(circle, #473216 0%, #1f160b 100%);
+}
+.moodle-badge.warn .moodle-pips i.on {
+  background: var(--accent);
+}
+
+.moodle-badge.danger, .moodle-badge.critical {
+  border-color: #b53d32;
+  background: linear-gradient(180deg, #361917 0%, #210e0d 100%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85), 0 0 12px rgba(212, 72, 59, 0.28);
+}
+.moodle-badge.danger .m-icon, .moodle-badge.critical .m-icon {
+  border-color: #ff6e5e;
+  background: radial-gradient(circle, #5e1d18 0%, #290b09 100%);
+}
+.moodle-badge.danger .m-info small, .moodle-badge.critical .m-info small {
+  color: #ff9e91;
+}
+.moodle-badge.danger .moodle-pips i.on, .moodle-badge.critical .moodle-pips i.on {
+  background: #ff6454;
+}
+
+.moodle-badge.good {
+  border-color: #4f855e;
+}
+.moodle-badge.good .m-icon {
+  border-color: var(--teal);
+  background: radial-gradient(circle, #1f3d2b 0%, #101f16 100%);
+}
+.moodle-badge.good .moodle-pips i.on {
+  background: var(--teal);
+}
+
+/* ==========================================================================
+   BOTTOM-LEFT: TACTICAL CHEST-RIG, ECG MONITOR & HOLSTER BELT (#bottomhud)
+   ========================================================================== */
+#bottomhud {
+  position: absolute;
+  left: 18px;
+  bottom: 34px;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, rgba(26, 32, 27, 0.96) 0%, rgba(15, 19, 16, 0.98) 100%);
+  border: 1px solid var(--frame-mid);
+  padding: 11px 13px;
+  width: 404px;
+  box-shadow: var(--shadow-lg);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+
+#survivor {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  margin-bottom: 9px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(200, 184, 138, 0.2);
+}
+
+#survivor b {
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Live ECG Heartbeat Monitor Box */
+.ecg-box {
+  width: 54px;
+  height: 18px;
+  background: #0a0f0b;
+  border: 1px solid #334234;
+  padding: 1px 3px;
+  display: inline-flex;
+  align-items: center;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.ecg-box svg {
+  width: 100%;
+  height: 100%;
+}
+
+#survivor span#carry {
+  font: 700 11px var(--mono);
+  color: var(--brass);
+  background: #101411;
+  padding: 2px 7px;
+  border: 1px solid rgba(212, 180, 117, 0.36);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+/* Segmented Military Phosphor Instrument Gauge (.bar) */
+.bar {
+  position: relative;
+  height: 9px;
+  background: #090d0a;
+  overflow: hidden;
+  border: 1px solid #384235;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+
+/* 10-Segment Physical Tick Overlay */
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent calc(10% - 1.5px),
+    rgba(10, 14, 11, 0.85) calc(10% - 1.5px),
+    rgba(10, 14, 11, 0.85) 10%
+  );
+  pointer-events: none;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(180deg, #8fd49e 0%, #4b8f5c 55%, #346942 100%);
+  transition: width 0.2s ease-out;
+}
+
+.bar.red i {
+  background: linear-gradient(180deg, #ee6e5e 0%, #b83327 55%, #821f17 100%);
+}
+
+#vitals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  font: 700 10.5px var(--mono);
+}
+
+#vitals label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: var(--brass);
+  letter-spacing: 0.5px;
+}
+
+#vitals label span {
+  color: var(--text);
+}
+
+/* Molded Belt Holster Slots (#hotbar) */
+#hotbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(200, 184, 138, 0.18);
+}
+
+#hotbar button {
+  position: relative;
+  flex: 1;
+  height: 48px;
+  padding: 4px;
+  background:
+    radial-gradient(circle at 50% 55%, #222a22 0%, #121713 100%);
+  border: 1px solid #455040;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+#hotbar button::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 2px;
+  height: 2px;
+  background: var(--teal);
+  opacity: 0.7;
+}
+
+#hotbar button:hover {
+  background: radial-gradient(circle at 50% 55%, #333e32 0%, #1b221b 100%);
+  border-color: var(--brass);
+  transform: translateY(-1px);
+}
+
+#hotbar img {
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+}
+
+#hotbar em {
+  position: absolute;
+  font: 700 9px/1 var(--mono);
+  left: 2px;
+  top: 2px;
+  color: #e8dec0;
+  background: #1b211b;
+  padding: 1.5px 3.5px;
+  border: 1px solid rgba(212, 180, 117, 0.4);
+}
+
+/* Tactical Rig Combat & Stance Switches (#pzactions) */
+#pzactions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(200, 184, 138, 0.22);
+}
+
+#pzactions button {
+  height: 30px;
+  padding: 0 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: linear-gradient(180deg, #283027 0%, #181e18 100%);
+  border: 1px solid #4a5443;
+  color: #e6e0ce;
+}
+
+#pzactions button kbd {
+  font: 700 9px/1 var(--mono);
+  color: var(--brass);
+  background: #101411;
+  padding: 1.5px 3.5px;
+  border: 1px solid rgba(212, 180, 117, 0.35);
+}
+
+#pzactions button.stance-sneak {
+  border-color: var(--teal);
+  color: #b8f0c8;
+  background: linear-gradient(180deg, #1f3828 0%, #132419 100%);
+  box-shadow: inset 0 0 8px rgba(118, 184, 136, 0.25);
+}
+
+/* Bottom Radio Telemetry Strip (#footer) */
+#footer {
+  position: absolute;
+  bottom: 6px;
+  left: 18px;
+  right: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+  font-size: 11px;
+  color: #d4d0c0;
+}
+
+#status {
+  max-width: 68vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgba(15, 19, 16, 0.9);
+  padding: 3px 12px;
+  border: 1px solid #3c4638;
+  font-family: var(--font);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+#status::before {
+  content: "RADIO // ";
+  font: 700 10px var(--mono);
+  color: var(--brass);
+}
+
+#engine {
+  font: 600 10px var(--mono);
+  background: rgba(15, 19, 16, 0.9);
+  padding: 3px 10px;
+  border: 1px solid #3c4638;
+  color: var(--brass);
+}
+
+/* ==========================================================================
+   3D FLOATING TACTICAL CALLOUT TAGS (.worldlabel)
+   ========================================================================== */
+.worldlabel {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  background: rgba(18, 23, 19, 0.92);
+  border: 1px solid #4f5c4a;
+  color: #eae5d3;
+  white-space: nowrap;
+  pointer-events: none !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+
+.worldlabel[data-service] {
+  border-color: #b88c42;
+  background: rgba(34, 28, 18, 0.94);
+  color: #f5dfb8;
+}
+
+.worldlabel[data-service]::before {
+  content: "◈ ";
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.worldlabel[data-story] {
+  border-color: var(--teal);
+  background: rgba(18, 32, 24, 0.94);
+  color: #c8f2d4;
+}
+
+.worldlabel[data-zed] {
+  border-color: #b83b30;
+  background: linear-gradient(90deg, rgba(46, 14, 12, 0.94) 0%, rgba(28, 10, 9, 0.94) 100%);
+  color: #ffbeb5;
+  font-size: 10.5px;
+  padding: 2px 8px;
+}
+
+.worldlabel[data-agent] {
+  border-color: #549e88;
+  background: linear-gradient(90deg, rgba(16, 36, 32, 0.94) 0%, rgba(12, 24, 22, 0.94) 100%);
+  color: #c2f5e4;
+  font-size: 10.5px;
+  padding: 2px 8px;
+}
+
+#playerlabel {
+  background: rgba(20, 28, 22, 0.95);
+  padding: 3px 10px;
+  border: 1px solid var(--brass);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   RIVETED MILITARY FIELD-CASE WINDOWS (.win) — ZERO DASHBOARD CLICHÉS
+   ========================================================================== */
+.win {
+  position: fixed;
+  z-index: 10;
+  border: 1px solid #485443;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, rgba(24, 30, 25, 0.97) 0%, rgba(16, 20, 17, 0.98) 100%);
+  display: flex;
+  flex-direction: column;
+  min-width: 300px;
+  min-height: 175px;
+  box-shadow: var(--shadow-lg);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 52px);
+  overflow: hidden;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+
+.win.focus {
+  border-color: var(--brass);
+  box-shadow:
+    0 26px 60px rgba(0, 0, 0, 0.92),
+    0 0 0 1px #080b09,
+    inset 0 1px 0 rgba(240, 220, 170, 0.25),
+    inset 0 0 0 1px rgba(212, 180, 117, 0.16);
+}
+
+.win.hidden {
+  display: none;
+}
+
+.win.minimized {
+  height: 36px !important;
+  min-height: 36px;
+}
+
+.win.minimized > :not(header) {
+  display: none;
+}
+
+/* Stamped Steel & Hazard-Hatch Window Title Bar */
+.win > header {
+  height: 36px;
+  flex: none;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(212, 180, 117, 0.04) 0px,
+      rgba(212, 180, 117, 0.04) 6px,
+      transparent 6px,
+      transparent 12px
+    ),
+    var(--title);
+  display: flex;
+  align-items: center;
+  padding: 0 7px 0 12px;
+  cursor: move;
+  user-select: none;
+  border-bottom: 1px solid #455040;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 215, 0.12);
+}
+
+.win.focus > header {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(229, 155, 56, 0.07) 0px,
+      rgba(229, 155, 56, 0.07) 6px,
+      transparent 6px,
+      transparent 12px
+    ),
+    var(--title-focus);
+  border-bottom-color: rgba(212, 180, 117, 0.45);
+}
+
+.win > header b {
+  font-size: 13px;
+  font-weight: 700;
+  flex: 1;
+  letter-spacing: 1px;
+  color: #f0ead8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+/* Engraved Screw Rivet instead of generic dot */
+.win > header b::before {
+  content: "⊕";
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--brass);
+  opacity: 0.75;
+}
+
+.win.focus > header b::before {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.win > header button {
+  height: 22px;
+  width: 22px;
+  padding: 0;
+  border: 1px solid #465040;
+  border-radius: 2px;
+  background: #161b17;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+  margin-left: 4px;
+}
+
+.win > header button:hover {
+  background: #2c352c;
+  border-color: var(--brass);
+  color: #fff;
+}
+
+.win > header button.close:hover {
+  background: #9e2f25;
+  border-color: #ff7a6b;
+  color: #fff;
+}
+
+.win .body {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.win .resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 13px;
+  height: 13px;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 56%, var(--brass) 58%, var(--brass) 65%, transparent 67%, transparent 75%, var(--brass) 77%, var(--brass) 84%, transparent 86%);
+  opacity: 0.7;
+}
+
+/* ==========================================================================
+   STAMPED FIELD-MANUAL SECTION HEADERS (.sectionlabel)
+   Zero "Vertical Bar + Colored Text" Dashboard Clichés!
+   ========================================================================== */
+.sectionlabel {
+  position: relative;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #efe8d4;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0px,
+      transparent 8px,
+      rgba(212, 180, 117, 0.05) 8px,
+      rgba(212, 180, 117, 0.05) 16px
+    ),
+    linear-gradient(90deg, rgba(54, 48, 35, 0.92) 0%, rgba(31, 37, 31, 0.88) 70%, rgba(20, 25, 21, 0.4) 100%);
+  border-top: 1px solid rgba(212, 180, 117, 0.36);
+  border-bottom: 1px solid rgba(8, 11, 9, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.08), 0 1px 0 rgba(212, 180, 117, 0.14);
+  margin: 14px 0 8px;
+  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sectionlabel::before {
+  content: "◆";
+  color: var(--accent);
+  font-size: 9px;
+  margin-right: 7px;
+}
+
+.sectionlabel::after {
+  content: "///";
+  font: 700 9px var(--mono);
+  color: rgba(212, 180, 117, 0.45);
+  letter-spacing: 2px;
+  margin-left: auto;
+}
+
+.sectionlabel:first-child {
+  margin-top: 0;
+}
+
+/* ==========================================================================
+   TARKOV / PZ SUPPLY CRATE INVENTORY & LISTS
+   ========================================================================== */
+.toolbar {
+  display: flex;
+  gap: 7px;
+  padding: 8px 11px;
+  border-bottom: 1px solid #333c30;
+  align-items: center;
+  background: #111613;
+}
+
+.toolbar input {
+  flex: 1;
+  width: 80px;
+  font-size: 12px;
+}
+
+.toolbar select {
+  font-size: 12px;
+  max-width: 156px;
+}
+
+.weightline {
+  padding: 6px 12px;
+  font-size: 11.5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #0e120f;
+  border-bottom: 1px solid #30382d;
+  color: var(--muted);
+}
+
+.weightline b {
+  color: var(--brass);
+  font: 700 11.5px var(--mono);
+  background: #171d18;
+  padding: 1px 7px;
+  border: 1px solid rgba(212, 180, 117, 0.3);
+}
+
+.listhead, .itemrow {
+  display: grid;
+  grid-template-columns: 36px minmax(110px, 1fr) 44px 58px 62px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+}
+
+.listhead {
+  height: 26px;
+  flex: none;
+  font: 700 10.5px var(--mono);
+  letter-spacing: 0.5px;
+  color: var(--brass);
+  background: #19201b;
+  border-bottom: 1px solid #394235;
+}
+
+.itemlist {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  background: #111512;
+  scrollbar-color: #465242 #111512;
+  scrollbar-width: thin;
+}
+
+.itemrow {
+  height: var(--row);
+  border-bottom: 1px solid rgba(154, 166, 142, 0.1);
+  font-size: 12.5px;
+  user-select: none;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.itemrow:nth-child(even) {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.itemrow:hover {
+  background: rgba(212, 180, 117, 0.1);
+}
+
+.itemrow.selected {
+  background: linear-gradient(90deg, rgba(229, 155, 56, 0.24) 0%, rgba(229, 155, 56, 0.08) 100%);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(229, 155, 56, 0.45);
+}
+
+/* Recessed Supply Slot Icon Frame */
+.itemrow img {
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+  background: #0b0e0c;
+  border: 1px solid #384234;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.itemrow .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.itemrow .num {
+  font: 700 11.5px var(--mono);
+  text-align: right;
+  color: #e8e2ce;
+}
+
+.itemrow .type {
+  font-size: 10.5px;
+  color: var(--brass);
+  text-align: center;
+  background: #181e19;
+  padding: 1px 5px;
+  border: 1px solid rgba(212, 180, 117, 0.22);
+}
+
+.itemrow .state {
+  font: 700 10.5px var(--mono);
+  color: var(--teal);
+  text-align: right;
+}
+
+.win footer {
+  padding: 7px 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  border-top: 1px solid #394235;
+  background: #121713;
+  font-size: 11.5px;
+  flex: none;
+}
+
+.win footer .hint {
+  margin-left: auto;
+  color: var(--brass);
+  font: 600 10.5px var(--mono);
+}
+
+.win footer button {
+  font-size: 11.5px;
+  height: 27px;
+}
+
+.dropover {
+  outline: 2px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+.empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* ==========================================================================
+   FIELD FOLDER TABS & SHEETS (.tabs, .sheet, .statrow)
+   ========================================================================== */
+.tabs {
+  display: flex;
+  background: #0e1310;
+  border-bottom: 1px solid #3e483b;
+  padding: 5px 7px 0;
+  gap: 4px;
+  flex: none;
+}
+
+.tabs button {
+  flex: 1;
+  height: 30px;
+  border: 1px solid #2d362b;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: #151b16;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.tabs button:hover {
+  color: var(--text);
+  background: #1e261f;
+}
+
+.tabs button.active {
+  background: linear-gradient(180deg, #333c2f 0%, #1d241d 100%);
+  border-color: var(--brass);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.sheet {
+  padding: 12px;
+  overflow: auto;
+  flex: 1;
+  font-size: 12.5px;
+  scrollbar-color: #465242 #111512;
+  scrollbar-width: thin;
+}
+
+.statrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 9px;
+  margin-bottom: 4px;
+  background: rgba(14, 18, 15, 0.68);
+  border: 1px solid rgba(154, 166, 142, 0.14);
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.statrow:hover {
+  background: rgba(32, 40, 33, 0.75);
+  border-color: rgba(212, 180, 117, 0.32);
+}
+
+.statrow img {
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  background: #0b0e0c;
+  border: 1px solid #384234;
+}
+
+.statrow small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.statrow button {
+  height: 26px;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+.statrow .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.statrow .bar {
+  margin-top: 5px;
+}
+
+/* ==========================================================================
+   ANATOMICAL TRAUMA BLUEPRINT VIEWER (.healthbody & .silhouette)
+   ========================================================================== */
+.healthbody {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+  background: #0d120e;
+  border: 1px solid #3b4638;
+  padding: 10px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.silhouette {
+  width: 138px;
+  height: 218px;
+  position: relative;
+  flex: none;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(62, 108, 76, 0.16), rgba(9, 13, 10, 0.96)),
+    repeating-linear-gradient(0deg, rgba(118, 184, 136, 0.05) 0px, rgba(118, 184, 136, 0.05) 1px, transparent 1px, transparent 14px),
+    repeating-linear-gradient(90deg, rgba(118, 184, 136, 0.04) 0px, rgba(118, 184, 136, 0.04) 1px, transparent 1px, transparent 14px);
+  border: 1px solid #485946;
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.silhouette .anatomy-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.silhouette .anat-part:hover path {
+  filter: brightness(1.25);
+  stroke-width: 2.2px;
+}
+
+.healthbody .details {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.details p {
+  margin: 0 0 7px;
+  line-height: 1.55;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.warning {
+  color: #ffafa3;
+  background: linear-gradient(90deg, rgba(168, 42, 32, 0.25) 0%, rgba(40, 14, 12, 0.4) 100%);
+  border: 1px solid rgba(212, 72, 59, 0.55);
+  padding: 6px 10px;
+}
+
+.wound-tag {
+  display: inline-block;
+  font: 700 10px var(--mono);
+  padding: 1px 6px;
+  margin-left: 6px;
+}
+.wound-tag.bleed {
+  background: rgba(196, 48, 36, 0.28);
+  color: #ff9c8f;
+  border: 1px solid #d4483b;
+}
+.wound-tag.bandaged {
+  background: rgba(212, 152, 54, 0.22);
+  color: #f5c678;
+  border: 1px solid var(--accent);
+}
+.wound-tag.ok {
+  background: rgba(84, 148, 102, 0.2);
+  color: #9ce0ae;
+  border: 1px solid #4d855c;
+}
+
+/* ==========================================================================
+   MAP, BUILDING FORTIFICATIONS & RADIO LOG
+   ========================================================================== */
+.mapcanvas {
+  width: 100%;
+  height: 100%;
+  background: #101612;
+  display: block;
+}
+
+.buildingrow {
+  border-bottom: 1px solid rgba(154, 166, 142, 0.14);
+  padding: 9px 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background: rgba(15, 19, 16, 0.55);
+}
+
+.buildingrow:hover {
+  background: rgba(212, 180, 117, 0.08);
+}
+
+.buildingrow > span {
+  flex: 1;
+}
+
+.buildingrow b {
+  display: block;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #f0ead8;
+}
+
+.buildingrow small {
+  color: var(--brass);
+  font: 600 10.5px var(--mono);
+}
+
+.buildingrow button {
+  font-size: 11px;
+  height: 26px;
+  padding: 0 9px;
+}
+
+.logentry {
+  font-size: 12px;
+  padding: 7px 8px;
+  margin-bottom: 3px;
+  background: rgba(12, 16, 13, 0.65);
+  border: 1px solid rgba(154, 166, 142, 0.12);
+  line-height: 1.5;
+}
+
+.logentry time {
+  font: 700 10px var(--mono);
+  color: var(--brass);
+  margin-right: 8px;
+  background: #181f19;
+  padding: 1px 5px;
+  border: 1px solid rgba(212, 180, 117, 0.28);
+}
+
+/* ==========================================================================
+   ACTIVE ACTION QUEUE, CONTEXT MENU, TOOLTIP & DIALOGS
+   ========================================================================== */
+.queue {
+  position: fixed;
+  right: 18px;
+  bottom: 34px;
+  width: 296px;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, #242b23 0%, #151a15 100%);
+  border: 1px solid var(--brass);
+  padding: 11px 13px;
+  z-index: 7;
+  box-shadow: var(--shadow-lg);
+}
+
+.queue.hidden {
+  display: none;
+}
+
+.queuehead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 700 10.5px var(--mono);
+  letter-spacing: 1px;
+  color: var(--brass);
+}
+
+.queuehead button {
+  height: 21px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+.queue strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  margin: 7px 0 4px;
+}
+
+.queue small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.queue .bar {
+  margin: 7px 0;
+  height: 7px;
+}
+
+.queue .controls {
+  display: flex;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.queue .controls button {
+  height: 26px;
+  font-size: 11.5px;
+  flex: 1;
+}
+
+.queue.collapsed .qbody {
+  display: none;
+}
+
+#menu, .submenu {
+  position: fixed;
+  z-index: 3000;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, #222922 0%, #141914 100%);
+  border: 1px solid var(--brass);
+  min-width: 208px;
+  padding: 5px;
+  box-shadow: var(--shadow-lg);
+}
+
+#menu.hidden {
+  display: none;
+}
+
+#menu h4 {
+  font-size: 11.5px;
+  margin: 0 0 4px;
+  padding: 6px 9px;
+  color: #f2ecd9;
+  background: linear-gradient(90deg, rgba(62, 54, 36, 0.85) 0%, rgba(28, 34, 28, 0.6) 100%);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid rgba(212, 180, 117, 0.35);
+}
+
+#menu button, .submenu button {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 29px;
+  text-align: left;
+  font-size: 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 5px 9px;
+  box-shadow: none;
+}
+
+#menu button:hover:not(:disabled), .submenu button:hover:not(:disabled) {
+  background: rgba(212, 180, 117, 0.16);
+  border-color: rgba(212, 180, 117, 0.4);
+  color: #fff;
+}
+
+#menu button:disabled, .submenu button:disabled {
+  opacity: 0.45;
+}
+
+#menu button small, .submenu button small {
+  display: block;
+  font-size: 10px;
+  color: #f09886;
+  margin-top: 2px;
+}
+
+#tooltip {
+  position: fixed;
+  z-index: 2900;
+  width: 264px;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, #202720 0%, #121713 100%);
+  border: 1px solid var(--brass);
+  padding: 11px;
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 1.6;
+  box-shadow: var(--shadow-lg);
+}
+
+#tooltip.hidden {
+  display: none;
+}
+
+#tooltip strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f2ecd9;
+}
+
+#tooltip .tiphead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(212, 180, 117, 0.25);
+  padding-bottom: 7px;
+  margin-bottom: 7px;
+}
+
+#tooltip img {
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  background: #0b0e0c;
+  border: 1px solid #3c4638;
+}
+
+/* Diegetic Radio Transmission Banner (#toast) */
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 38px;
+  transform: translateX(-50%) translateY(8px);
+  max-width: 560px;
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, #252d24 0%, #161b16 100%);
+  border: 1px solid var(--brass);
+  padding: 9px 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f2ecd9;
+  z-index: 3500;
+  pointer-events: none;
+  line-height: 1.55;
+  opacity: 0;
+  box-shadow: var(--shadow-lg);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+
+#toast::before {
+  content: "〘 电台通讯 〙 ";
+  font: 700 11px var(--mono);
+  color: var(--accent);
+}
+
+#toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+#toast.error {
+  border-color: #d4483b;
+  background: linear-gradient(180deg, #381816 0%, #220d0c 100%);
+}
+
+#toast.error::before {
+  content: "〘 警报信号 〙 ";
+  color: #ff8274;
+}
+
+/* Loading Screen & Modal Dialogs */
+#loading {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, #1d261f 0%, #0b0f0c 100%);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  gap: 14px;
+}
+
+#loading b {
+  font-size: 28px;
+  letter-spacing: 8px;
+  font-weight: 800;
+  color: #f0ead8;
+}
+
+#loading small {
+  color: var(--brass);
+  font: 600 12px var(--mono);
+  letter-spacing: 1px;
+}
+
+#loading progress {
+  accent-color: var(--accent);
+  width: 280px;
+  height: 6px;
+}
+
+#loading.hidden {
+  display: none;
+}
+
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  background: rgba(5, 8, 6, 0.76);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dialog-overlay.hidden {
+  display: none;
+}
+
+.dialog {
+  width: 370px;
+  max-width: calc(100vw - 24px);
+  background:
+    var(--noise-bg),
+    linear-gradient(180deg, #242b23 0%, #151a15 100%);
+  border: 1px solid var(--brass);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog h3 {
+  font-size: 14.5px;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(212, 180, 117, 0.3);
+  font-weight: 700;
+  color: #f2ecd9;
+}
+
+.dialog input {
+  width: 100%;
+  margin: 10px 0;
+}
+
+.dialog p {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.dialog .buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.kbd {
+  font: 700 10px var(--mono);
+  border: 1px solid rgba(212, 180, 117, 0.45);
+  background: #121713;
+  padding: 1px 5px;
+  color: var(--brass);
+}
+
+details {
+  background: rgba(14, 18, 15, 0.65);
+  border: 1px solid #394235;
+  padding: 6px 10px;
+  margin: 8px 0;
+}
+
+details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--brass);
+  font-size: 12px;
+}
+
+@media (max-width: 1000px) {
+  #brand strong { font-size: 17px; }
+  #location { display: none; }
+  #clock { right: 12px; }
+  #toolrail { left: 12px; padding: 5px; }
+  #toolrail button { width: 40px; height: 40px; }
+  #brand { left: 12px; }
+  #views { right: 12px; }
+  #footer { left: 12px; right: 12px; }
+  #engine { display: none; }
+  .worldlabel { font-size: 10px; }
+  #bottomhud { left: 12px; bottom: 30px; width: 268px; }
+  .queue { right: 12px; width: 260px; }
+}
+
+/* ==========================================================================
+   PROJECT ZOMBOID TELEVISION DEVICE WINDOW (#pz-tv-win) & BROADCAST SUBTITLE
+   ========================================================================== */
+#pz-tv-win {
+  position: absolute;
+  left: 345px;
+  top: 120px;
+  width: 245px;
+  background: rgba(14, 16, 15, 0.94);
+  border: 1px solid #646860;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+  color: #e4e6e0;
+  font-family: var(--font);
+  font-size: 12px;
+  z-index: 95;
+  pointer-events: auto;
+}
+#pz-tv-win.hidden {
+  display: none;
+}
+#pz-tv-win .tv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 8px;
+  background: linear-gradient(180deg, #282c28 0%, #161816 100%);
+  border-bottom: 1px solid #525650;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f0f2ec;
+}
+#pz-tv-win .tv-head button {
+  background: transparent;
+  border: 0;
+  color: #cfd4cc;
+  padding: 0 4px;
+  height: 18px;
+  font-size: 12px;
+  box-shadow: none;
+}
+#pz-tv-win .tv-sec {
+  text-align: center;
+  padding: 3px 0;
+  background: rgba(46, 50, 46, 0.88);
+  border-top: 1px solid #484c46;
+  border-bottom: 1px solid #484c46;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #eceee8;
+}
+#pz-tv-win .tv-row {
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(18, 20, 18, 0.9);
+}
+#pz-tv-win .tv-icon-box {
+  width: 34px;
+  height: 30px;
+  background: #101210;
+  border: 1px solid #4a4e48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+#pz-tv-win .tv-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  color: #e6e8e2;
+}
+#pz-tv-win .tv-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2ee62e;
+  box-shadow: 0 0 6px #2ee62e;
+  border: 1px solid #afffaf;
+  flex-shrink: 0;
+}
+#pz-tv-win .tv-led.off {
+  background: #c83e36;
+  box-shadow: 0 0 5px #c83e36;
+  border-color: #f2a29e;
+}
+#pz-tv-win .tv-power-txt {
+  color: #46e846;
+  font-size: 11.5px;
+}
+#pz-tv-win .tv-vol-bars {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+}
+#pz-tv-win .tv-vol-bars i {
+  flex: 1;
+  height: 11px;
+  background: #162016;
+  border: 1px solid #4e5c4e;
+  cursor: pointer;
+}
+#pz-tv-win .tv-vol-bars i.on {
+  background: #1ef018;
+  border-color: #88ff82;
+  box-shadow: 0 0 4px rgba(30, 240, 24, 0.45);
+}
+#pz-tv-win .tv-chan-wrap {
+  padding: 7px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#pz-tv-win select,
+#pz-tv-win .tv-btn {
+  width: 100%;
+  height: 24px;
+  font-size: 11.5px;
+  background: #121512;
+  border: 1px solid #585e56;
+  color: #eef0ea;
+  padding: 0 6px;
+}
+.worldlabel.tv-broadcast {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  color: #7488ff !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  text-shadow:
+    -1px -1px 0 #000,
+     1px -1px 0 #000,
+    -1px  1px 0 #000,
+     1px  1px 0 #000,
+     0 2px 6px rgba(0, 0, 0, 0.95) !important;
+}
+
+/* ==========================================================================
+   MAP-EDGE & DOORWAY PROXIMITY INTERACTION BANNER (#edge-prompt)
+   ========================================================================== */
+#edge-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  background: linear-gradient(180deg, rgba(24, 34, 26, 0.96) 0%, rgba(14, 19, 15, 0.98) 100%);
+  border: 1.5px solid #d4b475;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.85), inset 0 0 12px rgba(212, 180, 117, 0.22);
+  color: #f4eed8;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 88;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+#edge-prompt.hidden {
+  display: none;
+}
+#edge-prompt kbd {
+  background: #d4b475;
+  color: #121612;
+  padding: 2px 7px;
+  font: 800 11px var(--mono);
+  border-radius: 2px;
+}
+.worldlabel.edge-portal {
+  background: rgba(16, 28, 24, 0.94) !important;
+  border: 1.5px solid #52d1b8 !important;
+  color: #d6fff4 !important;
+  font-weight: 700 !important;
+}

@@ -211,6 +211,6 @@ export class CampusFieldSession {
   if(!this.active)return '';
   const s=this.simulation.state;if(this.isDungeon)return '回声副本 · '+(this.dungeon.session?.result?'待结算':({ready:'准备',playing:'挑战中',paused:'暂停',upgrade:'选择潜能',won:'通关待结算',dead:'重伤待结算'})[s.phase])+' · '+Math.floor(s.time)+'/300 秒 · 局内Lv.'+s.level+' · V副本';
   const f=s.field,story=this.stories.view();if(story.event)return '['+(story.reading?'调查暂停':story.state.stage==='approach'?(s.phase==='paused'?'调查前往已暂停':'前往调查'):'调查路线暂停')+'] '+story.event.name+' · V调查'+(story.reading?' / P保持暂停':'');
-  return(s.phase==='paused'?'[已暂停] ':f.retreating?'[撤退中] ':'')+ZONES.find(z=>z.id===this.zone).name+' · '+(s.auto?'自动':'手动')+' · 污染 '+Math.round(f.contamination)+' / 噪声 '+Math.round(f.noise)+' · V远征';
+  return(s.phase==='paused'?'[战场已冻结] ':f.retreating?'[紧急撤退中] ':'')+ZONES.find(z=>z.id===this.zone).name+' · '+(s.auto?'自主迎敌':'手动操控')+' · 辐射 '+Math.round(f.contamination)+' / 噪音 '+Math.round(f.noise)+' · [V] 战地指挥';
  }
 }

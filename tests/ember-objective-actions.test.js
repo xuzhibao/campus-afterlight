@@ -9,18 +9,23 @@
 // the native game methods stay the adopted production code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
+import * as nodeModule from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // The production modules use Vite-style JSON imports without an import attribute, which Node's
 // native ESM loader rejects. Adapt only inside this test file so the same production JSON is read.
-registerHooks({
-  load(url, context, nextLoad) {
-    if (url.endsWith('.json')) return { format: 'json', source: readFileSync(fileURLToPath(url), 'utf8'), shortCircuit: true };
-    return nextLoad(url, context);
-  },
-});
+if (typeof nodeModule.registerHooks === 'function') {
+  nodeModule.registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith('.json')) return { format: 'json', source: readFileSync(fileURLToPath(url), 'utf8'), shortCircuit: true };
+      return nextLoad(url, context);
+    },
+  });
+} else if (typeof nodeModule.register === 'function') {
+  const loaderSrc = "import { readFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; export async function load(url, context, nextLoad) { if (url.endsWith('.json')) return { format: 'json', source: readFileSync(fileURLToPath(url), 'utf8'), shortCircuit: true }; return nextLoad(url, context); }";
+  nodeModule.register('data:text/javascript;base64,' + Buffer.from(loaderSrc).toString('base64'), import.meta.url);
+}
 
 const { CampusRpgBridge } = await import('../src/ember/rpg-bridge.js');
 const { CampusServicesUI } = await import('../src/ember/services-ui.js');
@@ -564,9 +569,9 @@ test('the goals UI sends a supported campus action through request and never cal
   const perform = countCalls(bridge, 'perform');
   const { element, calls } = renderGoalsUI(bridge);
   const html = element.innerHTML;
-  assert.match(html, /目标推进建议（只读）/, 'the read-only advice section stays');
-  assert.match(html, /校园目标行动/, 'the campus action section is separate');
-  const index = actionButtonIndex(html, '前往执行');
+  assert.match(html, /无线电侦察简报/, 'the read-only advice section stays');
+  assert.match(html, /营地即刻行动/, 'the campus action section is separate');
+  const index = actionButtonIndex(html, '动身执行');
   assert.ok(index >= 0, 'a supported step must render a real campus action button');
   clickAction(element, index);
   const request = calls.find(entry => entry[0] === 'request');
@@ -586,10 +591,10 @@ test('the goals UI disables the campus action when the first quote is unavailabl
   game.state.pendingDungeon = { token: 'echo-abcdef123456' };
   const { element, calls } = renderGoalsUI(bridge);
   const html = element.innerHTML;
-  const button = html.match(/<button data-rpg-action="\d+"[^>]*>前往执行<\/button>/);
+  const button = html.match(/<button data-rpg-action="\d+"[^>]*>动身执行<\/button>/);
   assert.ok(button, 'the unavailable step still renders its row');
   assert.match(button[0], /disabled/);
-  clickAction(element, actionButtonIndex(html, '前往执行'), true);
+  clickAction(element, actionButtonIndex(html, '动身执行'), true);
   assert.equal(calls.some(entry => entry[0] === 'request'), false);
 });
 
@@ -597,7 +602,7 @@ test('a failed prepare reports the reason without requesting, clearing the queue
   const { bridge, game } = makeBridge();
   const perform = countCalls(bridge, 'perform');
   const { element, calls } = renderGoalsUI(bridge);
-  const index = actionButtonIndex(element.innerHTML, '前往执行');
+  const index = actionButtonIndex(element.innerHTML, '动身执行');
   assert.ok(index >= 0);
   game.state.pendingDungeon = { token: 'echo-abcdef123456' };
   const roomBefore = game.state.roomId;

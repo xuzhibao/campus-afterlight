@@ -4,18 +4,23 @@
 // saves, localStorage, the network, a browser or a build server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
+import * as nodeModule from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // The production modules use Vite-style JSON imports without an import attribute, which Node's
 // native ESM loader rejects. Adapt only inside this test file so the same production JSON is read.
-registerHooks({
-  load(url, context, nextLoad) {
-    if (url.endsWith('.json')) return { format: 'json', source: readFileSync(fileURLToPath(url), 'utf8'), shortCircuit: true };
-    return nextLoad(url, context);
-  },
-});
+if (typeof nodeModule.registerHooks === 'function') {
+  nodeModule.registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith('.json')) return { format: 'json', source: readFileSync(fileURLToPath(url), 'utf8'), shortCircuit: true };
+      return nextLoad(url, context);
+    },
+  });
+} else if (typeof nodeModule.register === 'function') {
+  const loaderSrc = "import { readFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; export async function load(url, context, nextLoad) { if (url.endsWith('.json')) return { format: 'json', source: readFileSync(fileURLToPath(url), 'utf8'), shortCircuit: true }; return nextLoad(url, context); }";
+  nodeModule.register('data:text/javascript;base64,' + Buffer.from(loaderSrc).toString('base64'), import.meta.url);
+}
 
 const { CampusRpgBridge } = await import('../src/ember/rpg-bridge.js');
 const { CampusServicesUI } = await import('../src/ember/services-ui.js');
@@ -172,19 +177,19 @@ test('goals UI asks the bridge for a plan once per unlocked unclaimed objective 
   const h = renderGoals();
   assert.deepEqual(h.planCalls.map(call => call[0]), ['ch1-supply', 'ch1-train']);
   for (const call of h.planCalls) assert.equal(call.length, 1, 'objectivePlan must be called with the objective id only');
-  assert.match(h.html, /储备物资 · 推进建议/);
-  assert.match(h.html, /恢复训练 · 推进建议/);
-  assert.doesNotMatch(h.html, /修复工坊 · 推进建议/);
-  assert.doesNotMatch(h.html, /废墟巡逻 · 推进建议/);
+  assert.match(h.html, /储备物资 · 侦察简报/);
+  assert.match(h.html, /恢复训练 · 侦察简报/);
+  assert.doesNotMatch(h.html, /修复工坊 · 侦察简报/);
+  assert.doesNotMatch(h.html, /废墟巡逻 · 侦察简报/);
 });
 
 test('goals UI never fabricates steps when the plan reports ok:false', () => {
   const withSteps = renderGoals({
     plans: new Map([['ch1-supply', { ok: false, purpose: '', steps: [{ key: 'fake', kind: 'activity', label: '伪造步骤', target: 'scavenge' }] }]]),
   });
-  assert.match(withSteps.html, /原规划器当前未提供可用建议/);
+  assert.match(withSteps.html, /前线侦察哨暂未传回可行路线/);
   assert.doesNotMatch(withSteps.html, /伪造步骤/);
-  assert.doesNotMatch(withSteps.html, /原计划步骤/);
+  assert.doesNotMatch(withSteps.html, /建议步骤/);
 
   const withPurpose = renderGoals({ plans: new Map([['ch1-supply', { ok: false, purpose: '原生未解锁说明', steps: [{ key: 'fake', kind: 'zone', label: '伪造清剿' }] }]]) });
   assert.match(withPurpose.html, /原生未解锁说明/);
@@ -193,8 +198,8 @@ test('goals UI never fabricates steps when the plan reports ok:false', () => {
 
 test('goals UI tolerates a null plan without inventing an advice row', () => {
   const h = renderGoals({ nullPlans: new Set(['ch1-supply']) });
-  assert.doesNotMatch(h.html, /储备物资 · 推进建议/);
-  assert.match(h.html, /恢复训练 · 推进建议/);
+  assert.doesNotMatch(h.html, /储备物资 · 侦察简报/);
+  assert.match(h.html, /恢复训练 · 侦察简报/);
 });
 
 test('goals UI keeps unknown and prototype-chain step kinds readable instead of mapping them', () => {
@@ -208,12 +213,12 @@ test('goals UI keeps unknown and prototype-chain step kinds readable instead of 
     ],
   }]]);
   const h = renderGoals({ plans });
-  assert.match(h.html, /类型 constructor · 原key k-constructor/);
-  assert.match(h.html, /类型 toString · 原key k-tostring/);
-  assert.match(h.html, /类型 __proto__ · 原key k-proto/);
-  assert.match(h.html, /类型 brandnew · 原key k-new/);
+  assert.match(h.html, /行动性质 constructor · 代号 k-constructor/);
+  assert.match(h.html, /行动性质 toString · 代号 k-tostring/);
+  assert.match(h.html, /行动性质 __proto__ · 代号 k-proto/);
+  assert.match(h.html, /行动性质 brandnew · 代号 k-new/);
   assert.match(h.html, /原生目的/);
-  assert.doesNotMatch(h.html, /类型 持续活动/);
+  assert.doesNotMatch(h.html, /行动性质 营地勤务/);
   assert.doesNotMatch(h.html, /\[object Object\]/);
   assert.doesNotMatch(h.html, /undefined/);
 });
@@ -231,7 +236,7 @@ test('goals UI escapes every dynamic purpose, label, key, reason and name', () =
   assert.ok(h.html.includes('&lt;script&gt;purpose()&lt;/script&gt;'), 'purpose escaped');
   assert.ok(h.html.includes('目标&lt;img src=x onerror=alert(1)&gt;'), 'objective name escaped');
   assert.ok(h.html.includes('&lt;em&gt;reason&lt;/em&gt;'), 'reason escaped');
-  assert.ok(h.html.includes('原key &quot;&gt;&lt;b&gt;key&lt;/b&gt;'), 'unknown key escaped');
+  assert.ok(h.html.includes('代号 &quot;&gt;&lt;b&gt;key&lt;/b&gt;'), 'unknown key escaped');
 });
 
 test('goals UI separates zero from missing, flags unmapped service points and field/dungeon steps', () => {
@@ -246,47 +251,47 @@ test('goals UI separates zero from missing, flags unmapped service points and fi
     ],
   }]]);
   const h = renderGoals({ plans });
-  assert.match(h.html, /类型 设施升级/);
-  assert.match(h.html, /进度 0\/1/);
-  assert.match(h.html, /费用 配给 50/);
-  assert.match(h.html, /缺口 配给 50/);
-  assert.match(h.html, /服务点 lab/);
-  assert.match(h.html, /服务点尚未映射，当前仅建议/);
-  assert.match(h.html, /仍需在 V 远征现场真实执行/);
-  assert.match(h.html, /仍需按原副本流程准备与挑战/);
-  assert.ok(h.html.includes('<small>类型 制作 · 目标 armor</small>'), 'a step without current/required shows no progress field');
+  assert.match(h.html, /行动性质 工事扩建/);
+  assert.match(h.html, /完成度 0\/1/);
+  assert.match(h.html, /预计耗材 配给券 50/);
+  assert.match(h.html, /紧缺物资 配给券 50/);
+  assert.match(h.html, /联络据点 lab/);
+  assert.match(h.html, /该楼宇尚处于封锁状态/);
+  assert.match(h.html, /需按 \[V\] 深入校外危险区实地作战/);
+  assert.match(h.html, /需前往运动场集结点刷卡进入隔离禁区/);
+  assert.ok(h.html.includes('<small>行动性质 军工制造 · 目标 armor</small>'), 'a step without current/required shows no progress field');
 });
 
 test('goals UI lists locked follow-up objectives without unlocking or planning them', () => {
   const objectives = baseObjectives();
   objectives.push({ id: 'ch3-echo', chapter: 3, name: '隔离副本', description: '取得数据。', requires: ['ch1-patrol', 'unknown-goal'], unlocked: false, claimed: false, canClaim: false, progress: 0, target: 1, reward: {} });
   const h = renderGoals({ objectives });
-  assert.match(h.html, /后续目标（仍锁定）/);
-  assert.match(h.html, /修复工坊 · 第2章 · 仍锁定/);
-  assert.match(h.html, /隔离副本 · 第3章 · 仍锁定/);
-  assert.match(h.html, /前置 废墟巡逻、unknown-goal/);
+  assert.match(h.html, /后续阶段要务（未解锁）/);
+  assert.match(h.html, /修复工坊 · 第2阶段 · 待解锁/);
+  assert.match(h.html, /隔离副本 · 第3阶段 · 待解锁/);
+  assert.match(h.html, /需先完成：废墟巡逻、unknown-goal/);
   assert.ok(!h.planCalls.some(call => call[0] === 'ch2-workshop' || call[0] === 'ch3-echo'), 'locked goals are never planned');
 });
 
 test('goals UI shows ready and completed as independent original booleans and marks missing as unrecorded', () => {
   const readyOnly = renderGoals({ repair: { ready: true, completed: false, requirements: [{ id: 'medical', name: '医疗站三级', current: 0, target: 3 }, { id: 'reputation', name: '校园声望 60', current: undefined, target: 60 }] } });
-  assert.match(readyOnly.html, /条件达成 ready：是/);
-  assert.match(readyOnly.html, /completed：否/);
-  assert.match(readyOnly.html, /条件已达成不等于已完成领取记录/);
+  assert.match(readyOnly.html, /各项指标就绪：已达成/);
+  assert.match(readyOnly.html, /重建工程验收：筹备中/);
+  assert.match(readyOnly.html, /全部指标就绪后可在上方签收最终重建奖励/);
   assert.match(readyOnly.html, /医疗站三级 · 0\/3/);
-  assert.match(readyOnly.html, /校园声望 60 · 未记录\/60/);
+  assert.match(readyOnly.html, /校园声望 60 · 未知\/60/);
 
   const doneOnly = renderGoals({ repair: { ready: false, completed: true, requirements: [] } });
-  assert.match(doneOnly.html, /条件达成 ready：否/);
-  assert.match(doneOnly.html, /completed：是/);
+  assert.match(doneOnly.html, /各项指标就绪：筹备中/);
+  assert.match(doneOnly.html, /重建工程验收：已达成/);
 
   const unknownFlags = renderGoals({ repair: { requirements: [] } });
-  assert.match(unknownFlags.html, /条件达成 ready：未记录/);
-  assert.match(unknownFlags.html, /completed：未记录/);
+  assert.match(unknownFlags.html, /各项指标就绪：未知/);
+  assert.match(unknownFlags.html, /重建工程验收：未知/);
 
   const absent = renderGoals({ repair: undefined });
-  assert.match(absent.html, /修复条件/);
-  assert.match(absent.html, /未记录/);
+  assert.match(absent.html, /防线重建指标/);
+  assert.match(absent.html, /暂无侦测数据/);
 });
 
 test('goals UI renders read-only advice, performs no action and keeps the original claim/quest buttons', () => {
@@ -294,9 +299,9 @@ test('goals UI renders read-only advice, performs no action and keeps the origin
   const h = renderGoals({ plans });
   assert.deepEqual(h.spyActions, [], 'render must not run any game action');
   assert.deepEqual(h.game.state, h.stateBefore, 'render must not mutate state');
-  assert.match(h.html, /不是已经执行、已经排程或最终成交的报价/);
-  assert.match(h.html, /不提供执行、移动、购买、升级、训练或进入场景按钮/);
-  assert.match(h.html, /同页既有的领取、委托与悬赏按钮仍按原路径真实执行/);
+  assert.match(h.html, /电台值班员根据当前营地储备整理了以下侦察情报/);
+  assert.match(h.html, /仅供制定生存路线参考/);
+  assert.match(h.html, /可在下方「营地即刻行动」直接动身前往对应据点/);
   const expectedButtons = baseObjectives().filter(o => o.unlocked || o.claimed).length + QUESTS.length * 2;
   assert.equal(h.ui.actions.length, expectedButtons, 'advice rows add no buttons of their own');
   assert.ok(h.ui.actions.some(action => action.room === 'shelter'), 'original claim path preserved');

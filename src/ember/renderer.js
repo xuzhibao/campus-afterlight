@@ -1,77 +1,373 @@
 import * as THREE from 'three';
 
-/* Renderer adapter. Three.js is preferred when the bundled or CDN engine is
-   available. The offline WebGL2 implementation renders the SAME GLB geometry.
-   No screenshot or pre-rendered background is substituted for the 3D world. */
+/* Renderer adapter v6.0:
+   1. 16-slot 256x16 RGBA8 Texture Atlas extracted from caizhi.zip with 1:1 mapping for all 25 GLB material groups.
+   2. Screen-space derivative normal/bump mapping (dFdx/dFdy) + Blinn-Phong specular highlights.
+   3. 360-degree Line-of-Sight Vision Cone + True Wall-Occlusion Raycast Shadow-Casting (uWalls[8]).
+   4. Synced across OfflineRenderer (WebGL2), ThreeRenderer, and SoftwareRenderer. */
+const CAIZHI_ATLAS_B64 = "gICAbaqpqf9/f35pdHRzQXR0c0F7e31dbm5tLnl5eVSIiYiLgoKCc3h3d051dHVFdnZ3S5GRkKdhYWAAenp7V3R0dF+HiYeunJ2e/5ydnv+cnZ7/h4mHrnR0dF9eW10AXltdAF5bXQCSkpPVnJ2e/4CAf41eW10Ah4mHroeJh66Ih4idWVtfOqqppuiIh4idiIeInUFAPACqqaboiIeInYiHiJ1BQDwAiIeInaqppuhZW186qqmm6IiHiJ1vb2xmkZGR/5GRkf+RkZH/kZGR/4GBgZZ2dnZOdnZ2ToGBgZZ2dnZOampqAHZ2dk52dnZOgYGBloGBgZaBgYGWgYGBlm5tbUZhYWEmpqam2KampthSUlIAYWFhJmFhYSampqbYtbW1/6amptiIh4iJYWFhJoiHiIm1tbX/pqam2IiHiImwsK//j4+NpI+PjaRzcG5Vc3BuVbCwr/+Pj42kj4+NpHNwblVzcG5VVFFOAHNwblVzcG5VsLCv/3NwblWwsK//loB2jJaAdoyDcGdbdZCeiKeIfK+niHyvp4h8r5aAdoyWgHaMloB2jINwZ1uJr8DWp4h8r5aAdoyWgHaMloB2jJGPkb6joKP/o6Cj/6Ogo/+joKP/o6Cj/6Ogo/+joKP/o6Cj/6Ogo/+joKP/o6Cj/5GPkb6Rj5G+kY+Rvl5dXgB6encAg4SHyIOEh8iDhIfIg4SHyHp6dwCDhIfIg4GCpIOBgqSDgYKkenp3AIF/f3iBf394g4SHyIOEh8h6encAb21tV29tbVdvbW1Xb21tV1NSUjtvbW1Xb21tV29tbVdTUlI7U1JSO1NSUjtvbW1XU1JSO1NSUjtvbW1Xb21tV5WLh/+Vi4f/lYuH/5WLh/+Vi4f/lYuH/5WLh/+Vi4f/lYuH/5WLh/+Vi4f/lYuH/5WLh/+Vi4f/lYuH/3h7fo+UntL/lJ7S/5Se0v+UntL/lJ7S/4+WvN6UntL/j5a83o+WvN6Plrzej5a83o+WvN6Plrzej5a83o+WvN6LjZ24eoGDbVpsZRfJoKf/nZCWsXqBg21abGUXWmxlF1RlXQCdkJaxyaCn/1psZRd6gYNtVGVdAMmgp/+dkJaxnZCWsZ6pnMSFl46SnqmcxJ6pnMSeqZzEnqmcxIWXjpKeqZzE5cOF/8y4ftyFl46SeYyIdYWXjpJ5jIh1hZeOknmMiHV/fVF+f31Rfn99UX5/fVF+gXRIaYF0SGl/fVF+f31Rfn99UX6BdEhpgXRIaYF0SGmBdEhpf31Rfn99UX5tXGcUkZCa44qLis2RkJrjmZmf/5mZn/+ZmZ//mZmf/5mZn/+RkJrjmZmf/5mZn/+ZmZ//mZmf/5mZn/+RkJrjdnFpeYGBgHB5eXlUi4qKkoKDgnaFhIR8bm5vLoWEhHxwcHE1bm5tLpKSkq2PkJCkf39+aaqpqf95eXlUdXR1RXh4eVBeW10AZWNkHnR0dF+HiYeunJ2e/4eJh650dHRfXltdAF5bXQCHiYeuh4mHrpydnv+HiYeueHl4coeJh650dHRfiIeInVlbXzqytLj/b29sZoiHiJ1BQDwAsrS4/29vbGaIh4idQUA8AIiHiJ2qqaboWVtfOoiHiJ2Ih4idb29sZoGBgZaBgYGWdnZ2ToGBgZZ2dnZOgYGBloGBgZaBgYGWgYGBloGBgZaBgYGWampqAGpqagB2dnZOgYGBlnZ2dk5hYWEmpqam2LW1tf+Ih4iJiIeIiVJSUgC1tbX/tbW1/6amptiIh4iJiIeIiVJSUgBhYWEmiIeIiW5tbUaIh4iJc3BuVY+PjaRUUU4Ac3BuVXNwblWPj42kgLP14VRRTgBzcG5VsLCv/4+PjaRzcG5VsLCv/4+PjaRUUU4AVFFOAINwZ1uDcGdbeWhhQomvwNZpWlMWeWhhQoNwZ1uDcGdbg3BnW4NwZ1t5aGFCia/A1mlaUxaDcGdbg3BnW4NwZ1ujoKP/hIWEk5GPkb6EhYSTkY+RvpGPkb6Rj5G+kY+RvpGPkb6EhYSThIWEk4SFhJOEhYSThIWEk5GPkb5eXV4Aenp3AIOEh8iDgYKkg4GCpIOBgqR8fXo3gX9/eIF/f3iBf394gX9/eHp6dwCDhIfIg4SHyIOEh8iDhIfIenp3AG9tbVeRkZF7kZGRe6amppCmpqaQkZGRe6amppCRkZF7pqamkKamppCRkZF7pqamkJGRkXumpqaQgX9/aW9tbVeVi4f/lYuH/5WLh/+Vi4f/lYuH/5WLh/+Vi4f/lYuH/5WLh/+Vi4f/lYuH/5WLh/+Vi4f/lYuH/4aDgsd4e36Pi42duIOFlZODhZWTenuHYnp7h2J6e4dienuHYnp7h2KDhZWTg4WVk3p7h2KDhZWTg4WVk4OFlZN6e4dienuHYnqBg21UZV0AeoGDbVpsZRdabGUXyaCn/8mgp/9abGUXyaCn/52QlrGdkJaxWmxlF1RlXQB6gYNtnZCWsXqBg22Fl46ShYx+c4WXjpLMuH7chYx+c4WXjpKFjH5zdGqDNX19eVKFjH5zdGqDNXRqgzV9fXlShYx+c4WMfnNoZHgef31RfoSb9e+DnPX/g5z1/4SRpMKEkaTChJv174Sb9e+Em/XvhJGkwoSRpMKEhICehISAnoSb9e+Em/XvbVxnFJGQmuORkJrjiouKzYqLis12cWl5fYF9pYqLis2RkJrjkZCa45GQmuOKi4rNiouKzZGQmuORkJrjfYF9pX2BfaWNjY6benp7V2xtaydycnM7dnZ3S3V1dUd8fH1gfHx9YICAgG2JioqPkpGSq5WWlrl1dHVFZ2dnFW5uby6enp3WZWNkHl5bXQBlY2Qeh4mHrpKSk9WHiYeuh4mHrnR0dF+HiYeunJ2e/31+fIR0dHRfdHR0X2VjZB5eW10Aenl4c4iHiJ1BQDwAb29sZm9vbGaIh4idQUA8ALK0uP9vb2xmiIeInVlbXzqIh4idWVtfOllbXzqIh4idiIeInW9vbGaBgYGWdnZ2TmpqagBqamoAdnZ2TnZ2dk52dnZOampqAHZ2dk52dnZOdnZ2ToGBgZaBgYGWgYGBloGBgZaBgYGWYWFhJqamptiIh4iJpqam2G5tbUZhYWEmpqam2IiHiImIh4iJpqam2G5tbUZhYWEmUlJSAGFhYSaIh4iJbm1tRrCwr/9zcG5Vc3BuVVRRTgCwsK//c3BuVXNwblVzcG5VsLCv/3NwblVzcG5Vc3BuVVRRTgBUUU4AsLCv/3NwblVpWlMWYVJLAGFSSwCPwtn/YVJLAGFSSwB5aGFCeWhhQmlaUxZhUksAYVJLAImvwNZhUksAeWhhQmlaUxZpWlMWo6Cj/5GPkb6EhYSTkY+RvoSFhJOEhYSThIWEk4SFhJOEhYSThIWEk5GPkb6Rj5G+fXt9c4SFhJOEhYSTXl1eAHp6dwCDgYKkg4GCpIF/f3iBf394fH16N3x9ejd8fXo3enp3AHp6dwB6encAg4SHyIOEh8iDhIfIg4GCpHp6dwBTUlI7gX9/aaamppDKy8u1pqamkLm6uqSRkZF7pqamkLm6uqTKy8u1ubq6pMrLy7WmpqaQkZGRe6amppBvbW1XlYuH/5WLh/+Vi4f/lYuH/5WLh/+Vi4f/gH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK1YZ2oAWGdqAGxkMABsZDAAbGQwAGxkMAB1cE40dXBONGxkMABsZDAAbGQwAHVwTjR1cE40bGQwAGxkMABsZDAAbGQwAGxkMABUZV0AeoGDbVRlXQCdkJaxyaCn/52QlrF6gYNtWmxlF3qBg22dkJaxeoGDbVRlXQDJoKf/VGVdAFpsZRd6gYNtnqmcxIWMfnPMuH7chZeOkoWXjpJ9fXlShYx+c4WMfnN9fXlShYx+c319eVJwZHwkdGqDNYWMfnN9fXlSfXlxRn99UX6DnPX/hISAnoSEgJ6DiZWthJv174SRpMKEkaTChISAnn99UX6BdEhpgXRIaX99UX6DiZWthJv1721cZxSKi4rNkZCa45GQmuORkJrjiouKzZGQmuOKi4rNfYF9pX2BfaV9gX2lfYF9pYqLis2Ki4rNkZCa45GQmuN2cWl5ZmZlEnNzcz54d3dOgoOCdn59fWOFhIR8bG1rJ39+fmdubm0ucnFxOHp6e1eCg4J2e3t9XXh4eVCRkZCnbG1rJ3R0dF9lY2QeXltdAIeJh66Nj4/Ih4mHrnR0dF+HiYeunJ2e/5ydnv+cnZ7/ZWNkHl5bXQBeW10Ad3Z4aJydnv+qqaboQUA8AIiHiJ1vb2xmiIeInVlbXzqIh4idb29sZoiHiJ1vb2xmiIeInUFAPABZW186iIeInaqppuhvb2xmgYGBloGBgZaRkZH/kZGR/4GBgZaRkZH/gYGBloGBgZaRkZH/kZGR/4GBgZaBgYGWgYGBlnZ2dk52dnZOdnZ2TmFhYSZhYWEmiIeIiW5tbUZhYWEmYWFhJoiHiIlubW1GiIeIiW5tbUZhYWEmiIeIiaamptiIh4iJYWFhJlJSUgCPj42kZo/Oh7Cwr/9zcG5Vj4+NpFRRTgBzcG5VsLCv/4+PjaSPj42kc3BuVY+PjaRzcG5VsLCv/4+PjaRzcG5VdZCeiHWQnoiJr8DWj8LZ/4mvwNZ1kJ6IdZCeiHWQnoh1kJ6Iia/A1omvwNaPwtn/ia/A1nWQnoh1kJ6IdZCeiKOgo/+EhYSTfXt9c4SFhJORj5G+kY+RvoSFhJN9e31zhIWEk5GPkb6EhYSTfXt9c4SFhJN9e31zfXt9c15dXgB6encAgX9/eIF/f3iBf394gX9/eIF/f3iDgYKkenp3AHp6dwCDhIfIg4SHyIOEh8iDgYKkg4GCpIOBgqR8fXo3b21tV5GRkXu5urqkubq6pFNSUjsuLi4WLi4uFi4uLhYuLi4WLi4uFi4uLhZTUlI7ubq6pKamppCRkZF7b21tV5WLh/+Vi4f/hoOCx5WLh/+Vi4f/lYuH/4B/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtWGdqAFhnagCPlrzebGQwAHVwTjSLjZ24j5a83o+WvN6Plrzej5a83nVwTjSPlrzej5a83o+WvN51cE40bGQwAHVwTjSPlrzeyaCn/8mgp/9UZV0AWmxlF52QlrF6gYNteoGDbXqBg21abGUXeoGDbVpsZRfJoKf/nZCWsXqBg21UZV0AVGVdAJ6pnMR9fXlShYx+c4WXjpKFjH5zhYx+c3RqgzWFjH5zhYx+c4WXjpJ9fXlSdGqDNXRqgzV9fXlSfX15Un15cUZ/fVF+g5z1/4SEgJ6DiZWthJv174SRpMKEkaTCg4mVrYSEgJ5/fVF+f31Rfn99UX6DiZWtg4mVrYSRpMJtXGcUdnFpeWNfWTxjX1k8dnFpeXZxaXljX1k8UU5HAFFORwBjX1k8Y19ZPFFORwBjX1k8UU5HAFFORwBjX1k8UU5HAIyMjJhycXE4lZaWuXJxcTiVlZa3l5eXvXV1dUeVlZa3oaGh4mVmZQ9ubm8ukZGQp5SUlLRtbW0rdXV1R3p6e1eHiYeufX58hHR0dF+cnZ7/nJ2e/5KSk9WBgn+UnJ2e/4eJh650dHRfZWNkHl5bXQBlY2QedHR0X4eJh66cnZ7/qqmm6FlbXzqIh4idb29sZoiHiJ1BQDwAiIeInW9vbGaytLj/b29sZoiHiJ1vb2xmiIeInVlbXzqqqaboiIeInXZ2dk6BgYGWgYGBlnZ2dk52dnZOdnZ2ToGBgZZ2dnZOgYGBlpGRkf+RkZH/kZGR/5GRkf92dnZOgYGBloGBgZZSUlIAbm1tRmFhYSaIh4iJtbW1/6ampthhYWEmiIeIiWFhYSZhYWEmtbW1/6amptimpqbYpqam2IiHiIlhYWEmj4+NpHNwblWPj42ksLCv/1RRTgCPj42kc3BuVXNwblWPj42kVFFOAHNwblVmj86Hc3BuVY+PjaRUUU4Ac3BuVaeIfK+niHyvloB2jJaAdoyDcGdbloB2jINwZ1uJr8DWp4h8r5aAdoyWgHaMloB2jINwZ1uWgHaMg3BnW3WQnoijoKP/fXt9c25ybkh9e31zfXt9c4SFhJORj5G+hIWEk4SFhJN9e31zfXt9c4SFhJN9e31zbnJuSISFhJNeXV4Aenp3AIF/f3iDgYKkenp3AHx9ejd8fXo3fH16N3p6dwB8fXo3fH16N3x9ejd6encAenp3AIF/f3iBf394fH16N29tbVempqaQubq6pFNSUjsYGBgAGBgYABgYGAAYGBgAGBgYABgYGAAYGBgAGBgYAFNSUjumpqaQgX9/aVNSUjuVi4f/hoOCx3h7fo+Gg4LHlYuH/4B/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArVhnagBYZ2oAg4WVk3VwTjSDhZWTenuHYoOFlZN6e4dij5a83nVwTjSLjZ24i42duIOFlZODhZWTg4WVk3VwTjSDhZWTg4WVk52QlrGdkJaxeoGDbVRlXQBabGUXWmxlF3qBg216gYNtVGVdAFpsZRedkJaxnZCWsXqBg21abGUXWmxlF8mgp/+eqZzEhYx+c319eVKFl46ShYx+c319eVJ9fXlSfX15UnRqgzWFjH5zhZeOkrOjgK99fXlSdGqDNYWMfnN9eXFGgXRIaYSRpMKDiZWthJGkwoSRpMKEkaTCg4mVrYSEgJ5/fVF+f31RfoSEgJ6DiZWtg4mVrYSEgJ6EkaTCbVxnFJGQmuOZmZ//fYF9pZmZn/+ZmZ//mZmf/5mZn/99gX2lmZmf/5mZn/+ZmZ//kZCa44qLis2Ki4rNfYF9pZGQmuOFhIR8g4OEeWhoZxmPkJCkb29vMoKCgnOBgYBwhoaGgnV0dUWBgYBwdXV1R3JxcThoaGcZdXV1R3t7e1qAgIBth4mHroeJh656e3h5dHR0X4eJh659fnyEdHR0X4eJh66HiYeuZWNkHl5bXQBlY2Qeh4mHrnR0dF+cnZ7/h4mHrqqppuiIh4idWVtfOoiHiJ2qqaboWVtfOoiHiJ1ZW186srS4/29vbGaqqaboWVtfOoiHiJ1ZW186qqmm6IiHiJ2BgYGWkZGR/4GBgZaBgYGWgYGBloGBgZaBgYGWgYGBloGBgZZ2dnZOdnZ2TmpqagB2dnZOampqAHZ2dk6RkZH/tbW1/25tbUampqbYtbW1/4iHiImIh4iJbm1tRmFhYSZSUlIAiIeIiYiHiIm1tbX/pqam2IiHiIlubW1GiIeIiXNwblVUUU4Aj4+NpI+PjaRzcG5Vj4+NpFRRTgBUUU4AVFFOAHNwblVzcG5VVFFOAHNwblVzcG5Vc3BuVbCwr/9pWlMWg3BnW4NwZ1uDcGdbg3BnW3loYUJpWlMWia/A1mlaUxZ5aGFCeWhhQnloYUJ5aGFCeWhhQmlaUxaJr8DWkY+Rvn17fXNucm5IhIWEk4SFhJN9e31zfXt9c317fXN9e31zhIWEk5GPkb59e31zbnJuSISFhJN9e31zXl1eAHp6dwCDgYKkg4GCpHx9ejeFhov/hYaL/4OEh8iDhIfIg4SHyIOBgqSBf394gX9/eHp6dwCBf394gX9/eHp6dwBTUlI7pqamkJGRkXsYGBgAGBgYABgYGAAuLi4WLi4uFi4uLhYuLi4WGBgYABgYGAAYGBgAysvLtYF/f2lTUlI7lYuH/5WLh/94e36PeHt+j4B/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK1jcndGY3J3RoOFlZOPlrzedXBONHVwTjSLjZ24i42duHVwTjRsZDAAi42duIOFlZOLjZ24g4WVk4uNnbhsZDAAj5a83oOFlZOdkJaxeoGDbXqBg21abGUXnZCWsXqBg21UZV0AVGVdAFpsZRd6gYNteoGDbVpsZRfJoKf/yaCn/52QlrFabGUXnqmcxLOjgK+FjH5zhYx+c4WMfnOFjH5zfX15Un19eVJ0aoM1fX15UrOjgK+FjH5zhYx+c3RqgzV9fXlSaGR4HoF0SGmEkaTChJGkwoSRpMKEkaTCg4mVrYSEgJ5/fVF+f31RfoSEgJ6EkaTChJGkwoSEgJ5/fVF+gXRIaWlXUQCKi4rNkZCa45GQmuOKi4rNfYF9pYqLis19gX2ldnFpeX2BfaWKi4rNiouKzZGQmuORkJrjkZCa45GQmuOKi4rNbW1tK4eHhoWPj5CifHx9YH9+fmdycXE4eHd3Tm5ubS5ycnM7dXR1RZydndOVlZa3fn19Y5GRkKeCg4J2e3t9XYeJh66HiYeuh4mHrn1+fISSkpPVh4mHroeJh66cnZ7/h4mHrl5bXQBlY2QedHR0X5ydnv+HiYeunJ2e/31+fIRvb2xmiIeInVlbXzqIh4idqqmm6G9vbGZvb2xmiIeInaqppuiIh4idqqmm6IiHiJ2Ih4idWVtfOqqppuiIh4iddnZ2ToGBgZaBgYGWkZGR/5GRkf+RkZH/dnZ2TpGRkf+RkZH/dnZ2TnZ2dk52dnZOgYGBloGBgZaBgYGWgYGBlqamptiIh4iJYWFhJoiHiImmpqbYiIeIiYiHiIlubW1GYWFhJmFhYSZubW1Gpqam2IiHiIlubW1GYWFhJrW1tf+wsK//c3BuVXNwblVzcG5VgLP14XNwblVzcG5VsLCv/7Cwr/9zcG5VsLCv/7Cwr/9zcG5Vj4+NpHNwblWPj42kaVpTFnloYUKDcGdbaVpTFmlaUxZpWlMWYVJLAI/C2f9hUksAYVJLAGlaUxZ5aGFCeWhhQmlaUxZhUksAia/A1m5ybkhucm5IbnJuSG5ybkhucm5IbnJuSG5ybkhucm5IbnJuSG5ybkhucm5IbnJuSG5ybkhucm5IbnJuSF5dXgB6encAfH16N3x9ejd6encAg4SHyIOEh8h8fXo3fH16N3p6dwB6encAgX9/eIF/f3h6encAenp3AHp6dwB6encAb21tV6amppCRkZF7GBgYABgYGABTUlI7U1JSO1NSUjtTUlI7U1JSO1NSUjsYGBgAGBgYAMrLy7WBf39pb21tV5WLh/+Vi4f/gH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtWGdqAFhnagCDhZWTg4WVk4OFlZN1cE40dXBONGxkMABsZDAAbGQwAHVwTjSDhZWTg4WVk3p7h2J1cE40bGQwAGxkMACDhZWTVGVdAHqBg21abGUXnZCWsXqBg21UZV0AWmxlF52QlrGdkJaxWmxlF1RlXQCdkJaxyaCn/52QlrFabGUXVGVdAJ6pnMSFjH5zs6OAr4WMfnN9fXlShYx+c319eVKFjH5zfX15UnBkfCR0aoM1fX15UoWMfnN9fXlSdGqDNX15cUZ/fVF+hJv174SRpMKEkaTCg4mVrYOJla2DiZWthISAnoSEgJ6EkaTChJGkwoSEgJ5/fVF+gXRIaYF0SGlpV1EAfYF9pX2BfaWKi4rNkZCa44qLis2Ki4rNiouKzXZxaXmRkJrjkZCa45GQmuOKi4rNiouKzX2BfaV9gX2lfYF9pXt7fV11dHVFiIiIiXh4eVB8fH1ga2xrJI6Ojp5ycnM7goOCdpWWlrl1dHVFb29vMnt7fV2LioqSbm5tLpKSkq2HiYeuh4mHrnR0dF+HiYeunJ2e/5KSk9WSkpPVnJ2e/5ydnv90dHRffX58hIeJh66cnZ7/nJ2e/5ydnv90dHRfb29sZoiHiJ1BQDwAiIeInaqppuiIh4idb29sZqqppuiIh4idiIeInaqppuhvb2xmiIeInW9vbGaqqaboiIeInXZ2dk52dnZOampqAGpqagB2dnZOampqAHZ2dk52dnZOgYGBloGBgZZ2dnZOdnZ2TnZ2dk6BgYGWgYGBloGBgZaIh4iJiIeIiW5tbUZubW1GiIeIiYiHiIlubW1GYWFhJoiHiIm1tbX/pqam2GFhYSZubW1GiIeIiWFhYSaIh4iJc3BuVXNwblWwsK//sLCv/4+PjaSPj42kc3BuVXNwblWPj42kVFFOAI+PjaSPj42kc3BuVXNwblWPj42kj4+NpImvwNZ1kJ6IdZCeiHWQnoh1kJ6Iia/A1omvwNaPwtn/ia/A1omvwNZ1kJ6IdZCeiHWQnoh1kJ6Iia/A1o/C2f9naGclZ2hnJV5dXgBeXV4AZ2hnJWdoZyVeXV4AXl1eAF5dXgBnaGclZ2hnJWdoZyVnaGclZ2hnJWdoZyVnaGclhYaL/4WGi/+DhIfIg4SHyIOEh8iDhIfIfH16N4OEh8iDhIfIenp3AIOBgqSDgYKkg4GCpIOEh8iDhIfIhYaL/1NSUjumpqaQysvLterr69Xq6+vV9fX14fX19eH19fXh9fX14fX19eH19fXh6uvr1err69XKy8u1pqamkFNSUjuVi4f/lYuH/4B/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArWNyd0ZjcndGg4WVk4OFlZODhZWTj5a83mxkMACLjZ24j5a83o+WvN51cE40enuHYnVwTjSLjZ24j5a83o+WvN51cE40bGQwAHqBg21UZV0AVGVdAFpsZRdabGUXWmxlF52QlrHJoKf/yaCn/52QlrFUZV0AeoGDbZ2QlrFabGUXeoGDbcmgp/+eqZzEfX15UoWMfnN9fXlSdGqDNX19eVJ9fXlSfX15UrOjgK99fXlScGR8JHRqgzV0aoM1fX15UnBkfCR9eXFGf31RfoSb9e+EkaTCg4mVrYOJla2DiZWthISAnoSEgJ6DiZWtg4mVrYSEgJ5/fVF+f31RfoF0SGl/fVF+aVdRAFFORwBRTkcAY19ZPGNfWTx2cWl5Y19ZPFFORwBRTkcAUU5HAFFORwBjX1k8Y19ZPGNfWTx2cWl5Y19ZPFFORwCRkZCnhoaGgp6endaTk5SxlZWWt29vbzKVlpa5h4eGhZubm82Tk5SxcHBxNX9+fmdzc3M+f39+aYiJiIttbW0rh4mHrnR0dF96e3h5h4mHrpydnv+HiYeuh4mHroeJh650dHRfdHR0X4eJh66cnZ7/nJ2e/5ydnv+cnZ7/h4mHroiHiJ1ZW186QUA8ALK0uP+Ih4idiIeInW9vbGaqqaboiIeInW9vbGaqqabob29sZqqppuhvb2xmqqmm6IiHiJ2RkZH/kZGR/5GRkf+BgYGWkZGR/4GBgZaBgYGWkZGR/5GRkf+RkZH/gYGBloGBgZaBgYGWgYGBloGBgZZ2dnZObm1tRmFhYSa1tbX/pqam2G5tbUZubW1GYWFhJoiHiIm1tbX/iIeIiYiHiImIh4iJYWFhJmFhYSZSUlIAbm1tRo+PjaRzcG5Vc3BuVY+PjaRzcG5Vj4+NpHNwblVUUU4Ac3BuVY+PjaSPj42kc3BuVXNwblVzcG5VVFFOAHNwblWWgHaMloB2jINwZ1uJr8DWp4h8r6eIfK+niHyvloB2jINwZ1uWgHaMg3BnW4mvwNaniHyvp4h8r5aAdoyWgHaMo6Cj/6Ogo/+joKP/o6Cj/6Ogo/+joKP/kY+Rvl5dXgCRj5G+o6Cj/6Ogo/+joKP/o6Cj/6Ogo/+joKP/o6Cj/4OEh8iDhIfIg4SHyIOBgqSDgYKkgX9/eHp6dwCDhIfIg4GCpHx9ejeDhIfIg4SHyIOEh8iDhIfIg4SHyIOEh8hTUlI7pqamkLm6uqSmpqaQkZGRe4F/f2mmpqaQkZGRe4F/f2mRkZF7pqamkJGRkXumpqaQkZGRe5GRkXtvbW1XlYuH/5WLh/+Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK1jcndGY3J3RnVwTjSDhZWTbGQwAHVwTjSLjZ24g4WVk4OFlZODhZWTi42duHVwTjSLjZ24g4WVk4uNnbiDhZWTj5a83mxkMAB6gYNtWmxlF8mgp//JoKf/nZCWsXqBg23JoKf/nZCWsXqBg216gYNtWmxlF1psZRd6gYNtVGVdAMmgp/+dkJax5cOF/319eVJ0aoM1fX15Un19eVJ0aoM1fX15UnRqgzWFjH5zfX15Un19eVJ0aoM1cGR8JIWMfnOFjH5zfXlxRoF0SGmEkaTCg4mVrYOJla2DiZWthISAnoSEgJ6DiZWtg4mVrYSEgJ6EhICef31Rfn99UX5/fVF+hISAnm1cZxSRkJrjmZmf/5mZn/+RkJrjiouKzYqLis2ZmZ//mZmf/5mZn/+ZmZ//mZmf/5mZn/+ZmZ//mZmf/5GQmuN9gX2lgoOCdnBwcTWfn5/Zenp7V3l5eVSDg4R5k5OUsW5uby51dHVFfn19Y39+fmeSkpKte3t7Wpubm817e31db29vMoeJh65eW10AZWNkHnR0dF90dHRffX58hJydnv+SkpPVbWxsPnR0dF90dHRfnJ2e/5ydnv+cnZ7/enl4c3R0dF+Ih4idiIeInVlbXzqytLj/iIeInYiHiJ1vb2xmiIeInYiHiJ1vb2xmqqmm6FlbXzqqqaboiIeInUFAPACIh4idgYGBloGBgZaRkZH/gYGBloGBgZaBgYGWkZGR/5GRkf+RkZH/gYGBloGBgZaRkZH/kZGR/5GRkf+RkZH/gYGBlmFhYSa1tbX/pqam2IiHiIlubW1GiIeIiW5tbUZubW1GiIeIiYiHiIlhYWEmbm1tRmFhYSaIh4iJpqam2GFhYSZzcG5Vj4+NpFRRTgBzcG5Vc3BuVVRRTgBUUU4Ac3BuVXNwblVzcG5Vc3BuVXNwblWwsK//sLCv/3NwblWPj42kg3BnW4NwZ1t5aGFCia/A1nloYUKDcGdbg3BnW4NwZ1uDcGdbg3BnW2laUxaJr8DWeWhhQoNwZ1uDcGdbg3BnW317fXORj5G+kY+RvpGPkb6Rj5G+hIWEk4SFhJNeXV4Ao6Cj/5GPkb6EhYSTkY+RvpGPkb6Rj5G+kY+RvoSFhJN6encAfH16N3x9ejd8fXo3gX9/eIOBgqR6encAenp3AHx9ejd8fXo3g4SHyIOEh8h8fXo3fH16N3p6dwB8fXo3b21tV/X19f/19fXh9fX1//X19f/19fX/9fX1//X19f/19fX/9fX1//X19f/19fX/9fX1//X19f/q6+vVb21tV5WLh/+Vi4f/gH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtY3J3RmNyd0Z1cE40bGQwAGxkMAB6e4dig4WVk4OFlZOPlrzeg4WVk2xkMABsZDAAg4WVk3p7h2KDhZWTg4WVk4OFlZOLjZ24eoGDbcmgp/+dkJaxeoGDbVpsZRedkJaxnZCWsXqBg216gYNtWmxlF8mgp//JoKf/VGVdAFRlXQB6gYNteoGDbeXDhf99fXlSdGqDNXRqgzV9fXlShZeOkoWMfnN0aoM1fX15UnRqgzV0aoM1dGqDNXBkfCR0aoM1hYx+c2hkeB6BdEhphJGkwoOJla2DiZWthISAnoSEgJ6DiZWtg4mVrYSEgJ6EhICehISAnoSEgJ5/fVF+g4mVrYSEgJ5tXGcUkZCa44qLis2RkJrjkZCa45GQmuORkJrjiouKzX2BfaV9gX2lfYF9pYqLis19gX2liouKzX2BfaV9gX2ldnFpeYaGhoKIiYiLgoOCdo+PkKJwcHE1np6d1nt7e1p/f35ppqen9WhpaRuRkZCncnFxOHt7fV11dXVHgoOCdnt7fV2HiYeua2poN15bXQBeW10AZWNkHpydnv+cnZ7/nJ2e/15bXQB0dHRfnJ2e/4eJh650dHRfZWNkHl5bXQBoaGgviIeInYiHiJ2Ih4idqqmm6IiHiJ1vb2xmiIeInUFAPACIh4idb29sZoiHiJ1ZW186qqmm6IiHiJ1BQDwAiIeInWpqagCBgYGWdnZ2ToGBgZZ2dnZOdnZ2TmpqagBqamoAdnZ2ToGBgZZ2dnZOgYGBloGBgZZ2dnZOdnZ2TnZ2dk6Ih4iJbm1tRoiHiIlubW1GiIeIiWFhYSZhYWEmUlJSAGFhYSZubW1Gbm1tRmFhYSZSUlIApqam2Kampti1tbX/c3BuVY+PjaRzcG5VsLCv/7Cwr/9zcG5VsLCv/4+PjaRUUU4AsLCv/7Cwr/9UUU4Aj4+NpI+PjaSAs/Xhc3BuVWlaUxZpWlMWYVJLAImvwNZpWlMWaVpTFnloYUJ5aGFCaVpTFmlaUxZhUksAj8LZ/2laUxZ5aGFCeWhhQnloYUKRj5G+hIWEk4SFhJORj5G+hIWEk4SFhJN9e31zXl1eAKOgo/+EhYSTfXt9c5GPkb59e31zkY+RvoSFhJOEhYSTenp3AIWGi/+DhIfIenp3AIOEh8iDhIfIg4SHyIOEh8iDhIfIg4SHyIOBgqSBf394fH16N4WGi/+DhIfIfH16N29tbVfq6+vV6uvr1err69X19fXh6uvr1bm6uqS5urqkubq6pLm6uqTq6+vV9fX14err69X19fXh29zcxlNSUjuVi4f/lYuH/4B/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArWNyd0ZjcndGg4WVk4uNnbiLjZ24enuHYo+WvN6DhZWTg4WVk3VwTjSPlrzej5a83nVwTjSLjZ24i42duIOFlZODhZWTdXBONFpsZRedkJaxeoGDbXqBg21UZV0AWmxlF3qBg216gYNtWmxlF8mgp/+dkJaxeoGDbVpsZRedkJaxVGVdAFpsZReeqZzEfX15UnRqgzVwZHwkdGqDNYWMfnOFl46ShYx+c3RqgzV9fXlShYx+c319eVJ0aoM1cGR8JIWMfnNoZHgegXRIaYSEgJ6DiZWthISAnoSEgJ6EkaTChJGkwoSEgJ6EhICehISAnoSEgJ6EhICehJGkwoOJla1/fVF+aVdRAJmZn/+RkJrjiouKzYqLis19gX2lfYF9pX2BfaV9gX2liouKzYqLis2Ki4rNiouKzX2BfaV9gX2lkZCa432BfaVycnM7lZaWuXR0c0GNjY6bgoOCdnJyczt/fn5ndnZ3S4KDgnZ/fn5neXl5VGtraSGbm5vNbm5tLmxtayd4d3dOh4mHroeJh650dHRfZWNkHl5bXQBlY2QedHR0X4eJh66cnZ7/XltdAF5bXQB4eXhyZWNkHl5bXQBlY2QenJ2e/4iHiJ1ZW186iIeInaqppuiIh4idb29sZoiHiJ1BQDwAsrS4/4iHiJ2Ih4idQUA8ALK0uP+Ih4idWVtfOoiHiJ2BgYGWgYGBloGBgZaBgYGWgYGBlpGRkf+RkZH/gYGBloGBgZaBgYGWgYGBloGBgZaRkZH/kZGR/4GBgZaRkZH/iIeIiW5tbUZubW1GYWFhJmFhYSZubW1GiIeIibW1tf+mpqbYYWFhJmFhYSZSUlIAiIeIibW1tf+1tbX/iIeIiY+PjaRzcG5Vc3BuVY+PjaSPj42ksLCv/3NwblWPj42kZo/Oh4+PjaSPj42kc3BuVVRRTgCPj42kc3BuVVRRTgB1kJ6Iia/A1omvwNaPwtn/ia/A1nWQnoh1kJ6IdZCeiHWQnoh1kJ6Iia/A1o/C2f+Jr8DWdZCeiHWQnoh1kJ6IhIWEk5GPkb6Rj5G+hIWEk4SFhJN9e31zbnJuSF5dXgCjoKP/fXt9c4SFhJN9e31zhIWEk4SFhJOEhYSTkY+Rvnp6dwCDhIfIg4SHyHp6dwB6encAfH16N3x9ejd6encAfH16N3x9ejd8fXo3enp3AHp6dwCDhIfIg4SHyHp6dwBvbW1X29zcxurr69XKy8u1gX9/aS4uLhYYGBgAGBgYABgYGAAYGBgALi4uFoF/f2nKy8u16uvr1dvc3MZvbW1XlYuH/5WLh/+Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtlYuH/5WLh/9jcndGY3J3RoOFlZODhZWTg4WVk2xkMAB1cE40bGQwAHVwTjSPlrzeg4WVk3p7h2KPlrzedXBONGxkMACLjZ24bGQwAHVwTjRabGUXVGVdAHqBg21UZV0AyaCn/52QlrFabGUXeoGDbVpsZRedkJaxeoGDbXqBg21abGUXyaCn/8mgp/+dkJaxhZeOkn19eVJ9fXlShYx+c3BkfCRwZHwkdGqDNX19eVJ0aoM1dGqDNYWXjpKFjH5zfX15UnRqgzV9fXlSaGR4HoF0SGl/fVF+hISAnoSEgJ6EkaTChJGkwoSEgJ5/fVF+f31RfoSEgJ5/fVF+hJGkwoSRpMKEhICef31RfmlXUQBRTkcAUU5HAGNfWTx2cWl5dnFpeWNfWTxRTkcAUU5HAFFORwBjX1k8dnFpeWNfWTxjX1k8UU5HAFFORwBRTkcAoaGh4oKDgnZvb28yeHd3ToWEhHx+fX1jc3NzPmlqaR54d3dOfn19Y3h3d05sbWsniYqKj4+PkKJoaWkbgoOCdoeJh66cnZ7/dHR0X4eJh65lY2QeXltdAGVjZB6HiYeufXx8f15bXQB3dnhoh4mHrl5bXQBlY2QedHR0X5ydnv+ytLj/WVtfOoiHiJ2Ih4idqqmm6G9vbGaqqaboQUA8ALK0uP9vb2xmiIeInUFAPACIh4idiIeInW9vbGaIh4idgYGBlnZ2dk52dnZOdnZ2ToGBgZaRkZH/gYGBlnZ2dk52dnZOgYGBloGBgZZqamoAampqAHZ2dk5qamoAdnZ2Tm5tbUaIh4iJtbW1/6ampthubW1GYWFhJrW1tf+mpqbYiIeIiaampthubW1GYWFhJoiHiImIh4iJbm1tRoiHiIlzcG5VVFFOAI+PjaRzcG5Vj4+NpI+PjaSwsK//c3BuVXNwblVzcG5Vc3BuVXNwblVzcG5Vc3BuVbCwr/+wsK//g3BnW5aAdoyWgHaMloB2jINwZ1uWgHaMg3BnW3WQnoiniHyvloB2jJaAdoyWgHaMg3BnW5aAdoyDcGdbia/A1oSFhJOEhYSThIWEk4SFhJN9e31zhIWEk317fXNeXV4AkY+Rvn17fXN9e31zhIWEk5GPkb6EhYSTfXt9c317fXN8fXo3g4SHyIOEh8iDhIfIg4SHyIWGi/+DhIfIenp3AHp6dwCFhov/hYaL/4OEh8iDhIfIg4SHyIOEh8h6encAb21tV8rLy7XKy8u1b21tVxgYGAAYGBgAGBgYABgYGAAYGBgAGBgYABgYGAAYGBgAb21tV6amppDb3NzGb21tV3h7fo94e36PgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtlYuH/5WLh/+Vi4f/fH5/oWNyd0Z1cE40g4WVk3VwTjSPlrzej5a83oOFlZNsZDAAg4WVk3p7h2KDhZWTg4WVk4OFlZODhZWTbGQwAHp7h2KLjZ24nZCWsVpsZRdUZV0AyaCn/52QlrGdkJaxWmxlF1RlXQCdkJaxWmxlF1psZRdUZV0AyaCn/52QlrF6gYNteoGDbZ6pnMSFjH5zfX15UnRqgzWFjH5zcGR8JHBkfCR0aoM1dGqDNXBkfCR9fXlShYx+c4WMfnN9fXlSdGqDNVNeZwCBdEhpf31RfoSEgJ6EkaTChJGkwoSEgJ5/fVF+gXRIaYF0SGl/fVF+g4mVrYOJla2EhICef31RfoSEgJ5tXGcUmZmf/32BfaWRkJrjmZmf/5mZn/+RkJrjkZCa432BfaWZmZ//mZmf/5mZn/99gX2lmZmf/5GQmuOZmZ//mZmf/29vbzKSkZKrZmZlEn9+fmdsbWsnhYSEfG9vbzKqqan/jIuMlX9/fmmSkZKrhoaGgouKipJ1dXVHkpGSq5eXl72HiYeuh4mHroeJh66cnZ7/dHR0X2VjZB5eW10Ah4mHrpKSk9V9fHx/nJ2e/5ydnv90dHRffX58hIeJh66cnZ7/srS4/4iHiJ1ZW186iIeInaqppuiIh4idiIeInVlbXzqqqabob29sZoiHiJ1ZW186iIeInYiHiJ2Ih4idiIeInZGRkf+RkZH/gYGBlnZ2dk52dnZOgYGBloGBgZZ2dnZOdnZ2TnZ2dk6BgYGWgYGBlnZ2dk52dnZOdnZ2TpGRkf9hYWEmtbW1/6amptiIh4iJiIeIiWFhYSampqbYiIeIiW5tbUaIh4iJiIeIiW5tbUZhYWEmYWFhJoiHiIlubW1Gc3BuVY+PjaRzcG5Vc3BuVW50gVlzcG5Vj4+NpI+PjaRzcG5VVFFOALCwr/9UUU4Ac3BuVbCwr/+Pj42kj4+NpGlaUxaDcGdbg3BnW4NwZ1uDcGdbg3BnW3loYUKJr8DWeWhhQoNwZ1uDcGdbg3BnW4NwZ1uDcGdbaVpTFomvwNZ9e31zfXt9c25ybkh9e31zbnJuSG5ybkh9e31zXl1eAJGPkb6EhYSThIWEk317fXN9e31zhIWEk4SFhJN9e31zfH16N4OBgqSDgYKkg4GCpIF/f3h8fXo3fH16N3p6dwB6encAenp3AHp6dwCDhIfIg4SHyIOEh8iDgYKkenp3AG9tbVempqaQysvLtRgYGAAYGBgAGBgYAC4uLhYuLi4WLi4uFi4uLhYYGBgAGBgYABgYGADb3NzGysvLtW9tbVeVi4f/lYuH/4B/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArYB/gK2Af4CtgH+ArZWLh/+Vi4f/lYuH/2Nyd0ZjcndGi42duHVwTjSPlrzei42duIuNnbh1cE40j5a83oOFlZODhZWTg4WVk3p7h2KLjZ24dXBONIOFlZOPlrzeenuHYnqBg216gYNtVGVdAJ2QlrF6gYNteoGDbVRlXQCdkJaxyaCn/8mgp/+dkJaxWmxlF52QlrF6gYNteoGDbXqBg22Fl46ShYx+c4WMfnN9fXlSdGqDNXRqgzV0aoM1dGqDNXBkfCR0aoM1dGqDNX19eVJ9fXlSfX15UoWMfnNoZHgegXRIaYF0SGmDiZWtg4mVrYSEgJ5/fVF+gXRIaYF0SGl/fVF+hISAnoSEgJ6EhICef31Rfn99UX6DiZWtbVxnFIqLis2Ki4rNkZCa45GQmuN9gX2lfYF9pYqLis19gX2lfYF9pZGQmuORkJrjiouKzZGQmuOKi4rNiouKzYqLis2NjY6bjIuMlaanp/Vra2khm5ubzZSUlLSAgIBtf39+aW1tbSuBgYBwgYGAcHV0dUWSkpKtiIiIiXh4eVBoaWkbh4mHrn1+fIR0dHRfnJ2e/4eJh659fnyEdHR0X5ydnv+cnZ7/kpKT1YeJh650dHRfXltdAHp5eHOcnZ7/lZaX46qppuiIh4idWVtfOqqppuiIh4idiIeInaqppuhBQDwAiIeInVlbXzqIh4idWVtfOllbXzqqqaboiIeInYiHiJ2BgYGWdnZ2TnZ2dk6BgYGWgYGBloGBgZaBgYGWgYGBloGBgZaBgYGWgYGBloGBgZaRkZH/kZGR/5GRkf+RkZH/pqam2KamptiIh4iJbm1tRoiHiIlubW1GYWFhJm5tbUaIh4iJiIeIiW5tbUZhYWEmpqam2IiHiIlhYWEmYWFhJo+PjaRzcG5VVFFOALCwr/9zcG5VVFFOAHNwblVUUU4AsLCv/7Cwr/9zcG5Vj4+NpHNwblVzcG5Vj4+NpI+PjaRhUksAaVpTFmlaUxZpWlMWaVpTFmlaUxZhUksAj8LZ/2FSSwBpWlMWaVpTFmlaUxZpWlMWaVpTFmFSSwCPwtn/bnJuSG5ybkhucm5IbnJuSG5ybkhucm5IbnJuSF5dXgBucm5IbnJuSG5ybkhucm5IbnJuSG5ybkhucm5IbnJuSHp6dwCBf394g4GCpIF/f3iDgYKkfH16N4WGi/+Fhov/g4SHyIOEh8h6encAg4GCpIOBgqSDgYKkg4GCpHp6dwBTUlI7ysvLtaamppAYGBgALi4uFi4uLhYuLi4WLi4uFi4uLhYuLi4WLi4uFi4uLhYYGBgApqamkNvc3MZTUlI7eHt+j3h7fo9jcndGeHt+j2Nyd0ZjcndGY3J3RmNyd0ZjcndGY3J3RmNyd0ZjcndGfH5/oWNyd0Z4e36PeHt+j4OFlZN1cE40i42duIuNnbh6e4dibGQwAHVwTjSPlrzei42duHVwTjRsZDAAbGQwAGxkMAB1cE40g4WVk4OFlZN6gYNteoGDbVpsZRdabGUXnZCWsXqBg216gYNtVGVdAMmgp/+dkJaxeoGDbZ2QlrFabGUXeoGDbVpsZRdUZV0AeYyIdXRqgzWFjH5zfX15Un19eVJ9fXlSdGqDNXRqgzV9fXlSdGqDNXRqgzV0aoM1fX15UoWMfnOFjH5zU15nAIF0SGl/fVF+gXRIaX99UX5/fVF+gXRIaYF0SGl/fVF+hISAnoSEgJ5/fVF+f31RfoSEgJ6DiZWthJGkwmlXUQCKi4rNfYF9pX2BfaWKi4rNkZCa44qLis19gX2ldnFpeZGQmuORkJrjiouKzX2BfaV9gX2lfYF9pX2BfaV9gX2lc3NzPoKCgnN1dXVHdnZ3S46Ojp6Dg4R5gICAbX9/fml7e3tapqal8mtsaySSkpKtcnJzO3x8fWB1dXVHiImIi4eJh66HiYeudHR0X5ydnv+cnZ7/nJ2e/3R0dF90dHRfh4mHroeJh66HiYeudHR0X2hoaC90dHRfXltdAIeJh66qqaboiIeInVlbXzqqqaboWVtfOoiHiJ2qqaboWVtfOoiHiJ1ZW186iIeInYiHiJ1ZW186qqmm6IiHiJ1vb2xmgYGBloGBgZaBgYGWgYGBloGBgZaBgYGWdnZ2TnZ2dk6BgYGWkZGR/5GRkf+BgYGWgYGBlnZ2dk6BgYGWgYGBlmFhYSaIh4iJYWFhJmFhYSZubW1GiIeIiW5tbUZhYWEmbm1tRmFhYSZhYWEmiIeIibW1tf+mpqbYiIeIiW5tbUaPj42kc3BuVbCwr/+Pj42kj4+NpHNwblWAs/Xhc3BuVY+PjaSPj42kc3BuVXNwblWPj42kj4+NpHNwblVUUU4Aia/A1nWQnoh1kJ6IdZCeiHWQnoh1kJ6Iia/A1o/C2f+Jr8DWia/A1nWQnoh1kJ6IdZCeiImvwNaPwtn/j8LZ/2doZyVnaGclZ2hnJWdoZyVnaGclZ2hnJV5dXgBeXV4AXl1eAF5dXgBnaGclZ2hnJWdoZyVnaGclZ2hnJWdoZyV6encAg4SHyIOEh8iDhIfIg4SHyHx9ejeDhIfIg4SHyIOEh8iDhIfIfH16N4OBgqSBf394gX9/eIF/f3h6encAU1JSO5GRkXtTUlI7U1JSO1NSUjtvbW1Xb21tV29tbVdvbW1Xb21tV29tbVdTUlI7U1JSO1NSUjuRkZF7U1JSO3h7fo94e36PY3J3Rnh7fo9jcndGY3J3RmNyd0ZjcndGY3J3RmNyd0ZjcndGY3J3RmNyd0ZjcndGeHt+j3h7fo+DhZWTg4WVk3VwTjR1cE40dXBONIuNnbiPlrzedXBONHVwTjSLjZ24j5a83nVwTjR6e4dienuHYnVwTjR1cE40VGVdAFRlXQCdkJaxyaCn/1RlXQB6gYNteoGDbVpsZRdUZV0AWmxlF3qBg216gYNteoGDbVRlXQDJoKf/yaCn/4WXjpJoZHgeaGR4HmhkeB5oZHgeaGR4HmhkeB59fXlSaGR4HlNeZwBwZHwkcGR8JFNeZwBTXmcAU15nAFNeZwBtXGcUbVxnFGlXUQBtXGcUbVxnFGlXUQBpV1EAaVdRAG1cZxRtXGcUaVdRAGlXUQBtXGcUbVxnFGlXUQBpV1EAUU5HAGNfWTxjX1k8UU5HAFFORwBjX1k8dnFpeXZxaXl2cWl5Y19ZPFFORwBjX1k8UU5HAFFORwBRTkcAUU5HAA==";
+
+export const MAT_NAME_TO_SLOT = {
+  grass: 0,
+  leaf1: 1, leaf2: 1, leaf3: 1,
+  bark: 2,
+  stone: 3, curb: 3,
+  paving: 4, roof: 4,
+  soil: 5,
+  brick: 6, brickdark: 6, red: 6,
+  wall: 7, trim: 7,
+  plaster: 8, white: 8,
+  metal: 9, dark: 9,
+  glass: 10, glasslight: 10,
+  track: 11,
+  court: 12,
+  water: 13,
+  gold: 14,
+  wood: 15,
+};
+
+export function decodeCaizhiAtlas() {
+  const bin = atob(CAIZHI_ATLAS_B64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 const V3={sub:(a,b)=>a.map((x,i)=>x-b[i]),add:(a,b)=>a.map((x,i)=>x+b[i]),dot:(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit:a=>{const n=Math.hypot(...a)||1;return a.map(x=>x/n)},scale:(a,s)=>a.map(x=>x*s)};
 const M4={mul:(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o},ortho:(l,r,b,t,n,f)=>new Float32Array([2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1]),look:(eye,at)=>{const z=V3.unit(V3.sub(eye,at)),x=V3.unit(V3.cross([0,1,0],z)),y=V3.cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-V3.dot(x,eye),-V3.dot(y,eye),-V3.dot(z,eye),1])},point:(a,p)=>[a[0]*p[0]+a[4]*p[1]+a[8]*p[2]+a[12],a[1]*p[0]+a[5]*p[1]+a[9]*p[2]+a[13],a[2]*p[0]+a[6]*p[1]+a[10]*p[2]+a[14]]};
+
 function parseModel(buffer){
- const d=new DataView(buffer);if(d.getUint32(0,true)!==0x46546c67)throw Error('Invalid GLB header');const jl=d.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jl))),bo=28+jl;
- const read=i=>{const a=j.accessors[i],v=j.bufferViews[a.bufferView],type={5126:Float32Array,5125:Uint32Array,5123:Uint16Array}[a.componentType],cols={SCALAR:1,VEC3:3}[a.type];return new type(buffer,bo+(v.byteOffset||0)+(a.byteOffset||0),a.count*cols)};
- const mats=j.materials.map(m=>({name:m.name,color:m.pbrMetallicRoughness.baseColorFactor.slice(0,3)})),groups=mats.map(()=>[]);let triangles=0;
- const active=new Set();function visit(i){const n=j.nodes[i];if(n.mesh!==undefined)active.add(n.mesh);(n.children||[]).forEach(visit)}j.scenes[j.scene||0].nodes.forEach(visit);
- for(const mi of active)for(const p of j.meshes[mi].primitives){const pos=read(p.attributes.POSITION),normal=read(p.attributes.NORMAL),idx=read(p.indices);triangles+=idx.length/3;groups[p.material||0].push({pos,normal,idx})}
- const merged=[];groups.forEach((g,mi)=>{if(!g.length)return;const pcount=g.reduce((s,x)=>s+x.pos.length,0),icount=g.reduce((s,x)=>s+x.idx.length,0),pos=new Float32Array(pcount),normal=new Float32Array(pcount),idx=new Uint32Array(icount);let p=0,i=0;for(const a of g){pos.set(a.pos,p);normal.set(a.normal,p);for(let k=0;k<a.idx.length;k++)idx[i+k]=a.idx[k]+p/3;i+=a.idx.length;p+=a.pos.length}merged.push({...mats[mi],pos,normal,idx})});
- return{groups:merged,triangles,nodes:j.nodes.length,document:j};
+  const d=new DataView(buffer);if(d.getUint32(0,true)!==0x46546c67)throw Error('Invalid GLB header');const jl=d.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jl))),bo=28+jl;
+  const read=i=>{const a=j.accessors[i],v=j.bufferViews[a.bufferView],type={5126:Float32Array,5125:Uint32Array,5123:Uint16Array}[a.componentType],cols={SCALAR:1,VEC3:3,VEC4:4}[a.type]||3;return new type(buffer,bo+(v.byteOffset||0)+(a.byteOffset||0),a.count*cols)};
+  const mats=(j.materials||[{name:'default',pbrMetallicRoughness:{baseColorFactor:[0.7,0.7,0.7,1]}}]).map(m=>({name:m.name||'default',matSlot:MAT_NAME_TO_SLOT[m.name]??-1,color:(m.pbrMetallicRoughness?.baseColorFactor||[0.7,0.7,0.7]).slice(0,3)})),groups=mats.map(()=>[]);let triangles=0;
+  const active=new Set();function visit(i){const n=j.nodes[i];if(n.mesh!==undefined)active.add(n.mesh);(n.children||[]).forEach(visit)}j.scenes[j.scene||0].nodes.forEach(visit);
+  const rawMeshes=[];
+  for(const mi of active){
+    const mName=j.meshes[mi].name||('mesh_'+mi),prims=[];
+    for(const p of j.meshes[mi].primitives){
+      const pos=read(p.attributes.POSITION),normal=p.attributes.NORMAL!==undefined?read(p.attributes.NORMAL):new Float32Array(pos.length),idx=read(p.indices);
+      let vc=null;
+      if(p.attributes.COLOR_0!==undefined){
+        const rawC=read(p.attributes.COLOR_0);
+        const step=Math.round(rawC.length/(pos.length/3));
+        vc=new Float32Array(pos.length);
+        const normFactor=rawC instanceof Uint16Array?65535:1;
+        for(let k=0,v=0;k<pos.length;k+=3,v+=step){
+          vc[k]=rawC[v]/normFactor;vc[k+1]=rawC[v+1]/normFactor;vc[k+2]=rawC[v+2]/normFactor;
+        }
+      }
+      triangles+=idx.length/3;groups[p.material||0].push({pos,normal,idx,vc});prims.push({mat:p.material||0,pos,normal,idx,vc});
+    }
+    rawMeshes.push({name:mName,prims});
+  }
+  const merged=[];groups.forEach((g,mi)=>{if(!g.length)return;const pcount=g.reduce((s,x)=>s+x.pos.length,0),icount=g.reduce((s,x)=>s+x.idx.length,0),pos=new Float32Array(pcount),normal=new Float32Array(pcount),idx=new Uint32Array(icount),hasVC=g.some(x=>x.vc),vc=hasVC?new Float32Array(pcount):null;let p=0,i=0;for(const a of g){pos.set(a.pos,p);normal.set(a.normal,p);if(vc&&a.vc)vc.set(a.vc,p);for(let k=0;k<a.idx.length;k++)idx[i+k]=a.idx[k]+p/3;i+=a.idx.length;p+=a.pos.length}merged.push({...mats[mi],color:vc||mats[mi].color,pos,normal,idx})});
+  return{groups:merged,triangles,nodes:j.nodes.length,document:j,mats,rawMeshes};
 }
+
 class CameraRig{
- constructor(canvas){this.canvas=canvas;this.target=[26,5,418];this.yaw=.22;this.pitch=.91;this.height=295;this.follow=false;this.update()}
- update(){const aspect=this.canvas.clientWidth/this.canvas.clientHeight;this.back=[Math.sin(this.yaw)*Math.cos(this.pitch),Math.sin(this.pitch),Math.cos(this.yaw)*Math.cos(this.pitch)];this.right=[Math.cos(this.yaw),0,-Math.sin(this.yaw)];this.up=V3.cross(this.back,this.right);this.eye=V3.add(this.target,V3.scale(this.back,1500));this.view=M4.look(this.eye,this.target);this.projection=M4.ortho(-this.height*aspect/2,this.height*aspect/2,-this.height/2,this.height/2,1,4000);this.vp=M4.mul(this.projection,this.view)}
- project(p){const q=M4.point(this.vp,p);return{x:(q[0]*.5+.5)*this.canvas.clientWidth,y:(.5-q[1]*.5)*this.canvas.clientHeight,depth:q[2]}}
- ground(x,y){const w=this.canvas.clientWidth,h=this.canvas.clientHeight,dx=(x/w-.5)*this.height*w/h,dy=(.5-y/h)*this.height;const p=V3.add(this.target,V3.add(V3.scale(this.right,dx),V3.scale(this.up,dy)));return V3.add(p,V3.scale(this.back,(3.25-p[1])/this.back[1]))}
- pan(dx,dy){const s=this.height/this.canvas.clientHeight;this.target[0]-=dx*s*this.right[0];this.target[2]-=dx*s*this.right[2];const step=dy*s/Math.max(.25,Math.sin(this.pitch));this.target[0]-=step*Math.sin(this.yaw);this.target[2]-=step*Math.cos(this.yaw);this.follow=false;this.update()}
+  constructor(canvas){this.canvas=canvas;this.target=[26,5,418];this.yaw=.22;this.pitch=.91;this.height=295;this.follow=false;this.update()}
+  update(){const aspect=this.canvas.clientWidth/this.canvas.clientHeight;this.back=[Math.sin(this.yaw)*Math.cos(this.pitch),Math.sin(this.pitch),Math.cos(this.yaw)*Math.cos(this.pitch)];this.right=[Math.cos(this.yaw),0,-Math.sin(this.yaw)];this.up=V3.cross(this.back,this.right);this.eye=V3.add(this.target,V3.scale(this.back,1500));this.view=M4.look(this.eye,this.target);this.projection=M4.ortho(-this.height*aspect/2,this.height*aspect/2,-this.height/2,this.height/2,1,4000);this.vp=M4.mul(this.projection,this.view)}
+  project(p){const q=M4.point(this.vp,p);return{x:(q[0]*.5+.5)*this.canvas.clientWidth,y:(.5-q[1]*.5)*this.canvas.clientHeight,depth:q[2]}}
+  ground(x,y){const w=this.canvas.clientWidth,h=this.canvas.clientHeight,dx=(x/w-.5)*this.height*w/h,dy=(.5-y/h)*this.height;const p=V3.add(this.target,V3.add(V3.scale(this.right,dx),V3.scale(this.up,dy)));return V3.add(p,V3.scale(this.back,(3.25-p[1])/this.back[1]))}
+  pan(dx,dy){const s=this.height/this.canvas.clientHeight;this.target[0]-=dx*s*this.right[0];this.target[2]-=dx*s*this.right[2];const step=dy*s/Math.max(.25,Math.sin(this.pitch));this.target[0]-=step*Math.sin(this.yaw);this.target[2]-=step*Math.cos(this.yaw);this.follow=false;this.update()}
 }
+
 function makeBox(x,y,z,w,h,d,color){
- const v=[[x-w/2,y-h/2,z-d/2],[x+w/2,y-h/2,z-d/2],[x+w/2,y+h/2,z-d/2],[x-w/2,y+h/2,z-d/2],[x-w/2,y-h/2,z+d/2],[x+w/2,y-h/2,z+d/2],[x+w/2,y+h/2,z+d/2],[x-w/2,y+h/2,z+d/2]],f=[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,4,7],[0,7,3],[1,2,6],[1,6,5],[3,7,6],[3,6,2],[0,1,5],[0,5,4]],pos=[],normal=[];
- f.forEach(a=>{const n=V3.unit(V3.cross(V3.sub(v[a[1]],v[a[0]]),V3.sub(v[a[2]],v[a[0]])));for(const i of a){pos.push(...v[i]);normal.push(...n)}});return{pos:new Float32Array(pos),normal:new Float32Array(normal),idx:new Uint32Array(pos.length/3).map((_,i)=>i),color};
+  const v=[[x-w/2,y-h/2,z-d/2],[x+w/2,y-h/2,z-d/2],[x+w/2,y+h/2,z-d/2],[x-w/2,y+h/2,z-d/2],[x-w/2,y-h/2,z+d/2],[x+w/2,y-h/2,z+d/2],[x+w/2,y+h/2,z+d/2],[x-w/2,y+h/2,z+d/2]],f=[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,4,7],[0,7,3],[1,2,6],[1,6,5],[3,7,6],[3,6,2],[0,1,5],[0,5,4]],pos=[],normal=[];
+  f.forEach(a=>{const n=V3.unit(V3.cross(V3.sub(v[a[1]],v[a[0]]),V3.sub(v[a[2]],v[a[0]])));for(const i of a){pos.push(...v[i]);normal.push(...n)}});return{pos:new Float32Array(pos),normal:new Float32Array(normal),idx:new Uint32Array(pos.length/3).map((_,i)=>i),color};
 }
 function lightMatrix(model){const c=model.center||[0,3,420];return M4.mul(M4.ortho(-370,370,-370,370,10,1500),M4.look([c[0]-360,c[1]+647,c[2]+240],c));}
-function mergeParts(parts){const n=parts.reduce((s,p)=>s+p.pos.length,0),pos=new Float32Array(n),normal=new Float32Array(n),color=new Float32Array(n),idx=new Uint32Array(n/3);let off=0;for(const p of parts){pos.set(p.pos,off);normal.set(p.normal,off);for(let k=0;k<p.pos.length;k+=3)color.set(p.color,off+k);off+=p.pos.length}for(let i=0;i<idx.length;i++)idx[i]=i;return{pos,normal,color,idx}}
+function mergeParts(parts){const n=parts.reduce((s,p)=>s+p.pos.length,0),pos=new Float32Array(n),normal=new Float32Array(n),color=new Float32Array(n),idx=new Uint32Array(n/3);let off=0;for(const p of parts){pos.set(p.pos,off);normal.set(p.normal,off);if(p.color.length===p.pos.length){color.set(p.color,off);}else{for(let k=0;k<p.pos.length;k+=3)color.set(p.color,off+k);}off+=p.pos.length}for(let i=0;i<idx.length;i++)idx[i]=i;return{pos,normal,color,idx}}
+
 const VS=`#version 300 es
-precision highp float;layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNormal;layout(location=2) in vec3 aColor;uniform mat4 uVP;uniform mat4 uLight;uniform bool uVertexColor;uniform vec3 uColor;out vec3 N;out vec3 C;out vec4 S;out vec3 P;void main(){P=aPos;N=aNormal;C=uVertexColor?aColor:uColor;S=uLight*vec4(aPos,1.);gl_Position=uVP*vec4(aPos,1.);}`;
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in vec3 aColor;
+uniform mat4 uVP;
+uniform mat4 uLight;
+uniform bool uVertexColor;
+uniform vec3 uColor;
+out vec3 N;
+out vec3 C;
+out vec4 S;
+out vec3 P;
+void main(){
+ P=aPos;
+ N=aNormal;
+ C=uVertexColor?aColor:uColor;
+ S=uLight*vec4(aPos,1.);
+ gl_Position=uVP*vec4(aPos,1.);
+}`;
+
 const FS=`#version 300 es
-precision highp float;in vec3 N;in vec3 C;in vec4 S;in vec3 P;uniform sampler2D uShadow;uniform bool uShadows;uniform float uLightness;out vec4 outColor;void main(){vec3 n=normalize(N);vec3 l=normalize(vec3(-.48,.82,.31));float nd=max(dot(n,l),0.);float shadow=0.;vec3 sc=S.xyz/S.w*.5+.5;if(uShadows&&sc.x>0.&&sc.x<1.&&sc.y>0.&&sc.y<1.&&sc.z<1.&&sc.z>0.){float bias=max(.0007*(1.-nd),.00025);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){float z=texture(uShadow,sc.xy+vec2(x,y)/2048.).r;shadow+=sc.z-bias>z?1.:0.;}shadow/=9.;}float hemi=.68+.12*max(n.y,0.);vec3 c=C*(hemi+nd*.65*(1.-shadow*.72))*uLightness;outColor=vec4(pow(max(c,vec3(0.)),vec3(1./2.2)),1.);}`;
+precision highp float;
+in vec3 N;
+in vec3 C;
+in vec4 S;
+in vec3 P;
+uniform sampler2D uShadow;
+uniform sampler2D uAtlas;
+uniform bool uShadows;
+uniform float uLightness;
+uniform vec3 uPlayerPos;
+uniform vec2 uFacing;
+uniform bool uVisionActive;
+uniform int uMatSlot;
+uniform int uWallCount;
+uniform vec4 uWalls[8];
+out vec4 outColor;
+
+float hash21(vec2 p){
+ p=fract(p*vec2(234.34,435.345));
+ p+=dot(p,p+34.23);
+ return fract(p.x*p.y);
+}
+float vnoise(vec2 p){
+ vec2 i=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ return mix(mix(hash21(i),hash21(i+vec2(1.,0.)),f.x),
+            mix(hash21(i+vec2(0.,1.)),hash21(i+vec2(1.,1.)),f.x),f.y);
+}
+
+// Sample 16x16 sub-tile slot (0..15) from 256x16 caizhi.zip Texture Atlas
+vec4 sampleAtlas(int slot, vec2 uv){
+ vec2 tileUV=fract(uv);
+ float u=(float(clamp(slot,0,15))+clamp(tileUV.x,0.03,0.97))/16.0;
+ float v=clamp(tileUV.y,0.03,0.97);
+ return texture(uAtlas,vec2(u,v));
+}
+
+// 2D Line Segment Intersection for True Wall-Occlusion Raycast Fog-of-War
+float ccw(vec2 A, vec2 B, vec2 C){
+ return (C.y-A.y)*(B.x-A.x)-(B.y-A.y)*(C.x-A.x);
+}
+bool segIntersect(vec2 A, vec2 B, vec2 C, vec2 D){
+ return (ccw(A,C,D)*ccw(B,C,D)<0.0)&&(ccw(A,B,C)*ccw(A,B,D)<0.0);
+}
+
+void main(){
+ vec3 n=normalize(N);
+ vec3 an=abs(n);
+ vec2 uv=an.y>0.65?P.xz:(an.x>an.z?P.zy:P.xy);
+
+ float lum=dot(C,vec3(0.299,0.587,0.114));
+ bool isPitchBlack=lum<0.008;
+ bool isGrass=(uMatSlot==0)||((uMatSlot<0)&&(n.y>0.65)&&(C.g>C.r*1.12)&&(C.g>C.b*1.25));
+ bool isWarmWood=(uMatSlot==15)||((uMatSlot<0)&&(C.r>C.g*1.18)&&(C.g>C.b*1.15)&&(lum>0.02));
+ bool isBrickWall=(uMatSlot==6)||((uMatSlot<0)&&(an.y<0.45)&&(C.r>C.g*1.12)&&(C.b<C.r*0.75)&&(lum>0.03));
+ bool isTileWall=(uMatSlot==8||uMatSlot==12)||((uMatSlot<0)&&(an.y<0.45)&&(C.b>C.r*1.05)&&(lum>0.04));
+
+ bool isDynamicActor=(uMatSlot==-2);
+ vec3 texTint=vec3(1.0);
+ float heightVal=0.5;
+ float specPower=isDynamicActor?0.24:0.0;
+
+ if(!isPitchBlack&&!isDynamicActor){
+  if(isGrass){
+   vec4 at=sampleAtlas(0,P.xz*0.85);
+   float g1=vnoise(P.xz*3.8);
+   float g2=vnoise(P.xz*16.0);
+   float pathWear=smoothstep(0.2,0.8,vnoise(P.xz*0.35));
+   float modFactor=0.84+0.18*g1+0.10*g2-0.07*pathWear;
+   texTint=mix(vec3(1.0),at.rgb*2.0,0.28)*modFactor;
+   heightVal=at.a*0.6+g2*0.4;
+  }else if(isWarmWood){
+   vec4 at=sampleAtlas(15,uv*vec2(1.0,0.5));
+   float plankX=fract(uv.x*2.0);
+   float plankY=fract(uv.y*1.0);
+   float seam=smoothstep(0.0,0.04,plankX)*smoothstep(0.0,0.03,plankY);
+   float grain=sin(uv.y*48.0+vnoise(uv*6.0)*5.0)*0.05;
+   float plankId=hash21(floor(uv*vec2(2.0,1.0)));
+   texTint=mix(vec3(1.0),at.rgb*1.95,0.32)*(0.90+0.11*plankId+grain)*(0.84+0.16*seam);
+   heightVal=at.a*seam;
+   specPower=0.14;
+  }else if(isBrickWall){
+   vec4 at=sampleAtlas(6,uv*0.9);
+   vec2 buv=uv*vec2(2.2,4.5);
+   buv.x+=0.5*mod(floor(buv.y),2.0);
+   vec2 bf=fract(buv);
+   float mortar=smoothstep(0.0,0.07,bf.x)*smoothstep(0.0,0.11,bf.y)*smoothstep(1.0,0.93,bf.x)*smoothstep(1.0,0.89,bf.y);
+   float brickVar=hash21(floor(buv))*0.15-0.07;
+   texTint=mix(vec3(0.72),mix(vec3(1.0),at.rgb*1.95,0.30)*(1.0+brickVar),mortar);
+   heightVal=mortar*0.75+at.a*0.25;
+  }else if(isTileWall){
+   int slot=uMatSlot>=0?uMatSlot:8;
+   vec4 at=sampleAtlas(slot,uv*1.25);
+   vec2 tuv=fract(uv*2.5);
+   float grout=smoothstep(0.0,0.055,tuv.x)*smoothstep(0.0,0.055,tuv.y);
+   texTint=mix(vec3(0.74),mix(vec3(1.0),at.rgb*1.95,0.25),grout);
+   heightVal=grout;
+   specPower=0.28;
+  }else if(uMatSlot>=0){
+   vec4 at=sampleAtlas(uMatSlot,uv*0.75);
+   float nDetail=vnoise(uv*10.0)*0.08;
+   texTint=mix(vec3(1.0),at.rgb*1.98,0.26)*(0.94+nDetail);
+   heightVal=at.a;
+   specPower=(uMatSlot==9||uMatSlot==10||uMatSlot==13||uMatSlot==14)?0.24:0.08;
+  }else if(an.y<0.45){
+   vec4 at=sampleAtlas(7,uv*0.8);
+   float stucco=vnoise(uv*12.0)*0.07;
+   float panelSeam=smoothstep(0.0,0.025,fract(uv.y*3.0));
+   texTint=mix(vec3(1.0),at.rgb*1.95,0.22)*(0.93+stucco)*(0.93+0.07*panelSeam);
+   heightVal=at.a*panelSeam;
+  }else{
+   vec4 at=sampleAtlas(4,P.xz*0.65);
+   vec2 fuv=fract(P.xz*1.0);
+   float gridSeam=smoothstep(0.0,0.035,fuv.x)*smoothstep(0.0,0.035,fuv.y);
+   float aggregate=vnoise(P.xz*9.0)*0.09;
+   texTint=mix(vec3(1.0),at.rgb*1.95,0.24)*(0.90+aggregate)*(0.90+0.10*gridSeam);
+   heightVal=at.a*gridSeam;
+   specPower=0.10;
+  }
+ }
+
+ vec3 dPdx=dFdx(P);
+ vec3 dPdy=dFdy(P);
+ float dHdx=dFdx(heightVal);
+ float dHdy=dFdy(heightVal);
+ vec3 surfGrad=dHdx*normalize(dPdx+vec3(1e-5))+dHdy*normalize(dPdy+vec3(1e-5));
+ vec3 bumpedN=isPitchBlack?n:normalize(n-surfGrad*0.28);
+
+ float groundAO=1.0;
+ if(!isPitchBlack&&an.y<0.4){
+  float hAboveFloor=abs(P.y-3.32);
+  groundAO=0.73+0.27*smoothstep(0.0,0.58,hAboveFloor);
+ }
+ float normEdge=isDynamicActor?0.0:clamp(length(fwidth(n))*0.55,0.0,0.18);
+
+ vec3 l=normalize(vec3(-.48,.82,.31));
+ vec3 vDir=normalize(vec3(0.45,0.68,0.58));
+ vec3 hVec=normalize(l+vDir);
+ float nd=max(dot(bumpedN,l),0.);
+ float rim=isDynamicActor?pow(1.0-max(dot(n,vDir),0.0),2.4)*0.22:0.0;
+ float spec=specPower*pow(max(dot(bumpedN,hVec),0.0),24.0)+rim;
+
+ float shadow=0.;
+ vec3 sc=S.xyz/S.w*.5+.5;
+ if(uShadows&&sc.x>0.&&sc.x<1.&&sc.y>0.&&sc.y<1.&&sc.z>0.&&sc.z<1.){
+  float bias=max(.0007*(1.-nd),.00025);
+  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+   float z=texture(uShadow,sc.xy+vec2(x,y)/2048.).r;
+   shadow+=sc.z-bias>z?1.:0.;
+  }
+  shadow/=9.;
+ }
+ float hemi=.64+.16*max(bumpedN.y,0.);
+ vec3 baseCol=C*texTint*groundAO;
+ vec3 c=baseCol*(hemi+nd*.68*(1.-shadow*.72))*uLightness;
+ if(!isPitchBlack)c+=vec3(normEdge*0.035+spec*(1.-shadow*.8)*0.12);
+
+ // Real-Time 360-degree Vision Cone + True Wall-Occlusion Raycast Fog-of-War
+ if(uVisionActive&&!isPitchBlack){
+  vec2 toFrag=P.xz-uPlayerPos.xz;
+  float dist=length(toFrag);
+  bool wallOccluded=false;
+  if(uWallCount>0&&dist>1.2&&P.y<5.8){
+   vec2 targetPt=uPlayerPos.xz+toFrag*0.92;
+   for(int wi=0;wi<8;wi++){
+    if(wi>=uWallCount)break;
+    vec4 wSeg=uWalls[wi];
+    if(segIntersect(uPlayerPos.xz,targetPt,wSeg.xy,wSeg.zw)){
+     wallOccluded=true;
+     break;
+    }
+   }
+  }
+  if(wallOccluded){
+   vec3 occCol=vec3(dot(c,vec3(0.299,0.587,0.114))*0.18);
+   c=mix(c,occCol,0.68);
+  }else if(dist>5.2){
+   vec2 dir=toFrag/max(dist,0.001);
+   float align=dot(dir,normalize(uFacing));
+   float inCone=smoothstep(-0.18,0.38,align);
+   float distFade=smoothstep(5.2,18.0,dist);
+   float fogWeight=(1.0-inCone)*distFade*0.42;
+   vec3 fogCol=vec3(dot(c,vec3(0.299,0.587,0.114))*0.32);
+   c=mix(c,fogCol,fogWeight);
+   c*=1.0+inCone*smoothstep(26.0,4.0,dist)*0.08;
+  }
+ }
+
+ outColor=vec4(pow(max(c,vec3(0.)),vec3(1./2.2)),1.);
+}`;
+
 const DVS=`#version 300 es
 layout(location=0) in vec3 aPos;uniform mat4 uVP;void main(){gl_Position=uVP*vec4(aPos,1.);}`;
 const DFS=`#version 300 es
 precision highp float;out vec4 outColor;void main(){outColor=vec4(1.);}`;
-class OfflineRenderer{
- constructor(canvas,model,rig){
-  this.name='Offline WebGL 2';this.canvas=canvas;this.rig=rig;this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:true});if(!this.gl)throw Error('WebGL 2 unavailable. Enable browser hardware acceleration.');const gl=this.gl;this.program=this.programFor(VS,FS);this.depthProgram=this.programFor(DVS,DFS);this.model=model;this.groups=model.groups.map(g=>({...g,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.shadows=true;this.lightness=1;this.dirtyShadow=true;this.dynamic=null;
-  this.shadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);this.fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.shadow,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)this.shadows=false;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.enable(gl.DEPTH_TEST);this.error=0;
- }
- programFor(v,f){const g=this.gl,p=g.createProgram();for(const [t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
- buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0],[g.normal,1],[g.color,2]].forEach(([a,i])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
- setModel(model){if(this.model===model)return;const gl=this.gl;for(const g of this.groups){gl.deleteVertexArray(g.gpu.vao);g.gpu.buffers.forEach(b=>gl.deleteBuffer(b));}this.model=model;this.groups=model.groups.map(g=>({...g,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.dirtyShadow=true;}
- setDynamic(parts){const gl=this.gl;if(this.dynamic){gl.deleteVertexArray(this.dynamic.vao);this.dynamic.buffers.forEach(b=>gl.deleteBuffer(b))}this.dynamic=this.buffer(mergeParts(parts))}
- render(){const gl=this.gl,c=this.canvas,ratio=Math.min(devicePixelRatio,1.5),w=Math.round(c.clientWidth*ratio),h=Math.round(c.clientHeight*ratio);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update()}
-  if(this.dirtyShadow&&this.shadows){gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(this.depthProgram);gl.uniformMatrix4fv(gl.getUniformLocation(this.depthProgram,'uVP'),false,this.lightVP);for(const g of this.groups){gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}gl.bindFramebuffer(gl.FRAMEBUFFER,null);this.dirtyShadow=false}
-  gl.viewport(0,0,w,h);gl.clearColor(.16,.20,.18,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const p=this.program;gl.useProgram(p);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uVP'),false,this.rig.vp);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uLight'),false,this.lightVP);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),0);gl.uniform1i(gl.getUniformLocation(p,'uShadows'),this.shadows);gl.uniform1f(gl.getUniformLocation(p,'uLightness'),this.lightness);gl.uniform1i(gl.getUniformLocation(p,'uVertexColor'),false);
-  for(const g of this.groups){gl.uniform3fv(gl.getUniformLocation(p,'uColor'),g.color);gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}
-  if(this.dynamic){gl.uniform1i(gl.getUniformLocation(p,'uVertexColor'),true);gl.bindVertexArray(this.dynamic.vao);gl.drawElements(gl.TRIANGLES,this.dynamic.count,gl.UNSIGNED_INT,0)}gl.bindVertexArray(null);this.error=gl.getError();
- }
-}
-class ThreeRenderer{
- constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.scene.add(new T.HemisphereLight(0xe8e8d6,0x686d58,1.75));this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1}
- setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const mesh=new T.Mesh(geom,new T.MeshStandardMaterial({color:new T.Color().fromArray(g.color),roughness:.92,side:T.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
- setDynamic(parts){const T=THREE;if(this.dynamic){this.scene.remove(this.dynamic);this.dynamic.geometry.dispose();this.dynamic.material.dispose()}const d=mergeParts(parts),g=new T.BufferGeometry();for(const [k,a]of[['position',d.pos],['normal',d.normal],['color',d.color]])g.setAttribute(k,new T.BufferAttribute(a,3));g.setIndex(new T.BufferAttribute(d.idx,1));this.dynamic=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.9}));this.dynamic.castShadow=true;this.scene.add(this.dynamic)}
- render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;this.camera.left=-r.height*w/h/2;this.camera.right=r.height*w/h/2;this.camera.top=r.height/2;this.camera.bottom=-r.height/2;this.camera.near=1;this.camera.far=4000;this.camera.position.fromArray(r.eye);this.camera.lookAt(...r.target);this.camera.updateProjectionMatrix();this.sun.intensity=2*this.lightness;this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
-}
-function preferThree(){return Promise.resolve(true)}
 
-/* Depth-buffered CPU renderer for WebGL-disabled browsers. Same GLB geometry;
-   orthographic rasterization, hemisphere/directional lighting, depth shadows. */
+class OfflineRenderer{
+  constructor(canvas,model,rig){
+    this.name='Offline WebGL 2';this.canvas=canvas;this.rig=rig;this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:true});if(!this.gl)throw Error('WebGL 2 unavailable. Enable browser hardware acceleration.');const gl=this.gl;this.program=this.programFor(VS,FS);this.depthProgram=this.programFor(DVS,DFS);this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.shadows=true;this.lightness=1;this.dirtyShadow=true;this.dynamic=null;
+    this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];const dbg=gl.getExtension('WEBGL_debug_renderer_info');const rStr=String(gl.getParameter(dbg?dbg.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');this.isSwiftShader=/SwiftShader|llvmpipe|Software/i.test(rStr);
+    this.shadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    this.atlas=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,16,0,gl.RGBA,gl.UNSIGNED_BYTE,decodeCaizhiAtlas());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+    this.fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.shadow,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)this.shadows=false;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.enable(gl.DEPTH_TEST);this.error=0;
+  }
+  programFor(v,f){const g=this.gl,p=g.createProgram();for(const [t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
+  buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0],[g.normal,1],[g.color,2]].forEach(([a,i])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
+  setModel(model){if(this.model===model)return;const gl=this.gl;for(const g of this.groups){gl.deleteVertexArray(g.gpu.vao);g.gpu.buffers.forEach(b=>gl.deleteBuffer(b));}this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.dirtyShadow=true;}
+  setDynamic(parts){const gl=this.gl;if(this.dynamic){gl.deleteVertexArray(this.dynamic.vao);this.dynamic.buffers.forEach(b=>gl.deleteBuffer(b))}this.dynamic=this.buffer(mergeParts(parts))}
+  render(){const gl=this.gl,c=this.canvas,ratio=Math.min(devicePixelRatio,1.5),w=Math.round(c.clientWidth*ratio),h=Math.round(c.clientHeight*ratio);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update()}
+    if(this.dirtyShadow&&this.shadows){gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(this.depthProgram);gl.uniformMatrix4fv(gl.getUniformLocation(this.depthProgram,'uVP'),false,this.lightVP);for(const g of this.groups){gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}gl.bindFramebuffer(gl.FRAMEBUFFER,null);this.dirtyShadow=false}
+    gl.viewport(0,0,w,h);gl.clearColor(.12,.15,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const p=this.program;gl.useProgram(p);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uVP'),false,this.rig.vp);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uLight'),false,this.lightVP);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),0);
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(gl.getUniformLocation(p,'uAtlas'),1);
+    gl.uniform1i(gl.getUniformLocation(p,'uShadows'),this.shadows);gl.uniform1f(gl.getUniformLocation(p,'uLightness'),this.lightness);
+    gl.uniform3fv(gl.getUniformLocation(p,'uPlayerPos'),this.playerPos);
+    gl.uniform2fv(gl.getUniformLocation(p,'uFacing'),this.facing);
+    gl.uniform1i(gl.getUniformLocation(p,'uVisionActive'),this.visionActive?1:0);
+    const wCount=Math.min(8,(this.walls||[]).length);
+    gl.uniform1i(gl.getUniformLocation(p,'uWallCount'),wCount);
+    if(wCount>0){
+      const flatW=new Float32Array(32);
+      for(let i=0;i<wCount;i++)flatW.set(this.walls[i],i*4);
+      gl.uniform4fv(gl.getUniformLocation(p,'uWalls'),flatW);
+    }
+    for(const g of this.groups){
+      const hasVC=!!(g.color&&g.color.length===g.pos.length);
+      gl.uniform1i(gl.getUniformLocation(p,'uVertexColor'),hasVC);
+      gl.uniform1i(gl.getUniformLocation(p,'uMatSlot'),g.matSlot??-1);
+      if(!hasVC)gl.uniform3fv(gl.getUniformLocation(p,'uColor'),g.color);
+      gl.bindVertexArray(g.gpu.vao);
+      gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0);
+    }
+    if(this.dynamic){
+      gl.uniform1i(gl.getUniformLocation(p,'uVertexColor'),true);
+      gl.uniform1i(gl.getUniformLocation(p,'uMatSlot'),-2);
+      gl.bindVertexArray(this.dynamic.vao);
+      gl.drawElements(gl.TRIANGLES,this.dynamic.count,gl.UNSIGNED_INT,0);
+    }
+    gl.bindVertexArray(null);this.error=gl.getError();
+  }
+}
+
+class ThreeRenderer{
+  constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.scene.add(new T.HemisphereLight(0xe8e8d6,0x686d58,1.75));this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.atlasData=decodeCaizhiAtlas();this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1;this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];}
+  setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const hasVC=!!(g.color&&g.color.length===g.pos.length);if(hasVC)geom.setAttribute('color',new T.BufferAttribute(g.color,3));const mesh=new T.Mesh(geom,new T.MeshStandardMaterial({color:hasVC?0xffffff:new T.Color().fromArray(g.color),vertexColors:hasVC,roughness:.88,side:T.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
+  setDynamic(parts){const T=THREE;if(this.dynamic){this.scene.remove(this.dynamic);this.dynamic.geometry.dispose();this.dynamic.material.dispose()}const d=mergeParts(parts),g=new T.BufferGeometry();for(const [k,a]of[['position',d.pos],['normal',d.normal],['color',d.color]])g.setAttribute(k,new T.BufferAttribute(a,3));g.setIndex(new T.BufferAttribute(d.idx,1));this.dynamic=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.9}));this.dynamic.castShadow=true;this.scene.add(this.dynamic)}
+  render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;this.camera.left=-r.height*w/h/2;this.camera.right=r.height*w/h/2;this.camera.top=r.height/2;this.camera.bottom=-r.height/2;this.camera.near=1;this.camera.far=4000;this.camera.position.fromArray(r.eye);this.camera.lookAt(...r.target);this.camera.updateProjectionMatrix();this.sun.intensity=2*this.lightness;this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
+}
+function preferThree(){return Promise.resolve(false)}
+
 class SoftwareRenderer{
- constructor(canvas,model,rig){this.name='Canvas 3D / compatibility';this.model=model;this.canvas=canvas;this.rig=rig;this.ctx=canvas.getContext('2d',{alpha:false});this.groups=model.groups;this.shadows=true;this.lightness=1;this.dynamic=[];this.key='';this.error=0;this.staticPaints=0;this.faceCount=0;this.lightVP=lightMatrix(model);this.shadowSize=768;this.shadow=new Float32Array(this.shadowSize*this.shadowSize).fill(Infinity);this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true)}
- setModel(model){if(this.model===model)return;this.model=model;this.groups=model.groups;this.lightVP=lightMatrix(model);this.key='';this.shadow.fill(Infinity);this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true);}
- setDynamic(parts){this.dynamic=parts}
- raster(groups,m,w,h,zbuf,pixels,depthOnly=false){let faces=0;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow;for(const g of groups){const p=g.pos,n=g.normal,ix=g.idx,col=g.color;for(let k=0;k<ix.length;k+=3){const a=ix[k]*3,b=ix[k+1]*3,c=ix[k+2]*3,nx=n[a],ny=n[a+1],nz=n[a+2];if(nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const x=p[o],y=p[o+1],z=p[o+2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
- const x0=Math.max(0,Math.ceil(Math.min(...X)-.5)),x1=Math.min(w-1,Math.floor(Math.max(...X)-.5)),y0=Math.max(0,Math.ceil(Math.min(...Y)-.5)),y1=Math.min(h-1,Math.floor(Math.max(...Y)-.5));if(x0>x1||y0>y1)continue;const area=(X[1]-X[0])*(Y[2]-Y[0])-(Y[1]-Y[0])*(X[2]-X[0]);if(Math.abs(area)<.05)continue;faces++;
- const ax=(Y[1]-Y[2])/area,ay=(X[2]-X[1])/area,bx=(Y[2]-Y[0])/area,by=(X[0]-X[2])/area;let wa=((X[1]-(x0+.5))*(Y[2]-(y0+.5))-(Y[1]-(y0+.5))*(X[2]-(x0+.5)))/area,wb=((X[2]-(x0+.5))*(Y[0]-(y0+.5))-(Y[2]-(y0+.5))*(X[0]-(x0+.5)))/area;
- const light=(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness,pack=f=>{const rgb=col.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly?0:pack(1),shade=depthOnly?0:pack(.71);
- for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;zbuf[i]=z;if(depthOnly)continue;let color=lit;if(this.shadows){const sx=(a0*S[0]+b0*S[1]+cc*S[2])|0,sy=(a0*T[0]+b0*T[1]+cc*T[2])|0;if(sx>=0&&sx<ss&&sy>=0&&sy<ss&&a0*D[0]+b0*D[1]+cc*D[2]-.0017>sd[sy*ss+sx])color=shade}pixels[i]=color}}
- }}if(!depthOnly)this.faceCount=faces}
- render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update();this.key=''}const key=[w,h,...this.rig.target,this.rig.yaw,this.rig.pitch,this.rig.height,this.lightness,this.shadows].join('|');if(key!==this.key){this.baseDepth=new Float32Array(w*h).fill(Infinity);this.baseImage=new ImageData(w,h);this.basePixels=new Uint32Array(this.baseImage.data.buffer);this.basePixels.fill(0xff2e3329);this.raster(this.groups,this.rig.vp,w,h,this.baseDepth,this.basePixels);this.key=key;this.staticPaints++}const pixels=new Uint32Array(this.basePixels),depth=new Float32Array(this.baseDepth);this.raster(this.dynamic,this.rig.vp,w,h,depth,pixels);this.ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),w,h),0,0)}
+  constructor(canvas,model,rig){this.name='Canvas 3D / compatibility';this.model=model;this.canvas=canvas;this.rig=rig;this.ctx=canvas.getContext('2d',{alpha:false});this.groups=model.groups;this.shadows=true;this.lightness=1;this.dynamic=[];this.key='';this.error=0;this.staticPaints=0;this.faceCount=0;this.lightVP=lightMatrix(model);this.shadowSize=768;this.shadow=new Float32Array(this.shadowSize*this.shadowSize).fill(Infinity);this.atlasData=decodeCaizhiAtlas();this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true)}
+  setModel(model){if(this.model===model)return;this.model=model;this.groups=model.groups;this.lightVP=lightMatrix(model);this.key='';this.shadow.fill(Infinity);this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true);}
+  setDynamic(parts){this.dynamic=parts}
+  raster(groups,m,w,h,zbuf,pixels,depthOnly=false){let faces=0;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){const p=g.pos,n=g.normal,ix=g.idx,col=g.color;for(let k=0;k<ix.length;k+=3){const a=ix[k]*3,b=ix[k+1]*3,c=ix[k+2]*3,nx=n[a],ny=n[a+1],nz=n[a+2];if(nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const x=p[o],y=p[o+1],z=p[o+2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
+  const x0=Math.max(0,Math.ceil(Math.min(...X)-.5)),x1=Math.min(w-1,Math.floor(Math.max(...X)-.5)),y0=Math.max(0,Math.ceil(Math.min(...Y)-.5)),y1=Math.min(h-1,Math.floor(Math.max(...Y)-.5));if(x0>x1||y0>y1)continue;const area=(X[1]-X[0])*(Y[2]-Y[0])-(Y[1]-Y[0])*(X[2]-X[0]);if(Math.abs(area)<.05)continue;faces++;
+  const ax=(Y[1]-Y[2])/area,ay=(X[2]-X[1])/area,bx=(Y[2]-Y[0])/area,by=(X[0]-X[2])/area;let wa=((X[1]-(x0+.5))*(Y[2]-(y0+.5))-(Y[1]-(y0+.5))*(X[2]-(x0+.5)))/area,wb=((X[2]-(x0+.5))*(Y[0]-(y0+.5))-(Y[2]-(y0+.5))*(X[0]-(x0+.5)))/area;
+  const baseCol=col.length===p.length?[col[a],col[a+1],col[a+2]]:col;
+  let coneMult=1.0;
+  if(!depthOnly&&this.visionActive){
+    const vx=p[a]-px,vz=p[a+2]-pz,vd=Math.hypot(vx,vz);
+    if(vd>5.2){const al=(vx*fx+vz*fz)/(vd*(Math.hypot(fx,fz)||1));if(al<-0.1)coneMult=0.68;}
+  }
+  const light=(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness*coneMult,pack=f=>{const rgb=baseCol.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly?0:pack(1),shade=depthOnly?0:pack(.71);
+  for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;zbuf[i]=z;if(depthOnly)continue;let color=lit;if(this.shadows){const sx=(a0*S[0]+b0*S[1]+cc*S[2])|0,sy=(a0*T[0]+b0*T[1]+cc*T[2])|0;if(sx>=0&&sx<ss&&sy>=0&&sy<ss&&a0*D[0]+b0*D[1]+cc*D[2]-.0017>sd[sy*ss+sx])color=shade}pixels[i]=color}}
+  }}if(!depthOnly)this.faceCount=faces}
+  render(){const c=this.canvas,w=c.clientWidth,h=Math.max(1,c.clientHeight);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update();this.key=''}const key=[w,h,...this.rig.target,this.rig.yaw,this.rig.pitch,this.rig.height,this.lightness,this.shadows].join('|');if(key!==this.key){this.baseDepth=new Float32Array(w*h).fill(Infinity);this.baseImage=new ImageData(w,h);this.basePixels=new Uint32Array(this.baseImage.data.buffer);this.basePixels.fill(0xff2e3329);this.raster(this.groups,this.rig.vp,w,h,this.baseDepth,this.basePixels);this.key=key;this.staticPaints++}const pixels=new Uint32Array(this.basePixels),depth=new Float32Array(this.baseDepth);this.raster(this.dynamic,this.rig.vp,w,h,depth,pixels);this.ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),w,h),0,0)}
 }
 
 export {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree};

@@ -212,6 +212,72 @@
         -125.5,
         469.0
       ]
+    },
+    {
+      "id": "north-admin",
+      "type": "landmark",
+      "meshName": "Source_P0_north_admin",
+      "floors": 5,
+      "x": 210.5,
+      "z": -333.4,
+      "w": 92.8,
+      "d": 83.2,
+      "h": 33.4,
+      "entrance": [
+        210.5,
+        3.35,
+        -288.0
+      ],
+      "bounds": [
+        164.1,
+        -375.0,
+        256.9,
+        -291.8
+      ]
+    },
+    {
+      "id": "central-lab",
+      "type": "landmark",
+      "meshName": "Source_P0_activity_center",
+      "floors": 5,
+      "x": 225.0,
+      "z": -33.7,
+      "w": 122.1,
+      "d": 267.4,
+      "h": 32.4,
+      "entrance": [
+        160.0,
+        3.35,
+        -33.7
+      ],
+      "bounds": [
+        163.9,
+        -167.4,
+        286.0,
+        99.9
+      ]
+    },
+    {
+      "id": "west-stadium",
+      "type": "landmark",
+      "meshName": "Source_P0_stadium",
+      "floors": 3,
+      "x": -78.2,
+      "z": 201.4,
+      "w": 181.2,
+      "d": 212.4,
+      "h": 26.0,
+      "entrance": [
+        16.0,
+        3.35,
+        201.4
+      ],
+      "bounds": [
+        -168.8,
+        95.2,
+        12.5,
+        307.6
+      ]
     }
   ],
   "navigation": {

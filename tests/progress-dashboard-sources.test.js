@@ -64,7 +64,7 @@ function makeCollector(entries, { sourceWave, gitRef = 'abc123', goalFile = 'goa
 }
 
 // The fixed historical wave: no `feature` field, r9 tests + r11 verification, no execution record.
-function f11Entries({ gitRef = 'abc123' } = {}) {
+function f11Entries({ gitRef = 'abc123', integrationCommit = 'abc123' } = {}) {
   const bridgeBytes = 'F11-BRIDGE', uiBytes = 'F11-UI';
   return {
     gitRef,
@@ -201,7 +201,7 @@ test('the default wave stays F11: r9/r11 source paths, raw verification, histori
 
 test('an F11 byte/reference mismatch points at the r9 record and cannot be switched off', async () => {
   const fixture = f11Entries({ gitRef: 'different' });
-  const { collect } = makeCollector(fixture.entries);
+  const { collect } = makeCollector(fixture.entries, { gitRef: fixture.gitRef });
   const snapshot = await collect();
   const alert = snapshot.alerts.find(item => item.level === 'error' && item.title === '当前源码或采用引用已变化');
   assert.ok(alert);
