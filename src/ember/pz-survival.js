@@ -10,6 +10,28 @@
 // 6. Dynamic Meta-Events: Helicopter Flyover (Horde Lure) & Military Supply Airdrops (3D Crate)
 // 7. 3 Autonomous AI Survivor/Raider Agents with Diplomacy (Ally/Follow, Trade, Hostile Brawl) & 14 MCP Tools
 
+
+export const SURVIVOR_CLASSES = {
+  medic: { id: "medic", name: "校医院实习生", desc: "急救 +2 级 · 携急救包与绷带", dodgeSta: 16, speedMult: 1.0, craftTimeMult: 1.0, healBonus: 12 },
+  mechanic: { id: "mechanic", name: "工程系机械师", desc: "木工 +2 级 · 制作/加固耗时 -30% · 携扳手", dodgeSta: 16, speedMult: 1.0, craftTimeMult: 0.7, healBonus: 0 },
+  athlete: { id: "athlete", name: "田径队队员", desc: "潜行 +1 级 · 翻滚耗力降至 12 · 移速 +10%", dodgeSta: 12, speedMult: 1.1, craftTimeMult: 1.0, healBonus: 0 },
+};
+
+export function getDifficultyMods(state) {
+  const isHard = state?.options?.difficulty === "hardcore";
+  const day = state?.pz?.dayNumber || 7;
+  const escalation = 1 + Math.max(0, day - 7) * 0.05;
+  return {
+    isHard,
+    dmgMult: (isHard ? 1.45 : 1.0) * escalation,
+    detectMult: isHard ? 1.35 : 1.0,
+    needsMult: isHard ? 1.35 : 1.0,
+    nightDarkness: isHard ? 0.14 : 0.22,
+    permaDeath: isHard,
+    powerOut: day >= 9,
+  };
+}
+
 export const BODY_PARTS = [
   { id: 'head', name: '头部与颅骨', short: '头部', weight: 0.10, impact: '视野模糊与耳鸣眩晕，受致命重击风险上升' },
   { id: 'torso', name: '胸腔与躯干', short: '躯干', weight: 0.30, impact: '最大生命上限与携行承受力下降' },
@@ -374,6 +396,11 @@ export function createInitialPzState(buildings = []) {
     stress: 14,
     ammo: 16,
     maxAmmo: 30,
+    magAmmo: 8,
+    magSize: 8,
+    reloadUntil: 0,
+    survivorClass: "medic",
+    permanentTrauma: 0,
     drivingVehicleId: null,
     bodyTemp: 36.8,
     wetness: 8,
@@ -685,10 +712,11 @@ export function emitNoiseRipple(state, x, z, radius, label = '声响') {
   pz.noiseLevel = Math.max(pz.noiseLevel || 0, effectiveRadius);
   pz.noiseRipples.push({ x, z, radius: effectiveRadius, maxRadius: effectiveRadius, age: 0, label });
   if (pz.noiseRipples.length > 10) pz.noiseRipples.shift();
+  const hordeRadius = effectiveRadius >= 28 ? Math.round(effectiveRadius * 1.25) : effectiveRadius;
   for (const zed of pz.zombies) {
     if (zed.hp <= 0) continue;
     const d = Math.hypot(zed.x - x, zed.z - z);
-    if (d <= effectiveRadius) {
+    if (d <= hordeRadius) {
       zed.state = d <= effectiveRadius * 0.55 ? 'chase' : 'alert';
       zed.targetX = x;
       zed.targetZ = z;
@@ -740,7 +768,15 @@ export function disinfectOrSplintPart(state, partId, mode, consumeItemFn) {
   return { ok: false, message: '未知的临床处置方式。' };
 }
 
-export function craftSurvivalRecipe(state, recipeId, consumeItemsFn, grantItemFn) {
+export function craftSurvivalRecipe(state, recipeId, consumeItemsFn, grantItemFn, options = {}) {
+  const _reqRec = CRAFT_RECIPES.find(r => r.id === recipeId);
+  if (options.requireBench && _reqRec && (_reqRec.category === 'weapon' || recipeId === 'reload-ammo')) {
+    const bench = options.benchPos || { x: -102, z: 465 };
+    const dist = Math.hypot((state.player?.x || 0) - bench.x, (state.player?.z || 0) - bench.z);
+    if (!options.nearBench && dist > 18) {
+      return { ok: false, message: `「${_reqRec.name}」属于高阶军械改装，请前往实训车间维修工具柜旁（当前距维修台 ${Math.round(dist)}m）操作！` };
+    }
+  }
   const pz = ensurePzState(state);
   const recipe = CRAFT_RECIPES.find(r => r.id === recipeId);
   if (!recipe) return { ok: false, message: '未知的制作配方。' };
@@ -953,6 +989,8 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
   pz.clockMinutes = (pz.clockMinutes ?? (16 * 60 + 42)) + dt * 0.8;
   if (typeof pz.lastShoveAt === "number") pz.lastShoveAt -= dt;
   if (typeof pz.lastSwingAt === "number") pz.lastSwingAt -= dt;
+  if (typeof pz.lastDodgeAt === "number") pz.lastDodgeAt -= dt;
+  if (typeof pz.invulnUntil === "number" && pz.invulnUntil > 0) pz.invulnUntil -= dt;
   if (pz.clockMinutes >= 1440) {
     pz.clockMinutes -= 1440;
     pz.dayNumber = (pz.dayNumber || 7) + 1;
@@ -1024,9 +1062,12 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
       }
     }
   }
-  if (totalBleed > 0 && core.hp > 5) {
-    core.hp = Math.max(5, core.hp - totalBleed * dt * 0.35);
+  if (totalBleed > 0 && core.hp > 0) {
+    core.hp = Math.max(0, core.hp - totalBleed * dt * 0.35);
     p.health = Math.round((core.hp / core.maxHp) * 100);
+    if (core.hp <= 0 && !pz.knockoutPending) {
+      pz.knockoutPending = { attacker: "失血过多", at: Date.now() };
+    }
   }
 
   // 5. Campus Zombies AI (Continuous Shambling, Vision Cone Detection, Knockdown Pinning, Door Banging & Chase)
@@ -1079,8 +1120,12 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
     }
     if (zed.hp <= 0) continue;
 
-    const flashlightBoost = pz.flashlightOn ? 1.35 : 1.0;
-    const detectRange = 16.5 * baseStance.detectMult * (w.visionMult || 1) * flashlightBoost;
+    const diff = getDifficultyMods(state);
+    const clkHour = (((pz.clockMinutes ?? 1000) % 1440) + 1440) % 1440 / 60;
+    const isNight = clkHour >= 19.5 || clkHour < 5.5;
+    pz.powerOut = diff.powerOut;
+    const nightStealth = isNight ? (pz.flashlightOn ? 1.45 : 0.58) : (pz.flashlightOn ? 1.22 : 1.0);
+    const detectRange = 16.5 * baseStance.detectMult * (w.visionMult || 1) * nightStealth * diff.detectMult;
     // Zombies detect the player by sight (preferring front hemisphere of zombie's yaw) or hearing radius
     const toPlayerYaw = Math.atan2(p.x - zed.x, p.z - zed.z);
     const angleDiff = Math.abs(((toPlayerYaw - (zed.yaw || 0) + Math.PI) % (Math.PI * 2)) - Math.PI);
@@ -1131,7 +1176,20 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
           zed.z = nz;
           zed.moving = true;
         } else {
-          zed.moving = false;
+          let steered = false;
+          for (const angOff of [0.65, -0.65, 1.25, -1.25]) {
+            const cA = Math.cos(angOff), sA = Math.sin(angOff);
+            const sx = zed.x + (dirX * cA - dirZ * sA) * step;
+            const sz = zed.z + (dirX * sA + dirZ * cA) * step;
+            if (isFreeFn(sx, sz)) {
+              zed.x = sx;
+              zed.z = sz;
+              zed.moving = true;
+              steered = true;
+              break;
+            }
+          }
+          if (!steered) zed.moving = false;
         }
       } else {
         zed.moving = false;
@@ -1169,14 +1227,20 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
       }
     }
 
-    if (dist <= 1.72 && zed.attackCooldown <= 0 && !(zed.knockedDown > 0)) {
-      zed.attackCooldown = 1.8;
-      const rawDmg = zed.kind === 'brute' ? 11 : zed.kind === 'runner' ? 6 : 8;
+    if (dist <= 1.88 && zed.attackCooldown <= 0 && !(zed.knockedDown > 0) && now >= (pz.invulnUntil || 0)) {
+      zed.attackCooldown = 1.65;
+      zed.yaw = lerpAngle(zed.yaw ?? 0, Math.atan2(p.x - zed.x, p.z - zed.z), 1);
+      const rawDmg = zed.kind === 'brute' ? 14 : zed.kind === 'runner' ? 8 : 10;
       const stats = rpg.game.getCombatStats();
       const liningBonus = pz.weaponMods?.armorLining ? 0.25 : 0;
-      const actualDmg = Math.max(2, Math.round(rawDmg * (1 - Math.min(0.8, (stats.damageReduction || 0) + liningBonus))));
-      core.hp = Math.max(1, core.hp - actualDmg);
+      const actualDmg = Math.max(3, Math.round(rawDmg * diff.dmgMult * (1 - Math.min(0.75, (stats.damageReduction || 0) + liningBonus))));
+      core.hp = Math.max(0, core.hp - actualDmg);
       p.health = Math.round((core.hp / core.maxHp) * 100);
+      pz.lastDamageAt = now;
+      pz.lastHitAmount = actualDmg;
+      if (core.hp <= 0 && !pz.knockoutPending) {
+        pz.knockoutPending = { attacker: zed.name, dmg: actualDmg };
+      }
       if (Math.random() < 0.22) {
         const pick = BODY_PARTS[Math.floor(Math.random() * BODY_PARTS.length)];
         const bp = pz.parts[pick.id];
@@ -1393,8 +1457,17 @@ export function performCampusMeleeSwing(state, rpg) {
   const pz = ensurePzState(state);
   const p = state.player;
   const now = performance.now() / 1000;
-  if (now - (pz.lastSwingAt ?? -10) < 0.55) {
+  const eqWep = state.bag.find(i => i.equipped && ['knife', 'wrench', 'baton', 'shockbaton', 'steelblade', 'arcblade', 'rescuehook', 'pulsespear'].includes(i.type));
+  const wProfile = eqWep?.type === 'wrench'
+    ? { cd: 0.78, sta: 12, dmgMult: 1.32, kb: 0.85, stun: 0.65, label: '重锤猛击' }
+    : eqWep?.type === 'knife'
+    ? { cd: 0.42, sta: 6, dmgMult: 0.94, kb: 0.35, stun: 0.28, label: '快刀劈刺' }
+    : { cd: 0.55, sta: 8, dmgMult: 1.0, kb: 0.45, stun: 0.35, label: '近战挥击' };
+  if (now - (pz.lastSwingAt ?? -10) < wProfile.cd) {
     return { ok: false, message: '刚刚挥出武器，正在收招调整重心。' };
+  }
+  if ((p.stamina ?? 100) < wProfile.sta) {
+    return { ok: false, message: `体力不足（需要 ${wProfile.sta} 耐力），请喘息片刻或后撤拉开距离！` };
   }
   pz.lastSwingAt = now;
   const stats = rpg.game.getCombatStats();
@@ -1403,7 +1476,7 @@ export function performCampusMeleeSwing(state, rpg) {
   emitNoiseRipple(state, p.x, p.z, 9.5, '近战挥击声');
 
   if (!aimed) {
-    return { ok: false, message: '挥空了！4 米攻击扇区内没有感染体（按住右键瞄准或按 [空格] 推搡近身感染体）。' };
+    return { ok: false, message: '挥空了！面前没有感染体（请面朝目标走近后再挥砍，或按 [空格] 推搡近身敌人）。' };
   }
   const live = [aimed];
   p.yaw = Math.atan2(aimed.x - p.x, aimed.z - p.z);
@@ -1414,13 +1487,20 @@ export function performCampusMeleeSwing(state, rpg) {
   if (pz.parts?.rightArm?.wound && pz.parts.rightArm.wound !== 'none' && !pz.parts.rightArm.bandaged) mult *= 0.8;
 
   const modBonus = (pz.weaponMods?.spiked ? 6 : 0) + (pz.weaponMods?.electro ? 10 : 0);
-  const dmg = Math.max(8, Math.round((stats.damage || 22) * mult + modBonus));
+  const dmg = Math.max(8, Math.round((stats.damage || 22) * mult * wProfile.dmgMult + modBonus));
   const target = live[0];
+  p.stamina = Math.max(0, (p.stamina ?? 100) - wProfile.sta);
+  if (rpg?.game?.state) rpg.game.state.energy = Math.max(0, (rpg.game.state.energy ?? 100) - wProfile.sta);
   target.hp = Math.max(0, target.hp - dmg);
   target.state = 'chase';
   target.targetX = p.x;
   target.targetZ = p.z;
-  if (pz.weaponMods?.electro) target.stunned = 1.6;
+  target.stunned = Math.max(target.stunned || 0, pz.weaponMods?.electro ? 1.6 : wProfile.stun);
+  const kdx = target.x - p.x, kdz = target.z - p.z, klen = Math.hypot(kdx, kdz) || 1;
+  target.x += (kdx / klen) * wProfile.kb;
+  target.z += (kdz / klen) * wProfile.kb;
+  pz.bloodDecals.push({ x: target.x, z: target.z, r: target.hp <= 0 ? 0.72 : 0.44 });
+  if (pz.bloodDecals.length > 40) pz.bloodDecals.shift();
 
   grantSkillXp(state, 'melee', 18);
 
@@ -1444,12 +1524,66 @@ export function performCampusMeleeSwing(state, rpg) {
 }
 
 
+
+export function performCampusDodgeRoll(state, moveDx = 0, moveDz = 0, isFreeFn = null) {
+  const pz = ensurePzState(state);
+  const p = state.player;
+  const now = performance.now() / 1000;
+  if (now - (pz.lastDodgeAt ?? -10) < 1.05) {
+    return { ok: false, message: '翻滚闪避冷却中！' };
+  }
+  const dodgeCost = SURVIVOR_CLASSES[pz.survivorClass || "medic"]?.dodgeSta ?? 16;
+  if ((p.stamina ?? 100) < dodgeCost) {
+    return { ok: false, message: '体力不足，无法翻滚闪避！' };
+  }
+  pz.lastDodgeAt = now;
+  pz.invulnUntil = now + 0.42;
+  p.stamina = Math.max(0, (p.stamina ?? 100) - dodgeCost);
+  let dx = moveDx, dz = moveDz;
+  const len = Math.hypot(dx, dz);
+  if (len > 1e-4) {
+    dx /= len;
+    dz /= len;
+  } else {
+    const y = p.yaw ?? 0;
+    dx = Math.sin(y);
+    dz = Math.cos(y);
+  }
+  p.yaw = Math.atan2(dx, dz);
+  let moved = 0;
+  for (let step = 0.4; step <= 3.2; step += 0.4) {
+    const nx = p.x + dx * 0.4;
+    const nz = p.z + dz * 0.4;
+    if (!isFreeFn || isFreeFn(nx, nz)) {
+      p.x = nx;
+      p.z = nz;
+      moved += 0.4;
+    } else {
+      break;
+    }
+  }
+  emitNoiseRipple(state, p.x, p.z, 5.5, '战术翻滚声');
+  return { ok: true, moved, message: `战术翻滚闪避（消耗 ${dodgeCost} 体力，获得 0.4s 无敌帧）！` };
+}
+
 export function fireCampusWeapon(state, rpg) {
   const pz = ensurePzState(state);
   const p = state.player;
-  if ((pz.ammo || 0) <= 0) {
-    return { ok: false, message: '弹匣已空！请按 [K] 打开制作台使用「军工复装：9mm 手枪弹药」补充实弹。' };
+  const nowS = performance.now() / 1000;
+  if ((pz.reloadUntil || 0) > nowS) {
+    return { ok: false, message: `正在更换 9mm 弹匣（剩余 ${(pz.reloadUntil - nowS).toFixed(1)} 秒）...` };
   }
+  if ((pz.ammo || 0) <= 0) {
+    return { ok: false, message: '备弹已耗尽！请按 [K] 在实训车间维修台复装 9mm 实弹。' };
+  }
+  if (pz.magAmmo === undefined) pz.magAmmo = Math.min(8, pz.ammo);
+  if (pz.magAmmo <= 0) {
+    pz.reloadUntil = nowS + 2.2;
+    pz.magAmmo = Math.min(pz.magSize || 8, pz.ammo);
+    emitNoiseRipple(state, p.x, p.z, 7.5, '手枪换弹金属声');
+    return { ok: false, reloading: true, message: '弹匣打空！正在退匣换弹（耗时 2.2 秒，发出 7.5m 声响）...' };
+  }
+  pz.magAmmo -= 1;
   pz.ammo -= 1;
   const suppressed = !!pz.weaponMods?.suppressor;
   const noiseRad = suppressed ? 14 : 55;

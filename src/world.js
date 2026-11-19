@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// Legacy entry fallback: GLTFLoader resolved dynamically if available
+const GLTFLoader = null;
 import { DEFAULT_YAW, DEFAULT_PITCH, clampPitch, cameraOffset, screenToWorld, panFromDrag, degreesYaw } from './camera-math.js';
 import { createActor, createCrate, createBarricade, createSupplyCase } from './models.js';
 

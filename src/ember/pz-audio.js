@@ -4,7 +4,9 @@
 export class PzSoundEngine {
   constructor() {
     this.enabled = true;
+    this.volume = 0.7;
     this.ctx = null;
+    this.masterGain = null;
     this.history = [];
   }
 
@@ -16,6 +18,9 @@ export class PzSoundEngine {
     if (!this.ctx) {
       try {
         this.ctx = new AC();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.volume;
+        this.masterGain.connect(this.ctx.destination);
       } catch {
         return null;
       }
@@ -24,6 +29,11 @@ export class PzSoundEngine {
       try { this.ctx.resume(); } catch {}
     }
     return this.ctx;
+  }
+
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.masterGain) this.masterGain.gain.value = this.volume;
   }
 
   _record(kind, meta = {}) {
@@ -44,7 +54,7 @@ export class PzSoundEngine {
       osc.frequency.exponentialRampToValueAtTime(28, now + 0.06);
       gain.gain.setValueAtTime(crouching ? 0.04 : 0.11, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(this.masterGain || ctx.destination);
       osc.start(now);
       osc.stop(now + 0.07);
     } catch {}
@@ -64,7 +74,7 @@ export class PzSoundEngine {
       osc.frequency.exponentialRampToValueAtTime(hit ? 42 : 75, now + 0.16);
       gain.gain.setValueAtTime(hit ? 0.24 : 0.14, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(this.masterGain || ctx.destination);
       osc.start(now);
       osc.stop(now + 0.18);
     } catch {}
@@ -92,7 +102,7 @@ export class PzSoundEngine {
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(suppressed ? 0.15 : 0.38, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      noise.connect(filter).connect(gain).connect(ctx.destination);
+      noise.connect(filter).connect(gain).connect(this.masterGain || ctx.destination);
       noise.start(now);
     } catch {}
     return { ok: true, synthesized: true, kind: 'gunshot', suppressed };
@@ -114,7 +124,7 @@ export class PzSoundEngine {
       filter.frequency.setValueAtTime(240, now);
       gain.gain.setValueAtTime(0.12, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-      osc.connect(filter).connect(gain).connect(ctx.destination);
+      osc.connect(filter).connect(gain).connect(this.masterGain || ctx.destination);
       osc.start(now);
       osc.stop(now + 0.4);
     } catch {}
@@ -135,7 +145,7 @@ export class PzSoundEngine {
       osc.frequency.linearRampToValueAtTime(580, now + 0.5);
       gain.gain.setValueAtTime(0.18, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(this.masterGain || ctx.destination);
       osc.start(now);
       osc.stop(now + 0.54);
     } catch {}
@@ -155,7 +165,7 @@ export class PzSoundEngine {
       osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
       gain.gain.setValueAtTime(0.10, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(this.masterGain || ctx.destination);
       osc.start(now);
       osc.stop(now + 0.1);
     } catch {}
@@ -175,7 +185,7 @@ export class PzSoundEngine {
       osc.frequency.setValueAtTime(1046, now + 0.06);
       gain.gain.setValueAtTime(0.08, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      osc.connect(gain).connect(ctx.destination);
+      osc.connect(gain).connect(this.masterGain || ctx.destination);
       osc.start(now);
       osc.stop(now + 0.15);
     } catch {}

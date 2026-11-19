@@ -5,6 +5,8 @@ import {
   STANCES,
   CRAFT_RECIPES,
   SURVIVAL_SKILLS,
+  SURVIVOR_CLASSES,
+  getDifficultyMods,
   createInitialPzState,
   ensurePzState,
   computeMoodles,
@@ -18,7 +20,7 @@ import {
   scavengeBuildingFloor,
   tickPzCampus,
   performCampusMeleeSwing,
-  performCampusShoveOrStomp,
+  performCampusShoveOrStomp, performCampusDodgeRoll,
   getAimedZombie,
   toggleCampusDoor,
   fireCampusWeapon,
@@ -425,5 +427,109 @@ describe('Project Zomboid (PZ) × CDDA × Tarkov Core Survival & MCP v6.0 Mechan
     assert.equal(doorRes.open, false);
     assert.equal(isSeamlessInteriorWalkable(23.5, 427.0, buildings, state.pz.doors), 'blocked');
   });
-});
 
+  it('executes tactical dodge roll with stamina cost & i-frames and triggers real knockout when HP reaches 0', () => {
+    const state = makeMockState();
+    const rpg = makeMockRpg(state);
+    const pz = ensurePzState(state);
+    state.player.stamina = 80;
+    const roll = performCampusDodgeRoll(state, 1, 0, () => true);
+    assert.equal(roll.ok, true);
+    assert.ok(roll.moved >= 2.0);
+    assert.equal(state.player.stamina, 64);
+    assert.ok(pz.invulnUntil > 0);
+
+    // Verify HP is no longer locked at 1 and triggers knockoutPending when reaching 0
+    rpg.game.state.hp = 4;
+    pz.invulnUntil = 0;
+    const z0 = pz.zombies[0];
+    z0.x = state.player.x + 1.0;
+    z0.z = state.player.z;
+    z0.state = 'chase';
+    z0.attackCooldown = 0;
+    z0.knockedDown = 0;
+    tickPzCampus(state, rpg, 0.1, false, () => true);
+    assert.equal(rpg.game.state.hp, 0);
+    assert.ok(pz.knockoutPending && pz.knockoutPending.attacker);
+  });
+
+
+  it("allows lethal bleeding without HP=5 lock, enforces weapon stamina/damage differences, and gates workbench recipes by distance", () => {
+    const state = makeMockState();
+    const rpg = makeMockRpg(state);
+    const pz = ensurePzState(state);
+
+    // 1) Bleeding can kill (HP drops to 0 and sets knockoutPending)
+    rpg.game.state.hp = 0.2;
+    pz.parts.leftArm.wound = "bite";
+    pz.parts.leftArm.bandaged = false;
+    pz.zombies.forEach(z => { z.x = 999; z.z = 999; });
+    for (let i = 0; i < 12; i++) tickPzCampus(state, rpg, 0.25, false, () => true);
+    assert.equal(rpg.game.state.hp, 0);
+    assert.equal(pz.knockoutPending?.attacker, "失血过多");
+
+    // 2) Weapon stamina gate & wrench vs knife damage differentiation
+    const z0 = pz.zombies[0];
+    z0.x = state.player.x + 2.0; z0.z = state.player.z; z0.hp = 100; z0.maxHp = 100;
+    state.player.stamina = 2;
+    const lowSta = performCampusMeleeSwing(state, rpg);
+    assert.equal(lowSta.ok, false);
+    assert.match(lowSta.message, /体力不足/);
+
+    state.player.stamina = 80;
+    pz.lastSwingAt = -10;
+    const knifeHit = performCampusMeleeSwing(state, rpg);
+    assert.equal(knifeHit.ok, true);
+    state.bag[0].equipped = false;
+    state.bag.push({ id: "wr1", type: "wrench", qty: 1, dur: 90, equipped: true });
+    pz.lastSwingAt = -10;
+    const wrenchHit = performCampusMeleeSwing(state, rpg);
+    assert.equal(wrenchHit.ok, true);
+    assert.ok(wrenchHit.dmg > knifeHit.dmg, "Wrench heavy strike should deal more damage than knife");
+
+    // 3) Workbench distance gate blocks weapon mod far from workshop
+    const farCraft = craftSurvivalRecipe(state, "mod-suppressor", () => ({ ok: true }), () => {}, { requireBench: true, benchPos: { x: -102, z: 465 } });
+    assert.equal(farCraft.ok, false);
+    assert.match(farCraft.message, /实训车间/);
+  });
+
+  it("enforces hardcore difficulty scaling, 8-round pistol magazine & reload, horde noise migration, night stealth, and athlete dodge discount", () => {
+    const state = makeMockState();
+    const rpg = makeMockRpg(state);
+    const pz = ensurePzState(state);
+
+    // 1) Difficulty scaling & Day 9 powerOut
+    state.options = { difficulty: "hardcore" };
+    pz.dayNumber = 9;
+    const mods = getDifficultyMods(state);
+    assert.equal(mods.permaDeath, true);
+    assert.equal(mods.powerOut, true);
+    assert.ok(mods.dmgMult > 1.5);
+
+    // 2) Pistol 8-round magazine + 2.2s reload
+    pz.magAmmo = 1;
+    pz.ammo = 10;
+    const z0 = pz.zombies[0];
+    z0.x = state.player.x + 4; z0.z = state.player.z; z0.hp = 100; z0.maxHp = 100;
+    const shot1 = fireCampusWeapon(state, rpg);
+    assert.equal(shot1.ok, true);
+    assert.equal(pz.magAmmo, 0);
+    const shotReload = fireCampusWeapon(state, rpg);
+    assert.equal(shotReload.ok, false);
+    assert.equal(shotReload.reloading, true);
+    assert.ok(pz.reloadUntil > performance.now() / 1000);
+
+    // 3) Horde migration on loud noise (>= 28m alerts up to 1.25x radius)
+    const farZed = pz.zombies[1];
+    farZed.x = state.player.x + 62; farZed.z = state.player.z; farZed.state = "idle";
+    emitNoiseRipple(state, state.player.x, state.player.z, 55, "枪声");
+    assert.equal(farZed.state, "alert");
+
+    // 4) Athlete class reduces dodge roll cost to 12 STA
+    pz.survivorClass = "athlete";
+    state.player.stamina = 80;
+    const roll = performCampusDodgeRoll(state, 1, 0, () => true);
+    assert.equal(roll.ok, true);
+    assert.equal(state.player.stamina, 68);
+  });
+});

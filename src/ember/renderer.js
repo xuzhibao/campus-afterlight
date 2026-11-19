@@ -247,11 +247,11 @@ void main(){
  vec3 sc=S.xyz/S.w*.5+.5;
  if(uShadows&&sc.x>0.&&sc.x<1.&&sc.y>0.&&sc.y<1.&&sc.z>0.&&sc.z<1.){
   float bias=max(.0007*(1.-nd),.00025);
-  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
-   float z=texture(uShadow,sc.xy+vec2(x,y)/2048.).r;
+  for(int x=0;x<=1;x++)for(int y=0;y<=1;y++){
+   float z=texture(uShadow,sc.xy+(vec2(x,y)-0.5)/2048.).r;
    shadow+=sc.z-bias>z?1.:0.;
   }
-  shadow/=9.;
+  shadow*=0.25;
  }
  float hemi=.64+.16*max(bumpedN.y,0.);
  vec3 baseCol=C*texTint*groundAO;
@@ -304,38 +304,56 @@ class OfflineRenderer{
     this.shadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     this.atlas=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,16,0,gl.RGBA,gl.UNSIGNED_BYTE,decodeCaizhiAtlas());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
     this.fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.shadow,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)this.shadows=false;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.enable(gl.DEPTH_TEST);this.error=0;
+    this.resScale=this.isSwiftShader?0.65:0.75;
+    this.u={
+      dVP:gl.getUniformLocation(this.depthProgram,'uVP'),
+      vp:gl.getUniformLocation(this.program,'uVP'),
+      light:gl.getUniformLocation(this.program,'uLight'),
+      shadow:gl.getUniformLocation(this.program,'uShadow'),
+      atlas:gl.getUniformLocation(this.program,'uAtlas'),
+      shadows:gl.getUniformLocation(this.program,'uShadows'),
+      lightness:gl.getUniformLocation(this.program,'uLightness'),
+      playerPos:gl.getUniformLocation(this.program,'uPlayerPos'),
+      facing:gl.getUniformLocation(this.program,'uFacing'),
+      visionActive:gl.getUniformLocation(this.program,'uVisionActive'),
+      wallCount:gl.getUniformLocation(this.program,'uWallCount'),
+      walls:gl.getUniformLocation(this.program,'uWalls'),
+      vertexColor:gl.getUniformLocation(this.program,'uVertexColor'),
+      matSlot:gl.getUniformLocation(this.program,'uMatSlot'),
+      color:gl.getUniformLocation(this.program,'uColor'),
+    };
   }
   programFor(v,f){const g=this.gl,p=g.createProgram();for(const [t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
   buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0],[g.normal,1],[g.color,2]].forEach(([a,i])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
   setModel(model){if(this.model===model)return;const gl=this.gl;for(const g of this.groups){gl.deleteVertexArray(g.gpu.vao);g.gpu.buffers.forEach(b=>gl.deleteBuffer(b));}this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.dirtyShadow=true;}
   setDynamic(parts){const gl=this.gl;if(this.dynamic){gl.deleteVertexArray(this.dynamic.vao);this.dynamic.buffers.forEach(b=>gl.deleteBuffer(b))}this.dynamic=this.buffer(mergeParts(parts))}
-  render(){const gl=this.gl,c=this.canvas,ratio=Math.min(devicePixelRatio,1.5),w=Math.round(c.clientWidth*ratio),h=Math.round(c.clientHeight*ratio);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update()}
-    if(this.dirtyShadow&&this.shadows){gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(this.depthProgram);gl.uniformMatrix4fv(gl.getUniformLocation(this.depthProgram,'uVP'),false,this.lightVP);for(const g of this.groups){gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}gl.bindFramebuffer(gl.FRAMEBUFFER,null);this.dirtyShadow=false}
-    gl.viewport(0,0,w,h);gl.clearColor(.12,.15,.13,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const p=this.program;gl.useProgram(p);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uVP'),false,this.rig.vp);gl.uniformMatrix4fv(gl.getUniformLocation(p,'uLight'),false,this.lightVP);
-    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.uniform1i(gl.getUniformLocation(p,'uShadow'),0);
-    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(gl.getUniformLocation(p,'uAtlas'),1);
-    gl.uniform1i(gl.getUniformLocation(p,'uShadows'),this.shadows);gl.uniform1f(gl.getUniformLocation(p,'uLightness'),this.lightness);
-    gl.uniform3fv(gl.getUniformLocation(p,'uPlayerPos'),this.playerPos);
-    gl.uniform2fv(gl.getUniformLocation(p,'uFacing'),this.facing);
-    gl.uniform1i(gl.getUniformLocation(p,'uVisionActive'),this.visionActive?1:0);
+  render(){const gl=this.gl,c=this.canvas,u=this.u,ratio=Math.min(devicePixelRatio||1,1.25)*(this.resScale||0.75),w=Math.max(320,Math.round(c.clientWidth*ratio)),h=Math.max(240,Math.round(c.clientHeight*ratio));if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update()}
+    if(this.dirtyShadow&&this.shadows){gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(this.depthProgram);gl.uniformMatrix4fv(u.dVP,false,this.lightVP);for(const g of this.groups){gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}gl.bindFramebuffer(gl.FRAMEBUFFER,null);this.dirtyShadow=false}
+    gl.viewport(0,0,w,h);const ln=this.lightness??1;gl.clearColor(.06*ln,.09*ln,.08*ln,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const p=this.program;gl.useProgram(p);gl.uniformMatrix4fv(u.vp,false,this.rig.vp);gl.uniformMatrix4fv(u.light,false,this.lightVP);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.uniform1i(u.shadow,0);
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(u.atlas,1);
+    gl.uniform1i(u.shadows,this.shadows);gl.uniform1f(u.lightness,ln);
+    gl.uniform3fv(u.playerPos,this.playerPos);
+    gl.uniform2fv(u.facing,this.facing);
+    gl.uniform1i(u.visionActive,this.visionActive?1:0);
     const wCount=Math.min(8,(this.walls||[]).length);
-    gl.uniform1i(gl.getUniformLocation(p,'uWallCount'),wCount);
+    gl.uniform1i(u.wallCount,wCount);
     if(wCount>0){
       const flatW=new Float32Array(32);
       for(let i=0;i<wCount;i++)flatW.set(this.walls[i],i*4);
-      gl.uniform4fv(gl.getUniformLocation(p,'uWalls'),flatW);
+      gl.uniform4fv(u.walls,flatW);
     }
     for(const g of this.groups){
       const hasVC=!!(g.color&&g.color.length===g.pos.length);
-      gl.uniform1i(gl.getUniformLocation(p,'uVertexColor'),hasVC);
-      gl.uniform1i(gl.getUniformLocation(p,'uMatSlot'),g.matSlot??-1);
-      if(!hasVC)gl.uniform3fv(gl.getUniformLocation(p,'uColor'),g.color);
+      gl.uniform1i(u.vertexColor,hasVC);
+      gl.uniform1i(u.matSlot,g.matSlot??-1);
+      if(!hasVC)gl.uniform3fv(u.color,g.color);
       gl.bindVertexArray(g.gpu.vao);
       gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0);
     }
     if(this.dynamic){
-      gl.uniform1i(gl.getUniformLocation(p,'uVertexColor'),true);
-      gl.uniform1i(gl.getUniformLocation(p,'uMatSlot'),-2);
+      gl.uniform1i(u.vertexColor,true);
+      gl.uniform1i(u.matSlot,-2);
       gl.bindVertexArray(this.dynamic.vao);
       gl.drawElements(gl.TRIANGLES,this.dynamic.count,gl.UNSIGNED_INT,0);
     }
@@ -344,10 +362,10 @@ class OfflineRenderer{
 }
 
 class ThreeRenderer{
-  constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.scene.add(new T.HemisphereLight(0xe8e8d6,0x686d58,1.75));this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.atlasData=decodeCaizhiAtlas();this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1;this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];}
+  constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.hemi=new T.HemisphereLight(0xe8e8d6,0x686d58,1.75);this.scene.add(this.hemi);this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.atlasData=decodeCaizhiAtlas();this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1;this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];}
   setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const hasVC=!!(g.color&&g.color.length===g.pos.length);if(hasVC)geom.setAttribute('color',new T.BufferAttribute(g.color,3));const mesh=new T.Mesh(geom,new T.MeshStandardMaterial({color:hasVC?0xffffff:new T.Color().fromArray(g.color),vertexColors:hasVC,roughness:.88,side:T.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
   setDynamic(parts){const T=THREE;if(this.dynamic){this.scene.remove(this.dynamic);this.dynamic.geometry.dispose();this.dynamic.material.dispose()}const d=mergeParts(parts),g=new T.BufferGeometry();for(const [k,a]of[['position',d.pos],['normal',d.normal],['color',d.color]])g.setAttribute(k,new T.BufferAttribute(a,3));g.setIndex(new T.BufferAttribute(d.idx,1));this.dynamic=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.9}));this.dynamic.castShadow=true;this.scene.add(this.dynamic)}
-  render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;this.camera.left=-r.height*w/h/2;this.camera.right=r.height*w/h/2;this.camera.top=r.height/2;this.camera.bottom=-r.height/2;this.camera.near=1;this.camera.far=4000;this.camera.position.fromArray(r.eye);this.camera.lookAt(...r.target);this.camera.updateProjectionMatrix();this.sun.intensity=2*this.lightness;this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
+  render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;this.camera.left=-r.height*w/h/2;this.camera.right=r.height*w/h/2;this.camera.top=r.height/2;this.camera.bottom=-r.height/2;this.camera.near=1;this.camera.far=4000;this.camera.position.fromArray(r.eye);this.camera.lookAt(...r.target);this.camera.updateProjectionMatrix();const ln=this.lightness??1;if(this.hemi)this.hemi.intensity=1.75*Math.max(0.16,ln);this.sun.intensity=2*Math.max(0.08,ln);this.scene.background.setRGB(0.16*ln,0.20*ln,0.18*ln);this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
 }
 function preferThree(){return Promise.resolve(false)}
 
