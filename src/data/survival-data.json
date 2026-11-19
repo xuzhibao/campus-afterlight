@@ -1,0 +1,223 @@
+{
+  "items": {
+    "water": {
+      "name": "瓶装饮用水",
+      "icon": "water",
+      "cat": "food",
+      "weight": 0.5,
+      "use": "water",
+      "desc": "密封饮用水，补充水分 +25。"
+    },
+    "food": {
+      "name": "豆类罐头",
+      "icon": "food",
+      "cat": "food",
+      "weight": 0.35,
+      "use": "food",
+      "perishable": true,
+      "spoilDays": 3,
+      "desc": "便携食物，饱食度 +24。"
+    },
+    "bandage": {
+      "name": "洁净绷带",
+      "icon": "bandage",
+      "cat": "medicine",
+      "weight": 0.08,
+      "use": "health",
+      "perishable": true,
+      "spoilDays": 5,
+      "desc": "简单处理外伤，生命 +8。"
+    },
+    "knife": {
+      "name": "折叠小刀",
+      "icon": "knife",
+      "cat": "tools",
+      "weight": 0.35,
+      "slot": "weapon",
+      "desc": "可装备到主手的轻便工具。"
+    },
+    "wrench": {
+      "name": "活动扳手",
+      "icon": "wrench",
+      "cat": "tools",
+      "weight": 1.2,
+      "slot": "weapon",
+      "desc": "沉甸甸的铬钒钢重型扳手，既能拆解机械，也能作为防身钝器装备到主手。"
+    },
+    "scrap": {
+      "name": "金属废料",
+      "icon": "scrap",
+      "cat": "material",
+      "weight": 0.22,
+      "desc": "从损毁设施拆下的钢片与螺栓，可在实训车间打造护甲与武器。"
+    },
+    "battery": {
+      "name": "通用电池",
+      "icon": "battery",
+      "cat": "material",
+      "weight": 0.18,
+      "desc": "便携电源材料。"
+    },
+    "book": {
+      "name": "校园生存手册",
+      "icon": "book",
+      "cat": "knowledge",
+      "weight": 0.4,
+      "use": "read",
+      "desc": "一次性技能资料，阅读后经验 +16。"
+    },
+    "coat": {
+      "name": "旧式工作外套",
+      "icon": "coat",
+      "cat": "clothing",
+      "weight": 1.1,
+      "slot": "body",
+      "desc": "耐磨布料制成的外套。"
+    },
+    "bag": {
+      "name": "帆布背包",
+      "icon": "bag",
+      "cat": "clothing",
+      "weight": 0.7,
+      "slot": "pack",
+      "desc": "结实的双肩行军包，穿戴在身可维持基础携行负重，扩建工坊可进一步扩容。"
+    },
+    "medkit": {
+      "name": "小型急救包",
+      "icon": "medkit",
+      "cat": "medicine",
+      "weight": 0.65,
+      "use": "medkit",
+      "perishable": true,
+      "spoilDays": 5,
+      "desc": "较完整的急救用品，生命 +24。"
+    }
+  },
+  "recipes": [
+    {
+      "id": "rip-bandage",
+      "category": "medical",
+      "name": "撕制应急无菌绷带 (×3)",
+      "costText": "金属废料 ×1 (裁切辅料)",
+      "costs": [{ "type": "scrap", "qty": 1 }],
+      "desc": "将备用的洁净棉布条裁切卷紧，制作 3 卷可立即用于动脉止血的洁净绷带。",
+      "xpSkill": "firstAid"
+    },
+    {
+      "id": "field-medkit",
+      "category": "medical",
+      "name": "组装战地急救包 (×1)",
+      "costText": "洁净绷带 ×2 + 瓶装饮用水 ×1",
+      "costs": [{ "type": "bandage", "qty": 2 }, { "type": "water", "qty": 1 }],
+      "desc": "整合止血敷料、冲洗净水与缝合针线，可用于深度缝合撕裂伤与清除伤口感染。",
+      "xpSkill": "firstAid"
+    },
+    {
+      "id": "purify-water",
+      "category": "medical",
+      "name": "冷凝过滤饮用水 (×2)",
+      "costText": "金属废料 ×1",
+      "costs": [{ "type": "scrap", "qty": 1 }],
+      "desc": "利用简易活性炭滤芯与校园管道余水/雨水，提纯出 2 瓶密封饮用水。",
+      "xpSkill": "scavenging"
+    },
+    {
+      "id": "mod-spiked-weapon",
+      "category": "weapon",
+      "name": "主手武器：狼牙倒刺改装",
+      "costText": "金属废料 ×2",
+      "costs": [{ "type": "scrap", "qty": 2 }],
+      "desc": "在当前主手武器上焊接锋利钢片倒刺，近战伤害永久 +6，并修复 35% 武器耐久！",
+      "xpSkill": "carpentry"
+    },
+    {
+      "id": "mod-electro-weapon",
+      "category": "weapon",
+      "name": "主手武器：高压脉冲电容改装",
+      "costText": "通用电池 ×1 + 金属废料 ×2",
+      "costs": [{ "type": "battery", "qty": 1 }, { "type": "scrap", "qty": 2 }],
+      "desc": "为主手武器加装高压电击模块，挥砍命中感染体时附加 +10 电弧伤害并令其僵直减速！",
+      "xpSkill": "carpentry"
+    },
+    {
+      "id": "reinforce-coat",
+      "category": "weapon",
+      "name": "护甲改装：防咬复合插板内衬",
+      "costText": "金属废料 ×2",
+      "costs": [{ "type": "scrap", "qty": 2 }],
+      "desc": "在工作外套内层缝入轻量化钢片，降低 25% 感染体抓咬伤害并修复护甲耐久。",
+      "xpSkill": "carpentry"
+    },
+    {
+      "id": "deploy-spike-trap",
+      "category": "trap",
+      "name": "原地架设：钢刺拒马路障",
+      "costText": "金属废料 ×2",
+      "costs": [{ "type": "scrap", "qty": 2 }],
+      "desc": "在当前脚下坐标架设 3D 钢刺拒马，踩中的感染体受到 55 点贯穿伤并断腿减速 60%！",
+      "xpSkill": "carpentry"
+    },
+    {
+      "id": "deploy-acoustic-decoy",
+      "category": "trap",
+      "name": "原地投掷：声学闹钟诱饵弹",
+      "costText": "通用电池 ×1 + 金属废料 ×1",
+      "costs": [{ "type": "battery", "qty": 1 }, { "type": "scrap", "qty": 1 }],
+      "desc": "在当前位置启动高分贝蜂鸣器，持续向周围 48 米发射声波环，将尸群成批引离防线！",
+      "xpSkill": "sneak"
+    },
+    {
+      "id": "mod-suppressor",
+      "category": "weapon",
+      "name": "副武器改装：机油滤芯消音器",
+      "costText": "金属废料 ×2",
+      "costs": [{ "type": "scrap", "qty": 2 }],
+      "desc": "为 9mm 手枪加装自制消音管，将枪声惊群半径从 55 米大幅压低至 14 米！",
+      "xpSkill": "mechanics"
+    },
+    {
+      "id": "reload-ammo",
+      "category": "weapon",
+      "name": "军工复装：9mm 手枪弹药 (×10发)",
+      "costText": "金属废料 ×1",
+      "costs": [{ "type": "scrap", "qty": 1 }],
+      "desc": "利用回收弹壳与底火压制 10 发 9mm 实弹，供远程枪械射击 [R] 使用。",
+      "xpSkill": "aiming"
+    },
+    {
+      "id": "cook-hot-stew",
+      "category": "medical",
+      "name": "野战炉具：烹调热腾肉蔬浓汤",
+      "costText": "豆类罐头 ×1 + 瓶装饮用水 ×1",
+      "costs": [{ "type": "food", "qty": 1 }, { "type": "water", "qty": 1 }],
+      "desc": "加热烹调高热量浓汤，立即恢复饱食度 +38、水分 +28、体温 +1.2°C 并消除心理抑郁！",
+      "xpSkill": "farming"
+    },
+    {
+      "id": "plant-courtyard-crop",
+      "category": "trap",
+      "name": "营地垦殖：开垦速生马铃薯菜畦",
+      "costText": "瓶装饮用水 ×1",
+      "costs": [{ "type": "water", "qty": 1 }],
+      "desc": "在当前草地开垦一块 3D 生存菜畦并灌溉，成熟后可反复收获新鲜口粮与草药！",
+      "xpSkill": "farming"
+    }
+  ],
+  "lootTables": {
+    "dormitory": [
+      { "type": "water", "min": 1, "max": 3, "chance": 0.75 },
+      { "type": "food", "min": 1, "max": 2, "chance": 0.65 },
+      { "type": "bandage", "min": 1, "max": 3, "chance": 0.70 },
+      { "type": "scrap", "min": 2, "max": 5, "chance": 0.85 },
+      { "type": "book", "min": 1, "max": 1, "chance": 0.35 },
+      { "type": "knife", "min": 1, "max": 1, "chance": 0.25 },
+      { "type": "coat", "min": 1, "max": 1, "chance": 0.20 }
+    ],
+    "dining": [
+      { "type": "food", "min": 2, "max": 5, "chance": 0.90 },
+      { "type": "water", "min": 2, "max": 4, "chance": 0.85 },
+      { "type": "knife", "min": 1, "max": 2, "chance": 0.45 },
+      { "type": "scrap", "min": 2, "max": 4, "chance": 0.60 }
+    ]
+  }
+}

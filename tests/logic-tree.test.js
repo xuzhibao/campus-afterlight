@@ -18,7 +18,22 @@ import {
   fireCampusWeapon,
   barricadeBuilding,
   triggerBaseHordeProbe,
+  getDifficultyMods,
+  getConsumableEffectiveness,
+  advanceDailyTimePressure,
+  consumeSafehouseDaily,
+  resupplySafehouse,
+  canSafehouseRest,
+  repairSafehouseDefenses,
+  CRAFT_RECIPES,
+  BUILDING_LOOT_TABLE,
 } from '../src/ember/pz-survival.js';
+import {
+  loadSurvivalData,
+  getItemDefs,
+  getCraftRecipes,
+  getLootTables,
+} from '../src/ember/data-loader.js';
 import { MudGame } from '../src/mud-engine.js';
 import { ensureStorage, quoteContainer, performContainer } from '../src/rpg-storage.js';
 
@@ -352,5 +367,84 @@ describe('Campus Afterlight Logic Tree v1 (EventBus, A1-A6 Activity State Machin
     );
     assert.equal(repairRes.ok, true);
     assert.equal(defended.pz.barricades['dorm-08'].needsRepair, false);
+  });
+
+  it('Round 4 (1): time pressure spoils food/meds over days, escalates zombie threat +5%/day with 1.5x cap, and logs perceivable notices', () => {
+    const st = {
+      player: { x: 60, z: 377, health: 100, stamina: 100 },
+      bag: [
+        { id: 'f1', type: 'food', qty: 2, dur: 100 },
+        { id: 'm1', type: 'medkit', qty: 1, dur: 100 },
+      ],
+      containers: [],
+      logs: [],
+      options: { difficulty: 'standard' },
+    };
+    const pz = ensurePzState(st);
+    pz.dayNumber = 7;
+    assert.equal(getDifficultyMods(st).escalation, 1.0);
+    assert.equal(getConsumableEffectiveness(st.bag[0]).usable, true);
+
+    // Advance 3 days -> day 10 (+15% escalation), food spoils (unusable)
+    pz.dayNumber = 10;
+    const d1 = advanceDailyTimePressure(st, 3);
+    assert.equal(d1.ok, true);
+    assert.equal(Number(getDifficultyMods(st).escalation.toFixed(2)), 1.15);
+    assert.equal(getConsumableEffectiveness(st.bag[0]).usable, false, 'Food after 3 days must spoil and become unusable');
+    assert.ok(st.logs.length >= 1 && st.logs[0].text.includes('封锁第 10 日'), 'Daily evolution must be logged');
+
+    // Advance 2 more days -> medkit degrades to 50% effectiveness; day 30 caps escalation at 1.5x
+    pz.dayNumber = 30;
+    advanceDailyTimePressure(st, 2);
+    const medEff = getConsumableEffectiveness(st.bag[1]);
+    assert.equal(medEff.usable, true);
+    assert.equal(medEff.mult, 0.5, 'Expired medkit should degrade to 50% effectiveness');
+    assert.equal(getDifficultyMods(st).escalation, 1.5, 'Zombie daily escalation must cap at 1.5x (+50%)');
+  });
+
+  it('Round 4 (2): safehouse loop covers daily reserve drain, resupply, mandatory post-probe repair gate, and scrap repair', () => {
+    const st = {
+      player: { x: 60, z: 377, health: 100, stamina: 100 },
+      bag: [
+        { id: 'w1', type: 'water', qty: 2, dur: 100 },
+        { id: 's1', type: 'scrap', qty: 4, dur: 100 },
+      ],
+      logs: [],
+      options: { difficulty: 'standard' },
+    };
+    const pz = ensurePzState(st);
+    pz.barricades['dorm-08'] = { planks: 3, maxPlanks: 4, hp: 240, scavengedFloors: 0, maxFloors: 6, cleared: false };
+    pz.traps = [{ id: 'sp-1', kind: 'spike', name: '钢刺拒马', x: 58, z: 380, hp: 120, maxHp: 120 }];
+    pz.zombies = [{ id: 'z1', name: '夜袭感染体', x: 70, z: 377, hp: 60, maxHp: 60, state: 'idle' }];
+
+    // Daily drain + resupply
+    const beforeWater = pz.safehouse.waterReserve;
+    consumeSafehouseDaily(st, 1);
+    assert.ok(pz.safehouse.waterReserve < beforeWater, 'Daily safehouse upkeep must consume water reserve');
+    const sup = resupplySafehouse(st, 'water', () => ({ ok: true }));
+    assert.equal(sup.ok, true);
+    assert.ok(pz.safehouse.waterReserve > beforeWater - 15, 'Resupplying water must restore safehouse reserve');
+
+    // Probe damages defenses and blocks safehouse rest until repaired
+    assert.equal(canSafehouseRest(st).ok, true);
+    triggerBaseHordeProbe(st, { safehouseId: 'dorm-08', safehousePos: { x: 60, z: 377 }, reason: 'night' });
+    assert.equal(canSafehouseRest(st).ok, false, 'Post-probe damaged safehouse must require repair before resting');
+
+    // Scrap repair clears needsRepair and restores spike trap + barricade
+    const rep = repairSafehouseDefenses(st, () => ({ ok: true }));
+    assert.equal(rep.ok, true);
+    assert.equal(rep.safehouseRepaired, true);
+    assert.equal(canSafehouseRest(st).ok, true, 'Safehouse rest must unlock after repair');
+    assert.equal(pz.traps[0].hp, 120, 'Spike trap durability must be restored after safehouse repair');
+  });
+
+  it('Round 4 (3): minimal data pipeline loads items, recipes, and loot tables from src/data/survival-data.json while preserving API', () => {
+    const raw = JSON.parse(fs.readFileSync(new URL('../src/data/survival-data.json', import.meta.url), 'utf8'));
+    assert.deepEqual(loadSurvivalData(), raw);
+    assert.equal(Object.keys(getItemDefs()).length, 11, 'Must migrate exact 11 existing item definitions');
+    assert.equal(getCraftRecipes().length, 12, 'Must migrate exact 12 existing craft recipes');
+    assert.deepEqual(CRAFT_RECIPES, raw.recipes, 'CRAFT_RECIPES API must match JSON source');
+    assert.deepEqual(BUILDING_LOOT_TABLE, raw.lootTables, 'BUILDING_LOOT_TABLE API must match JSON source');
+    assert.deepEqual(getLootTables(), raw.lootTables);
   });
 });

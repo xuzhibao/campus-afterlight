@@ -11,6 +11,8 @@
 // 7. 3 Autonomous AI Survivor/Raider Agents with Diplomacy (Ally/Follow, Trade, Hostile Brawl) & 14 MCP Tools
 
 
+import { getCraftRecipes, getLootTables } from './data-loader.js';
+
 export const SURVIVOR_CLASSES = {
   medic: { id: "medic", name: "校医院实习生", desc: "急救 +2 级 · 携急救包 | 负面：神经紧绷（恐慌 +25%）", dodgeSta: 16, speedMult: 1.0, craftTimeMult: 1.0, healBonus: 12, noiseMult: 1.0, needsMult: 1.0, panicMult: 1.25, negativeTrait: "nervous" },
   mechanic: { id: "mechanic", name: "工程系机械师", desc: "木工 +2 级 · 制作/加固 -30% 耗时 | 负面：手重脚沉（声响 +15%）", dodgeSta: 16, speedMult: 1.0, craftTimeMult: 0.7, healBonus: 0, noiseMult: 1.15, needsMult: 1.0, panicMult: 1.0, negativeTrait: "heavy-foot" },
@@ -20,11 +22,13 @@ export const SURVIVOR_CLASSES = {
 export function getDifficultyMods(state) {
   const isHard = state?.options?.difficulty === "hardcore";
   const day = state?.pz?.dayNumber || 7;
-  const escalation = 1 + Math.max(0, day - 7) * 0.05;
+  const escalation = Math.min(1.5, 1 + Math.max(0, day - 7) * 0.05);
   return {
     isHard,
+    day,
+    escalation,
     dmgMult: (isHard ? 1.45 : 1.0) * escalation,
-    detectMult: isHard ? 1.35 : 1.0,
+    detectMult: (isHard ? 1.35 : 1.0) * escalation,
     needsMult: isHard ? 1.35 : 1.0,
     nightDarkness: isHard ? 0.14 : 0.22,
     permaDeath: isHard,
@@ -99,116 +103,7 @@ export function applySurvivorClass(state, classId = 'medic', buildings = []) {
   return { cls, pz };
 }
 
-export const CRAFT_RECIPES = [
-  {
-    id: 'rip-bandage',
-    category: 'medical',
-    name: '撕制应急无菌绷带 (×3)',
-    costText: '金属废料 ×1 (裁切辅料)',
-    costs: [{ type: 'scrap', qty: 1 }],
-    desc: '将备用的洁净棉布条裁切卷紧，制作 3 卷可立即用于动脉止血的洁净绷带。',
-    xpSkill: 'firstAid',
-  },
-  {
-    id: 'field-medkit',
-    category: 'medical',
-    name: '组装战地急救包 (×1)',
-    costText: '洁净绷带 ×2 + 瓶装饮用水 ×1',
-    costs: [{ type: 'bandage', qty: 2 }, { type: 'water', qty: 1 }],
-    desc: '整合止血敷料、冲洗净水与缝合针线，可用于深度缝合撕裂伤与清除伤口感染。',
-    xpSkill: 'firstAid',
-  },
-  {
-    id: 'purify-water',
-    category: 'medical',
-    name: '冷凝过滤饮用水 (×2)',
-    costText: '金属废料 ×1',
-    costs: [{ type: 'scrap', qty: 1 }],
-    desc: '利用简易活性炭滤芯与校园管道余水/雨水，提纯出 2 瓶密封饮用水。',
-    xpSkill: 'scavenging',
-  },
-  {
-    id: 'mod-spiked-weapon',
-    category: 'weapon',
-    name: '主手武器：狼牙倒刺改装',
-    costText: '金属废料 ×2',
-    costs: [{ type: 'scrap', qty: 2 }],
-    desc: '在当前主手武器上焊接锋利钢片倒刺，近战伤害永久 +6，并修复 35% 武器耐久！',
-    xpSkill: 'carpentry',
-  },
-  {
-    id: 'mod-electro-weapon',
-    category: 'weapon',
-    name: '主手武器：高压脉冲电容改装',
-    costText: '通用电池 ×1 + 金属废料 ×2',
-    costs: [{ type: 'battery', qty: 1 }, { type: 'scrap', qty: 2 }],
-    desc: '为主手武器加装高压电击模块，挥砍命中感染体时附加 +10 电弧伤害并令其僵直减速！',
-    xpSkill: 'carpentry',
-  },
-  {
-    id: 'reinforce-coat',
-    category: 'weapon',
-    name: '护甲改装：防咬复合插板内衬',
-    costText: '金属废料 ×2',
-    costs: [{ type: 'scrap', qty: 2 }],
-    desc: '在工作外套内层缝入轻量化钢片，降低 25% 感染体抓咬伤害并修复护甲耐久。',
-    xpSkill: 'carpentry',
-  },
-  {
-    id: 'deploy-spike-trap',
-    category: 'trap',
-    name: '原地架设：钢刺拒马路障',
-    costText: '金属废料 ×2',
-    costs: [{ type: 'scrap', qty: 2 }],
-    desc: '在当前脚下坐标架设 3D 钢刺拒马，踩中的感染体受到 55 点贯穿伤并断腿减速 60%！',
-    xpSkill: 'carpentry',
-  },
-  {
-    id: 'deploy-acoustic-decoy',
-    category: 'trap',
-    name: '原地投掷：声学闹钟诱饵弹',
-    costText: '通用电池 ×1 + 金属废料 ×1',
-    costs: [{ type: 'battery', qty: 1 }, { type: 'scrap', qty: 1 }],
-    desc: '在当前位置启动高分贝蜂鸣器，持续向周围 48 米发射声波环，将尸群成批引离防线！',
-    xpSkill: 'sneak',
-  },
-  {
-    id: 'mod-suppressor',
-    category: 'weapon',
-    name: '副武器改装：机油滤芯消音器',
-    costText: '金属废料 ×2',
-    costs: [{ type: 'scrap', qty: 2 }],
-    desc: '为 9mm 手枪加装自制消音管，将枪声惊群半径从 55 米大幅压低至 14 米！',
-    xpSkill: 'mechanics',
-  },
-  {
-    id: 'reload-ammo',
-    category: 'weapon',
-    name: '军工复装：9mm 手枪弹药 (×10发)',
-    costText: '金属废料 ×1',
-    costs: [{ type: 'scrap', qty: 1 }],
-    desc: '利用回收弹壳与底火压制 10 发 9mm 实弹，供远程枪械射击 [R] 使用。',
-    xpSkill: 'aiming',
-  },
-  {
-    id: 'cook-hot-stew',
-    category: 'medical',
-    name: '野战炉具：烹调热腾肉蔬浓汤',
-    costText: '豆类罐头 ×1 + 瓶装饮用水 ×1',
-    costs: [{ type: 'food', qty: 1 }, { type: 'water', qty: 1 }],
-    desc: '加热烹调高热量浓汤，立即恢复饱食度 +38、水分 +28、体温 +1.2°C 并消除心理抑郁！',
-    xpSkill: 'farming',
-  },
-  {
-    id: 'plant-courtyard-crop',
-    category: 'trap',
-    name: '营地垦殖：开垦速生马铃薯菜畦',
-    costText: '瓶装饮用水 ×1',
-    costs: [{ type: 'water', qty: 1 }],
-    desc: '在当前草地开垦一块 3D 生存菜畦并灌溉，成熟后可反复收获新鲜口粮与草药！',
-    xpSkill: 'farming',
-  },
-];
+export const CRAFT_RECIPES = getCraftRecipes();
 
 // Custom Game-Grade Vector SVG Icons (Zero Dashboard/Emoji Clichés)
 export const SVG_MOODLE_ICONS = {
@@ -344,23 +239,7 @@ export const CAMPUS_SPAWN_ZONES = [
   { id: 'z-westroad', name: '西侧林荫大道', x: -58, z: 420, count: 3, kind: 'runner' },
 ];
 
-export const BUILDING_LOOT_TABLE = {
-  dormitory: [
-    { type: 'water', min: 1, max: 3, chance: 0.75 },
-    { type: 'food', min: 1, max: 2, chance: 0.65 },
-    { type: 'bandage', min: 1, max: 3, chance: 0.70 },
-    { type: 'scrap', min: 2, max: 5, chance: 0.85 },
-    { type: 'book', min: 1, max: 1, chance: 0.35 },
-    { type: 'knife', min: 1, max: 1, chance: 0.25 },
-    { type: 'coat', min: 1, max: 1, chance: 0.20 },
-  ],
-  dining: [
-    { type: 'food', min: 2, max: 5, chance: 0.90 },
-    { type: 'water', min: 2, max: 4, chance: 0.85 },
-    { type: 'knife', min: 1, max: 2, chance: 0.45 },
-    { type: 'scrap', min: 2, max: 4, chance: 0.60 },
-  ],
-};
+export const BUILDING_LOOT_TABLE = getLootTables();
 
 
 export function lerpAngle(a, b, t) {
@@ -430,6 +309,7 @@ export function createInitialPzState(buildings = []) {
     clockMinutes: 16 * 60 + 42,
     powerGrid: 'generator',
     waterGrid: 'reserve',
+    safehouse: { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, needsRepair: false },
     weaponMods: { spiked: false, electro: false, armorLining: false, suppressor: false },
     skills: {
       melee: { level: 1, xp: 20 },
@@ -1024,6 +904,12 @@ export function triggerBaseHordeProbe(state, { safehouseId = 'dorm-08', safehous
     entry.needsRepair = true;
   }
 
+  pz.safehouse ||= { id: safehouseId, waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, needsRepair: false };
+  pz.safehouse.needsRepair = true;
+  if (breachDamage > 0) {
+    pz.safehouse.foodReserve = Math.max(0, (pz.safehouse.foodReserve ?? 50) - 10);
+    pz.safehouse.waterReserve = Math.max(0, (pz.safehouse.waterReserve ?? 60) - 10);
+  }
   pz.probeCooldown = 120;
   pz.metaEvent = {
     kind: 'horde_probe',
@@ -1044,6 +930,107 @@ export function triggerBaseHordeProbe(state, { safehouseId = 'dorm-08', safehous
     ...pz.lastBaseProbe,
     message: `【基地事件·尸群试探】${reason === 'noise' ? '持续高噪音' : '夜幕降临'}引来 ${alertedCount} 只感染体撞击安全屋！拒马吸收 ${Math.round(spikeAbsorbed)} 点冲击，门板受损 ${barricadeDamage} 点${breachDamage > 0 ? `，防线缺口造成 ${breachDamage} 点威胁损失` : '，防线成功守住'}（事件后需及时修理）。`,
   };
+}
+
+// 时间压力：食物/药品腐坏判定与每日演进
+export function getConsumableEffectiveness(item) {
+  if (!item) return { usable: false, mult: 0, degraded: false, reason: '物品不存在。' };
+  const dur = item.dur ?? 100;
+  if (item.type === 'food' && (item.spoiled || dur <= 0)) {
+    return { usable: false, mult: 0, degraded: true, reason: '食物已腐坏变质，不可食用。' };
+  }
+  if ((item.type === 'medkit' || item.type === 'bandage') && (item.spoiled || dur <= 20)) {
+    return { usable: true, mult: 0.5, degraded: true, reason: '药品受潮过期，疗效降至 50%。' };
+  }
+  return { usable: true, mult: 1.0, degraded: false, reason: '' };
+}
+
+export function advanceDailyTimePressure(state, daysAdvanced = 1) {
+  const pz = ensurePzState(state);
+  const days = Math.max(1, Math.floor(daysAdvanced));
+  let spoiledFood = 0;
+  let degradedMeds = 0;
+
+  const decayList = (items = []) => {
+    for (const it of items) {
+      if (!it) continue;
+      if (it.type === 'food') {
+        it.dur = Math.max(0, (it.dur ?? 100) - 34 * days);
+        if (it.dur <= 0) {
+          it.spoiled = true;
+          spoiledFood += it.qty || 1;
+        }
+      } else if (it.type === 'medkit' || it.type === 'bandage') {
+        it.dur = Math.max(10, (it.dur ?? 100) - 20 * days);
+        if (it.dur <= 20) {
+          it.spoiled = true;
+          degradedMeds += it.qty || 1;
+        }
+      }
+    }
+  };
+  decayList(state.bag);
+  for (const c of state.containers || []) decayList(c.items);
+
+  const mods = getDifficultyMods(state);
+  const pct = Math.round((mods.escalation - 1) * 100);
+  const notice = `【封锁第 ${mods.day} 日演进】感染体伤害/探测增幅 +${pct}%（上限 +50%）` +
+    (spoiledFood > 0 ? `；${spoiledFood} 份食物腐坏不可食用` : '') +
+    (degradedMeds > 0 ? `；${degradedMeds} 份药品过期效用减半` : '') + '。';
+  pz.dailyNotice = notice;
+  if (Array.isArray(state.logs)) {
+    state.logs.unshift({ at: Date.now(), text: notice });
+    if (state.logs.length > 80) state.logs.length = 80;
+  }
+  return { ok: true, day: mods.day, escalation: mods.escalation, spoiledFood, degradedMeds, message: notice };
+}
+
+// 基地循环（最小闭环）：安全屋储水/食物消耗与补充 + 受损后必须修理
+export function consumeSafehouseDaily(state, days = 1) {
+  const pz = ensurePzState(state);
+  const sh = pz.safehouse ||= { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, needsRepair: false };
+  sh.waterReserve = Math.max(0, sh.waterReserve - 15 * days);
+  sh.foodReserve = Math.max(0, sh.foodReserve - 12 * days);
+  const shortage = sh.waterReserve <= 0 || sh.foodReserve <= 0;
+  if (shortage && Array.isArray(state.logs)) {
+    state.logs.unshift({ at: Date.now(), text: `【安全屋告急】储水 ${sh.waterReserve}% / 储粮 ${sh.foodReserve}%，请尽快补充物资！` });
+  }
+  return { ok: true, waterReserve: sh.waterReserve, foodReserve: sh.foodReserve, shortage };
+}
+
+export function resupplySafehouse(state, kind, consumeItemFn) {
+  const pz = ensurePzState(state);
+  const sh = pz.safehouse ||= { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, needsRepair: false };
+  if (kind !== 'water' && kind !== 'food') return { ok: false, message: '仅支持补充饮用水或食物。' };
+  const used = consumeItemFn(kind, 1);
+  if (!used.ok) return used;
+  if (kind === 'water') sh.waterReserve = Math.min(sh.maxWater || 100, sh.waterReserve + 25);
+  else sh.foodReserve = Math.min(sh.maxFood || 100, sh.foodReserve + 25);
+  return { ok: true, waterReserve: sh.waterReserve, foodReserve: sh.foodReserve, message: `已向安全屋补充${kind === 'water' ? '储水 (+25)' : '储粮 (+25)'}。` };
+}
+
+export function canSafehouseRest(state) {
+  const pz = ensurePzState(state);
+  const shId = pz.safehouse?.id || 'dorm-08';
+  const damaged = !!pz.safehouse?.needsRepair || !!pz.barricades?.[shId]?.needsRepair;
+  if (damaged) {
+    return { ok: false, reason: '安全屋门板在尸群试探中受损，必须先消耗金属废料修理防线后才能休整！' };
+  }
+  return { ok: true };
+}
+
+export function repairSafehouseDefenses(state, consumeScrapFn, building = { id: 'dorm-08', name: '宿舍 08', floors: 6, entrance: [60, 0, 377] }) {
+  const pz = ensurePzState(state, [building]);
+  const res = barricadeBuilding(state, building, consumeScrapFn);
+  if (!res.ok) return res;
+  for (const tr of pz.traps || []) {
+    if (tr.kind === 'spike' && tr.hp < (tr.maxHp || 120)) {
+      tr.hp = tr.maxHp || 120;
+      tr.needsRepair = false;
+    }
+  }
+  if (pz.safehouse) pz.safehouse.needsRepair = false;
+  return { ...res, safehouseRepaired: true };
 }
 
 export function scavengeBuildingFloor(state, building, grantLootFn) {
@@ -1096,6 +1083,8 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
   if (pz.clockMinutes >= 1440) {
     pz.clockMinutes -= 1440;
     pz.dayNumber = (pz.dayNumber || 7) + 1;
+    advanceDailyTimePressure(state, 1);
+    consumeSafehouseDaily(state, 1);
   }
   if (pz.metaEvent && pz.metaEvent.timer > 0) {
     pz.metaEvent.timer = Math.max(0, pz.metaEvent.timer - dt);
