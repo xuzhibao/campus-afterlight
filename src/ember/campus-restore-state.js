@@ -374,7 +374,6 @@ function mirrorGaps(world) {
       if (typeof view.name === 'string' && view.name.length > 60) reasons.push('容器名称超过 60 字，下一次恢复会截断');
       if (viewGear.size > 100) reasons.push('装备实例超过 100 件，下一次恢复会截断');
       if (view.locked === true) reasons.push('已提供的 locked=true 会被新账本置为 false');
-      if (view.searched === false) reasons.push('已提供的 searched=false 会被新账本置为 true');
       if (view.marked === true) reasons.push('已提供的 marked=true 会被新账本置为 false');
       if (view.relocated) reasons.push('已提供的 relocated 标记会追加迁入名称前缀');
       if (reasons.length) {

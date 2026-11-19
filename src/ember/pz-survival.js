@@ -12,9 +12,9 @@
 
 
 export const SURVIVOR_CLASSES = {
-  medic: { id: "medic", name: "校医院实习生", desc: "急救 +2 级 · 携急救包与绷带", dodgeSta: 16, speedMult: 1.0, craftTimeMult: 1.0, healBonus: 12 },
-  mechanic: { id: "mechanic", name: "工程系机械师", desc: "木工 +2 级 · 制作/加固耗时 -30% · 携扳手", dodgeSta: 16, speedMult: 1.0, craftTimeMult: 0.7, healBonus: 0 },
-  athlete: { id: "athlete", name: "田径队队员", desc: "潜行 +1 级 · 翻滚耗力降至 12 · 移速 +10%", dodgeSta: 12, speedMult: 1.1, craftTimeMult: 1.0, healBonus: 0 },
+  medic: { id: "medic", name: "校医院实习生", desc: "急救 +2 级 · 携急救包 | 负面：神经紧绷（恐慌 +25%）", dodgeSta: 16, speedMult: 1.0, craftTimeMult: 1.0, healBonus: 12, noiseMult: 1.0, needsMult: 1.0, panicMult: 1.25, negativeTrait: "nervous" },
+  mechanic: { id: "mechanic", name: "工程系机械师", desc: "木工 +2 级 · 制作/加固 -30% 耗时 | 负面：手重脚沉（声响 +15%）", dodgeSta: 16, speedMult: 1.0, craftTimeMult: 0.7, healBonus: 0, noiseMult: 1.15, needsMult: 1.0, panicMult: 1.0, negativeTrait: "heavy-foot" },
+  athlete: { id: "athlete", name: "田径队队员", desc: "潜行 +1 级 · 翻滚耗力 12 · 移速 +10% | 负面：易渴高代谢（饥渴 +25%）", dodgeSta: 12, speedMult: 1.1, craftTimeMult: 1.0, healBonus: 0, noiseMult: 1.0, needsMult: 1.25, panicMult: 1.0, negativeTrait: "high-thirst" },
 };
 
 export function getDifficultyMods(state) {
@@ -76,8 +76,28 @@ export const SURVIVOR_TRAITS = [
   { id: 'cats-eyes', name: '夜视敏锐', kind: 'positive', desc: '夜间与浓雾环境下视野范围 +25%，手电筒耗电降低' },
   { id: 'thick-skinned', name: '厚皮老茧', kind: 'positive', desc: '被感染体抓咬时产生深层撕裂伤的概率降低 30%' },
   { id: 'handy', name: '巧手木匠', kind: 'positive', desc: '钉板加固与布置陷阱速度加快，初始木工熟练度 +1' },
-  { id: 'high-thirst', name: '易渴体质', kind: 'negative', desc: '日常水分代谢略微加快，需随身常备饮用水' },
+  { id: 'high-thirst', name: '易渴体质', kind: 'negative', desc: '高强度代谢导致饥饿与水分消耗加快 25%，需常备补给' },
+  { id: 'nervous', name: '神经紧绷', kind: 'negative', desc: '面对尸群时恐慌值上升加快 25%，易影响射击精度' },
+  { id: 'heavy-foot', name: '手重脚沉', kind: 'negative', desc: '翻找、施工与行动声响半径增加 15%，更易引来附近感染体' },
 ];
+
+export function applySurvivorClass(state, classId = 'medic', buildings = []) {
+  const pz = ensurePzState(state, buildings);
+  const cls = SURVIVOR_CLASSES[classId] || SURVIVOR_CLASSES.medic;
+  pz.survivorClass = cls.id;
+  if (cls.id === 'medic' && pz.skills?.firstAid) {
+    pz.skills.firstAid.level = Math.max(pz.skills.firstAid.level || 1, 3);
+  } else if (cls.id === 'mechanic' && pz.skills?.carpentry) {
+    pz.skills.carpentry.level = Math.max(pz.skills.carpentry.level || 1, 3);
+  } else if (cls.id === 'athlete' && pz.skills?.sneak) {
+    pz.skills.sneak.level = Math.max(pz.skills.sneak.level || 1, 2);
+  }
+  const traits = ['cats-eyes', 'thick-skinned'];
+  if (cls.id === 'mechanic') traits.push('handy');
+  if (cls.negativeTrait) traits.push(cls.negativeTrait);
+  pz.traits = traits;
+  return { cls, pz };
+}
 
 export const CRAFT_RECIPES = [
   {
@@ -708,20 +728,25 @@ export function computeMoodles(state, carryWeight = 0, maxWeight = 25) {
 export function emitNoiseRipple(state, x, z, radius, label = '声响') {
   const pz = ensurePzState(state);
   const w = WEATHER_PRESETS[pz.weather || 'clear'] || WEATHER_PRESETS.clear;
-  const effectiveRadius = Math.round(radius * (w.noiseDamp || 1));
+  const cls = SURVIVOR_CLASSES[pz.survivorClass || 'medic'];
+  const classNoiseMult = cls?.noiseMult || 1;
+  const effectiveRadius = Math.round(radius * (w.noiseDamp || 1) * classNoiseMult);
   pz.noiseLevel = Math.max(pz.noiseLevel || 0, effectiveRadius);
   pz.noiseRipples.push({ x, z, radius: effectiveRadius, maxRadius: effectiveRadius, age: 0, label });
   if (pz.noiseRipples.length > 10) pz.noiseRipples.shift();
-  const hordeRadius = effectiveRadius >= 28 ? Math.round(effectiveRadius * 1.25) : effectiveRadius;
+  const hordeRadius = effectiveRadius >= 16 ? Math.round(effectiveRadius * 1.35) : effectiveRadius;
+  let alertedCount = 0;
   for (const zed of pz.zombies) {
     if (zed.hp <= 0) continue;
     const d = Math.hypot(zed.x - x, zed.z - z);
     if (d <= hordeRadius) {
-      zed.state = d <= effectiveRadius * 0.55 ? 'chase' : 'alert';
+      zed.state = d <= effectiveRadius * 0.6 ? 'chase' : 'alert';
       zed.targetX = x;
       zed.targetZ = z;
+      alertedCount++;
     }
   }
+  return { effectiveRadius, hordeRadius, alertedCount };
 }
 
 export function bandagePart(state, partId, consumeBandageFn) {
@@ -1034,8 +1059,11 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
     grantSkillXp(state, 'sneak', dt * 2.5);
   }
 
-  // 3. Bio-metabolism
-  const drainMult = isMoving ? (pz.stance === 'sprint' ? 1.8 : 1.1) : 0.35;
+  // 3. Bio-metabolism (difficulty + class negative trait)
+  const clsBio = SURVIVOR_CLASSES[pz.survivorClass || 'medic'];
+  const diffBio = getDifficultyMods(state);
+  const traitNeedsMult = (clsBio?.needsMult || 1) * (diffBio?.needsMult || 1);
+  const drainMult = (isMoving ? (pz.stance === 'sprint' ? 1.8 : 1.1) : 0.35) * traitNeedsMult;
   p.water = Math.max(0, (p.water ?? 72) - dt * 0.055 * drainMult);
   p.food = Math.max(0, (p.food ?? 67) - dt * 0.040 * drainMult);
   if (isMoving) {

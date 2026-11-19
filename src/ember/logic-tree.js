@@ -41,6 +41,7 @@ export const ACTIVITY_DEFS = {
   search: {
     id: 'search',
     label: '搜刮容器',
+    noiseLabel: '翻找声',
     duration: 8.5,
     noiseRadius: 8.5,
     noiseInterval: 2.4,
@@ -52,6 +53,7 @@ export const ACTIVITY_DEFS = {
   unlock: {
     id: 'unlock',
     label: '撬锁',
+    noiseLabel: '撬锁声',
     duration: 10.0,
     noiseRadius: 12.0,
     noiseInterval: 2.2,
@@ -63,6 +65,7 @@ export const ACTIVITY_DEFS = {
   bandage: {
     id: 'bandage',
     label: '包扎止血',
+    noiseLabel: '包扎声',
     duration: 6.0,
     noiseRadius: 3.5,
     noiseInterval: 3.0,
@@ -74,6 +77,7 @@ export const ACTIVITY_DEFS = {
   craft: {
     id: 'craft',
     label: '手工制作',
+    noiseLabel: '制作声',
     duration: 10.0,
     noiseRadius: 10.0,
     noiseInterval: 2.8,
@@ -85,6 +89,7 @@ export const ACTIVITY_DEFS = {
   barricade: {
     id: 'barricade',
     label: '钉装防暴木板',
+    noiseLabel: '敲击声',
     duration: 12.0,
     noiseRadius: 20.0,
     noiseInterval: 2.5,
@@ -96,6 +101,7 @@ export const ACTIVITY_DEFS = {
   sleep: {
     id: 'sleep',
     label: '安全屋休整睡眠',
+    noiseLabel: '呼吸声',
     duration: 15.0,
     noiseRadius: 1.5,
     noiseInterval: 6.0,
@@ -105,6 +111,13 @@ export const ACTIVITY_DEFS = {
     staminaPerSec: -4.5,
   },
 };
+
+// 统计已实际完成搜刮的物资容器数量（排除地面掉落与后勤寄存仓，不按背包拾取计数）
+export function countSearchedContainers(containers = []) {
+  return (containers || []).filter(
+    c => c && !c.ground && c.id !== 'rpg-depot' && c.coreId !== 'campus-depot' && c.type !== 'depot' && c.searched === true
+  ).length;
+}
 
 // A2/A3 行动状态机：Idle → Queued → Running → Interrupted(Resuming) → Finished / Cancelled
 export class ActivityRunner {
@@ -118,21 +131,23 @@ export class ActivityRunner {
   start(kind, targetKey, overrides = {}) {
     const def = ACTIVITY_DEFS[kind];
     if (!def) throw new Error(`Unknown activity kind: ${kind}`);
-    const saved = def.canResume ? (this.backlog.get(targetKey) || 0) : 0;
+    const backlogSaved = def.canResume ? (this.backlog.get(targetKey) || 0) : 0;
+    const saved = def.canResume ? Math.max(backlogSaved, Math.min(0.95, overrides.initialProgress || 0)) : 0;
     const duration = Math.max(1, overrides.duration ?? def.duration);
     this.current = {
       kind,
       targetKey,
       label: overrides.label || def.label,
+      noiseLabel: overrides.noiseLabel || def.noiseLabel || (def.label + '声响'),
       state: 'Running',
       duration,
       elapsed: duration * saved,
       noiseRadius: overrides.noiseRadius ?? def.noiseRadius,
-      noiseInterval: def.noiseInterval,
+      noiseInterval: overrides.noiseInterval ?? def.noiseInterval,
       lastNoiseAt: duration * saved,
       interruptible: overrides.interruptible ?? def.interruptible,
       canResume: overrides.canResume ?? def.canResume,
-      staminaPerSec: def.staminaPerSec,
+      staminaPerSec: overrides.staminaPerSec ?? def.staminaPerSec,
       onComplete: overrides.onComplete || null,
       onCancel: overrides.onCancel || null,
     };
@@ -164,7 +179,7 @@ export class ActivityRunner {
         x: context.player?.x ?? 0,
         z: context.player?.z ?? 0,
         radius: act.noiseRadius,
-        label: act.label + '声响',
+        label: act.noiseLabel,
         source: act.kind,
       });
     }

@@ -170,7 +170,7 @@ export class CampusRpgBridge {
     for(const gear of stock.gear){if(seenGear.has(gear.uid))throw Error('容器中出现重复装备实例，原存档保留。');seenGear.add(gear.uid);}
     // Reference/new-campus coordinates live in the view; the native ledger stays valid.
     const zone=view.zone||'campus';if(!['campus','outskirts','reactor'].includes(zone)||zone!=='campus'&&![view.x,view.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=200))throw Error('容器区域或坐标无效。');
-    native={id,name:view.name,zone,x:zone==='campus'?0:view.x,z:zone==='campus'?0:view.z,type:view.ground?'ground':'locker',capacity:Math.max(1,Math.min(10000,view.capacity)),locked:false,searched:true,marked:false,items:stock.items,gear:stock.gear,loot:{}};
+    native={id,name:view.name,zone,x:zone==='campus'?0:view.x,z:zone==='campus'?0:view.z,type:view.ground?'ground':'locker',capacity:Math.max(1,Math.min(10000,view.capacity)),locked:false,searched:view.searched!==false,marked:false,items:stock.items,gear:stock.gear,loot:{}};
     containers.push(native);
    }
    if(view.zone&&view.zone!==native.zone)throw Error('容器区域与原账本不一致，未覆盖存档。');
