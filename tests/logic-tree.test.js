@@ -14,6 +14,10 @@ import {
   ensurePzState,
   emitNoiseRipple,
   tickPzCampus,
+  getNightGameplayMods,
+  fireCampusWeapon,
+  barricadeBuilding,
+  triggerBaseHordeProbe,
 } from '../src/ember/pz-survival.js';
 import { MudGame } from '../src/mud-engine.js';
 import { ensureStorage, quoteContainer, performContainer } from '../src/rpg-storage.js';
@@ -194,5 +198,159 @@ describe('Campus Afterlight Logic Tree v1 (EventBus, A1-A6 Activity State Machin
     assert.equal(r1.zTargetX, 60, 'Alerted zombie must converge toward noise source X');
     assert.equal(r1.finStatus, 'finished');
     assert.equal(r1.doneCount, 1);
+  });
+
+  it('Round 3 (1): night gameplay reduces zombie detection (x0.6) & player gun range/accuracy, while flashlight exposes player (x1.35)', () => {
+    const makeState = (clockMinutes, flashlightOn) => {
+      const st = {
+        player: { x: 60, z: 377, yaw: 0, health: 100, stamina: 100, food: 80, water: 80 },
+        bag: [],
+        options: { difficulty: 'standard' },
+      };
+      const pz = ensurePzState(st);
+      pz.clockMinutes = clockMinutes;
+      pz.flashlightOn = flashlightOn;
+      pz.weather = 'clear';
+      pz.noiseLevel = 0;
+      pz.probeCooldown = 999;
+      return st;
+    };
+
+    const dayMods = getNightGameplayMods(makeState(14 * 60, false));
+    const nightDarkMods = getNightGameplayMods(makeState(22 * 60, false));
+    const nightFlashMods = getNightGameplayMods(makeState(22 * 60, true));
+
+    assert.equal(dayMods.isNight, false);
+    assert.equal(dayMods.zombieDetectMult, 1.0);
+    assert.equal(nightDarkMods.isNight, true);
+    assert.equal(nightDarkMods.zombieDetectMult, 0.6);
+    assert.ok(nightDarkMods.playerRangeMult < 1.0 && nightDarkMods.playerAimMult < 1.0);
+    assert.equal(nightFlashMods.zombieDetectMult, 1.35);
+
+    // 12.5m ahead: dark night stays idle (detect ~9.9m), flashlight triggers chase (detect ~22.3m)
+    const rpgMock = { game: { state: { hp: 100, maxHp: 130, energy: 100, maxEnergy: 100 }, rewardWorldKill: () => {} }, refresh: () => {} };
+    const stDark = makeState(22 * 60, false);
+    stDark.pz.zombies = [{ id: 'z1', name: '夜行感染体', x: 60, z: 389.5, yaw: Math.PI, hp: 60, maxHp: 60, state: 'idle', homeX: 60, homeZ: 389.5 }];
+    tickPzCampus(stDark, rpgMock, 0.1, false, () => true);
+    assert.notEqual(stDark.pz.zombies[0].state, 'chase', 'Zombie at 12.5m must not spot player in dark night');
+
+    const stFlash = makeState(22 * 60, true);
+    stFlash.pz.zombies = [{ id: 'z1', name: '夜行感染体', x: 60, z: 389.5, yaw: Math.PI, hp: 60, maxHp: 60, state: 'idle', homeX: 60, homeZ: 389.5 }];
+    tickPzCampus(stFlash, rpgMock, 0.1, false, () => true);
+    assert.equal(stFlash.pz.zombies[0].state, 'chase', 'Flashlight at night must expose player at 12.5m');
+
+    // Shooting accuracy/range penalty in dark night vs daytime
+    const stDayShot = makeState(14 * 60, false);
+    stDayShot.pz.zombies = [{ id: 'z-far', name: '远处感染体', x: 60, z: 392, hp: 120, maxHp: 120, state: 'idle' }];
+    const dayHit = fireCampusWeapon(stDayShot, rpgMock);
+    assert.equal(dayHit.ok, true, 'Daytime shot at 15m should hit');
+
+    const stNightFar = makeState(22 * 60, false);
+    stNightFar.pz.zombies = [{ id: 'z-far', name: '远处感染体', x: 60, z: 392, hp: 120, maxHp: 120, state: 'idle' }];
+    const nightMiss = fireCampusWeapon(stNightFar, rpgMock);
+    assert.equal(nightMiss.ok, false, 'Dark night shot at 15m should miss due to reduced effective range');
+
+    const stNightNear = makeState(22 * 60, false);
+    stNightNear.pz.zombies = [{ id: 'z-near', name: '近处感染体', x: 60, z: 385, hp: 120, maxHp: 120, state: 'idle' }];
+    const nightNearHit = fireCampusWeapon(stNightNear, rpgMock);
+    assert.equal(nightNearHit.ok, true);
+    assert.ok(nightNearHit.dmg < dayHit.dmg, 'Dark night shot damage/accuracy must be lower than daytime');
+  });
+
+  it('Round 3 (2): bandage, craft, barricade, and sleep all run via ActivityRunner with interrupt/resume, and sleep advances game clock until interrupted', () => {
+    const appSrc = fs.readFileSync(new URL('../src/ember/app.js', import.meta.url), 'utf8');
+    assert.ok(appSrc.includes("enqueueActivity('sleep'"), 'Bed sleep in app.js must route through ActivityRunner');
+    assert.ok(appSrc.includes("enqueueActivity('bandage'"), 'Bandage in app.js must route through ActivityRunner');
+    assert.ok(appSrc.includes("enqueueActivity('craft'"), 'Craft in app.js must route through ActivityRunner');
+    assert.ok(appSrc.includes("enqueueActivity('barricade'"), 'Barricade in app.js must route through ActivityRunner');
+
+    for (const kind of ['bandage', 'craft', 'barricade', 'sleep']) {
+      const bus = new GameEventBus();
+      const runner = new ActivityRunner(bus);
+      const player = { x: 60, z: 377, stamina: 70 };
+      const pz = { clockMinutes: 23 * 60 + 30, dayNumber: 7 };
+      let finished = false;
+      const key = `test:${kind}`;
+      const def = ACTIVITY_DEFS[kind];
+
+      runner.start(kind, key, { onComplete: () => { finished = true; } });
+      const halfSec = Math.max(3, Math.floor(def.duration / 2));
+      for (let i = 0; i < halfSec; i++) runner.tick(1, { player, pz });
+
+      const clockBeforeInterrupt = pz.clockMinutes + pz.dayNumber * 1440;
+      const inter = runner.tick(1, { player, pz, threat: '感染体破门' });
+      assert.equal(inter.status, 'interrupted', `${kind} must be interruptible by threat`);
+      assert.ok(inter.savedProgress > 0.2, `${kind} must preserve progress on interruption`);
+      assert.equal(finished, false);
+
+      if (kind === 'sleep') {
+        assert.ok(clockBeforeInterrupt > 7 * 1440 + 23 * 60 + 30, 'Sleep must advance game clock while running');
+        assert.equal(pz.dayNumber, 8, 'Sleep crossing midnight must advance dayNumber');
+        assert.ok(bus.count('TimeEvent') >= halfSec, 'Sleep must emit TimeEvent on clock ticks');
+        // After interruption, idle tick must NOT advance clock further
+        const idleAfter = runner.tick(5, { player, pz });
+        assert.equal(idleAfter.status, 'idle');
+        assert.equal(pz.clockMinutes + pz.dayNumber * 1440, clockBeforeInterrupt, 'Interrupted sleep must stop advancing clock');
+      } else {
+        assert.ok(bus.count('NoiseEvent') >= 1, `${kind} must emit NoiseEvent`);
+      }
+
+      // Resume from saved progress and finish
+      runner.start(kind, key, { onComplete: () => { finished = true; } });
+      let fin = null;
+      for (let i = 0; i < Math.ceil(def.duration); i++) {
+        fin = runner.tick(1, { player, pz });
+        if (fin.status === 'finished') break;
+      }
+      assert.equal(fin.status, 'finished', `${kind} must finish after resuming`);
+      assert.equal(finished, true);
+    }
+  });
+
+  it('Round 3 (3): base horde probe event aggregates nearby zombies to safehouse, barricades/spikes mitigate damage, and damaged planks require repair', () => {
+    const makeBaseState = (withDefenses) => {
+      const st = {
+        player: { x: 60, z: 377, health: 100, stamina: 100 },
+        bag: [{ id: 's1', type: 'scrap', qty: 6, dur: 100, equipped: false }],
+        options: { difficulty: 'standard' },
+      };
+      const pz = ensurePzState(st);
+      pz.zombies = [
+        { id: 'z1', name: '夜袭感染体A', x: 74, z: 377, hp: 60, maxHp: 60, state: 'idle', targetX: 74, targetZ: 377 },
+        { id: 'z2', name: '夜袭感染体B', x: 60, z: 392, hp: 60, maxHp: 60, state: 'idle', targetX: 60, targetZ: 392 },
+      ];
+      pz.barricades['dorm-08'] = withDefenses
+        ? { planks: 4, maxPlanks: 4, hp: 320, scavengedFloors: 0, maxFloors: 6, cleared: false }
+        : { planks: 0, maxPlanks: 4, hp: 0, scavengedFloors: 0, maxFloors: 6, cleared: false };
+      pz.traps = withDefenses
+        ? [{ id: 'sp-1', kind: 'spike', name: '钢刺拒马', x: 58, z: 380, hp: 120, maxHp: 120 }]
+        : [];
+      return st;
+    };
+
+    const undefended = makeBaseState(false);
+    const resBare = triggerBaseHordeProbe(undefended, { safehouseId: 'dorm-08', safehousePos: { x: 60, z: 377 }, reason: 'night' });
+    assert.equal(resBare.ok, true);
+    assert.equal(resBare.alertedCount, 2, 'Probe must aggregate nearby zombies via noise');
+    assert.equal(undefended.pz.zombies[0].targetX, 60, 'Aggregated zombie must target safehouse X');
+    assert.ok(resBare.breachDamage > 0, 'Undefended safehouse must suffer breach loss');
+
+    const defended = makeBaseState(true);
+    const resDef = triggerBaseHordeProbe(defended, { safehouseId: 'dorm-08', safehousePos: { x: 60, z: 377 }, reason: 'noise' });
+    assert.equal(resDef.ok, true);
+    assert.ok(resDef.spikeAbsorbed > 0, 'Spike trap must absorb part of probe pressure');
+    assert.ok(resDef.barricadeDamage > 0, 'Barricade must take damage during probe');
+    assert.ok(resDef.breachDamage < resBare.breachDamage, 'Barricades & spikes must reduce breach loss');
+    assert.equal(defended.pz.barricades['dorm-08'].needsRepair, true, 'Damaged barricade must be flagged needsRepair');
+    assert.ok(defended.pz.traps[0].hp < 120, 'Spike trap durability must degrade after probe');
+
+    // Post-event repair restores barricade hp and clears needsRepair
+    const repairRes = barricadeBuilding(
+      defended,
+      { id: 'dorm-08', name: '宿舍 08', floors: 6, entrance: [60, 0, 377] },
+      () => ({ ok: true })
+    );
+    assert.equal(repairRes.ok, true);
+    assert.equal(defended.pz.barricades['dorm-08'].needsRepair, false);
   });
 });

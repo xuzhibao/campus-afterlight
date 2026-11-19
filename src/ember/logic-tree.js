@@ -106,9 +106,10 @@ export const ACTIVITY_DEFS = {
     noiseRadius: 1.5,
     noiseInterval: 6.0,
     interruptible: true,
-    canResume: false,
+    canResume: true,
     activityLevel: 'rest',
     staminaPerSec: -4.5,
+    clockMinutesPerSec: 12.0,
   },
 };
 
@@ -148,6 +149,7 @@ export class ActivityRunner {
       interruptible: overrides.interruptible ?? def.interruptible,
       canResume: overrides.canResume ?? def.canResume,
       staminaPerSec: overrides.staminaPerSec ?? def.staminaPerSec,
+      clockMinutesPerSec: overrides.clockMinutesPerSec ?? def.clockMinutesPerSec ?? 0,
       onComplete: overrides.onComplete || null,
       onCancel: overrides.onCancel || null,
     };
@@ -170,6 +172,22 @@ export class ActivityRunner {
     // 消耗或恢复体力
     if (context.player && Number.isFinite(act.staminaPerSec)) {
       context.player.stamina = Math.max(0, Math.min(100, (context.player.stamina ?? 100) - act.staminaPerSec * dt));
+    }
+
+    // 推进游戏时钟（如安全屋睡眠，遇袭中断后仅保留已推进时间）
+    if (act.clockMinutesPerSec && context.pz) {
+      const deltaMin = act.clockMinutesPerSec * dt;
+      context.pz.clockMinutes = (context.pz.clockMinutes ?? 1000) + deltaMin;
+      while (context.pz.clockMinutes >= 1440) {
+        context.pz.clockMinutes -= 1440;
+        context.pz.dayNumber = (context.pz.dayNumber || 7) + 1;
+      }
+      this.bus.emit('TimeEvent', {
+        deltaMinutes: deltaMin,
+        clockMinutes: context.pz.clockMinutes,
+        dayNumber: context.pz.dayNumber,
+        source: act.kind,
+      });
     }
 
     // A4 周期性发出 W8 噪音事件

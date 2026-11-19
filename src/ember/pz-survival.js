@@ -616,6 +616,18 @@ export function formatPzClock(pz) {
   return { timeStr: `${hh}:${mm}`, isNight, dayNumber: pz?.dayNumber || 7 };
 }
 
+export function getNightGameplayMods(state) {
+  const pz = ensurePzState(state);
+  const { isNight } = formatPzClock(pz);
+  const flashlightOn = !!pz.flashlightOn;
+  // 夜晚僵尸视觉探测半径 ×0.6；开启手电时探测半径上升至 ×1.35
+  const zombieDetectMult = flashlightOn ? 1.35 : (isNight ? 0.6 : 1.0);
+  // 夜晚无手电时玩家有效射程与瞄准精度下降；开启手电可显著恢复
+  const playerRangeMult = isNight ? (flashlightOn ? 0.92 : 0.65) : 1.0;
+  const playerAimMult = isNight ? (flashlightOn ? 0.92 : 0.72) : 1.0;
+  return { isNight, flashlightOn, zombieDetectMult, playerRangeMult, playerAimMult };
+}
+
 export function computeMoodles(state, carryWeight = 0, maxWeight = 25) {
   const p = state.player || {};
   const pz = ensurePzState(state);
@@ -953,19 +965,84 @@ export function lootAirdropCrate(state, dropId, grantItemFn) {
 export function barricadeBuilding(state, building, consumeScrapFn) {
   const pz = ensurePzState(state, [building]);
   const entry = pz.barricades[building.id] ||= { planks: 0, maxPlanks: 4, hp: 0, scavengedFloors: 0, maxFloors: building.floors || 6, cleared: false };
-  if (entry.planks >= entry.maxPlanks) {
+  const carpMult = 1 + ((pz.skills?.carpentry?.level || 1) - 1) * 0.2;
+  const fullHp = Math.round(entry.maxPlanks * 80 * carpMult);
+  const needsRepair = !!entry.needsRepair || (entry.planks > 0 && entry.hp < Math.round(entry.planks * 80 * carpMult));
+  if (entry.planks >= entry.maxPlanks && !needsRepair) {
     return { ok: false, message: `${building.name || building.id} 一楼门窗已钉满 4 层防暴木板/钢板，固若金汤。` };
   }
   const used = consumeScrapFn(2);
   if (!used.ok) return used;
-  entry.planks += 1;
-  const carpMult = 1 + ((pz.skills?.carpentry?.level || 1) - 1) * 0.2;
-  entry.hp = Math.round(entry.planks * 80 * carpMult);
+  const isRepairOnly = entry.planks >= entry.maxPlanks;
+  if (!isRepairOnly) entry.planks += 1;
+  entry.hp = isRepairOnly ? fullHp : Math.round(entry.planks * 80 * carpMult);
+  entry.needsRepair = false;
   grantSkillXp(state, 'carpentry', 22);
-  emitNoiseRipple(state, building.entrance[0], building.entrance[2], 22, '钉门窗敲击声');
+  emitNoiseRipple(state, building.entrance[0], building.entrance[2], 22, '敲击声');
   return {
     ok: true,
-    message: `叮当敲击！消耗 2 份金属废料加固了 ${building.name || building.id} 门窗（当前防线 ${entry.planks}/${entry.maxPlanks} 层 · 耐久 ${entry.hp}，木工经验 +22）。`,
+    repaired: isRepairOnly || needsRepair,
+    message: isRepairOnly
+      ? `已消耗 2 份金属废料修复 ${building.name || building.id} 受损防暴门板（耐久恢复至 ${entry.hp}）。`
+      : `叮当敲击！消耗 2 份金属废料加固了 ${building.name || building.id} 门窗（当前防线 ${entry.planks}/${entry.maxPlanks} 层 · 耐久 ${entry.hp}，木工经验 +22）。`,
+  };
+}
+
+// 基地事件（最小版）：夜间或高噪音触发“尸群试探”，借现有噪音聚合引尸向安全屋；门板与拒马降低损失，事后需修理
+export function triggerBaseHordeProbe(state, { safehouseId = 'dorm-08', safehousePos = { x: 60, z: 377 }, reason = 'night' } = {}) {
+  const pz = ensurePzState(state);
+  const noiseRes = emitNoiseRipple(state, safehousePos.x, safehousePos.z, 36, '尸群试探');
+  const alertedCount = noiseRes.alertedCount || 0;
+  const entry = pz.barricades[safehouseId] ||= { planks: 0, maxPlanks: 4, hp: 0, scavengedFloors: 0, maxFloors: 6, cleared: false };
+
+  let pressure = 40 + alertedCount * 15;
+  // 1. 安全屋附近拒马吸收部分冲击并损耗耐久
+  const nearSpikes = (pz.traps || []).filter(tr => tr.kind === 'spike' && Math.hypot(tr.x - safehousePos.x, tr.z - safehousePos.z) <= 18 && tr.hp > 0);
+  let spikeAbsorbed = 0;
+  for (const sp of nearSpikes) {
+    const absorb = Math.min(pressure * 0.4, 30);
+    spikeAbsorbed += absorb;
+    pressure -= absorb;
+    sp.hp = Math.max(0, sp.hp - 35);
+    sp.needsRepair = sp.hp < (sp.maxHp || 120);
+  }
+  pz.traps = (pz.traps || []).filter(tr => tr.kind !== 'spike' || tr.hp > 0);
+
+  // 2. 安全屋门板承伤；无门板时产生防线突破损失
+  let barricadeDamage = 0;
+  let breachDamage = 0;
+  if (entry.planks > 0 && entry.hp > 0) {
+    barricadeDamage = Math.min(entry.hp, Math.round(pressure));
+    entry.hp = Math.max(0, entry.hp - barricadeDamage);
+    const carpMult = 1 + ((pz.skills?.carpentry?.level || 1) - 1) * 0.2;
+    entry.planks = Math.max(0, Math.ceil(entry.hp / (80 * carpMult)));
+    entry.needsRepair = true;
+    pressure = Math.max(0, pressure - barricadeDamage);
+  }
+  if (pressure > 0 && entry.planks === 0) {
+    breachDamage = Math.round(pressure * 0.35);
+    entry.needsRepair = true;
+  }
+
+  pz.probeCooldown = 120;
+  pz.metaEvent = {
+    kind: 'horde_probe',
+    label: `⚠️ 尸群试探安全屋（引来 ${alertedCount} 只 · 门板损 ${barricadeDamage} / 拒马挡 ${Math.round(spikeAbsorbed)} · 需修理）`,
+    timer: 30,
+  };
+  pz.lastBaseProbe = {
+    reason,
+    safehouseId,
+    alertedCount,
+    spikeAbsorbed: Math.round(spikeAbsorbed),
+    barricadeDamage,
+    breachDamage,
+    needsRepair: true,
+  };
+  return {
+    ok: true,
+    ...pz.lastBaseProbe,
+    message: `【基地事件·尸群试探】${reason === 'noise' ? '持续高噪音' : '夜幕降临'}引来 ${alertedCount} 只感染体撞击安全屋！拒马吸收 ${Math.round(spikeAbsorbed)} 点冲击，门板受损 ${barricadeDamage} 点${breachDamage > 0 ? `，防线缺口造成 ${breachDamage} 点威胁损失` : '，防线成功守住'}（事件后需及时修理）。`,
   };
 }
 
@@ -1023,6 +1100,11 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
   if (pz.metaEvent && pz.metaEvent.timer > 0) {
     pz.metaEvent.timer = Math.max(0, pz.metaEvent.timer - dt);
     if (pz.metaEvent.timer <= 0) pz.metaEvent = { kind: 'none', label: '街区平静', timer: 0 };
+  }
+  if ((pz.probeCooldown || 0) > 0) pz.probeCooldown = Math.max(0, pz.probeCooldown - dt);
+  const clkNow = formatPzClock(pz);
+  if ((pz.probeCooldown || 0) <= 0 && (pz.metaEvent?.kind === 'none' || !pz.metaEvent) && ((clkNow.isNight && (pz.noiseLevel || 0) >= 14) || (pz.noiseLevel || 0) >= 28)) {
+    triggerBaseHordeProbe(state, { reason: (pz.noiseLevel || 0) >= 28 ? 'noise' : 'night' });
   }
 
   const w = WEATHER_PRESETS[pz.weather || 'clear'] || WEATHER_PRESETS.clear;
@@ -1149,11 +1231,9 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
     if (zed.hp <= 0) continue;
 
     const diff = getDifficultyMods(state);
-    const clkHour = (((pz.clockMinutes ?? 1000) % 1440) + 1440) % 1440 / 60;
-    const isNight = clkHour >= 19.5 || clkHour < 5.5;
+    const nightMods = getNightGameplayMods(state);
     pz.powerOut = diff.powerOut;
-    const nightStealth = isNight ? (pz.flashlightOn ? 1.45 : 0.58) : (pz.flashlightOn ? 1.22 : 1.0);
-    const detectRange = 16.5 * baseStance.detectMult * (w.visionMult || 1) * nightStealth * diff.detectMult;
+    const detectRange = 16.5 * baseStance.detectMult * (w.visionMult || 1) * nightMods.zombieDetectMult * diff.detectMult;
     // Zombies detect the player by sight (preferring front hemisphere of zombie's yaw) or hearing radius
     const toPlayerYaw = Math.atan2(p.x - zed.x, p.z - zed.z);
     const angleDiff = Math.abs(((toPlayerYaw - (zed.yaw || 0) + Math.PI) % (Math.PI * 2)) - Math.PI);
@@ -1617,17 +1697,19 @@ export function fireCampusWeapon(state, rpg) {
   const noiseRad = suppressed ? 14 : 55;
   emitNoiseRipple(state, p.x, p.z, noiseRad, suppressed ? '微声手枪射击' : '9mm手枪轰鸣');
 
-  const range = 18.5;
+  const nightMods = getNightGameplayMods(state);
+  const range = Math.round(18.5 * nightMods.playerRangeMult * 10) / 10;
   const target = getAimedZombie(state, range);
 
   if (!target) {
-    return { ok: false, ammo: pz.ammo, message: `开火击空！18 米射程内没有感染体（剩余弹药 ${pz.ammo} 发，枪声传出 ${noiseRad} 米）。` };
+    const nightNote = nightMods.isNight && !nightMods.flashlightOn ? '（夜间黑暗导致有效射程缩至 ' + range + ' 米）' : '';
+    return { ok: false, ammo: pz.ammo, range, aimMult: nightMods.playerAimMult, message: `开火击空！${range} 米射程内没有感染体${nightNote}（剩余弹药 ${pz.ammo} 发，枪声传出 ${noiseRad} 米）。` };
   }
   p.yaw = Math.atan2(target.x - p.x, target.z - p.z);
   const aimLvl = pz.skills?.aiming?.level || 1;
   const baseDmg = 52 + (aimLvl - 1) * 8;
   const panicPenalty = (pz.panic || 0) >= 60 ? 0.8 : 1.0;
-  const dmg = Math.round(baseDmg * panicPenalty);
+  const dmg = Math.round(baseDmg * panicPenalty * nightMods.playerAimMult);
   target.hp = Math.max(0, target.hp - dmg);
   target.state = 'chase';
   target.targetX = p.x;
