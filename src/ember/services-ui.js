@@ -4,7 +4,7 @@ import {QUALITIES} from '../rpg-loot.js';
 import {COMMUNITY_GROUPS} from '../rpg-community.js';
 import {PROTOTYPE_SETS} from '../rpg-prototypes.js';
 import {SERVICE_POINTS,servicePoint,serviceName,serviceTab,serviceNpc} from './service-points.js';
-import {getNpcScheduleStatus} from './pz-survival.js';
+import {getNpcScheduleStatus,getFactionTradeModifiers} from './pz-survival.js';
 
 const tabs=[['goals','主线情势'],['activities','营地驻勤'],['workshop','机械工坊'],['trade','军需集市'],['community','幸存营地'],['records','生存档案']];
 const labels={credits:'配给券',xp:'实战历练',reputation:'营地声望'};
@@ -110,7 +110,10 @@ export class CampusServicesUI {
     const stepText=nq.completed?'已完成两步委托链（报酬已领）':nq.step===1?`步骤 1/2：搜刮物资箱 (${nq.scavengeCount}/${nq.scavengeTarget})`:'步骤 2/2：白天向林澈交付 1 份水/食物补给';
     const deliverReason=nq.completed?'委托已完成。':!sched.onDuty?'林澈夜间休息中（20:00–06:00）。':nq.step<2?'需先完成 3 次物资箱搜刮。':'';
     html+='<div class="sectionlabel">值班联络人日程与委托链</div>';
-    html+=this.row(`${nq.npcName} · ${sched.status}`,`${sched.scheduleText} · ${stepText}`,this.onDeliverNpcQuest?this.button(nq.completed?'已结清':'交付补给',null,()=>this.onDeliverNpcQuest(),deliverReason):'');
+    const repMod=getFactionTradeModifiers(wState,'camp');
+    const finalDeliverReason=deliverReason||(!repMod.serviceAvailable?repMod.reason:'');
+    html+=this.row(`校园营地阵营声望：${repMod.rep}（${repMod.tier}）`,`交易价格倍率 ×${repMod.priceMult.toFixed(2)} · 服务状态：${repMod.serviceAvailable?'可用':'已拒绝（需修复声望）'}`);
+    html+=this.row(`${nq.npcName} · ${sched.status}`,`${sched.scheduleText} · ${stepText}`,this.onDeliverNpcQuest?this.button(nq.completed?'已结清':'交付补给',null,()=>this.onDeliverNpcQuest(),finalDeliverReason):'');
    }
    html+='<div class="sectionlabel">幸存者联络人委托</div>';
    for(const q of QUESTS){

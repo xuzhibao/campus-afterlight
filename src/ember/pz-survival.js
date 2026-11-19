@@ -311,6 +311,8 @@ export function createInitialPzState(buildings = []) {
     waterGrid: 'reserve',
     safehouse: { id: 'dorm-08', waterReserve: 60, maxWater: 100, foodReserve: 50, maxFood: 100, generatorFuel: 60, maxFuel: 100, needsRepair: false, powerOutage: false, waterOutage: false },
     npcQuest: { id: 'linche-supply-chain', npcId: 'supply', npcName: '林澈', step: 1, scavengeCount: 0, scavengeTarget: 3, delivered: false, completed: false },
+    factionRep: { camp: 0, raiders: 0 },
+    worldMigration: { zoneId: 'south_dorm', zoneName: '南区宿舍群', lastMigratedDay: 7, shiftedCount: 0 },
     weaponMods: { spiked: false, electro: false, armorLining: false, suppressor: false },
     skills: {
       melee: { level: 1, xp: 20 },
@@ -468,10 +470,17 @@ export function ensurePzState(state, buildings = []) {
   if (!state.pz || !state.pz.parts) {
     state.pz = createInitialPzState(buildings);
   }
-  // Ensure new v2 fields exist on any existing state
+  // Ensure v3+ nested fields (safehouse / outage / npcQuest / factionRep / worldMigration) are backfilled without altering version
   const defaults = createInitialPzState(buildings);
+  const nestedKeys = ['safehouse', 'npcQuest', 'factionRep', 'worldMigration', 'metaEvent', 'weaponMods'];
   for (const [k, v] of Object.entries(defaults)) {
-    if (state.pz[k] === undefined) state.pz[k] = v;
+    if (state.pz[k] === undefined || state.pz[k] === null) {
+      state.pz[k] = v;
+    } else if (nestedKeys.includes(k) && typeof v === 'object' && !Array.isArray(v)) {
+      for (const [nk, nv] of Object.entries(v)) {
+        if (state.pz[k][nk] === undefined) state.pz[k][nk] = nv;
+      }
+    }
   }
   return state.pz;
 }
@@ -1119,10 +1128,83 @@ export function deliverNpcQuestSupply(state, consumeItemFn, grantRewardFn) {
   q.delivered = true;
   q.completed = true;
   q.step = 3;
+  adjustFactionReputation(state, 'camp', 20, '完成林澈补给委托链');
   if (Array.isArray(state.logs)) {
-    state.logs.unshift({ at: Date.now(), text: '【委托完成】已向林澈交付补给，获得小型急救包×1 与金属废料×3！' });
+    state.logs.unshift({ at: Date.now(), text: '【委托完成】已向林澈交付补给，获得小型急救包×1、金属废料×3 与营地声望 +20！' });
   }
-  return { ok: true, quest: q, message: '已向林澈交付补给，委托链全部完成！获得小型急救包×1、金属废料×3。' };
+  return { ok: true, quest: q, message: '已向林澈交付补给，委托链全部完成！获得小型急救包×1、金属废料×3（营地声望 +20）。' };
+}
+
+// 第6轮 (1)：校区尸群按天/区域缓慢迁移 + 季节/天气对温度、饥饿与僵尸速度的影响
+export const MIGRATION_ZONES = [
+  { id: 'south_dorm', name: '南区宿舍群', x: 56, z: 382 },
+  { id: 'dining_plaza', name: '南区食堂广场', x: -135, z: 432 },
+  { id: 'clinic_yard', name: '校医院急诊院落', x: 185, z: 440 },
+  { id: 'west_road', name: '西侧林荫大道', x: -58, z: 420 },
+];
+
+export function getSeasonWeatherMods(state) {
+  const pz = ensurePzState(state);
+  const day = pz.dayNumber || 7;
+  const { isNight } = formatPzClock(pz);
+  const w = WEATHER_PRESETS[pz.weather || 'clear'] || WEATHER_PRESETS.clear;
+  let seasonId = 'early_autumn', seasonName = '早秋', nightTempPenalty = 0, hungerMult = 1.0, zombieSpeedMult = 1.0;
+  if (day >= 25) {
+    seasonId = 'early_winter'; seasonName = '初冬'; nightTempPenalty = 7; hungerMult = 1.25; zombieSpeedMult = 0.85;
+  } else if (day >= 13) {
+    seasonId = 'late_autumn'; seasonName = '深秋'; nightTempPenalty = 3.5; hungerMult = 1.12; zombieSpeedMult = 0.92;
+  }
+  if (w.id === 'storm' || w.id === 'rain') zombieSpeedMult = Math.round(zombieSpeedMult * 0.92 * 100) / 100;
+  const effectiveTemp = Math.round((w.temp - (isNight ? nightTempPenalty : 0)) * 10) / 10;
+  return { seasonId, seasonName, isNight, effectiveTemp, nightTempPenalty, hungerMult, zombieSpeedMult };
+}
+
+export function migrateCampusHordes(state, days = 1) {
+  const pz = ensurePzState(state);
+  const day = pz.dayNumber || 7;
+  const zone = MIGRATION_ZONES[day % MIGRATION_ZONES.length];
+  let shiftedCount = 0;
+  const stepRatio = Math.min(0.45, 0.18 * Math.max(1, days));
+  for (const zed of pz.zombies || []) {
+    if (zed.hp <= 0 || zed.state === 'chase') continue;
+    zed.homeX = Math.round(((zed.homeX ?? zed.x) + (zone.x - (zed.homeX ?? zed.x)) * stepRatio) * 10) / 10;
+    zed.homeZ = Math.round(((zed.homeZ ?? zed.z) + (zone.z - (zed.homeZ ?? zed.z)) * stepRatio) * 10) / 10;
+    if (zed.state === 'idle') {
+      zed.targetX = zed.homeX;
+      zed.targetZ = zed.homeZ;
+    }
+    shiftedCount++;
+  }
+  pz.worldMigration = { zoneId: zone.id, zoneName: zone.name, lastMigratedDay: day, shiftedCount };
+  if (Array.isArray(state.logs)) {
+    state.logs.unshift({ at: Date.now(), text: `【尸群迁徙】封锁第 ${day} 日，校区 ${shiftedCount} 只感染体正缓慢向「${zone.name}」方向聚集。` });
+  }
+  return { ok: true, ...pz.worldMigration };
+}
+
+// 第6轮 (2)：NPC 阵营最小声望系统（影响交易价格与服务可用性）
+export function adjustFactionReputation(state, factionId = 'camp', delta = 0, reason = '') {
+  const pz = ensurePzState(state);
+  pz.factionRep ||= { camp: 0, raiders: 0 };
+  const prev = pz.factionRep[factionId] ?? 0;
+  const next = Math.max(-100, Math.min(100, prev + delta));
+  pz.factionRep[factionId] = next;
+  if (reason && Array.isArray(state.logs)) {
+    state.logs.unshift({ at: Date.now(), text: `【阵营声望】${factionId === 'camp' ? '校园营地' : factionId}声望 ${delta >= 0 ? '+' : ''}${delta}（当前 ${next}，原因：${reason}）。` });
+  }
+  return { ok: true, factionId, prev, value: next };
+}
+
+export function getFactionTradeModifiers(state, factionId = 'camp') {
+  const pz = ensurePzState(state);
+  const rep = pz.factionRep?.[factionId] ?? 0;
+  if (rep <= -20) {
+    return { rep, tier: '敌对', priceMult: 1.35, serviceAvailable: false, reason: `营地声望过低 (${rep})，联络人拒绝提供交易与服务！` };
+  }
+  if (rep >= 20) {
+    return { rep, tier: '友善', priceMult: 0.85, serviceAvailable: true, reason: '' };
+  }
+  return { rep, tier: '中立', priceMult: 1.0, serviceAvailable: true, reason: '' };
 }
 
 export function resupplySafehouse(state, kind, consumeItemFn) {
@@ -1212,6 +1294,7 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
     pz.dayNumber = (pz.dayNumber || 7) + 1;
     advanceDailyTimePressure(state, 1);
     consumeSafehouseDaily(state, 1);
+    migrateCampusHordes(state, 1);
   }
   if (pz.metaEvent && pz.metaEvent.timer > 0) {
     pz.metaEvent.timer = Math.max(0, pz.metaEvent.timer - dt);
@@ -1230,7 +1313,8 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
   } else {
     pz.wetness = Math.max(0, (pz.wetness || 0) - dt * 0.9);
   }
-  const targetTemp = 36.8 - (w.temp < 15 ? (15 - w.temp) * (hasCoat ? 0.06 : 0.16) : 0) - (pz.wetness || 0) * 0.012;
+  const seasonMods = getSeasonWeatherMods(state);
+  const targetTemp = 36.8 - (seasonMods.effectiveTemp < 15 ? (15 - seasonMods.effectiveTemp) * (hasCoat ? 0.06 : 0.16) : 0) - (pz.wetness || 0) * 0.012;
   pz.bodyTemp = (pz.bodyTemp || 36.8) + (targetTemp - (pz.bodyTemp || 36.8)) * Math.min(1, dt * 0.5);
 
   // 2. Decay noise ripples & active acoustic decoy traps
@@ -1263,7 +1347,7 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
   const traitNeedsMult = (clsBio?.needsMult || 1) * (diffBio?.needsMult || 1);
   const drainMult = (isMoving ? (pz.stance === 'sprint' ? 1.8 : 1.1) : 0.35) * traitNeedsMult;
   p.water = Math.max(0, (p.water ?? 72) - dt * 0.055 * drainMult);
-  p.food = Math.max(0, (p.food ?? 67) - dt * 0.040 * drainMult);
+  p.food = Math.max(0, (p.food ?? 67) - dt * 0.040 * drainMult * seasonMods.hungerMult);
   if (isMoving) {
     pz.fatigue = Math.min(100, (pz.fatigue || 0) + dt * (pz.stance === 'sprint' ? 0.14 : 0.04));
   } else {
@@ -1372,7 +1456,7 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
       const td = Math.hypot(tx - zed.x, tz - zed.z);
       if (td > 0.78) {
         const baseSpd = zed.kind === 'runner' ? 4.3 : zed.kind === 'brute' ? 2.3 : 2.95;
-        const speed = zed.crippled ? baseSpd * 0.42 : baseSpd;
+        const speed = (zed.crippled ? baseSpd * 0.42 : baseSpd) * seasonMods.zombieSpeedMult;
         const step = Math.min(td, speed * dt);
         const dirX = (tx - zed.x) / td;
         const dirZ = (tz - zed.z) / td;

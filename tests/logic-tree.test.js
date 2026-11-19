@@ -34,6 +34,10 @@ import {
   triggerUtilityOutage,
   canUseSafehouseWater,
   repairUtilityOutage,
+  getSeasonWeatherMods,
+  migrateCampusHordes,
+  adjustFactionReputation,
+  getFactionTradeModifiers,
 } from '../src/ember/pz-survival.js';
 import {
   loadSurvivalData,
@@ -559,5 +563,102 @@ describe('Campus Afterlight Logic Tree v1 (EventBus, A1-A6 Activity State Machin
     });
     assert.equal(wRep.ok, true);
     assert.equal(canUseSafehouseWater(st).ok, true);
+  });
+
+  it('Round 6 (1): campus hordes migrate across zones over days and season/weather affects night temp, hunger, and zombie speed', () => {
+    const st = {
+      player: { x: 60, z: 377, food: 80, water: 80 },
+      logs: [],
+      options: { difficulty: 'standard' },
+    };
+    const pz = ensurePzState(st);
+    pz.dayNumber = 7;
+    pz.clockMinutes = 22 * 60;
+    pz.weather = 'clear';
+    const earlyAut = getSeasonWeatherMods(st);
+
+    pz.dayNumber = 15; // late autumn
+    const lateAut = getSeasonWeatherMods(st);
+    assert.ok(lateAut.effectiveTemp < earlyAut.effectiveTemp, 'Late autumn nights must be colder than early autumn');
+    assert.ok(lateAut.hungerMult > earlyAut.hungerMult, 'Colder season must increase player hunger demand');
+    assert.ok(lateAut.zombieSpeedMult < earlyAut.zombieSpeedMult, 'Colder season must slightly slow zombies');
+
+    pz.zombies = [
+      { id: 'z1', x: 60, z: 377, homeX: 60, homeZ: 377, hp: 50, state: 'idle' },
+    ];
+    pz.dayNumber = 9; // target zone index 1: dining_plaza (-135, 432)
+    const mig = migrateCampusHordes(st, 1);
+    assert.equal(mig.ok, true);
+    assert.equal(mig.zoneId, 'dining_plaza');
+    assert.ok(pz.zombies[0].homeX < 60, 'Idle zombie homeX must slowly drift toward migration zone');
+    assert.equal(pz.worldMigration.lastMigratedDay, 9);
+  });
+
+  it('Round 6 (2): faction reputation rises on quest completion, drops on hostility, and alters trade price/service availability', () => {
+    const st = {
+      player: { x: 60, z: 377 },
+      logs: [],
+      options: { difficulty: 'standard' },
+    };
+    const pz = ensurePzState(st);
+    pz.clockMinutes = 12 * 60;
+    assert.equal(getFactionTradeModifiers(st, 'camp').priceMult, 1.0);
+    assert.equal(getFactionTradeModifiers(st, 'camp').serviceAvailable, true);
+
+    // Completing Lin Che quest chain raises camp rep by +20 -> friendly discount (0.85x)
+    advanceNpcQuestScavenge(st, 3);
+    deliverNpcQuestSupply(st, () => ({ ok: true }), () => {});
+    const friendly = getFactionTradeModifiers(st, 'camp');
+    assert.equal(friendly.rep, 20);
+    assert.equal(friendly.tier, '友善');
+    assert.equal(friendly.priceMult, 0.85);
+
+    // Hostile actions drop camp rep below -20 -> service refused
+    adjustFactionReputation(st, 'camp', -45, '敌对交火');
+    const hostile = getFactionTradeModifiers(st, 'camp');
+    assert.equal(hostile.rep, -25);
+    assert.equal(hostile.tier, '敌对');
+    assert.equal(hostile.serviceAvailable, false);
+    assert.ok(hostile.priceMult > 1.0);
+  });
+
+  it('Round 6 (3): save migration backfills Round 3-6 nested fields for legacy v3 saves without changing version or overwriting progress', () => {
+    // Legacy v3 save missing safehouse, outage flags, npcQuest, factionRep, and worldMigration
+    const legacySave = {
+      version: 3,
+      player: { x: 61, z: 375, health: 80, stamina: 90 },
+      pz: {
+        version: 3,
+        dayNumber: 11,
+        clockMinutes: 600,
+        parts: {
+          head: { hp: 100, wound: 'none', bandaged: false, splinted: false, disinfected: true, dirtyBandage: false, infection: 0 },
+          torso: { hp: 100, wound: 'none', bandaged: false, splinted: false, disinfected: true, dirtyBandage: false, infection: 0 },
+          leftArm: { hp: 85, wound: 'scratch', bandaged: true, splinted: false, disinfected: true, dirtyBandage: false, infection: 0 },
+          rightArm: { hp: 100, wound: 'none', bandaged: false, splinted: false, disinfected: true, dirtyBandage: false, infection: 0 },
+          leftLeg: { hp: 100, wound: 'none', bandaged: false, splinted: false, disinfected: true, dirtyBandage: false, infection: 0 },
+          rightLeg: { hp: 100, wound: 'none', bandaged: false, splinted: false, disinfected: true, dirtyBandage: false, infection: 0 },
+        },
+        safehouse: { waterReserve: 35 }, // partial nested object from older patch
+      },
+    };
+
+    const pz = ensurePzState(legacySave);
+    assert.equal(legacySave.version, 3, 'Save version must remain 3');
+    assert.equal(pz.version, 3, 'pz version must remain 3');
+    assert.equal(pz.dayNumber, 11, 'Existing dayNumber must be preserved');
+    assert.equal(pz.safehouse.waterReserve, 35, 'Existing partial safehouse.waterReserve must not be overwritten');
+    assert.equal(pz.safehouse.generatorFuel, 60, 'Missing safehouse.generatorFuel must be backfilled');
+    assert.equal(pz.safehouse.powerOutage, false, 'Missing safehouse.powerOutage must be backfilled');
+    assert.equal(pz.safehouse.waterOutage, false, 'Missing safehouse.waterOutage must be backfilled');
+    assert.equal(pz.npcQuest.step, 1, 'Missing npcQuest must be backfilled');
+    assert.equal(pz.factionRep.camp, 0, 'Missing factionRep must be backfilled');
+    assert.equal(pz.worldMigration.zoneId, 'south_dorm', 'Missing worldMigration must be backfilled');
+
+    // Persistence round-trip check
+    const persisted = JSON.parse(JSON.stringify(legacySave));
+    assert.equal(persisted.pz.safehouse.waterReserve, 35);
+    assert.equal(persisted.pz.npcQuest.npcName, '林澈');
+    assert.equal(persisted.pz.worldMigration.zoneId, 'south_dorm');
   });
 });
