@@ -253,6 +253,7 @@ export function createScene(canvas, layout, status, options = {}) {
       const selected = selection.has(u.id);
       if (selected !== o.selected) {
         o.ring.material = selected ? ringActive : ringPlain;
+        o.ring.scale.setScalar(selected ? 1.30 : 1);
         o.selected = selected;
       }
       const down = u.hp === 0;

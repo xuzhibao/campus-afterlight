@@ -20,22 +20,65 @@ function formatClock(gameMinutes) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-function formatMission(s, drill) {
-  if (drill) {
-    if (s.encounter?.won) return '近战演练完成。训练档与和平档隔离。';
-    if (s.encounter?.foes?.length) return '感染者在视野内。接近后，右键目标或点击「近战一击」。倒地队员不会自动恢复。';
-    return '感染者暂未进入存活队员的视野。接近宿舍南侧寻找。';
-  }
-  if (s.purifier) return '净水设施已恢复。可以把库存污水制成净水，或自由指挥。';
-  if (s.sites[1]?.seen) return '食堂已经搜索。送滤芯到宿舍后，让一名队员安装。';
-  return '让侦察员搜查食堂，找到滤芯。用搬运员送回宿舍，再由后勤安装。';
+const FILTER = 'campus.quest.filter_core';
+const MISSION_STEPS = ['找滤芯', '带回宿舍', '安装净水器', '做出第一份净水'];
+
+function drillMission(s) {
+  if (s.encounter?.won) return '近战演练完成。训练档与和平档隔离。';
+  if (s.encounter?.foes?.length) return '感染者在视野内。接近后，右键目标或点击「近战一击」。倒地队员不会自动恢复。';
+  return '感染者暂未进入存活队员的视野。接近宿舍南侧寻找。';
 }
 
-export function createHud({ doc = document, canvas, orderButtons, drill, debug = false, onPickUnit }) {
+function readMission(s, drill) {
+  if (drill) return { step: -1, title: '近战演练', text: drillMission(s) };
+  const dorm = s.sites.find(site => site.id === 'dorm');
+  const dining = s.sites.find(site => site.id === 'dining');
+  const carried = s.units.find(unit => (unit.cargo?.[FILTER] ?? 0) > 0);
+  const recovered = (s.recovery?.[FILTER] ?? 0) > 0;
+  const water = dorm?.items?.water ?? 0;
+  // The sole filter cannot disappear: after the known dining chest is empty,
+  // and nobody holds it, it is in dorm stock, on its bench, or already installed.
+  const delivered = Boolean(s.purifier || recovered || dorm?.items?.[FILTER] ||
+    (dining?.seen && dining.items && !dining.items[FILTER] && !carried));
+  const found = Boolean(delivered || carried || dining?.items?.[FILTER]);
+  const running = type => s.units.some(unit => unit.current === type);
+  if (s.purifier && water > 0) return { step: 4, title: '首个净水任务完成 · 可继续沙盒', text: `宿舍已入库 ${water} 份净水。可以继续下令，自由行动。` };
+  if (s.purifier) return { step: 3, title: '4/4 做出第一份净水', action: 'purify', label: '净水一份',
+    text: running('Purify') ? '队员正在执行净水。净水入库才算完成。' : '净水器已装好。选人并点击「净水一份」。' };
+  if (delivered) return { step: 2, title: '3/4 安装净水器', action: recovered ? 'recover' : 'build',
+    label: recovered ? '回收台面剩料' : '安装净水器',
+    text: recovered ? '滤芯在工作台上，回收剩料后再安装。' : running('Build') ? '队员正在执行安装，等待设备就绪。' : '滤芯已到宿舍。选人并点击「安装净水器」。' };
+  if (found) return { step: 1, title: '2/4 把滤芯带回宿舍', action: 'haul', label: '运回滤芯',
+    text: carried ? `${carried.name}携有滤芯。${carried.current === 'Haul' ? '在宿舍卸货后才算搬回。' : '选中该队员并点击「运回滤芯」。'}` : '滤芯已找到。选人并点击「运回滤芯」。' };
+  return { step: 0, title: '1/4 找到净水滤芯', action: 'search', label: '搜索食堂',
+    text: running('Search') ? '正在前往或搜索食堂，找到滤芯后进入下一步。' : '选一名队员，再点击「搜索食堂」。' };
+}
+
+export function createHud({ doc = document, canvas, orderButtons, drill, routeMode = false, debug = false, onPickUnit }) {
   const get = id => doc.getElementById(id);
   const clockEl = get('clock');
   const pauseEl = get('pause');
   const missionEl = get('mission');
+  const missionTitle = get('mission-title');
+  const missionList = get('mission-steps');
+  const missionPrimary = get('mission-primary');
+  const missionRoute = get('mission-route-link');
+  const stepRows = [];
+  let primaryAction = null;
+  let lastStep = null;
+  if (!drill) {
+    for (const [i,name] of MISSION_STEPS.entries()) {
+      const li = doc.createElement('li');
+      const text = doc.createElement('span');
+      text.textContent = `${i+1}. ${name}`;
+      const state = doc.createElement('span');
+      li.append(text, state);
+      missionList.append(li);
+      stepRows.push({li,state});
+    }
+    missionList.hidden = false;
+    missionPrimary.addEventListener('click', () => { if (primaryAction) get(primaryAction)?.click(); });
+  }
   const crewEl = get('crew');
   const logEl = get('log');
 
@@ -114,10 +157,25 @@ export function createHud({ doc = document, canvas, orderButtons, drill, debug =
       lastPause = pauseText;
     }
 
-    const missionText = formatMission(s, drill);
-    if (missionText !== lastMission) {
-      missionEl.textContent = missionText;
-      lastMission = missionText;
+    const mission = readMission(s, drill);
+    const missionKey = `${mission.title}|${mission.text}|${mission.action || ''}`;
+    if (missionKey !== lastMission) {
+      missionTitle.textContent = mission.title;
+      missionEl.textContent = mission.text;
+      primaryAction = mission.action || null;
+      missionPrimary.hidden = !primaryAction;
+      missionPrimary.textContent = mission.label || '';
+      missionRoute.hidden = !(routeMode && (primaryAction === 'search' || primaryAction === 'haul'));
+      lastMission = missionKey;
+    }
+    if (mission.step !== lastStep && !drill) {
+      stepRows.forEach(({li,state}, i) => {
+        li.dataset.state = i<mission.step ? 'done' : i===mission.step ? 'current' : 'waiting';
+        if (i===mission.step) li.setAttribute('aria-current','step');
+        else li.removeAttribute('aria-current');
+        state.textContent = i<mission.step ? '已完成' : i===mission.step ? '当前' : '待办';
+      });
+      lastStep = mission.step;
     }
 
     for (const u of s.units) {
@@ -131,7 +189,7 @@ export function createHud({ doc = document, canvas, orderButtons, drill, debug =
         row.button.setAttribute('aria-pressed', pressed);
         row.pressed = pressed;
       }
-      const mainText = `${u.name} · ${u.role}`;
+      const mainText = selection.has(u.id) ? `${u.name} · ${u.role} · 已选` : `${u.name} · ${u.role}`;
       if (mainText !== row.mainText) {
         row.main.textContent = mainText;
         row.mainText = mainText;
@@ -166,6 +224,8 @@ export function createHud({ doc = document, canvas, orderButtons, drill, debug =
         entry.disabled = disabled;
       }
     }
+
+    missionPrimary.disabled = !primaryAction || Boolean(get(primaryAction)?.disabled);
 
     const recentLog = s.log.slice(-5).reverse();
     while (logRows.length < recentLog.length) {

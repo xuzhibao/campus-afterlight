@@ -1,3 +1,4 @@
+import { createMapLabels } from './map-labels.js';
 import './rts.css';
 import layout from '../campus-layout.json';
 import { createRuntime, createWorld } from '../../game/sim/campus-rts.js';
@@ -27,12 +28,14 @@ const requestedQuality = params.get('quality') || undefined;
 const ROUTE_SPECS = {
   quick: {
     label: '快捷路线',
-    optionLabel: '快捷路线（直达）',
+    buttonLabel: '直达',
+    hint: '路更短',
     summary: '快捷路线（直达）：去程总长 299.91、暴露 207.62；返程总长 301.65、暴露 200.65。',
   },
   covered: {
     label: '遮蔽路线',
-    optionLabel: '遮蔽路线（经 x/z (-26, 486)）',
+    buttonLabel: '遮蔽',
+    hint: '少暴露',
     summary: '遮蔽路线（经 x/z (-26, 486)）：去程总长 340.89、暴露 42.49；返程总长 342.63、暴露 46。',
   },
 };
@@ -41,18 +44,21 @@ const PRESSURE_LABELS = { calm: '平静', busy: '密集' };
 const PRESSURE_ROUTE_NOTE = '以上为起点估算（仅新命令）；实时扫描压力另计，仅触发移速惩罚不伤血。';
 
 if (drill) {
-  get('drill-mode').textContent = '和平切片';
+  get('drill-mode').textContent = '返回和平切片';
   get('drill-mode').href = './campus-rts.html';
   get('attack').hidden = false;
 }
 
-let routeSelect = null;
+let nextRouteId = 'quick';
+const routeButtons = new Map();
+let routeSelection = null;
+let lastRouteReceipt = '';
 let routeEstimate = null;
 let pressureStatus = null;
 let lastPressureText = '';
 let lastPressureDiscrete = '';
 let lastPressureUpdateMs = -Infinity;
-const selectedRouteId = () => (routeSelect?.value === 'covered' ? 'covered' : 'quick');
+const selectedRouteId = () => nextRouteId;
 const fmtMetric = value => (Number.isFinite(value) ? String(Math.round(value * 10) / 10) : '0');
 const fmtThreshold = value => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '0');
 function routeModeHref(nextPressure = null) {
@@ -63,13 +69,26 @@ function routeModeHref(nextPressure = null) {
   if (requestedQuality) next.set('quality', requestedQuality);
   return `./campus-rts.html?${next.toString()}`;
 }
-function renderRouteEstimate(acceptedText = '') {
-  if (!routeSelect || !routeEstimate) return;
+function renderRouteEstimate(acceptedText) {
+  if (!routeEstimate) return;
+  if (acceptedText) lastRouteReceipt = acceptedText;
   const spec = ROUTE_SPECS[selectedRouteId()];
   const note = pressure ? PRESSURE_ROUTE_NOTE : ROUTE_NOTE;
-  routeEstimate.textContent = acceptedText
-    ? `${spec.summary} ${acceptedText}。${note}`
+  routeEstimate.textContent = lastRouteReceipt
+    ? `${spec.summary} ${lastRouteReceipt}。${note}`
     : `${spec.summary} ${note}`;
+}
+
+function pickRoute(id) {
+  if (!routeButtons.has(id)) return;
+  nextRouteId = id;
+  for (const [key, { button, mark }] of routeButtons) {
+    const selected = key === id;
+    button.setAttribute('aria-pressed', String(selected));
+    mark.hidden = !selected;
+  }
+  routeSelection.textContent = `已选${ROUTE_SPECS[id].buttonLabel}。只影响新下达的搜索和运回命令。`;
+  renderRouteEstimate();
 }
 
 function renderPressureStatus(obs, sel) {
@@ -124,23 +143,40 @@ if (routeMode) {
   if (orders) {
     const box = document.createElement('div');
     box.className = 'rts-route-controls';
-    const label = document.createElement('label');
-    label.htmlFor = 'route-choice';
-    label.textContent = '下一条搜索/运回命令路线（仅新命令）：';
-    routeSelect = document.createElement('select');
-    routeSelect.id = 'route-choice';
-    routeSelect.name = 'route-choice';
-    routeSelect.setAttribute('aria-describedby', 'route-estimate');
+    const label = document.createElement('p');
+    label.id = 'route-choice-title';
+    label.className = 'rts-route-title';
+    label.textContent = '选一条路线';
+    const choices = document.createElement('div');
+    choices.id = 'route-choice';
+    choices.className = 'rts-route-choices';
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-labelledby', label.id);
     for (const [id, spec] of Object.entries(ROUTE_SPECS)) {
-      const opt = document.createElement('option');
-      opt.value = id;
-      opt.textContent = spec.optionLabel;
-      routeSelect.append(opt);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rts-route-choice';
+      button.dataset.route = id;
+      const name = document.createElement('strong');
+      name.textContent = spec.buttonLabel;
+      const hint = document.createElement('span');
+      hint.className = 'rts-route-hint';
+      hint.textContent = spec.hint;
+      const mark = document.createElement('span');
+      mark.className = 'rts-route-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = '已选';
+      mark.hidden = true;
+      button.append(name, hint, mark);
+      button.addEventListener('click', () => pickRoute(id));
+      choices.append(button);
+      routeButtons.set(id, {button, mark});
     }
+    routeSelection = document.createElement('p');
+    routeSelection.id = 'route-selection';
+    routeSelection.setAttribute('role', 'status');
     routeEstimate = document.createElement('p');
     routeEstimate.id = 'route-estimate';
-    routeEstimate.setAttribute('aria-live', 'polite');
-    routeSelect.addEventListener('change', () => renderRouteEstimate());
     const pressureNav = document.createElement('p');
     pressureNav.className = 'rts-pressure-links';
     const pressureTitle = document.createElement('span');
@@ -164,17 +200,17 @@ if (routeMode) {
       pressureStatus.setAttribute('role', 'status');
       pressureStatus.setAttribute('aria-live', 'off');
       pressureStatus.setAttribute('aria-label', '扫描压力状态');
-      box.append(label, routeSelect, pressureNav);
+      box.append(label, choices, routeSelection, pressureNav);
       orders.before(box);
       orders.after(routeEstimate);
       const mission = document.getElementById('mission');
       if (mission) mission.before(pressureStatus);
       else box.append(pressureStatus);
     } else {
-      box.append(label, routeSelect, routeEstimate, pressureNav);
+      box.append(label, choices, routeSelection, routeEstimate, pressureNav);
       orders.before(box);
     }
-    renderRouteEstimate();
+    pickRoute(nextRouteId);
   }
 }
 
@@ -206,6 +242,7 @@ async function start() {
     canvas,
     orderButtons,
     drill,
+    routeMode,
     debug,
     onPickUnit: (id, extend) => coordinator?.setSelection([id], extend),
   });
@@ -216,10 +253,15 @@ async function start() {
     onSceneChange: info => coordinator?.markSceneDirty(true, info),
   });
 
+  const mapLabels = createMapLabels(get('map-labels'),canvas);
   const initialModelState = display.getModelState();
   coordinator = createRtsCoordinator({
     runtime: initialRuntime,
-    draw: (obs, sel) => display.draw(obs, sel),
+    draw: (obs, sel) => {
+      const metrics = display.draw(obs, sel);
+      if (metrics) mapLabels.draw(obs, sel, display.screen);
+      return metrics;
+    },
     renderUi: (obs, sel, focus) => {
       hud.render(obs, sel, focus);
       renderPressureStatus(obs, sel);

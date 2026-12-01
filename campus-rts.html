@@ -10,16 +10,22 @@
   <noscript>请启用 JavaScript 以启动三人求生。</noscript>
   <header class="rts-top">
     <div><p>南生活区 / RTS 验证切片</p><h1>余烬校园</h1></div>
-    <div class="rts-status"><output id="clock" aria-label="校园时间">16:00</output><button id="pause" type="button">暂停</button><button id="save" type="button">存档</button><button id="load" type="button">读档</button><a id="drill-mode" href="?encounter=1">近战演练</a><a href="./index.html">原版</a></div>
+    <div class="rts-status"><output id="clock" aria-label="校园时间">16:00</output><button id="pause" type="button">暂停</button><button id="save" type="button">存档</button><button id="load" type="button">读档</button><a id="drill-mode" href="?encounter=1" aria-describedby="mode-switch-note">独立近战演练</a><small id="mode-switch-note">切换不自动存档</small><a href="./index.html">原版</a></div>
   </header>
   <main>
     <section class="rts-world" aria-label="校园地图">
-      <canvas id="map" aria-label="校园 3D 地图"></canvas><div id="selection-box" hidden></div>
+      <canvas id="map" aria-label="校园 3D 地图"></canvas><div id="map-labels" aria-hidden="true"></div><div id="selection-box" hidden></div>
       <p class="rts-map-status" id="map-status">载入校园导航…</p>
-      <p class="rts-controls">左键 / 框选 · Shift 增选 / 追加 · 右键下令 · 滚轮缩放 · 方向键平移</p>
+      <p class="rts-controls"><span class="rts-desktop-controls">左键 / 框选 · Shift 增选 / 追加 · 右键下令 · 滚轮缩放 · 方向键平移</span><span class="rts-tap-controls">轻点队员选中，也可在下方选人，再点任务按钮下令。</span></p>
     </section>
     <aside class="rts-console">
-      <section class="rts-mission"><p class="rts-label">小冉 · 无线电</p><h2>把水带回来</h2><p id="mission">让侦察员搜查食堂，找到滤芯。用搬运员送回宿舍，再由后勤安装。</p></section>
+      <section class="rts-mission" aria-labelledby="mission-title">
+        <p class="rts-label" id="mission-label">小冉 · 无线电</p>
+        <h2 id="mission-title">净水任务</h2>
+        <ol id="mission-steps" class="rts-mission-steps" aria-label="净水任务进度" hidden></ol>
+        <p id="mission" role="status">等待校园就绪…</p>
+        <div class="rts-mission-action"><button id="mission-primary" type="button" hidden></button><a id="mission-route-link" href="#route-choice" hidden>调整路线</a></div>
+      </section>
       <section><h2>三人小队</h2><div class="rts-crew" id="crew"></div></section>
       <section><h2>命令面板</h2><div class="rts-orders">
         <button id="search" type="button">搜索食堂</button><button id="haul" type="button">运回滤芯</button>

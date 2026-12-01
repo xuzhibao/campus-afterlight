@@ -69,11 +69,15 @@ export function buildSceneSignature(observation, selection, viewRevision, qualit
 export function buildUiSignature(observation, selection, focus, drill) {
   const clockMinutes = Math.floor(observation.gameMinutes ?? 0) % 1440;
   const sites = observation.sites ?? [];
-  const diningSeen = sites[1]?.seen ? 1 : 0;
+  const dining = sites.find(site => site.id === 'dining');
+  const dorm = sites.find(site => site.id === 'dorm');
+  const diningSeen = dining?.seen ? 1 : 0;
+  const filterId = 'campus.quest.filter_core';
+  const objectiveStock = `${dining?.items?.[filterId] ?? 0}:${dorm?.items?.[filterId] ?? 0}:${dorm?.items?.water ?? 0}:${observation.recovery?.[filterId] ?? 0}`;
   const recoveryCount = Object.keys(observation.recovery || {}).length;
   const encounterWon = observation.encounter?.won ? 1 : 0;
   const foeCount = observation.encounter?.foes?.length ?? 0;
-  let key = `${clockMinutes}|${observation.paused ? 1 : 0}|${observation.purifier ? 1 : 0}|${diningSeen}|${recoveryCount}|${drill ? 1 : 0}|${encounterWon}|${foeCount}|${focus}`;
+  let key = `${clockMinutes}|${observation.paused ? 1 : 0}|${observation.purifier ? 1 : 0}|${diningSeen}|${objectiveStock}|${recoveryCount}|${drill ? 1 : 0}|${encounterWon}|${foeCount}|${focus}`;
   const units = observation.units ?? [];
   for (let i = 0; i < units.length; i++) {
     const u = units[i];
