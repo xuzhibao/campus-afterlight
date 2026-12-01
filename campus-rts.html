@@ -10,7 +10,7 @@
   <noscript>请启用 JavaScript 以启动三人求生。</noscript>
   <header class="rts-top">
     <div><p>南生活区 / RTS 验证切片</p><h1>余烬校园</h1></div>
-    <div class="rts-status"><output id="clock" aria-label="校园时间">16:00</output><button id="pause" type="button">暂停</button><button id="save" type="button">存档</button><button id="load" type="button">读档</button><a href="./index.html">原版</a></div>
+    <div class="rts-status"><output id="clock" aria-label="校园时间">16:00</output><button id="pause" type="button">暂停</button><button id="save" type="button">存档</button><button id="load" type="button">读档</button><a id="drill-mode" href="?encounter=1">近战演练</a><a href="./index.html">原版</a></div>
   </header>
   <main>
     <section class="rts-world" aria-label="校园地图">
@@ -24,7 +24,7 @@
       <section><h2>命令面板</h2><div class="rts-orders">
         <button id="search" type="button">搜索食堂</button><button id="haul" type="button">运回滤芯</button>
         <button id="build" type="button">安装净水器</button><button id="purify" type="button">净水一份</button>
-        <button id="recover" type="button">回收台面剩料</button><button id="hold" type="button">原地留守</button><button id="stop" type="button">清空订单</button>
+        <button id="recover" type="button">回收台面剩料</button><button id="attack" type="button" hidden>近战一击</button><button id="hold" type="button">原地留守</button><button id="stop" type="button">清空订单</button>
       </div></section>
       <section><h2>行动记录</h2><p id="notice" role="status"></p><ol id="log"></ol></section>
     </aside>

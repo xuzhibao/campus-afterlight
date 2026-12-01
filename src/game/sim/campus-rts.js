@@ -1,3 +1,5 @@
+import { OPPONENT_ID, setupEncounter, coordinateEncounter, validEncounter } from './rts-encounter.js';
+
 export const STEP_SECONDS = .05;
 export const SCHEMA = 1;
 const TIP_LIMIT = 8;
@@ -11,7 +13,7 @@ const add = (store, key, delta) => {
   else store[key] = amount;
 };
 const itemLabels = Object.freeze({ [FILTER]:'净水滤芯', scrap:'零件', cloth:'布料', dirty_water:'污水', water:'净水' });
-const actions = new Set(['Move','Search','Haul','Build','Purify','Recover','Hold','Stop','Cancel']);
+const actions = new Set(['Move','Search','Haul','Build','Purify','Recover','Hold','Stop','Cancel','Attack']);
 const validItem = id => Object.hasOwn(itemLabels,id);
 const crew = [
   { id:'lin', name:'林遥', role:'侦察', x:102,z:370, speed:22 },
@@ -19,9 +21,10 @@ const crew = [
   { id:'yu', name:'余白', role:'后勤', x:114,z:370, speed:18 },
 ];
 
-export function createWorld(worldId = 'campus-rts-m1') {
+export function createWorld(worldId = 'campus-rts-m1', {drill=false}={}) {
   return {
     schemaVersion:SCHEMA, worldId, tick:0, nextSequence:1, appliedSequence:0, pending:[],
+    ...(drill?{encounter:setupEncounter(crew.map(u=>u.id))}:{}),
     units:crew.map(unit => ({...unit, cargo:{}, queue:[], current:null, held:false, last:'待命'})),
     sites:{
       dorm:{id:'dorm',name:'宿舍净水工位',x:108,z:370,stock:{scrap:2,cloth:2,dirty_water:2},seen:true,lastSeenStock:{scrap:2,cloth:2,dirty_water:2}},
@@ -39,7 +42,7 @@ const siteId = id => id === 'dorm' || id === 'dining';
 const validCmd = c => record(c) && actions.has(c.type) && Array.isArray(c.unitIds) && c.unitIds.length > 0 && c.unitIds.every(x => typeof x === 'string') && record(c.target) && typeof c.queue === 'boolean' &&
   (c.type === 'Move' ? point(c.target) : c.type === 'Search' ? siteId(c.target.site) :
     c.type === 'Haul' ? c.target.from === 'dining' && c.target.to === 'dorm' && c.target.item === FILTER && c.target.maxQuantity === 1 :
-    c.type === 'Cancel' ? typeof c.target.taskId === 'string' : true);
+    c.type === 'Cancel' ? typeof c.target.taskId === 'string' : c.type==='Attack' ? !c.queue && c.target.actorId===OPPONENT_ID : true);
 const commandId = (worldId, seq) => JSON.stringify([worldId,'player',seq]);
 function commandSequence(id, w) {
   if (typeof id !== 'string') return null;
@@ -74,7 +77,8 @@ export function validWorld(w) {
   if (!record(w) || w.schemaVersion!==SCHEMA || typeof w.worldId!=='string' || !w.worldId.length ||
       !isInt(w.tick) || !isInt(w.nextSequence) || !isInt(w.appliedSequence) || w.nextSequence<=w.appliedSequence ||
       !Array.isArray(w.pending) || !w.pending.every(c => validCmd(c) && isInt(c.sequence) && c.sequence>w.appliedSequence && c.sequence<w.nextSequence && c.commandId===commandId(w.worldId,c.sequence)) ||
-      !Array.isArray(w.units) || w.units.length!==crew.length || !record(w.sites) ||
+      !Array.isArray(w.units) || w.units.length!==crew.length || !record(w.sites) || !validEncounter(w.encounter,crew.map(u=>u.id),w.tick) ||
+      (!w.encounter && w.pending.some(c=>c.type==='Attack')) ||
       !record(w.tool) || w.tool.id!=='dorm-wrench-01' || w.tool.station!=='dorm' ||
       !record(w.ledgers) || !Object.entries(w.ledgers).every(([k,l]) => commandSequence(k,w) && record(l) && [l.max,l.reserved,l.picked,l.delivered].every(isInt) && l.max===1 && l.reserved+l.picked<=l.max && l.delivered<=l.picked) ||
       !store(w.workbenchRecovery) || typeof w.purifier!=='boolean' || (w.purifier ? !isInt(w.installedAtTick) || w.installedAtTick>w.tick : w.installedAtTick!==null) ||
@@ -84,7 +88,7 @@ export function validWorld(w) {
     const u=w.units[i];
     return u?.id===expected.id && u.name===expected.name && u.role===expected.role && u.speed===expected.speed &&
       point(u) && store(u.cargo) && typeof u.last==='string' && typeof u.held==='boolean' &&
-      Array.isArray(u.queue) && u.queue.every(t=>validTask(t,u,w,true)) && (u.current===null || validTask(u.current,u,w,false));
+      Array.isArray(u.queue) && (!w.encounter || w.encounter.crew[u.id]>0 || (!u.current && !u.queue.length && !u.held)) && u.queue.every(t=>validTask(t,u,w,true)) && (u.current===null || validTask(u.current,u,w,false));
   })) return false;
   if (w.tool.ownerTaskId!==null && !w.units.some(u=>u.current?.id===w.tool.ownerTaskId && u.current.phase==='work')) return false;
   const jobs=w.units.flatMap(u=>[u.current,...u.queue].filter(Boolean));
@@ -100,6 +104,7 @@ export function validWorld(w) {
 export function createRuntime(map, world = createWorld()) {
   if (!validWorld(world)) throw Error('Invalid campus RTS save');
   let paused = false, accumulator = 0;
+  const encounter=world.encounter?coordinateEncounter(world.encounter,map,world.units):null;
   const message = text => {world.log.push({tick:world.tick,text}); if (world.log.length>TIP_LIMIT) world.log.shift();};
   const inspect = site => {site.seen=true;site.lastSeenStock={...site.stock};};
   const activeLedgers = () => new Set(world.units.flatMap(u=>[u.current,...u.queue]).filter(Boolean).map(t=>t.commandId));
@@ -107,6 +112,7 @@ export function createRuntime(map, world = createWorld()) {
     const seq = world.nextSequence;
     const c = {unitIds,type,target,queue,sequence:seq,commandId:commandId(world.worldId,seq)};
     if (!validCmd(c)) return { accepted:false, reason:'INVALID_COMMAND' };
+    if (type==='Attack' && !encounter)return { accepted:false, reason:'MODE_DISABLED' };
     world.pending.push(structuredClone(c));
     world.nextSequence++;
     return { accepted:true, commandId:c.commandId };
@@ -133,13 +139,19 @@ export function createRuntime(map, world = createWorld()) {
       executed.add(id);
       const unit=world.units.find(u=>u.id===id);
       if (!unit) {message('命令部分拒绝：未知队员 '+id);continue;}
+      if (encounter && !encounter.alive(id)){message(unit.name+'已倒地，不能执行命令');continue;}
+      if(c.type==='Attack'){
+        const denial=encounter.strike(id,c.target.actorId,world.tick);
+        message(unit.name+'：'+(denial||'准备近战'));
+        continue;
+      }
       if (c.type==='Cancel') {
         if (unit.current?.id===c.target.taskId) stop(unit,'已取消',false);
         else unit.queue=unit.queue.filter(t=>t.id!==c.target.taskId);
         continue;
       }
-      if (c.type==='Stop' || c.type==='Hold') {stop(unit,c.type==='Hold'?'留守':'已停止');unit.held=c.type==='Hold';continue;}
-      if (!c.queue) stop(unit,'订单替换');
+      if (c.type==='Stop' || c.type==='Hold') {encounter?.interrupt(id);stop(unit,c.type==='Hold'?'留守':'已停止');unit.held=c.type==='Hold';continue;}
+      if (!c.queue){encounter?.interrupt(id);stop(unit,'订单替换');}
       unit.held=false;
       unit.queue.push({id:JSON.stringify([c.commandId,id]),commandId:c.commandId,type:c.type,target:c.target,phase:'start',path:[],reserved:0,carrying:0,remaining:0,wip:{}});
     }
@@ -233,7 +245,19 @@ export function createRuntime(map, world = createWorld()) {
     for (const u of world.units) {
       if(!u.current && u.queue.length){u.current=u.queue.shift();u.last='执行 '+u.current.type;start(u,u.current);}
     }
+    // Every action below reads one shared state after all movement, never an earlier unit's damage.
+    encounter?.moveFoe(STEP_SECONDS);
     for (const u of world.units) if(u.current) move(u,u.current);
+    if(encounter){
+      const result=encounter.settle(world.tick);
+      const name=id=>world.units.find(u=>u.id===id)?.name??'训练感染者';
+      for(const a of result.actions)message(name(a.actorId)+' → '+name(a.targetId)+'：'+a.amount);
+      for(const id of result.fallen){
+        const u=world.units.find(u=>u.id===id);
+        if(u){stop(u,'已倒地');u.held=false;message(u.name+'已倒地，其他队员可继续');}
+        else message('训练感染者已击倒');
+      }
+    }
     for (const u of world.units) if(u.current && !u.current.path.length) finish(u,u.current);
     const live=activeLedgers();
     for(const k of Object.keys(world.ledgers)) if(!live.has(k))delete world.ledgers[k];
@@ -246,7 +270,8 @@ export function createRuntime(map, world = createWorld()) {
   function observe() {
     return {
       tick:world.tick, gameMinutes:960+world.tick/200, paused, purifier:world.purifier, recovery:{...world.workbenchRecovery},
-      units:world.units.map(u=>({id:u.id,name:u.name,role:u.role,x:u.x,z:u.z,held:u.held,last:u.last,cargo:{...u.cargo},current:u.current?.type??null,queued:u.queue.length})),
+      ...(encounter?{encounter:encounter.observe()}:{}),
+      units:world.units.map(u=>({id:u.id,name:u.name,role:u.role,x:u.x,z:u.z,...(encounter?{hp:world.encounter.crew[u.id]}:{}),held:u.held,last:u.last,cargo:{...u.cargo},current:u.current?.type??null,queued:u.queue.length})),
       sites:Object.values(world.sites).map(s=>({id:s.id,name:s.name,x:s.x,z:s.z,seen:s.seen,items:s.seen?{...s.lastSeenStock}:null})),
       log:structuredClone(world.log),
     };

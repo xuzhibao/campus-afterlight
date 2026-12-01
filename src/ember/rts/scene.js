@@ -29,14 +29,15 @@ export function createScene(canvas, layout, status) {
   const ringPlain = new T.MeshBasicMaterial({color:0x97bb9e,side:T.DoubleSide});
   const ringActive = new T.MeshBasicMaterial({color:0xfbe1a0,side:T.DoubleSide});
   const unitShades=[paint(0x8bb6d9),paint(0xffbf78),paint(0xa8d7a4)];
+  const foePaint=paint(0xc77064), downPaint=paint(0x59605e);
   const placeShades=[paint(0xa7d9b2),paint(0xe8a96a)];
   const entities=new Map();
-  function entity(key,index,isSite) {
+  function entity(key,index,isSite,isFoe=false) {
     if (entities.has(key))return entities.get(key);
-    const root=new T.Group(), mesh=new T.Mesh(isSite?flagGeo:bodyGeo,(isSite?placeShades:unitShades)[index]);
+    const root=new T.Group(), mesh=new T.Mesh(isSite?flagGeo:bodyGeo,isFoe?foePaint:(isSite?placeShades:unitShades)[index]);
     mesh.position.y=isSite?1.5:3.2;root.add(mesh);
     const ring=new T.Mesh(ringGeo,ringPlain);ring.rotation.x=-Math.PI/2;ring.position.y=.2;root.add(ring);
-    scene.add(root);const value={root,ring};entities.set(key,value);return value;
+    scene.add(root);const value={root,ring,mesh};entities.set(key,value);return value;
   }
   function view() {
     const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -50,8 +51,13 @@ export function createScene(canvas, layout, status) {
   }
   function draw(observation,selection) {
     view();
-    observation.units.forEach((u,i)=>{const o=entity(u.id,i,false);o.root.position.set(u.x,layout.groundY+.5,u.z);o.ring.material=selection.has(u.id)?ringActive:ringPlain;});
+    observation.units.forEach((u,i)=>{const o=entity(u.id,i,false);o.root.position.set(u.x,layout.groundY+.5,u.z);o.ring.material=selection.has(u.id)?ringActive:ringPlain;o.mesh.material=u.hp===0?downPaint:unitShades[i];o.mesh.rotation.z=u.hp===0?Math.PI/2:0;});
     observation.sites.forEach((s,i)=>{const o=entity(s.id,i,true);o.root.position.set(s.x,layout.groundY+.5,s.z);o.ring.material=s.seen?ringPlain:ringActive;});
+    const visibleFoes=new Set();
+    for(const f of observation.encounter?.foes??[]){
+      const o=entity(f.id,0,false,true);o.root.position.set(f.x,layout.groundY+.5,f.z);o.root.visible=true;visibleFoes.add(f.id);
+    }
+    for(const [k,o] of entities)if(k==='practice-zombie'&&!visibleFoes.has(k))o.root.visible=false;
     renderer.render(scene,camera);
   }
   function screen(position) {

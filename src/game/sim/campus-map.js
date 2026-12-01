@@ -77,5 +77,24 @@ export function createCampusMap({ origin, width, height, cell }, bytes) {
     if (nearest === end) path.push({ x:target.x, z:target.z });
     return result(nearest === end ? 'complete' : 'partial', nearest === end ? null : 'NO_COMPLETE_ROUTE', path);
   }
-  return { route, isWalkable: p => walk(project(p)) };
+  function lineOfSight(a,b) {
+    const p = project(a), q = project(b);
+    if (!walk(p) || !walk(q)) return false;
+    // Continuous-grid traversal: corner crossings must not see diagonally between two blocked cells.
+    let x=p%width, z=Math.floor(p/width), endX=q%width, endZ=Math.floor(q/width);
+    const dx=b.x-a.x,dz=b.z-a.z, sx=Math.sign(dx), sz=Math.sign(dz);
+    const nextX = () => sx ? (origin[0]+(x+(sx>0?1:0))*cell-a.x)/dx : Infinity;
+    const nextZ = () => sz ? (origin[1]+(z+(sz>0?1:0))*cell-a.z)/dz : Infinity;
+    while(x!==endX || z!==endZ){
+      const tx=x===endX?Infinity:nextX(), tz=z===endZ?Infinity:nextZ();
+      if(Math.abs(tx-tz)<1e-9) {
+        if(!walk(z*width+x+sx)||!walk((z+sz)*width+x))return false;
+        x+=sx;z+=sz;
+      } else if(tx<tz)x+=sx;
+      else z+=sz;
+      if(!walk(z*width+x))return false;
+    }
+    return true;
+  }
+  return { route, lineOfSight, isWalkable: p => walk(project(p)) };
 }
