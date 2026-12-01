@@ -89,6 +89,17 @@ export function buildUiSignature(observation, selection, focus, drill) {
   for (let i = start; i < log.length; i++) {
     key += `|l:${log[i].tick}:${log[i].text}`;
   }
+  const scan = observation.scan;
+  if (scan) {
+    key += `|scan:${scan.profile ?? ''}`;
+    for (let i = 0; i < units.length; i++) {
+      const id = units[i].id;
+      const su = scan.units instanceof Map ? scan.units.get(id) : scan.units?.[id];
+      if (su) {
+        key += `|su:${id},${su.heat ?? ''},${su.los ? 1 : 0},${su.warned ? 1 : 0},${su.slowed ? 1 : 0}`;
+      }
+    }
+  }
   return key;
 }
 

@@ -108,6 +108,48 @@ export function createScene(canvas, layout, status, options = {}) {
   const downPaint = paint(0x59605e);
   const placeShades = [paint(0xa7d9b2), paint(0xe8a96a)];
   const entities = new Map();
+  let scannerMarker = null;
+
+  function syncScannerMarker(scan) {
+    const pos = scan?.scanner;
+    const active = Boolean(pos && Number.isFinite(pos.x) && Number.isFinite(pos.z));
+    if (!active) {
+      if (scannerMarker?.visible) {
+        scannerMarker.root.visible = false;
+        scannerMarker.visible = false;
+      }
+      return;
+    }
+    if (!scannerMarker) {
+      const root = new T.Group();
+      root.name = 'scan-pressure-scanner';
+      const beacon = new T.Mesh(new T.ConeGeometry(2.4, 6.5, 4), paint(0xd93b58, 0.5));
+      beacon.position.y = 3.25;
+      beacon.castShadow = false;
+      beacon.receiveShadow = false;
+      root.add(beacon);
+      const ring = new T.Mesh(
+        new T.RingGeometry(4.6, 5.6, 24),
+        new T.MeshBasicMaterial({ color: 0xf46b85, side: T.DoubleSide }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.25;
+      ring.castShadow = false;
+      ring.receiveShadow = false;
+      root.add(ring);
+      scene.add(root);
+      scannerMarker = { root, x: NaN, z: NaN, visible: true };
+    }
+    if (pos.x !== scannerMarker.x || pos.z !== scannerMarker.z) {
+      scannerMarker.root.position.set(pos.x, layout.groundY + 0.5, pos.z);
+      scannerMarker.x = pos.x;
+      scannerMarker.z = pos.z;
+    }
+    if (!scannerMarker.visible) {
+      scannerMarker.root.visible = true;
+      scannerMarker.visible = true;
+    }
+  }
 
   function entity(key, index, isSite, isFoe = false) {
     const existing = entities.get(key);
@@ -255,6 +297,8 @@ export function createScene(canvas, layout, status, options = {}) {
         o.visible = false;
       }
     }
+
+    syncScannerMarker(observation.scan);
 
     renderer.render(scene, camera);
 

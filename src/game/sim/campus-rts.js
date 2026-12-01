@@ -21,11 +21,21 @@ const crew = [
   { id:'yu', name:'余白', role:'后勤', x:114,z:370, speed:18 },
 ];
 
-export function createWorld(worldId = 'campus-rts-m1', {drill=false,routeMode=false}={}) {
+export const SCANNER = Object.freeze({ x: 70, z: 330 });
+const SCAN_PROFILES = new Set(['calm', 'busy']);
+const SCAN_WARN_HEAT = 48;
+const SCAN_SLOW_HEAT = 105;
+const SCAN_MAX_HEAT = 150;
+const SCAN_COOL_STEP = 3;
+const SCAN_SLOW_FACTOR = 0.55;
+
+export function createWorld(worldId = 'campus-rts-m1', {drill=false,routeMode=false,pressure=null}={}) {
+  if (pressure !== null && (!SCAN_PROFILES.has(pressure) || routeMode !== true || drill)) throw Error('Invalid pressure mode');
   return {
     schemaVersion:SCHEMA, worldId, tick:0, nextSequence:1, appliedSequence:0, pending:[],
     ...(drill?{encounter:setupEncounter(crew.map(u=>u.id))}:{}),
     ...(routeMode?{routeMode:true}:{}),
+    ...(pressure?{scan:{profile:pressure,units:Object.fromEntries(crew.map(u=>[u.id,{heat:0}]))}}:{}),
     units:crew.map(unit => ({...unit, cargo:{}, queue:[], current:null, held:false, last:'待命'})),
     sites:{
       dorm:{id:'dorm',name:'宿舍净水工位',x:108,z:370,stock:{scrap:2,cloth:2,dirty_water:2},seen:true,lastSeenStock:{scrap:2,cloth:2,dirty_water:2}},
@@ -90,12 +100,23 @@ function validTask(t,u,w,queued) {
   }
   return !Object.keys(t.wip).length && t.remaining===0 && (queued?!t.path.length:t.phase==='approach');
 }
+const validScan = s => {
+  if (!record(s)) return false;
+  const keys = Object.keys(s);
+  if (keys.length !== 2 || !SCAN_PROFILES.has(s.profile) || !record(s.units)) return false;
+  const uKeys = Object.keys(s.units);
+  return uKeys.length === crew.length && crew.every(u => {
+    const e = Object.hasOwn(s.units, u.id) ? s.units[u.id] : null;
+    return record(e) && Object.keys(e).length === 1 && Object.hasOwn(e, 'heat') && isInt(e.heat) && e.heat <= SCAN_MAX_HEAT;
+  });
+};
 export function validWorld(w) {
   if (!record(w) || w.schemaVersion!==SCHEMA || typeof w.worldId!=='string' || !w.worldId.length ||
       !isInt(w.tick) || !isInt(w.nextSequence) || !isInt(w.appliedSequence) || w.nextSequence<=w.appliedSequence ||
       !Array.isArray(w.pending) || !w.pending.every(c => validCmd(c) && isInt(c.sequence) && c.sequence>w.appliedSequence && c.sequence<w.nextSequence && c.commandId===commandId(w.worldId,c.sequence)) ||
       !Array.isArray(w.units) || w.units.length!==crew.length || !record(w.sites) || !validEncounter(w.encounter,crew.map(u=>u.id),w.tick) ||
       (w.routeMode !== undefined && typeof w.routeMode !== 'boolean') ||
+      (Object.hasOwn(w, 'scan') && (w.routeMode !== true || !!w.encounter || !validScan(w.scan))) ||
       (!w.encounter && w.pending.some(c=>c.type==='Attack')) ||
       (!w.routeMode && w.pending.some(c=>hasRouteId(c.target))) ||
       !record(w.tool) || w.tool.id!=='dorm-wrench-01' || w.tool.station!=='dorm' ||
@@ -124,6 +145,7 @@ export function createRuntime(map, world = createWorld()) {
   if (!validWorld(world)) throw Error('Invalid campus RTS save');
   let paused = false, accumulator = 0;
   const encounter=world.encounter?coordinateEncounter(world.encounter,map,world.units):null;
+  const scanLos=world.scan?Object.fromEntries(world.units.map(u=>[u.id,Boolean(map.lineOfSight(SCANNER,{x:u.x,z:u.z}))])):null;
   const message = text => {world.log.push({tick:world.tick,text}); if (world.log.length>TIP_LIMIT) world.log.shift();};
   const inspect = site => {site.seen=true;site.lastSeenStock={...site.stock};};
   const activeLedgers = () => new Set(world.units.flatMap(u=>[u.current,...u.queue]).filter(Boolean).map(t=>t.commandId));
@@ -220,7 +242,7 @@ export function createRuntime(map, world = createWorld()) {
     return route(u,t,world.sites.dorm,'approach');
   }
   function move(u,t) {
-    let budget=u.speed*STEP_SECONDS;
+    let budget=u.speed*STEP_SECONDS*(world.scan&&world.scan.units[u.id].heat>=SCAN_SLOW_HEAT?SCAN_SLOW_FACTOR:1);
     while(budget>0 && t.path.length) {
       const p=t.path[0],d=Math.hypot(p.x-u.x,p.z-u.z);
       if(d<=budget) {u.x=p.x;u.z=p.z;budget-=d;t.path.shift();}
@@ -268,6 +290,20 @@ export function createRuntime(map, world = createWorld()) {
     }
     add(world.sites.dorm.stock,'water',1);inspect(world.sites.dorm);return done(u,'净水 ×1 已入库');
   }
+  function settleScan() {
+    const seen = world.units.map(u => Boolean(map.lineOfSight(SCANNER, { x: u.x, z: u.z })));
+    const gain = world.scan.profile === 'busy' ? 1 : (world.tick % 3 === 0 ? 1 : 0);
+    world.units.forEach((u, i) => {
+      const los = seen[i];
+      scanLos[u.id] = los;
+      const entry = world.scan.units[u.id];
+      const prev = entry.heat;
+      const next = los ? Math.min(SCAN_MAX_HEAT, prev + gain) : Math.max(0, prev - SCAN_COOL_STEP);
+      entry.heat = next;
+      if (prev < SCAN_SLOW_HEAT && next >= SCAN_SLOW_HEAT) message(u.name + '：扫描过热，移速降至55%');
+      else if (prev < SCAN_WARN_HEAT && next >= SCAN_WARN_HEAT) message(u.name + '：进入扫描警戒');
+    });
+  }
   function tick() {
     if (paused) return;
     world.tick++;
@@ -293,6 +329,7 @@ export function createRuntime(map, world = createWorld()) {
         else message('训练感染者已击倒');
       }
     }
+    if(world.scan) settleScan();
     for (const u of world.units) if(u.current && !u.current.path.length) finish(u,u.current);
     const live=activeLedgers();
     for(const k of Object.keys(world.ledgers)) if(!live.has(k))delete world.ledgers[k];
@@ -302,11 +339,31 @@ export function createRuntime(map, world = createWorld()) {
     accumulator+=Math.min(seconds,.25);
     while(accumulator+1e-9>=STEP_SECONDS){tick();accumulator=Math.max(0,accumulator-STEP_SECONDS);}
   }
+  function observeScan() {
+    let exposedCount = 0, warnedCount = 0, slowedCount = 0, maxUnitHeat = 0;
+    const units = {};
+    for (const u of world.units) {
+      const heat = world.scan.units[u.id].heat, los = scanLos[u.id];
+      const warned = heat >= SCAN_WARN_HEAT, slowed = heat >= SCAN_SLOW_HEAT;
+      if (los) exposedCount++;
+      if (warned) warnedCount++;
+      if (slowed) slowedCount++;
+      if (heat > maxUnitHeat) maxUnitHeat = heat;
+      units[u.id] = { heat, los, warned, slowed };
+    }
+    return {
+      profile: world.scan.profile,
+      scanner: { x: SCANNER.x, z: SCANNER.z },
+      warnAt: SCAN_WARN_HEAT, slowAt: SCAN_SLOW_HEAT, maxHeat: SCAN_MAX_HEAT,
+      exposedCount, warnedCount, slowedCount, maxUnitHeat, units,
+    };
+  }
   function observe() {
     return {
       tick:world.tick, gameMinutes:960+world.tick/200, paused, purifier:world.purifier, recovery:{...world.workbenchRecovery},
       ...(encounter?{encounter:encounter.observe()}:{}),
-      units:world.units.map(u=>({id:u.id,name:u.name,role:u.role,x:u.x,z:u.z,...(encounter?{hp:world.encounter.crew[u.id]}:{}),held:u.held,last:u.last,cargo:{...u.cargo},current:u.current?.type??null,queued:u.queue.length})),
+      ...(world.scan?{scan:observeScan()}:{}),
+      units:world.units.map(u=>({id:u.id,name:u.name,role:u.role,x:u.x,z:u.z,...(encounter?{hp:world.encounter.crew[u.id]}:{}),...(world.scan?{heat:world.scan.units[u.id].heat,los:scanLos[u.id],slowed:world.scan.units[u.id].heat>=SCAN_SLOW_HEAT}:{}),held:u.held,last:u.last,cargo:{...u.cargo},current:u.current?.type??null,queued:u.queue.length})),
       sites:Object.values(world.sites).map(s=>({id:s.id,name:s.name,x:s.x,z:s.z,seen:s.seen,items:s.seen?{...s.lastSeenStock}:null})),
       log:structuredClone(world.log),
     };

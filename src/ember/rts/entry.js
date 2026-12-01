@@ -19,6 +19,8 @@ const status = m => { get('map-status').textContent = m; };
 const params = new URLSearchParams(location.search);
 const drill = params.get('encounter') === '1';
 const routeMode = !drill && params.get('routes') === '1';
+const rawPressure = params.get('pressure')?.trim().toLowerCase();
+const pressure = routeMode && (rawPressure === 'calm' || rawPressure === 'busy') ? rawPressure : null;
 const debug = params.get('debug') === '1';
 const requestedQuality = params.get('quality') || undefined;
 
@@ -35,6 +37,8 @@ const ROUTE_SPECS = {
   },
 };
 const ROUTE_NOTE = '预校验标准站点起点估算（单一公开假设观察点 x/z (70, 330)）：基于真实走路与假设观察点视线，不是战斗伤害，不代表任意队员当前站位或真实威胁；仅对新下达的搜索食堂/运回滤芯命令生效。';
+const PRESSURE_LABELS = { calm: '平静', busy: '密集' };
+const PRESSURE_ROUTE_NOTE = '以上为起点估算（仅新命令）；实时扫描压力另计，仅触发移速惩罚不伤血。';
 
 if (drill) {
   get('drill-mode').textContent = '和平切片';
@@ -44,13 +48,75 @@ if (drill) {
 
 let routeSelect = null;
 let routeEstimate = null;
+let pressureStatus = null;
+let lastPressureText = '';
+let lastPressureDiscrete = '';
+let lastPressureUpdateMs = -Infinity;
 const selectedRouteId = () => (routeSelect?.value === 'covered' ? 'covered' : 'quick');
+const fmtMetric = value => (Number.isFinite(value) ? String(Math.round(value * 10) / 10) : '0');
+const fmtThreshold = value => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '0');
+function routeModeHref(nextPressure = null) {
+  const next = new URLSearchParams();
+  next.set('routes', '1');
+  if (nextPressure) next.set('pressure', nextPressure);
+  if (debug) next.set('debug', '1');
+  if (requestedQuality) next.set('quality', requestedQuality);
+  return `./campus-rts.html?${next.toString()}`;
+}
 function renderRouteEstimate(acceptedText = '') {
   if (!routeSelect || !routeEstimate) return;
   const spec = ROUTE_SPECS[selectedRouteId()];
+  const note = pressure ? PRESSURE_ROUTE_NOTE : ROUTE_NOTE;
   routeEstimate.textContent = acceptedText
-    ? `${spec.summary} ${acceptedText}。${ROUTE_NOTE}`
-    : `${spec.summary} ${ROUTE_NOTE}`;
+    ? `${spec.summary} ${acceptedText}。${note}`
+    : `${spec.summary} ${note}`;
+}
+
+function renderPressureStatus(obs, sel) {
+  if (!pressureStatus) return;
+  const scan = obs?.scan;
+  if (!scan) {
+    if (lastPressureText) {
+      pressureStatus.textContent = '';
+      lastPressureText = '';
+      lastPressureDiscrete = '';
+    }
+    return;
+  }
+  const units = obs.units ?? [];
+  const selectedUnits = units.filter(u => sel?.has(u.id));
+  const shownUnits = selectedUnits.length ? selectedUnits : units;
+  const discreteKey = [
+    scan.profile,
+    scan.exposedCount,
+    scan.warnedCount,
+    scan.slowedCount,
+    shownUnits.map(u => {
+      const st = scan.units?.[u.id];
+      return `${u.id}:${st?.los ? 1 : 0}${st?.warned ? 1 : 0}${st?.slowed ? 1 : 0}`;
+    }).join(','),
+  ].join('|');
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (discreteKey === lastPressureDiscrete && now - lastPressureUpdateMs < 250) return;
+  const profileLabel = PRESSURE_LABELS[scan.profile] || scan.profile;
+  const maxHeat = fmtThreshold(scan.maxHeat);
+  const summary = [`暴露 ${scan.exposedCount}`];
+  if (scan.warnedCount > 0) summary.push(`预警 ${scan.warnedCount}`);
+  if (scan.slowedCount > 0) summary.push(`减速 ${scan.slowedCount}（55%）`);
+  const crewText = shownUnits.map(u => {
+    const st = scan.units?.[u.id];
+    const flags = [st?.los ? '暴露' : '遮蔽'];
+    if (st?.warned) flags.push('预警');
+    if (st?.slowed) flags.push('减速至 55%');
+    return `${u.name || u.id} 热度 ${fmtMetric(st?.heat ?? 0)}/${maxHeat}（${flags.join('·')}）`;
+  }).join('；');
+  const nextText = `扫描压力（${profileLabel}）：${summary.join('、')}。${crewText ? `${crewText}。` : ''}建筑遮挡可降温；选遮蔽路线重发可避开。`;
+  lastPressureDiscrete = discreteKey;
+  lastPressureUpdateMs = now;
+  if (nextText !== lastPressureText) {
+    pressureStatus.textContent = nextText;
+    lastPressureText = nextText;
+  }
 }
 
 if (routeMode) {
@@ -75,8 +141,39 @@ if (routeMode) {
     routeEstimate.id = 'route-estimate';
     routeEstimate.setAttribute('aria-live', 'polite');
     routeSelect.addEventListener('change', () => renderRouteEstimate());
-    box.append(label, routeSelect, routeEstimate);
-    orders.before(box);
+    const pressureNav = document.createElement('p');
+    pressureNav.className = 'rts-pressure-links';
+    const pressureTitle = document.createElement('span');
+    pressureTitle.textContent = '扫描压力演练：';
+    pressureNav.append(pressureTitle);
+    const addPressureLink = (href, text, current = false) => {
+      const link = document.createElement('a');
+      link.href = href;
+      link.textContent = text;
+      if (current) link.setAttribute('aria-current', 'page');
+      pressureNav.append(link);
+    };
+    addPressureLink(routeModeHref('calm'), pressure === 'calm' ? '平静（当前）' : '平静', pressure === 'calm');
+    pressureNav.append(' / ');
+    addPressureLink(routeModeHref('busy'), pressure === 'busy' ? '密集（当前）' : '密集', pressure === 'busy');
+    if (pressure) {
+      pressureNav.append(' / ');
+      addPressureLink(routeModeHref(null), '退出压力演练');
+      pressureStatus = document.createElement('p');
+      pressureStatus.id = 'pressure-status';
+      pressureStatus.setAttribute('role', 'status');
+      pressureStatus.setAttribute('aria-live', 'off');
+      pressureStatus.setAttribute('aria-label', '扫描压力状态');
+      box.append(label, routeSelect, pressureNav);
+      orders.before(box);
+      orders.after(routeEstimate);
+      const mission = document.getElementById('mission');
+      if (mission) mission.before(pressureStatus);
+      else box.append(pressureStatus);
+    } else {
+      box.append(label, routeSelect, routeEstimate, pressureNav);
+      orders.before(box);
+    }
     renderRouteEstimate();
   }
 }
@@ -91,9 +188,15 @@ async function start() {
   const store = makeRtsStore({
     getItem: k => localStorage.getItem(k),
     setItem: (k, v) => localStorage.setItem(k, v),
-  }, { drill, routeMode });
+  }, { drill, routeMode, pressure });
 
-  const initialRuntime = createRuntime(map, createWorld(drill ? 'campus-rts-drill' : routeMode ? 'campus-rts-routes' : 'campus-rts-m1', { drill, routeMode }));
+  const initialRuntime = createRuntime(
+    map,
+    createWorld(
+      drill ? 'campus-rts-drill' : routeMode ? (pressure ? `campus-rts-routes-${pressure}` : 'campus-rts-routes') : 'campus-rts-m1',
+      { drill, routeMode, pressure },
+    ),
+  );
   const selection = new Set(['lin']);
   let coordinator = null;
   let drag = null;
@@ -117,7 +220,10 @@ async function start() {
   coordinator = createRtsCoordinator({
     runtime: initialRuntime,
     draw: (obs, sel) => display.draw(obs, sel),
-    renderUi: (obs, sel, focus) => hud.render(obs, sel, focus),
+    renderUi: (obs, sel, focus) => {
+      hud.render(obs, sel, focus);
+      renderPressureStatus(obs, sel);
+    },
     selection,
     focus: 'lin',
     drill,
@@ -173,6 +279,7 @@ async function start() {
       notice(res.ok ? '没有 RTS 存档。' : 'RTS 存档损坏，当前战局不变。');
       return;
     }
+    lastPressureUpdateMs = -Infinity;
     coordinator.replaceRuntime(createRuntime(map, res.world), { preservePaused: true });
     notice(res.recovered ? '已从 RTS 备份读档。' : 'RTS 档案已载入。');
   });
