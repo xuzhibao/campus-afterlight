@@ -21,10 +21,11 @@ const crew = [
   { id:'yu', name:'余白', role:'后勤', x:114,z:370, speed:18 },
 ];
 
-export function createWorld(worldId = 'campus-rts-m1', {drill=false}={}) {
+export function createWorld(worldId = 'campus-rts-m1', {drill=false,routeMode=false}={}) {
   return {
     schemaVersion:SCHEMA, worldId, tick:0, nextSequence:1, appliedSequence:0, pending:[],
     ...(drill?{encounter:setupEncounter(crew.map(u=>u.id))}:{}),
+    ...(routeMode?{routeMode:true}:{}),
     units:crew.map(unit => ({...unit, cargo:{}, queue:[], current:null, held:false, last:'待命'})),
     sites:{
       dorm:{id:'dorm',name:'宿舍净水工位',x:108,z:370,stock:{scrap:2,cloth:2,dirty_water:2},seen:true,lastSeenStock:{scrap:2,cloth:2,dirty_water:2}},
@@ -39,7 +40,23 @@ const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.z);
 const record = v => !!v && Object.getPrototypeOf(v) === Object.prototype;
 const store = v => record(v) && Object.entries(v).every(([k,n]) => validItem(k) && isInt(n) && n > 0);
 const siteId = id => id === 'dorm' || id === 'dining';
+const ROUTE_IDS = new Set(['quick', 'covered']);
+const COVERED_WP = Object.freeze({ x: -26, z: 486 });
+const BAD_ROUTE_KEYS = ['waypoint', 'waypoints', 'via', 'path', 'points', 'route'];
+const hasRouteId = target => Object.hasOwn(target, 'routeId') && target.routeId !== undefined;
+const validTargetRoute = (type, target) => {
+  if (BAD_ROUTE_KEYS.some(k => Object.hasOwn(target, k))) return false;
+  const keys = Object.keys(target);
+  if (type === 'Search') return keys.every(k => k === 'site' || k === 'routeId') && (!hasRouteId(target) || (target.site === 'dining' && ROUTE_IDS.has(target.routeId)));
+  if (type === 'Haul') return keys.every(k => k === 'from' || k === 'to' || k === 'item' || k === 'maxQuantity' || k === 'routeId') && (!hasRouteId(target) || ROUTE_IDS.has(target.routeId));
+  return !hasRouteId(target);
+};
+const useCoveredWaypoint = (u, dest) => {
+  const ug = Math.hypot(dest.x - u.x, dest.z - u.z), uw = Math.hypot(COVERED_WP.x - u.x, COVERED_WP.z - u.z), wg = Math.hypot(dest.x - COVERED_WP.x, dest.z - COVERED_WP.z);
+  return uw > 1 && ug > wg && ug > uw && (COVERED_WP.x - u.x) * (dest.x - COVERED_WP.x) + (COVERED_WP.z - u.z) * (dest.z - COVERED_WP.z) > 0;
+};
 const validCmd = c => record(c) && actions.has(c.type) && Array.isArray(c.unitIds) && c.unitIds.length > 0 && c.unitIds.every(x => typeof x === 'string') && record(c.target) && typeof c.queue === 'boolean' &&
+  !BAD_ROUTE_KEYS.some(k => Object.hasOwn(c, k)) && validTargetRoute(c.type, c.target) &&
   (c.type === 'Move' ? point(c.target) : c.type === 'Search' ? siteId(c.target.site) :
     c.type === 'Haul' ? c.target.from === 'dining' && c.target.to === 'dorm' && c.target.item === FILTER && c.target.maxQuantity === 1 :
     c.type === 'Cancel' ? typeof c.target.taskId === 'string' : c.type==='Attack' ? !c.queue && c.target.actorId===OPPONENT_ID : true);
@@ -55,7 +72,7 @@ const sameStock = (a,b) => Object.keys(a).length === Object.keys(b).length && Ob
 function validTask(t,u,w,queued) {
   if (!record(t) || !commandSequence(t.commandId,w) || t.id!==JSON.stringify([t.commandId,u.id]) ||
       !['Move','Search','Haul','Build','Purify','Recover'].includes(t.type) ||
-      !validCmd({type:t.type,target:t.target,queue:true,unitIds:[u.id]}) ||
+      !validCmd({type:t.type,target:t.target,queue:true,unitIds:[u.id]}) || (!w.routeMode && hasRouteId(t.target)) ||
       !isInt(t.remaining) || !Array.isArray(t.path) || t.path.some(p=>!point(p)) ||
       !isInt(t.reserved) || !isInt(t.carrying) || !store(t.wip)) return false;
   if (queued ? t.phase!=='start' : !['approach','work','pickup','deliver'].includes(t.phase)) return false;
@@ -78,7 +95,9 @@ export function validWorld(w) {
       !isInt(w.tick) || !isInt(w.nextSequence) || !isInt(w.appliedSequence) || w.nextSequence<=w.appliedSequence ||
       !Array.isArray(w.pending) || !w.pending.every(c => validCmd(c) && isInt(c.sequence) && c.sequence>w.appliedSequence && c.sequence<w.nextSequence && c.commandId===commandId(w.worldId,c.sequence)) ||
       !Array.isArray(w.units) || w.units.length!==crew.length || !record(w.sites) || !validEncounter(w.encounter,crew.map(u=>u.id),w.tick) ||
+      (w.routeMode !== undefined && typeof w.routeMode !== 'boolean') ||
       (!w.encounter && w.pending.some(c=>c.type==='Attack')) ||
+      (!w.routeMode && w.pending.some(c=>hasRouteId(c.target))) ||
       !record(w.tool) || w.tool.id!=='dorm-wrench-01' || w.tool.station!=='dorm' ||
       !record(w.ledgers) || !Object.entries(w.ledgers).every(([k,l]) => commandSequence(k,w) && record(l) && [l.max,l.reserved,l.picked,l.delivered].every(isInt) && l.max===1 && l.reserved+l.picked<=l.max && l.delivered<=l.picked) ||
       !store(w.workbenchRecovery) || typeof w.purifier!=='boolean' || (w.purifier ? !isInt(w.installedAtTick) || w.installedAtTick>w.tick : w.installedAtTick!==null) ||
@@ -108,11 +127,13 @@ export function createRuntime(map, world = createWorld()) {
   const message = text => {world.log.push({tick:world.tick,text}); if (world.log.length>TIP_LIMIT) world.log.shift();};
   const inspect = site => {site.seen=true;site.lastSeenStock={...site.stock};};
   const activeLedgers = () => new Set(world.units.flatMap(u=>[u.current,...u.queue]).filter(Boolean).map(t=>t.commandId));
-  function submit({unitIds,type,target={},queue=false}={}) {
+  function submit(req={}) {
+    if (!record(req) || BAD_ROUTE_KEYS.some(k => Object.hasOwn(req, k))) return { accepted:false, reason:'INVALID_COMMAND' };
+    const {unitIds,type,target={},queue=false}=req;
     const seq = world.nextSequence;
     const c = {unitIds,type,target,queue,sequence:seq,commandId:commandId(world.worldId,seq)};
     if (!validCmd(c)) return { accepted:false, reason:'INVALID_COMMAND' };
-    if (type==='Attack' && !encounter)return { accepted:false, reason:'MODE_DISABLED' };
+    if ((type==='Attack' && !encounter) || (hasRouteId(c.target) && !world.routeMode)) return { accepted:false, reason:'MODE_DISABLED' };
     world.pending.push(structuredClone(c));
     world.nextSequence++;
     return { accepted:true, commandId:c.commandId };
@@ -158,6 +179,16 @@ export function createRuntime(map, world = createWorld()) {
   }
   function route(u,t,destination,phase) {
     if (t.type!=='Move' && Math.hypot(u.x-destination.x,u.z-destination.z)<.001) { t.path=[];t.phase=phase;return true; }
+    const covered = world.routeMode && t.target.routeId==='covered' && ((t.type==='Search' && t.target.site==='dining') || t.type==='Haul');
+    if (covered && useCoveredWaypoint(u,destination)) {
+      const first=map.route(u,COVERED_WP);
+      if (first.status!=='complete') { fail(u,'目标无完整可行路线');return false; }
+      const second=map.route(COVERED_WP,destination);
+      if (second.status!=='complete') { fail(u,'目标无完整可行路线');return false; }
+      const tail=second.path.length && first.path.length && Math.hypot(first.path[first.path.length-1].x-second.path[0].x,first.path[first.path.length-1].z-second.path[0].z)<.001 ? second.path.slice(1) : second.path;
+      t.path=[...first.path,...tail];t.phase=phase;
+      return true;
+    }
     const r=map.route(u,destination);
     if (r.status!=='complete') { fail(u,'目标无完整可行路线');return false; }
     t.path=r.path;t.phase=phase;
@@ -244,6 +275,10 @@ export function createRuntime(map, world = createWorld()) {
     for (const c of pending) dispatch(c);
     for (const u of world.units) {
       if(!u.current && u.queue.length){u.current=u.queue.shift();u.last='执行 '+u.current.type;start(u,u.current);}
+      else if(u.current?.type==='Haul' && u.current.phase==='deliver' && !u.current.path.length){
+        const dest=world.sites[u.current.target.to];
+        if(Math.hypot(u.x-dest.x,u.z-dest.z)>=.001) route(u,u.current,dest,'deliver');
+      }
     }
     // Every action below reads one shared state after all movement, never an earlier unit's damage.
     encounter?.moveFoe(STEP_SECONDS);

@@ -18,13 +18,67 @@ const status = m => { get('map-status').textContent = m; };
 
 const params = new URLSearchParams(location.search);
 const drill = params.get('encounter') === '1';
+const routeMode = !drill && params.get('routes') === '1';
 const debug = params.get('debug') === '1';
 const requestedQuality = params.get('quality') || undefined;
+
+const ROUTE_SPECS = {
+  quick: {
+    label: '快捷路线',
+    optionLabel: '快捷路线（直达）',
+    summary: '快捷路线（直达）：去程总长 299.91、暴露 207.62；返程总长 301.65、暴露 200.65。',
+  },
+  covered: {
+    label: '遮蔽路线',
+    optionLabel: '遮蔽路线（经 x/z (-26, 486)）',
+    summary: '遮蔽路线（经 x/z (-26, 486)）：去程总长 340.89、暴露 42.49；返程总长 342.63、暴露 46。',
+  },
+};
+const ROUTE_NOTE = '预校验标准站点起点估算（单一公开假设观察点 x/z (70, 330)）：基于真实走路与假设观察点视线，不是战斗伤害，不代表任意队员当前站位或真实威胁；仅对新下达的搜索食堂/运回滤芯命令生效。';
 
 if (drill) {
   get('drill-mode').textContent = '和平切片';
   get('drill-mode').href = './campus-rts.html';
   get('attack').hidden = false;
+}
+
+let routeSelect = null;
+let routeEstimate = null;
+const selectedRouteId = () => (routeSelect?.value === 'covered' ? 'covered' : 'quick');
+function renderRouteEstimate(acceptedText = '') {
+  if (!routeSelect || !routeEstimate) return;
+  const spec = ROUTE_SPECS[selectedRouteId()];
+  routeEstimate.textContent = acceptedText
+    ? `${spec.summary} ${acceptedText}。${ROUTE_NOTE}`
+    : `${spec.summary} ${ROUTE_NOTE}`;
+}
+
+if (routeMode) {
+  const orders = document.querySelector('.rts-orders');
+  if (orders) {
+    const box = document.createElement('div');
+    box.className = 'rts-route-controls';
+    const label = document.createElement('label');
+    label.htmlFor = 'route-choice';
+    label.textContent = '下一条搜索/运回命令路线（仅新命令）：';
+    routeSelect = document.createElement('select');
+    routeSelect.id = 'route-choice';
+    routeSelect.name = 'route-choice';
+    routeSelect.setAttribute('aria-describedby', 'route-estimate');
+    for (const [id, spec] of Object.entries(ROUTE_SPECS)) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = spec.optionLabel;
+      routeSelect.append(opt);
+    }
+    routeEstimate = document.createElement('p');
+    routeEstimate.id = 'route-estimate';
+    routeEstimate.setAttribute('aria-live', 'polite');
+    routeSelect.addEventListener('change', () => renderRouteEstimate());
+    box.append(label, routeSelect, routeEstimate);
+    orders.before(box);
+    renderRouteEstimate();
+  }
 }
 
 const canvas = get('map');
@@ -37,9 +91,9 @@ async function start() {
   const store = makeRtsStore({
     getItem: k => localStorage.getItem(k),
     setItem: (k, v) => localStorage.setItem(k, v),
-  }, { drill });
+  }, { drill, routeMode });
 
-  const initialRuntime = createRuntime(map, createWorld(drill ? 'campus-rts-drill' : 'campus-rts-m1', { drill }));
+  const initialRuntime = createRuntime(map, createWorld(drill ? 'campus-rts-drill' : routeMode ? 'campus-rts-routes' : 'campus-rts-m1', { drill, routeMode }));
   const selection = new Set(['lin']);
   let coordinator = null;
   let drag = null;
@@ -80,7 +134,17 @@ async function start() {
       notice('先选择队员。');
       return;
     }
-    const result = coordinator.submitCommand({ unitIds: [...selection], type, target, queue });
+    const useRoute = routeMode && ((type === 'Search' && target?.site === 'dining') || type === 'Haul');
+    const routeId = useRoute ? selectedRouteId() : undefined;
+    const commandTarget = routeId ? { ...target, routeId } : target;
+    const result = coordinator.submitCommand({ unitIds: [...selection], type, target: commandTarget, queue });
+    if (result.accepted && routeId) {
+      const route = ROUTE_SPECS[routeId];
+      const actionLabel = type === 'Search' ? '搜索食堂' : '运回滤芯';
+      notice(coordinator.isPaused() ? `暂停中，新命令已排队：${actionLabel}（${route.label}）。` : `已提交新命令：${actionLabel}（${route.label}）。`);
+      renderRouteEstimate(`最近已受理新命令：${actionLabel}（${route.label}）`);
+      return;
+    }
     notice(result.accepted ? (coordinator.isPaused() ? '暂停中，命令已排队。' : '已提交命令。') : '命令无效。');
   }
 
@@ -201,12 +265,12 @@ async function start() {
   }, { passive: false });
 
   window.addEventListener('keydown', e => {
-    if (e.code === 'Space' && !e.repeat && !e.target.closest?.('button,a,input')) {
+    if (e.code === 'Space' && !e.repeat && !e.target.closest?.('button,a,input,select')) {
       e.preventDefault();
       coordinator.togglePaused();
     }
     const offset = { ArrowLeft: [-13, 0], ArrowRight: [13, 0], ArrowUp: [0, -13], ArrowDown: [0, 13] }[e.key];
-    if (offset) {
+    if (offset && !e.target.closest?.('select')) {
       e.preventDefault();
       display.pan(...offset);
     }

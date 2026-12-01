@@ -1,8 +1,9 @@
 import { validWorld } from '../sim/campus-rts.js';
 export const RTS_SAVE_KEY = 'campus-afterlight.rts.slice.v1';
-export function makeRtsStore(storage,{drill=false}={}) {
-  const key=RTS_SAVE_KEY+(drill?'.drill':'');
-  const valid=world=>validWorld(world)&&Boolean(world.encounter)===drill;
+export function makeRtsStore(storage,{drill=false,routeMode=false}={}) {
+  const isDrill=Boolean(drill),isRoutes=!isDrill&&Boolean(routeMode);
+  const key=RTS_SAVE_KEY+(isDrill?'.drill':isRoutes?'.routes':'');
+  const valid=world=>validWorld(world)&&Boolean(world.encounter)===isDrill&&(isRoutes?world.routeMode===true:!world.routeMode);
   function read(key) {
     try {const raw=storage.getItem(key);if(raw===null)return {ok:true,world:null};const world=JSON.parse(raw);return valid(world)?{ok:true,world}:{ok:false,world:null};}
     catch { return {ok:false,world:null}; }
