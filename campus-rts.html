@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171a1b">
+  <title>余烬校园｜三人求生</title>
+</head>
+<body class="rts">
+  <noscript>请启用 JavaScript 以启动三人求生。</noscript>
+  <header class="rts-top">
+    <div><p>南生活区 / RTS 验证切片</p><h1>余烬校园</h1></div>
+    <div class="rts-status"><output id="clock" aria-label="校园时间">16:00</output><button id="pause" type="button">暂停</button><button id="save" type="button">存档</button><button id="load" type="button">读档</button><a href="./index.html">原版</a></div>
+  </header>
+  <main>
+    <section class="rts-world" aria-label="校园地图">
+      <canvas id="map" aria-label="校园 3D 地图"></canvas><div id="selection-box" hidden></div>
+      <p class="rts-map-status" id="map-status">载入校园导航…</p>
+      <p class="rts-controls">左键 / 框选 · Shift 增选 / 追加 · 右键下令 · 滚轮缩放 · 方向键平移</p>
+    </section>
+    <aside class="rts-console">
+      <section class="rts-mission"><p class="rts-label">小冉 · 无线电</p><h2>把水带回来</h2><p id="mission">让侦察员搜查食堂，找到滤芯。用搬运员送回宿舍，再由后勤安装。</p></section>
+      <section><h2>三人小队</h2><div class="rts-crew" id="crew"></div></section>
+      <section><h2>命令面板</h2><div class="rts-orders">
+        <button id="search" type="button">搜索食堂</button><button id="haul" type="button">运回滤芯</button>
+        <button id="build" type="button">安装净水器</button><button id="purify" type="button">净水一份</button>
+        <button id="recover" type="button">回收台面剩料</button><button id="hold" type="button">原地留守</button><button id="stop" type="button">清空订单</button>
+      </div></section>
+      <section><h2>行动记录</h2><p id="notice" role="status"></p><ol id="log"></ol></section>
+    </aside>
+  </main>
+  <script type="module" src="/src/ember/rts/entry.js"></script>
+</body>
+</html>
