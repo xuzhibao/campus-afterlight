@@ -79,12 +79,12 @@ function h(tag, className, text) {
   return node;
 }
 
-// Multi-resource cost line: '🪵20 ⚙️10' (or 'Free' when free).
+// Multi-resource cost line: '🪵20 ⚙️10' (or '免费' when free).
 function formatCost(def) {
   const parts = Object.entries(def.cost ?? {}).map(
     ([resource, amount]) => `${icon(resource)}${amount}`
   );
-  return parts.length > 0 ? parts.join(' ') : 'Free';
+  return parts.length > 0 ? parts.join(' ') : '免费';
 }
 
 // Name of the tech that unlocks the given building id, or null when the
@@ -98,7 +98,7 @@ function techNameFor(defId) {
 }
 
 // capBonus tooltip lines, grouped by bonus amount so a warehouse reads
-// 'Storage: +100 🥫🪵⚙️ capacity' instead of three separate lines.
+// '储存上限：+100 🥫🪵⚙️ capacity' instead of three separate lines.
 function capBonusLines(def) {
   const groups = new Map(); // amount -> [resource icons]
   for (const [resource, bonus] of Object.entries(def.capBonus ?? {})) {
@@ -107,7 +107,7 @@ function capBonusLines(def) {
     groups.set(bonus, group);
   }
   return [...groups.entries()].map(
-    ([bonus, icons]) => `Storage: +${bonus} ${icons.join('')} capacity`
+    ([bonus, icons]) => `储存上限：+${bonus} ${icons.join('')}`
   );
 }
 
@@ -120,22 +120,22 @@ function buildTooltip(def) {
   tip.appendChild(h('span', 'build-tooltip-desc', def.desc));
   const stats = [];
   for (const [resource, amount] of Object.entries(def.produces ?? {})) {
-    const suffix = resource === 'energy' && def.energyDayOnly ? ' (day only)' : '';
-    stats.push(`Produces: ${icon(resource)} ${amount}/day${suffix}`);
+    const suffix = resource === 'energy' && def.energyDayOnly ? '（仅白天）' : '';
+    stats.push(`产出：${icon(resource)} ${amount}／天${suffix}`);
   }
   for (const [resource, amount] of Object.entries(def.consumes ?? {})) {
-    stats.push(`Consumes: ${icon(resource)} ${amount}/day`);
+    stats.push(`消耗：${icon(resource)} ${amount}／天`);
   }
   if (def.extracts) {
-    stats.push(`Extracts: ${icon(TILE_YIELDS[def.extracts]?.resource)} ${def.extractRate}/day`);
+    stats.push(`采集：${icon(TILE_YIELDS[def.extracts]?.resource)} ${def.extractRate}／天`);
   }
-  if (def.researchRate) stats.push(`Research: 🔬 ${def.researchRate}/day`);
+  if (def.researchRate) stats.push(`科研：🔬 ${def.researchRate}／天`);
   stats.push(...capBonusLines(def));
-  if (def.requiresEnergy) stats.push(`Requires: ⚡ ${def.requiresEnergy}/day`);
-  if (def.jobs) stats.push(`Workers: ${def.jobs}`);
-  if (def.houses) stats.push(`Beds: ${def.houses}`);
-  if (def.isTower) stats.push(`Damage: ${def.damage} · Range: ${def.range}`);
-  if (def.isTrap) stats.push(`Trap damage: ${def.trapDamage} per trigger`);
+  if (def.requiresEnergy) stats.push(`需要：⚡ ${def.requiresEnergy}／天`);
+  if (def.jobs) stats.push(`岗位：${def.jobs}`);
+  if (def.houses) stats.push(`床位：${def.houses}`);
+  if (def.isTower) stats.push(`伤害：${def.damage} · 射程：${def.range}`);
+  if (def.isTrap) stats.push(`陷阱伤害：${def.trapDamage}／次`);
   for (const line of stats) {
     tip.appendChild(h('span', 'build-tooltip-stat', line));
   }
@@ -168,6 +168,9 @@ export function createBuildMenu(root, { onSelect, onDemolish, onCancel } = {}) {
   let openTip = null; // tooltip element currently shown, if any
 
   const rootEl = h('div', 'build-menu');
+  const siteHint = h('div', 'build-site-hint');
+  siteHint.hidden = true;
+  let siteHintKind = '';
 
   // --- category tabs ---------------------------------------------------------
   const tabs = h('div', 'build-tabs');
@@ -261,25 +264,25 @@ export function createBuildMenu(root, { onSelect, onDemolish, onCancel } = {}) {
   const side = h('div', 'build-side');
   const demolishBtn = h('button', 'build-btn build-btn--side');
   demolishBtn.type = 'button';
-  demolishBtn.title = 'Demolish a building';
+  demolishBtn.title = '拆除建筑';
   demolishBtn.append(
     h('span', 'build-btn-icon', '🔨'),
-    h('span', 'build-btn-name', 'Demolish')
+    h('span', 'build-btn-name', '拆除')
   );
   demolishBtn.addEventListener('click', () => onDemolish?.());
 
   const cancelBtn = h('button', 'build-btn build-btn--side');
   cancelBtn.type = 'button';
-  cancelBtn.title = 'Cancel (ESC)';
+  cancelBtn.title = '取消（Esc）';
   cancelBtn.append(
     h('span', 'build-btn-icon', '✖'),
-    h('span', 'build-btn-name', 'Cancel')
+    h('span', 'build-btn-name', '取消')
   );
   cancelBtn.addEventListener('click', () => onCancel?.());
   side.append(demolishBtn, cancelBtn);
 
   body.append(list, side);
-  rootEl.append(tabs, body);
+  rootEl.append(siteHint, tabs, body);
   root.appendChild(rootEl);
 
   // Recomputes disabled (affordability/tech lock) and active (mode)
@@ -298,7 +301,7 @@ export function createBuildMenu(root, { onSelect, onDemolish, onCancel } = {}) {
       btn.classList.toggle('active', mode === 'build' && defId === activeDefId);
       lockTip.style.display = locked ? '' : 'none';
       if (locked) {
-        lockTip.textContent = `🔒 Requires research: ${techNameFor(defId) ?? 'unknown'}`;
+        lockTip.textContent = `🔒 需要先研究：${techNameFor(defId) ?? '未解锁科技'}`;
       }
     }
     demolishBtn.classList.toggle('active', mode === 'demolish');
@@ -321,8 +324,40 @@ export function createBuildMenu(root, { onSelect, onDemolish, onCancel } = {}) {
     refresh();
   }
 
+  function setSitePreview(preview, proximity) {
+    let line = '';
+    if (preview) {
+      const label = { forest: '林木', ruins: '废料', ore: '矿石' }[preview.type];
+      const unit = preview.resource === 'wood' ? '木材' : '金属';
+      line = preview.remainingNodes
+        ? `范围内：${label} ${preview.remainingNodes} 处，${unit}储量上限 ${preview.upperBound}`
+        : `范围内没有${label}资源点`;
+    }
+    else if (proximity) {
+      const terrain = { forest: '林木', water: '水源', wildlife: '兽群' }[proximity.terrain];
+      const label = { food: '食物', water: '水' };
+      const good = proximity.efficiency === 1;
+      const near = good ? '靠近' + terrain : '远离' + terrain;
+      const rate = proximity.rates.map(({resource, rate, best}) =>
+        `${label[resource] ?? resource} +${Number(rate.toFixed(1))}/日` +
+        (good ? '' : `（靠近可达 +${Number(best.toFixed(1))}）`)).join('、');
+      const staff = proximity.jobs ? ` · 满员需 ${proximity.jobs} 人` : ' · 不需派工';
+      line = `${near} · ${rate}${staff}`;
+    }
+    const kind = preview ? 'reserve' : proximity ? 'output' : '';
+    if (kind !== siteHintKind) {
+      siteHintKind = kind;
+      siteHint.title = kind === 'reserve' ? '储量估算未扣除已采量，也不保证多个建筑能各自获得全部资源。'
+        : kind === 'output' ? '选址产量按新建、满员估算，不含队伍消耗。' : '';
+    }
+    if (siteHint.textContent !== line) siteHint.textContent = line;
+    siteHint.hidden = !line;
+    siteHint.classList.toggle('build-site-hint--empty', !!preview && preview.remainingNodes === 0);
+    siteHint.classList.toggle('build-site-hint--reduced', !!proximity && proximity.efficiency < 1);
+  }
+
   refreshTabs();
   refresh();
 
-  return { update, setMode, el: rootEl };
+  return { update, setMode, setSitePreview, el: rootEl };
 }

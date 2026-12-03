@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test';
 const BASE = '/city-builder-survival/';
 const SAVE_KEY = 'cbs-save';
 // HUD resource labels, in DOM order (src/ui/hud.js BALANCE_RESOURCES).
-const RESOURCE_LABELS = ['Food', 'Water', 'Wood', 'Metal', 'Energy', 'Fuel'];
+const RESOURCE_LABELS = ['食物', '水', '木材', '金属', '电力', '燃料'];
 
 // Collects console errors and uncaught page errors for the whole test;
 // assert on the returned array at the end so late errors still surface.
@@ -31,8 +31,8 @@ function watchConsoleErrors(page) {
 // Boots a fresh deterministic game, skipping the title screen, and waits
 // for the HUD to come up (assets have loaded and the first frame ran).
 async function bootGame(page, errors) {
-  await page.goto(`${BASE}?autostart=1&seed=42`);
-  await expect(page.locator('.hud-day')).toHaveText('Day 1', { timeout: 30_000 });
+  await page.goto(`${BASE}?map=original&autostart=1&seed=42`);
+  await expect(page.locator('.hud-day')).toHaveText('第 1 天', { timeout: 30_000 });
   await expect(page.locator('#game')).toBeVisible();
   expect(errors).toEqual([]);
 }
@@ -43,8 +43,8 @@ test('boots to the HUD with day 1, resources and a working build menu', async ({
 
   // Pause the simulation: every assertion below is then time-independent
   // (day 1 lasts 90 s at 1x, which slow headless runs could otherwise exceed).
-  await page.getByTitle('Pause').click();
-  await expect(page.getByTitle('Pause')).toHaveClass(/active/);
+  await page.getByTitle('暂停').click();
+  await expect(page.getByTitle('暂停')).toHaveClass(/active/);
 
   // Top bar: the six resources. The labels are not printed next to the
   // amounts; hovering a resource opens the daily-balance breakdown whose
@@ -67,10 +67,10 @@ test('boots to the HUD with day 1, resources and a working build menu', async ({
   // placement ghost is up; Cancel (side button) clears the selection.
   const tent = page
     .locator('.build-list .build-btn')
-    .filter({ has: page.locator('.build-btn-name:text-is("Tent")') });
+    .filter({ has: page.locator('.build-btn-name:text-is("帐篷")') });
   await tent.click();
   await expect(tent).toHaveClass(/active/);
-  await page.locator('.build-btn--side').filter({ hasText: 'Cancel' }).click();
+  await page.locator('.build-btn--side').filter({ hasText: '取消' }).click();
   await expect(tent).not.toHaveClass(/active/);
 
   // The run autosaves at the start of day 1 (src/main.js saveGame()).
@@ -102,11 +102,11 @@ test('autosaves at dawn and restores the run after a reload', async ({ page }) =
   // hotkey (src/main.js keydown handler): the HUD buttons overflow the tiny
   // viewport, and hud.update() syncs the button's active class anyway.
   await page.keyboard.press('3');
-  await expect(page.getByTitle('Speed 3x')).toHaveClass(/active/);
+  await expect(page.getByTitle('三倍速')).toHaveClass(/active/);
   await page.waitForFunction(() => window.__game?.state?.day >= 2, null, {
     timeout: 150_000,
   });
-  await expect(page.locator('.hud-day')).toHaveText('Day 2');
+  await expect(page.locator('.hud-day')).toHaveText('第 2 天');
 
   // startDay() saves synchronously before the frame we just observed.
   const save = await page.evaluate(
@@ -118,9 +118,9 @@ test('autosaves at dawn and restores the run after a reload', async ({ page }) =
   // Reload without ?autostart: the title screen shows and the save loads
   // (autostart would force a fresh game instead). The restored run starts
   // at the beginning of the saved day, so the counter reads exactly Day 2.
-  await page.goto(BASE);
-  await page.getByRole('button', { name: 'Start game' }).click();
-  await expect(page.locator('.hud-day')).toHaveText('Day 2', { timeout: 30_000 });
+  await page.goto(BASE + '?map=original');
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await expect(page.locator('.hud-day')).toHaveText('第 2 天', { timeout: 30_000 });
 
   expect(errors).toEqual([]);
 });

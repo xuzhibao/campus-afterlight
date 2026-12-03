@@ -10,6 +10,7 @@ import { WEATHERS } from '../sim/weather.js';
 import { BUILDING_DEFS } from '../buildings/definitions.js';
 import { effectiveCaps, computeResourceBalance } from '../sim/economy.js';
 import { getModifiers } from '../sim/modifiers.js';
+import { campusSupplyForecast } from '../campus/supply-forecast.js';
 
 const MAX_TOASTS = 4;
 const TOAST_TTL_MS = 4000;
@@ -18,29 +19,29 @@ const TOAST_TTL_MS = 4000;
 const BALANCE_CACHE_MS = 500;
 
 const SPEEDS = [
-  { speed: 1, icon: '▶', label: 'Speed 1x' },
-  { speed: 2, icon: '⏩', label: 'Speed 2x' },
-  { speed: 3, icon: '⏭', label: 'Speed 3x' },
+  { speed: 1, icon: '▶', label: '正常速度' },
+  { speed: 2, icon: '⏩', label: '二倍速' },
+  { speed: 3, icon: '⏭', label: '三倍速' },
 ];
 
 // Resources with a daily balance readout, in display order.
 const BALANCE_RESOURCES = [
-  { key: 'food', icon: '🥫', label: 'Food' },
-  { key: 'water', icon: '💧', label: 'Water' },
-  { key: 'wood', icon: '🪵', label: 'Wood' },
-  { key: 'metal', icon: '⚙️', label: 'Metal' },
-  { key: 'energy', icon: '⚡', label: 'Energy' },
-  { key: 'fuel', icon: '⛽', label: 'Fuel' },
+  { key: 'food', icon: '🥫', label: '食物' },
+  { key: 'water', icon: '💧', label: '水' },
+  { key: 'wood', icon: '🪵', label: '木材' },
+  { key: 'metal', icon: '⚙️', label: '金属' },
+  { key: 'energy', icon: '⚡', label: '电力' },
+  { key: 'fuel', icon: '⛽', label: '燃料' },
 ];
 
 // One-line effect summary per weather type, shown in the HUD weather
 // tooltip (mirrors the mods table in sim/weather.js).
 const WEATHER_EFFECTS = {
-  clear: 'no effect',
-  rain: 'rain collectors ×2, farms and turbines ×1.25, zombies slowed',
-  storm: 'rain collectors ×3, turbines ×2, solar ×0.5, towers −25% range',
-  fog: 'towers −30% range',
-  heat: 'thirst ×1.5, rain collectors ×0.25, farms ×0.75, solar ×1.25',
+  clear: '无特殊影响',
+  rain: '集雨 ×2，农田与风电 ×1.25，僵尸减速',
+  storm: '集雨 ×3，风电 ×2，光伏 ×0.5，塔射程 −25%，僵尸减速',
+  fog: '塔射程 −30%',
+  heat: '饮水消耗 ×1.5，集雨 ×0.25，农田和风电 ×0.75，光伏 ×1.25',
 };
 
 function h(tag, className, text) {
@@ -61,7 +62,7 @@ const fmtRate = (rate) => {
 
 // Signed per-day string: '+4/d' / '−2/d'.
 const fmtNet = (net) =>
-  net >= 0 ? `+${fmtRate(net)}/d` : `−${fmtRate(Math.abs(net))}/d`;
+  net >= 0 ? `+${fmtRate(net)}／天` : `−${fmtRate(Math.abs(net))}／天`;
 
 /**
  * Creates the HUD inside `root` (the #ui overlay div).
@@ -118,20 +119,42 @@ export function createHud(root) {
   let balanceCache = null;
   let balanceCacheAt = 0;
   let hoveredResource = null;
+  let pinnedResource = null;
+  let forecast=null,forecastInputs=null,forecastAt=0;
+  function closeBalance(){
+    pinnedResource=null;hoveredResource=null;
+    for(const [key,meta] of resourceEls) if(key==='food'||key==='water')meta.el.setAttribute('aria-pressed','false');
+    balancePanel.classList.remove('open');
+  }
 
   const center = h('div', 'hud-section hud-resources');
   const resourceEls = new Map(); // key -> { el, textEl, netEl, label, icon }
   for (const { key, icon, label } of BALANCE_RESOURCES) {
-    const el = h('span', 'hud-stat hud-res');
+    const forecastable=key==='food'||key==='water';
+    const el = h(forecastable?'button':'span', 'hud-stat hud-res'+(forecastable?' hud-supply':''));
+    if(forecastable){
+      el.type='button';
+      el.setAttribute('aria-label','查看'+label+'收支');
+      el.setAttribute('aria-pressed','false');
+      el.addEventListener('click',()=>{
+        if(pinnedResource===key){closeBalance();return;}
+        closeBalance();pinnedResource=key;
+        el.setAttribute('aria-pressed','true');
+        balancePanel.classList.add('open');renderBalance();
+      });
+      el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();closeBalance();}});
+    }
     const textEl = h('span');
     const netEl = h('span', 'hud-net');
     el.append(textEl, netEl);
     el.addEventListener('mouseenter', () => {
+      if(pinnedResource)return;
       hoveredResource = key;
       balancePanel.classList.add('open');
       renderBalance();
     });
     el.addEventListener('mouseleave', () => {
+      if(pinnedResource)return;
       hoveredResource = null;
       balancePanel.classList.remove('open');
     });
@@ -140,28 +163,35 @@ export function createHud(root) {
   }
 
   const researchEl = h('span', 'hud-stat');
-  researchEl.title = 'Research points';
+  researchEl.title = '科研点';
   const survivorsEl = h('span', 'hud-stat');
-  survivorsEl.title = 'Survivors (idle) / beds';
+  survivorsEl.title = '幸存者（空闲人数）／床位';
   const killsEl = h('span', 'hud-stat');
-  killsEl.title = 'Zombies killed';
+  killsEl.title = '击倒的僵尸数';
   const reputationEl = h('span', 'hud-stat');
   center.append(researchEl, survivorsEl, killsEl, reputationEl);
 
   // --- resource balance breakdown (fixed under the top bar) -----------------
   const balancePanel = h('div', 'hud-balance');
+  if(typeof ResizeObserver!=='undefined'){
+    new ResizeObserver(()=>{
+      balancePanel.style.top=Math.ceil(top.getBoundingClientRect().bottom-rootEl.getBoundingClientRect().top+6)+'px';
+    }).observe(top);
+  }
 
   function currentBalance(state, defs) {
     const now = Date.now();
     if (!balanceCache || now - balanceCacheAt >= BALANCE_CACHE_MS) {
-      balanceCache = computeResourceBalance(state, defs ?? BUILDING_DEFS, getModifiers(state, lastGrid));
+      const mods=getModifiers(state,lastGrid);
+      balanceCache = computeResourceBalance(state, defs ?? BUILDING_DEFS, mods, lastGrid);
+      forecastInputs=mods;
       balanceCacheAt = now;
     }
     return balanceCache;
   }
   let lastGrid = null; // grid from update()'s extra: feeds the trail bonus
 
-  // One breakdown column ('Produces' / 'Consumes') with signed rate rows.
+  // One breakdown column ('产出' / '消耗') with signed rate rows.
   function balanceColumn(title, entries, sign) {
     const col = h('div', 'hud-balance-col');
     col.appendChild(h('span', 'hud-balance-col-title', title));
@@ -172,7 +202,7 @@ export function createHud(root) {
       const row = h('span', 'hud-balance-row');
       row.append(
         h('span', 'hud-balance-label', label),
-        h('span', `hud-balance-rate ${sign === '+' ? 'hud-net--pos' : 'hud-net--neg'}`, `${sign}${fmtRate(rate)}/d`)
+        h('span', `hud-balance-rate ${sign === '+' ? 'hud-net--pos' : 'hud-net--neg'}`, `${sign}${fmtRate(rate)}／天`)
       );
       col.appendChild(row);
     }
@@ -181,29 +211,42 @@ export function createHud(root) {
 
   function renderBalance() {
     balancePanel.textContent = '';
-    if (!hoveredResource || !balanceCache) return;
-    const meta = resourceEls.get(hoveredResource);
-    const data = balanceCache[hoveredResource];
+    const selected=pinnedResource??hoveredResource;
+    if (!selected || !balanceCache) return;
+    const meta = resourceEls.get(selected);
+    const data = balanceCache[selected];
     if (!meta || !data) return;
     balancePanel.appendChild(
-      h('span', 'hud-balance-title', `${meta.icon} ${meta.label} — daily balance`)
+      h('span', 'hud-balance-title', `${meta.icon} ${meta.label} · 每日收支`)
     );
     const cols = h('div', 'hud-balance-cols');
     cols.append(
-      balanceColumn('Produces', data.produced, '+'),
-      balanceColumn('Consumes', data.consumed, '−')
+      balanceColumn('产出', data.produced, '+'),
+      balanceColumn('消耗', data.consumed, '−')
     );
     balancePanel.appendChild(cols);
     const net = Math.round(data.net * 10) / 10;
-    const netEl = h('span', `hud-balance-net ${net >= 0 ? 'hud-net--pos' : 'hud-net--neg'}`, `Net: ${fmtNet(net)}`);
+    const netEl = h('span', `hud-balance-net ${net >= 0 ? 'hud-net--pos' : 'hud-net--neg'}`, `净收支：${fmtNet(net)}`);
     balancePanel.appendChild(netEl);
+    const prediction=forecast?.[selected];
+    if(prediction){
+      const {seconds,urgent}=prediction;
+      const risk=seconds===0?'已有队员需要补给，库存不足。':seconds!==null
+        ? '约 '+Math.ceil(seconds)+' 秒后，可能有人领不到'+meta.label+'。'
+        : '按当前收支，未来两个昼夜未见短缺。';
+      const note=h('span','hud-supply-forecast'+(urgent?' critical':''),risk);
+      balancePanel.append(note,h('span','hud-supply-disclaimer','按当前收支估算；天气、人数或开工状态改变时需重新判断。'));
+      if(seconds!==null)balancePanel.append(h('span','hud-supply-disclaimer',selected==='food'
+        ? '先查看菜园或农田是否有人工作。'
+        : '先查看水井或集雨器是否有产量。'));
+    }
   }
 
   // --- top bar: panel toggles + speed controls ------------------------------
   const right = h('div', 'hud-section hud-speed');
   const laborBtn = h('button', 'hud-btn', '👷');
   laborBtn.type = 'button';
-  laborBtn.title = 'Workers panel';
+  laborBtn.title = '劳动力面板';
   laborBtn.addEventListener('click', () => {
     for (const cb of laborCbs) cb();
   });
@@ -211,7 +254,7 @@ export function createHud(root) {
 
   const researchBtn = h('button', 'hud-btn', '🔬');
   researchBtn.type = 'button';
-  researchBtn.title = 'Research panel';
+  researchBtn.title = '科研面板';
   researchBtn.addEventListener('click', () => {
     for (const cb of researchCbs) cb();
   });
@@ -219,7 +262,7 @@ export function createHud(root) {
 
   const overlayBtn = h('button', 'hud-btn', '🔍');
   overlayBtn.type = 'button';
-  overlayBtn.title = 'Site yield (wells, hunting, fishing, ranches)';
+  overlayBtn.title = '查看选址产能（水井、狩猎、捕鱼和牧场）';
   overlayBtn.addEventListener('click', () => {
     overlayOn = !overlayOn;
     overlayBtn.classList.toggle('active', overlayOn);
@@ -229,7 +272,7 @@ export function createHud(root) {
 
   const pauseBtn = h('button', 'hud-btn', '⏸');
   pauseBtn.type = 'button';
-  pauseBtn.title = 'Pause';
+  pauseBtn.title = '暂停';
   pauseBtn.addEventListener('click', () => {
     isPaused = !isPaused;
     refreshSpeedButtons();
@@ -239,7 +282,7 @@ export function createHud(root) {
 
   const restartBtn = h('button', 'hud-btn', '🔄');
   restartBtn.type = 'button';
-  restartBtn.title = 'Restart game';
+  restartBtn.title = '重新开始';
   restartBtn.addEventListener('click', () => {
     for (const cb of restartCbs) cb();
   });
@@ -264,6 +307,7 @@ export function createHud(root) {
   // --- toast area ------------------------------------------------------------
   const toastArea = h('div', 'toast-area');
 
+  rootEl.addEventListener('keydown',event=>{if(event.key==='Escape'&&pinnedResource)closeBalance();});
   rootEl.append(top, balancePanel, toastArea);
   root.appendChild(rootEl);
 
@@ -285,15 +329,15 @@ export function createHud(root) {
    */
   function update(state, defs, extra = {}) {
     if (extra.grid) lastGrid = extra.grid;
-    dayEl.textContent = `Day ${state.day}`;
+    dayEl.textContent = `第 ${state.day} 天`;
 
     const night = state.phase === 'night';
     phaseIcon.textContent = night ? '☾' : '☀';
-    phaseLabel.textContent = night ? 'Night' : 'Day';
+    phaseLabel.textContent = night ? '夜晚' : '白天';
     phaseWrap.classList.toggle('hud-phase--night', night);
 
     if (typeof extra.phaseTimeLeft === 'number') {
-      phaseCount.textContent = `${Math.max(0, Math.ceil(extra.phaseTimeLeft))}s`;
+      phaseCount.textContent = `${Math.max(0, Math.ceil(extra.phaseTimeLeft))} 秒`;
     }
     if (
       typeof extra.phaseTimeLeft === 'number' &&
@@ -307,32 +351,38 @@ export function createHud(root) {
     const res = state.resources ?? {};
     const caps = effectiveCaps(state, defs ?? BUILDING_DEFS);
     const balance = currentBalance(state, defs);
-    for (const [key, { textEl, netEl, icon }] of resourceEls) {
-      textEl.textContent = `${icon} ${fmt(res[key])}/${fmt(caps[key])}`;
+    if(lastGrid?.campus && forecastInputs && forecastAt!==balanceCacheAt){
+      forecast=campusSupplyForecast(state,balance,caps,forecastInputs,extra.phaseTimeLeft??0);
+      forecastAt=balanceCacheAt;
+    }
+    for (const [key, { el, textEl, netEl, icon }] of resourceEls) {
+      const urgent=forecast?.[key]?.urgent===true;
+      el.classList.toggle('hud-res--shortage',urgent);
+      textEl.textContent = `${icon} ${fmt(res[key])}/${fmt(caps[key])}${urgent?' !':''}`;
       const net = Math.round((balance[key]?.net ?? 0) * 10) / 10;
       netEl.textContent = fmtNet(net);
       netEl.classList.toggle('hud-net--pos', net >= 0);
       netEl.classList.toggle('hud-net--neg', net < 0);
     }
-    if (hoveredResource) renderBalance(); // keeps the open breakdown live
+    if (pinnedResource||hoveredResource) renderBalance();
 
     researchEl.textContent = `🔬 ${fmt(state.researchPoints)}`;
 
     const survivorCount = state.survivors?.length ?? 0;
     survivorsEl.textContent =
       typeof extra.idle === 'number'
-        ? `👥 ${survivorCount} (${extra.idle} idle)/${extra.housing ?? 0}`
+        ? `👥 ${survivorCount} (${extra.idle} 人空闲)/${extra.housing ?? 0}`
         : `👥 ${survivorCount}/${extra.housing ?? 0}`;
     killsEl.textContent = `💀 ${state.kills ?? 0}`;
 
     const reputation = Math.floor(state.reputation ?? 0);
     reputationEl.textContent = `⭐ ${reputation}`;
-    reputationEl.title = `Reputation: attracts survivors (+${Math.floor(reputation / 25)} recruits each dawn), grows by surviving and with Radios, drops with deaths`;
+    reputationEl.title = `声望：每天清晨额外吸引 ${Math.floor(reputation / 25)} 名幸存者；撑过夜晚和电台广播会增加声望，人员死亡会降低声望`;
 
     const weatherId = state.weather?.current ?? 'clear';
     const weather = WEATHERS[weatherId] ?? WEATHERS.clear;
     weatherEl.textContent = `${weather.icon} ${weather.name}`;
-    weatherEl.title = `Weather: ${weather.name} — ${WEATHER_EFFECTS[weatherId] ?? WEATHER_EFFECTS.clear}`;
+    weatherEl.title = `天气：${weather.name} — ${WEATHER_EFFECTS[weatherId] ?? WEATHER_EFFECTS.clear}`;
 
     if (typeof extra.speed === 'number') currentSpeed = extra.speed;
     if (typeof extra.paused === 'boolean') isPaused = extra.paused;

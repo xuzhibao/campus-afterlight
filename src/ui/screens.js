@@ -1,18 +1,16 @@
-// Fullscreen overlay screens: title, defeat (endless mode: there is no
-// victory screen, the run score is the number of nights survived) and small
-// confirmation dialogs. Only one
-// screen is visible at a time; the overlay sits above the rest of the UI
+// Fullscreen title, defeat, optional campus victory, and confirmations.
+// Only one screen is visible at a time; the overlay sits above the rest of the UI
 // (z-index) and re-enables pointer events. No DOM access at import time.
 
-const TITLE = 'LAST REFUGE';
+const TITLE = '最后的避难所';
 
 const INSTRUCTIONS = [
-  ['WASD', 'move the camera'],
-  ['Mouse wheel', 'zoom'],
-  ['Q / E', 'rotate the camera'],
-  ['Click', 'build'],
-  ['R', 'rotate the building'],
-  ['ESC', 'cancel'],
+  ['WASD', '移动镜头'],
+  ['鼠标滚轮', '缩放镜头'],
+  ['Q / E', '旋转镜头'],
+  ['鼠标左键', '建造'],
+  ['R', '旋转建筑'],
+  ['Esc', '取消'],
 ];
 
 function h(tag, className, text) {
@@ -27,8 +25,9 @@ function h(tag, className, text) {
  *
  * @param {HTMLElement} root
  * @returns {{
- *   showTitle: (onStart?: () => void, record?: number) => void,
+ *   showTitle: (onStart?: () => void, record?: number, campus?: boolean) => void,
  *   showDefeat: (stats?: object, onRestart?: () => void) => void,
+ *   showVictory: (stats?: object, onRestart?: () => void) => void,
  *   showConfirm: (opts?: object, onConfirm?: () => void, onCancel?: () => void) => void,
  *   hide: () => void,
  * }}
@@ -71,11 +70,11 @@ export function createScreens(root) {
     const kills = stats.kills ?? stats.uccisioni ?? 0;
     const survivors = stats.survivors ?? stats.sopravvissuti ?? 0;
     const rows = [
-      ['Days', days],
-      ['Kills', kills],
-      ['Survivors', survivors],
+      ['天数', days],
+      ['击倒', kills],
+      ['幸存者', survivors],
     ];
-    if (stats.reputation != null) rows.push(['Reputation', stats.reputation]);
+    if (stats.reputation != null) rows.push(['声望', stats.reputation]);
     const grid = h('div', 'screen-stats');
     for (const [label, value] of rows) {
       const stat = h('div', 'screen-stat');
@@ -89,15 +88,16 @@ export function createScreens(root) {
   }
 
   /** Title screen: name, tagline, controls, objective and start button. */
-  function showTitle(onStart, record = 0) {
+  function showTitle(onStart, record = 0, campus = false) {
     const o = open();
     const panel = h('div', 'screen-panel');
     panel.append(
-      h('h1', 'screen-title', TITLE),
+      h('h1', 'screen-title', campus ? '余烬校园' : TITLE),
       h(
         'p',
         'screen-subtitle',
-        'The city has fallen. The night belongs to the undead. Build your refuge and hold on.'
+        campus ? '校园各处都已停摆。白天整备，夜里守住避难所。'
+          : '城市已经沦陷。建造避难所，抵挡夜间的尸群。'
       )
     );
     const box = h('div', 'screen-instructions');
@@ -108,25 +108,26 @@ export function createScreens(root) {
     }
     panel.appendChild(box);
     panel.appendChild(
-      h('p', 'screen-goal', 'Objective: survive as long as possible.')
+      h('p', 'screen-goal', campus ? '目标：尽可能生存，也可在队员面板选择撤离。' : '目标：尽可能生存下去。')
     );
     if (record > 0) {
       panel.appendChild(
-        h('p', 'screen-record', `Record: ${record} ${record === 1 ? 'night' : 'nights'}`)
+        h('p', 'screen-record', `最长生存：${record} 个夜晚`)
       );
     }
-    panel.appendChild(makeButton('Start game', onStart));
+    panel.appendChild(makeButton(campus ? '开始游戏' : '开始游戏', onStart));
     o.appendChild(panel);
   }
 
-  function endScreen({ title, subtitle, titleClass }, stats, onRestart) {
+  function endScreen({ title, subtitle, titleClass, debrief = [], restartLabel = '再玩一局' }, stats, onRestart) {
     const o = open();
     const panel = h('div', 'screen-panel');
     panel.append(
       h('h1', `screen-title ${titleClass}`, title),
       h('p', 'screen-subtitle', subtitle),
       statsGrid(stats),
-      makeButton('Play again', onRestart)
+      ...debrief.map(line => h('p', 'screen-subtitle screen-debrief', line)),
+      makeButton(restartLabel, onRestart)
     );
     o.appendChild(panel);
   }
@@ -138,17 +139,34 @@ export function createScreens(root) {
     const record = stats?.record ?? null;
     const score =
       record != null
-        ? `Nights survived: ${nights} — Record: ${record}.`
-        : `Nights survived: ${nights}.`;
+        ? `撑过 ${nights} 个夜晚，最高纪录 ${record} 个夜晚。`
+        : `撑过 ${nights} 个夜晚。`;
     endScreen(
       {
-        title: 'THE REFUGE HAS FALLEN',
-        subtitle: `${score} The hordes have prevailed.`,
+        title: '避难所失守',
+        subtitle: `${score}`,
         titleClass: 'screen-title--defeat',
       },
       stats,
       onRestart
     );
+  }
+
+
+  function showVictory(stats, onRestart) {
+    const mission = stats?.evacuation;
+    const debrief = [];
+    if (mission?.signalDay > 0) debrief.push('第 ' + mission.signalDay + ' 夜收到救援回复');
+    if (mission?.carrierId && mission?.escortId) {
+      debrief.push('运输员 #' + mission.carrierId + '  ·  护送员 #' + mission.escortId);
+    }
+    endScreen({
+      debrief,
+      title: '外勤队成功撤离',
+      subtitle: '运输员和护送队员携补给抵达，已登上北侧救援车辆。',
+      titleClass: 'screen-title--evacuated',
+      restartLabel: '开始新的一局',
+    }, stats, onRestart);
   }
 
   /**
@@ -157,7 +175,7 @@ export function createScreens(root) {
    * title, message, confirmLabel and cancelLabel.
    */
   function showConfirm(
-    { title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel' } = {},
+    { title, message, confirmLabel = '确认', cancelLabel = '取消' } = {},
     onConfirm,
     onCancel
   ) {
@@ -172,5 +190,5 @@ export function createScreens(root) {
     o.appendChild(panel);
   }
 
-  return { showTitle, showDefeat, showConfirm, hide };
+  return { showTitle, showDefeat, showVictory, showConfirm, hide };
 }

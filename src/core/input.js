@@ -38,7 +38,7 @@ const HALF_WORLD = (GRID_TILES * TILE_SIZE) / 2;
  *   destroy: () => void,
  * }}
  */
-export function createInput(dom, isoCamera) {
+export function createInput(dom, isoCamera, gridSize = GRID_TILES) {
   // Lowercased key names currently held down (WASD/arrows/QE feed
   // isoCamera.update(dt, keys)).
   const keys = new Set();
@@ -86,7 +86,7 @@ export function createInput(dom, isoCamera) {
       tileX,
       tileZ,
       inBounds:
-        tileX >= 0 && tileX < GRID_TILES && tileZ >= 0 && tileZ < GRID_TILES,
+        tileX >= 0 && tileX < gridSize && tileZ >= 0 && tileZ < gridSize,
     };
   }
 

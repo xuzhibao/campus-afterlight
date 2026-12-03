@@ -22,18 +22,18 @@ function pct(value) {
 }
 
 const EFFECT_LABELS = {
-  extractProd: (v) => `Extractor production ${pct(v)}`,
-  hungerRate: (v) => `Hunger ${pct(v)}`,
-  thirstRate: (v) => `Thirst ${pct(v)}`,
-  towerDamage: (v) => `Tower damage ${pct(v)}`,
-  towerRangeMul: (v) => `Tower range ${pct(v)}`,
+  extractProd: (v) => `采集产出${pct(v)}`,
+  hungerRate: (v) => `饥饿增长 ${pct(v)}`,
+  thirstRate: (v) => `口渴增长 ${pct(v)}`,
+  towerDamage: (v) => `防御塔伤害${pct(v)}`,
+  towerRangeMul: (v) => `防御塔射程${pct(v)}`,
 };
 
 // Effect lines for a tech: unlocked building names plus bonus list.
 function effectLines(tech) {
   const lines = [];
   for (const buildingId of tech.unlocks ?? []) {
-    lines.push(`Unlocks: ${BUILDING_DEFS[buildingId]?.name ?? buildingId}`);
+    lines.push(`解锁：${BUILDING_DEFS[buildingId]?.name ?? buildingId}`);
   }
   for (const [key, value] of Object.entries(tech.effects ?? {})) {
     lines.push(EFFECT_LABELS[key] ? EFFECT_LABELS[key](value) : `${key} ${pct(value)}`);
@@ -65,12 +65,12 @@ export function createResearchPanel(root, { onResearch } = {}) {
   const rootEl = h('div', 'research-panel');
 
   const head = h('div', 'research-head');
-  head.appendChild(h('span', 'research-title', '🔬 Research'));
+  head.appendChild(h('span', 'research-title', '🔬 科研'));
   const pointsEl = h('span', 'research-points');
   head.appendChild(pointsEl);
   const closeBtn = h('button', 'research-close', '✖');
   closeBtn.type = 'button';
-  closeBtn.title = 'Close';
+  closeBtn.title = '关闭';
   closeBtn.addEventListener('click', close);
   head.appendChild(closeBtn);
 
@@ -110,7 +110,7 @@ export function createResearchPanel(root, { onResearch } = {}) {
       card.classList.toggle('research-tech--available', !done && available);
       card.classList.toggle('research-tech--locked', !done && !available);
       iconEl.textContent = done ? '✓' : available ? '🔬' : '🔒';
-      costEl.textContent = done ? 'Completed' : `🔬 ${tech.cost}`;
+      costEl.textContent = done ? '已研究' : `🔬 ${tech.cost}`;
     }
   }
 

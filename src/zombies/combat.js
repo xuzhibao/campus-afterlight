@@ -228,12 +228,12 @@ export function createCombat({ scene, state, grid, visuals, onShot, onDestroyed 
     const def = getDef(b.defId);
     const inPericolo =
       b.workers.length === 1
-        ? '1 worker in danger'
-        : `${b.workers.length} workers in danger`;
+        ? '1 名工人有危险'
+        : `${b.workers.length} 名工人有危险`;
     pushEvent(
       state,
       'fuel',
-      `⚠ ${def?.name ?? b.defId} under attack — ${inPericolo}! Switch it off or unassign the workers to save them.`
+      `⚠ ${def?.name ?? '建筑'}受到攻击，${inPericolo}！请停用建筑或撤出工人。`
     );
   }
 
@@ -248,7 +248,9 @@ export function createCombat({ scene, state, grid, visuals, onShot, onDestroyed 
       }
       lastRatios.set(b.id, ratio);
       if (b.hp > 0) {
-        warnWorkersInDanger(b, ratio, prevRatio, dt);
+        // Campus shows source-grounded clickable alerts. Keep upstream's
+        // staffed-building toast on the procedural map.
+        if (!grid.campus) warnWorkersInDanger(b, ratio, prevRatio, dt);
         continue;
       }
 
@@ -258,8 +260,8 @@ export function createCombat({ scene, state, grid, visuals, onShot, onDestroyed 
       const dead =
         b.defId !== 'hq' && b.workers.length > 0 ? killBuildingWorkers(state, b) : 0;
       const casualties =
-        dead === 1 ? ' 1 worker died.' : dead > 1 ? ` ${dead} workers died.` : '';
-      pushEvent(state, 'destroyed', `Destroyed: ${def?.name ?? b.defId}!${casualties}`);
+        dead > 0 ? ` ${dead} 名工人遇难。` : '';
+      pushEvent(state, 'destroyed', `${def?.name ?? '建筑'}已被摧毁。${casualties}`);
       onDestroyed?.(b, buildingCenterWorld(b));
       removeBuilding(state, b.id);
       release(grid, b.id);
@@ -269,7 +271,7 @@ export function createCombat({ scene, state, grid, visuals, onShot, onDestroyed 
       warnCooldowns.delete(b.id);
       if (b.defId === 'hq') {
         state.gameOver = 'defeat';
-        pushEvent(state, 'defeat', 'The Refuge has fallen. The colony is lost.');
+        pushEvent(state, 'defeat', '避难所失守，营地沦陷。');
       }
     }
   }
@@ -295,5 +297,14 @@ export function createCombat({ scene, state, grid, visuals, onShot, onDestroyed 
     updateEffects(dt);
   }
 
-  return { update };
+  function fieldShot(from, target) {
+    spawnShotEffect(
+      new THREE.Vector3(from.wx, 1, from.wz),
+      new THREE.Vector3(target.wx, ZOMBIE_HIT_Y, target.wz),
+      GARRISON_TRACER_COLOR,
+    );
+    onShot?.(target);
+  }
+
+  return { update, fieldShot };
 }

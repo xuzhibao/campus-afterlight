@@ -304,6 +304,19 @@
   gap: 6px;
   pointer-events: none;
 }
+.build-site-hint {
+  max-width: calc(100vw - 24px);
+  padding: 4px 9px;
+  background: rgba(10, 12, 16, .92);
+  border: 1px solid #657761;
+  border-radius: 4px;
+  color: #c8efbe;
+  font-size: 12px;
+  pointer-events: none;
+}
+.build-site-hint--empty { border-color: #d4816d; color: #ffc9b4; }
+.build-site-hint--reduced { border-color: #aa8849; color: #ffe0a6; }
+
 
 /* Category tab row above the build list. */
 .build-tabs {
@@ -1166,6 +1179,23 @@
   z-index: 9; /* below the side panels (10) */
 }
 
+/* The campus prompt stays away from the tabs and only its dismissal button
+   captures clicks. The build preview continues to react beneath the card. */
+.tutorial--campus {
+  top: 108px;
+  bottom: auto;
+}
+.tutorial--campus .tutorial-card {
+  width: min(360px, calc(100vw - 28px));
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .tutorial--campus {
+    top: auto;
+    bottom: min(26vh, 190px);
+  }
+}
+
 .tutorial-card {
   display: flex;
   flex-direction: column;
@@ -1210,3 +1240,95 @@
   border-color: #e0a83c;
   color: #f0e6cc;
 }
+
+/* Minimal command surface for campus field orders. */
+.squad-panel {
+  position: absolute;
+  top: 55px;
+  left: 12px;
+  width: min(248px, calc(100% - 24px));
+  background: rgba(10, 12, 16, .93);
+  color: #cfc9bb;
+  border: 1px solid #333845;
+  padding: 8px;
+  font-size: 13px;
+  z-index: 9;
+  pointer-events: auto;
+}
+.squad-panel summary { cursor: pointer; }
+.squad-panel p { margin: 5px 0; }
+.squad-roster, .squad-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.squad-roster { margin-top: 6px; max-height: 75px; overflow-y: auto; }
+.squad-panel .hud-btn { padding: 4px 6px; font-size: 12px; }
+.squad-panel .hud-btn:disabled { opacity: .35; cursor: default; }
+.evacuation-panel { margin-top: 8px; padding-top: 4px; border-top: 1px solid #333845; }
+.evacuation-panel .hud-btn { margin: 3px 4px 0 0; }
+.screen-title--evacuated { color: #82d5a7; }
+
+.evacuation-next { margin-top: 7px; color: #f2c780; line-height: 1.4; }
+
+.district-panel {
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid #37424a;
+  color: #ece1ca;
+}
+.district-panel summary { cursor: pointer; color: #8fd2be; }
+.district-panel p { margin: 4px 0; }
+.district-row { padding: 6px 0; border-top: 1px solid #333b40; }
+.district-row strong { font-size: 12px; font-weight: 600; }
+.district-status { color: #e5ba86; }
+.district-last { color: #9dd4a7; }
+
+/* The district's taller roster must not cover the build controls. */
+.squad-panel:has(.district-panel[open]) {
+  max-height: calc(100dvh - 215px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  #ui:has(.district-panel) .hud-top {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 6px;
+  }
+  #ui:has(.district-panel) .hud-speed {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #ui:has(.district-panel) .hud-resources {
+    grid-column: 1 / -1;
+    gap: 3px 10px;
+    font-size: 12px;
+  }
+  #ui:has(.district-panel) .squad-panel {
+    top: 77px;
+  }
+  #ui:has(.district-panel[open]) .squad-panel {
+    max-height: calc(100dvh - 258px);
+  }
+}
+
+.district-policy { display: flex; align-items: center; gap: 5px; color: #e8e4d9; font-size: 12px; }
+.district-policy input { accent-color: #d1a367; }
+
+.district-route { margin-top: 6px; }
+.district-route select {
+  min-height: 26px; color: #f3e6d0; background: #202a2f; border: 1px solid #65736f;
+  border-radius: 4px; padding: 2px 5px; font: inherit;
+}
+.district-route-note { color: #b9c3bc; font-size: 11px; line-height: 1.4; }
+
+.hud-supply {
+  appearance: none; border: 1px solid #415257; background: transparent;
+  border-radius: 4px; color: inherit; font: inherit; padding: 1px 4px;
+  white-space: nowrap; cursor: pointer; pointer-events: auto;
+}
+.hud-supply:focus-visible, .hud-supply[aria-pressed="true"] { outline: 1px solid #a6dad1; }
+.hud-res--shortage { border-color: #ed975d; background: #4b2a1b; color: #ffcc9f; }
+.hud-supply-forecast { color: #badbd7; font-weight: 600; }
+.hud-supply-forecast.critical { color: #ffc292; }
+.hud-supply-disclaimer { color: #bdbdb2; font-size: 11px; }
+
+.screen-debrief { margin: 0; line-height: 1.4; }

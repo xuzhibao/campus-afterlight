@@ -119,7 +119,7 @@ describe('survivors hunger and thirst', () => {
     expect(farm.workers).toHaveLength(0);
     const death = state.events.find((e) => e.type === 'death');
     expect(death).toBeDefined();
-    expect(death.msg).toContain('starved to death');
+    expect(death.msg).toContain('因饥饿去世');
   });
 
   it('dies of thirst at thirst 100, with a distinct death event', () => {
@@ -135,7 +135,7 @@ describe('survivors hunger and thirst', () => {
     expect(farm.workers).toHaveLength(0);
     const death = state.events.find((e) => e.type === 'death');
     expect(death).toBeDefined();
-    expect(death.msg).toContain('died of thirst');
+    expect(death.msg).toContain('因缺水去世');
   });
 
   it('mods.hungerRate and mods.thirstRate scale the gains', () => {

@@ -27,10 +27,14 @@ export const PIXEL_SIZE = 4;
  *   setCamera: (cam: THREE.Camera) => void,
  * }}
  */
-export function createEngine(canvas) {
+export function createEngine(canvas, { crispCampus = false } = {}) {
   // antialias disattivo: sfocerebbe i bordi dei "pixel" dell'effetto pixel-art.
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: crispCampus });
+  canvas.classList.toggle("campus-crisp", crispCampus);
+  const setScale = () => renderer.setPixelRatio(crispCampus
+    ? Math.min(2, Math.max(1, window.devicePixelRatio || 1), 3600 / Math.max(window.innerWidth, window.innerHeight))
+    : window.devicePixelRatio || 1);
+  setScale();
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -56,24 +60,26 @@ export function createEngine(canvas) {
   // pixelato renderizza già la scena, un RenderPass sarebbe un doppio render.
   // Il composer eredita il pixelRatio del renderer (quello pieno del device):
   // la pixelazione dipende solo da PIXEL_SIZE, non dal pixelRatio.
-  const composer = new EffectComposer(renderer);
-  const pixelatedPass = new RenderPixelatedPass(PIXEL_SIZE, scene, camera);
-  composer.addPass(pixelatedPass);
-  composer.addPass(new OutputPass());
+  const composer = crispCampus ? null : new EffectComposer(renderer);
+  const pixelatedPass = composer && new RenderPixelatedPass(PIXEL_SIZE, scene, camera);
+  composer?.addPass(pixelatedPass);
+  composer?.addPass(new OutputPass());
 
   function setCamera(cam) {
     camera = cam;
     // Il pass tiene un proprio riferimento alla camera: va riallineato.
-    pixelatedPass.camera = cam;
+    if (pixelatedPass) pixelatedPass.camera = cam;
   }
 
   function render(dt) {
-    composer.render();
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
   }
 
   function onResize() {
+    setScale();
     renderer.setSize(window.innerWidth, window.innerHeight);
-    composer.setSize(window.innerWidth, window.innerHeight);
+    composer?.setSize(window.innerWidth, window.innerHeight);
     // Orthographic cameras (e.g. the iso camera) manage their own frustum
     // on resize; only the perspective placeholder needs an aspect update.
     if (camera.isPerspectiveCamera) {

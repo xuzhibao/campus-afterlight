@@ -66,7 +66,7 @@ function warnNoFuel(state, building, def) {
     return;
   }
   building.warnedAt = now;
-  pushEvent(state, 'fuel', `${def.name} is stalled: out of fuel.`);
+  pushEvent(state, 'fuel', `${def.name}缺少原料，已停工。`);
 }
 
 // Per-day energy output of a single building. Solar (energyDayOnly) only
@@ -273,9 +273,9 @@ export function computeResourceBalance(state, DEFS, mods, grid) {
 
   const survivors = state.survivors?.length ?? 0;
   if (survivors > 0) {
-    const label = `Survivors ×${survivors}`;
-    add('food', 'consumed', '__survivors', label, SURVIVOR_FOOD_PER_DAY * survivors);
-    add('water', 'consumed', '__survivors', label, SURVIVOR_WATER_PER_DAY * survivors);
+    const label = `幸存者 ×${survivors}`;
+    add('food', 'consumed', '__survivors', label, SURVIVOR_FOOD_PER_DAY * survivors * (m.hungerRate ?? 1));
+    add('water', 'consumed', '__survivors', label, SURVIVOR_WATER_PER_DAY * survivors * (m.thirstRate ?? 1));
   }
 
   const balance = {};
@@ -293,6 +293,7 @@ export function computeResourceBalance(state, DEFS, mods, grid) {
       produced: producedList,
       consumed: consumedList,
       net: sum(producedList) - sum(consumedList),
+      backgroundNet: sum(producedList) - sum(consumedList) + (consumed.get('__survivors')?.rate ?? 0),
     };
   }
   return balance;

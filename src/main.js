@@ -1,7 +1,7 @@
 // Entry point: hands boot() (bootstrap.js: URL params, engine, asset load)
 // the startGame below, which wires together world, simulation, zombies,
-// buildings and UI. Owns the main loop, the UI wiring and the endless defeat
-// flow (no victory: the score is the number of nights survived). Save/load
+// buildings and UI. Owns the main loop, the UI wiring and the ending flow
+// (endless survival or optional campus evacuation). Save/load
 // (localStorage, v4) lives in persistence.js, the day/night transitions in
 // game/phase-controller.js.
 // v2 systems wired here: weather, research, node extraction/planting,
@@ -17,6 +17,14 @@ import { createDayNight } from './core/daynight.js';
 import { createGrid, occupy, getCell, tileToWorld } from './world/grid.js';
 import { generateMap } from './world/mapgen.js';
 import { buildTerrain } from './world/terrain.js';
+import { districtBlocksBuilding } from './campus/district-map.js';
+import { tickDistrict } from './campus/district.js';
+import { mountCampus } from './campus/map.js';
+import { createNightThreats } from './campus/night-threats.js';
+import { createNightThreatView } from './campus/night-threat-view.js';
+import { fieldBlocksBuilding, tickFieldDefense, tickFieldMovement } from './campus/field.js';
+import { createFieldView, createEvacuationView } from './campus/field-view.js';
+import { evacuationBlocksBuilding, tickEvacuation } from './campus/evacuation.js';
 import { createWorkers } from './world/workers.js';
 import {
   CONFIG,
@@ -50,8 +58,10 @@ import { createAudio } from './core/audio.js';
 import { createHud } from './ui/hud.js';
 import { createBuildMenu } from './ui/buildmenu.js';
 import { createInspector } from './ui/inspector.js';
+import { createNightAlert } from './ui/night-alert.js';
 import { createResearchPanel } from './ui/researchpanel.js';
 import { createLaborPanel } from './ui/laborpanel.js';
+import { createSquadPanel } from './ui/squadpanel.js';
 import { createTutorial, tutorialSeen } from './ui/tutorial.js';
 import {
   readRecord,
@@ -78,7 +88,8 @@ const CAMERA_KEYS = new Set([
   'arrowup', 'arrowdown', 'arrowleft', 'arrowright',
 ]);
 
-function startGame({ engine, screens, assets, params }) {
+function startGame({ engine, screens, assets, params, campus, mapMode }) {
+  const newGrid = campus ? campus.createGrid : (seed) => generateMap(createGrid(), seed);
   const uiRoot = document.getElementById('ui');
 
   // --- grid + state: from the save when present, otherwise a fresh game ---
@@ -90,12 +101,13 @@ function startGame({ engine, screens, assets, params }) {
   let loadedSave = false; // true when state comes from a v4 save
 
   if (!forceNew) {
-    const data = readSave();
+    const data = readSave(mapMode);
     if (data) {
       try {
-        ({ grid, state, seed, changedTiles } = restoreSave(data));
+        ({ grid, state, seed, changedTiles } = restoreSave(data, newGrid));
         loadedSave = true;
-      } catch {
+      } catch (err) {
+        if (campus) throw new Error(`校园存档无法读取。原存档尚未删除。仅在确认开新档时添加 ?new=1。`);
         grid = null;
         state = null;
         changedTiles = [];
@@ -104,12 +116,14 @@ function startGame({ engine, screens, assets, params }) {
   }
   if (!grid) {
     if (seed === null) seed = randomSeed();
-    grid = generateMap(createGrid(), seed);
+    grid = newGrid(seed);
     state = createGameState();
     changedTiles = [];
     const hqDef = getDef('hq');
     const hq = addBuilding(state, 'hq', hqDef, grid.hqTile.x, grid.hqTile.z);
-    occupy(grid, grid.hqTile.x, grid.hqTile.z, hqDef.w, hqDef.h, hq.id);
+    if (!occupy(grid, grid.hqTile.x, grid.hqTile.z, hqDef.w, hqDef.h, hq.id)) {
+      throw new Error('Could not place the Refuge footprint');
+    }
     for (let i = 0; i < CONFIG.startSurvivors; i++) addSurvivor(state);
   }
   state.mapSeed = seed;
@@ -124,12 +138,12 @@ function startGame({ engine, screens, assets, params }) {
   }
 
   // Autosave with the current run's data (see persistence.js).
-  const persist = () => saveGame(state, seed, changedTiles);
+  const persist = () => saveGame(state, seed, changedTiles, mapMode);
 
   // --- camera, input, lighting, terrain ---
-  const iso = createIsoCamera(window.innerWidth / window.innerHeight);
+  const iso = createIsoCamera(window.innerWidth / window.innerHeight, { campus: Boolean(campus), district: Boolean(grid.district) });
   engine.setCamera(iso.camera);
-  const input = createInput(engine.renderer.domElement, iso);
+  const input = createInput(engine.renderer.domElement, iso, grid.size);
   let cameraTouched = false; // first camera input closes the tutorial's step 1
   // Wheel zoom: iso.zoom() expects a scaled delta (see core/camera.js).
   engine.renderer.domElement.addEventListener('wheel', (e) => {
@@ -144,7 +158,7 @@ function startGame({ engine, screens, assets, params }) {
     const model = assets.models.get(name);
     if (model) props[name] = model;
   }
-  const terrain = buildTerrain(engine.scene, grid, props);
+  const terrain = campus ? mountCampus(engine.scene, campus, grid) : buildTerrain(engine.scene, grid, props);
   // Loaded games: buildTerrain already renders the replayed tile types
   // (ground colors and forest scatter); strip the random grass scatter
   // (fences, gravestones) from tiles extraction had turned to grass,
@@ -180,9 +194,21 @@ function startGame({ engine, screens, assets, params }) {
     visuals,
     assets,
     overlay,
+    campusSingleBuild: Boolean(campus),
+    onInvalid: (message) => hud.toast(message, 'warn'),
+    canPlaceFootprint: campus
+      ? (x, z, w, h) => !fieldBlocksBuilding(state, x, z, w, h) && !districtBlocksBuilding(grid, x,z,w,h) &&
+        !evacuationBlocksBuilding(state, grid, x, z, w, h)
+      : undefined,
   });
-  const zombies = createZombieManager({ scene: engine.scene, grid, state, assets });
+  const nightThreats = campus ? createNightThreats(state) : null;
+  const nightThreatView = campus ? createNightThreatView(engine.scene) : null;
+  const zombies = createZombieManager({
+    scene: engine.scene, grid, state, assets, onBuildingHit: nightThreats?.hit,
+  });
   const workers = createWorkers(engine.scene, assets, grid);
+  const fieldView = campus ? createFieldView(engine.scene, assets) : null;
+  const evacuationView = campus ? createEvacuationView(engine.scene, grid) : null;
 
   // --- atmosphere: particles/lights + synthesized audio ---
   const fx = createFx(engine.scene);
@@ -233,16 +259,24 @@ function startGame({ engine, screens, assets, params }) {
   const seedEl = document.createElement('button');
   seedEl.type = 'button';
   seedEl.className = 'seed-label';
-  seedEl.textContent = `seed #${seed}`;
-  seedEl.title = 'Copy the link to this map';
+  seedEl.textContent = campus ? '余烬校园' : `地图编号 #${seed}`;
+  seedEl.title = '复制地图链接';
   seedEl.addEventListener('click', () => {
-    const url = `${location.origin}${location.pathname}?seed=${seed}`;
-    navigator.clipboard?.writeText(url).then(
-      () => hud.toast('Link copied to the clipboard', 'success'),
-      () => hud.toast('Could not copy the link', 'error')
+    const url = new URL(location.pathname, location.origin);
+    if (!campus) url.searchParams.set('map', 'original');
+    if (grid.district) url.searchParams.set('district','1');
+    url.searchParams.set('seed', seed);
+    navigator.clipboard?.writeText(url.href).then(
+      () => hud.toast('地图链接已复制', 'success'),
+      () => hud.toast('未能复制地图链接', 'error')
     );
   });
   uiRoot.appendChild(seedEl);
+  // Register the field click listener before the building inspector so a
+  // consumed command or pawn selection cannot also select a building.
+  const squads = campus ? createSquadPanel(uiRoot, {
+    state, grid, input, placement, fieldView, iso, toast: hud.toast,
+  }) : null;
   const inspector = createInspector(uiRoot, {
     state,
     grid,
@@ -252,10 +286,18 @@ function startGame({ engine, screens, assets, params }) {
     defs: BUILDING_DEFS,
   });
 
+  const nightAlert = campus ? createNightAlert(uiRoot, ({ id, center }) => {
+    iso.focus(center.x, center.z);
+    inspector.inspect(id); // only opens when the building still exists and placement is idle
+  }) : null;
+
   // First-run tutorial (non-blocking hint card above the build menu): only
   // on the very first fresh game — never on a loaded save, and never again
   // once completed or skipped, so a ?new=1 restart does not bring it back.
-  const tutorial = !loadedSave && !tutorialSeen() ? createTutorial(uiRoot) : null;
+  const isCampus = Boolean(campus);
+  const tutorial = !loadedSave && !tutorialSeen(isCampus)
+    ? createTutorial(uiRoot, { campus: isCampus })
+    : null;
 
   // v3 handles on the debug object (used by the headless smoke tests).
   window.__game.workers = workers;
@@ -349,10 +391,10 @@ function startGame({ engine, screens, assets, params }) {
     paused = true;
     screens.showConfirm(
       {
-        title: 'Restart the game?',
-        message: 'Current progress will be lost and the colony will start over from scratch.',
-        confirmLabel: 'Restart',
-        cancelLabel: 'Cancel',
+        title: '重新开始游戏？',
+        message: '本局进度将丢失，并从头开始。',
+        confirmLabel: '重新开始',
+        cancelLabel: '取消',
       },
       restartRun,
       () => {
@@ -371,10 +413,15 @@ function startGame({ engine, screens, assets, params }) {
   });
 
   function updateLighting(mods) {
-    const weatherFx = { fogMul: mods.fogMul, darkenMul: mods.darkenMul };
+    const weatherFx = { fogMul: (campus ? .63 : 1) * mods.fogMul, darkenMul: mods.darkenMul };
     const t = Math.min(state.timeInPhase / phases.phaseDuration(), 1);
     if (state.phase === 'day') {
-      if (t < TWILIGHT_FRACTION) daynight.update('dawn', t / TWILIGHT_FRACTION, weatherFx);
+      if (t < TWILIGHT_FRACTION) {
+        const dawn = t / TWILIGHT_FRACTION;
+        // Keep the fresh campus legible while the player reads the controls.
+        // This is a lighting floor only: no extra build time or altered wave.
+        daynight.update('dawn', campus && state.day === 1 ? .52 + .48 * dawn : dawn, weatherFx);
+      }
       else daynight.update('day', (t - TWILIGHT_FRACTION) / (1 - TWILIGHT_FRACTION), weatherFx);
     } else if (t < TWILIGHT_FRACTION) {
       daynight.update('dusk', t / TWILIGHT_FRACTION, weatherFx);
@@ -385,30 +432,35 @@ function startGame({ engine, screens, assets, params }) {
 
   // Wipes the save and starts a fresh run on a new random seed.
   function restartRun() {
-    clearSave();
-    window.location.href = window.location.pathname + '?new=1';
+    clearSave(mapMode);
+    window.location.href = window.location.pathname + (grid.district ? '?district=1&new=1' : campus ? '?new=1' : '?map=original&new=1');
   }
 
   function handleGameOver() {
     gameOverHandled = true;
-    clearSave();
-    // Endless mode: the only ending is defeat, scored by nights survived.
-    const record = Math.max(readRecord(), state.day - 1);
-    writeRecord(record);
+    // Keep the completed campus ending available on reload. Defeat keeps
+    // the upstream record-and-reset policy; restart always clears its slot.
+    if (state.gameOver === 'evacuated') persist();
+    else clearSave(mapMode);
+    const record = Math.max(readRecord(mapMode), state.day - 1);
+    writeRecord(record, mapMode);
     const stats = {
       days: state.day,
       kills: state.kills,
       survivors: state.survivors.length,
       reputation: Math.floor(state.reputation ?? 0),
       record,
+      evacuation: state.gameOver === 'evacuated' ? state.evacuation : null,
     };
-    screens.showDefeat(stats, restartRun);
+    if (state.gameOver === 'evacuated') screens.showVictory(stats, restartRun);
+    else screens.showDefeat(stats, restartRun);
   }
 
   function simulate(dt, mods) {
     state.timeInPhase += dt;
     tickEconomy(state, dt, BUILDING_DEFS, mods);
     tickSurvivors(state, dt, mods);
+    if (campus) tickFieldMovement(state, grid, dt);
     tickResearch(state, dt, BUILDING_DEFS);
 
     // Riparazioni attive: gli hp risalgono gradualmente e la tinta danno
@@ -425,7 +477,7 @@ function startGame({ engine, screens, assets, params }) {
       terrain.setGroundTile(t.x, t.z, 'grass');
       terrain.clearDecorationsAt(t.x, t.z);
       trackTileChange(t.x, t.z, 'grass');
-      pushEvent(state, 'depleted', 'Node depleted.');
+      pushEvent(state, 'depleted', '一处采集点已耗尽。');
     }
     for (const t of planted) {
       terrain.setGroundTile(t.x, t.z, 'forest');
@@ -436,7 +488,7 @@ function startGame({ engine, screens, assets, params }) {
         1.5 + Math.random()
       );
       trackTileChange(t.x, t.z, 'forest');
-      pushEvent(state, 'planted', `The ${getDef('forester')?.name ?? 'Forester'} planted a tree.`);
+      pushEvent(state, 'planted', `${getDef('forester')?.name ?? '育林站'}种下了一棵树。`);
     }
 
     // Sentieri sterrati: i sopravvissuti inattivi tracciano da soli un
@@ -471,10 +523,16 @@ function startGame({ engine, screens, assets, params }) {
       }
     }
 
+    nightThreats?.beginTick();
     zombies.update(dt, mods);
+    if (campus) tickFieldDefense(state, grid, dt, zombies, mods, combat.fieldShot);
     combat.update(dt, zombies, mods);
+    if (campus && !state.gameOver) {
+      if (state.survivors.length === 0) state.gameOver = 'defeat';
+      else { tickDistrict(state, grid, dt); tickEvacuation(state, grid, dt); }
+    }
 
-    if (state.timeInPhase >= phases.phaseDuration()) {
+    if ((!campus || !state.gameOver) && state.timeInPhase >= phases.phaseDuration()) {
       if (state.phase === 'day') phases.startNight();
       else phases.startDay();
     }
@@ -529,6 +587,9 @@ function startGame({ engine, screens, assets, params }) {
       if (dt > 0) simulate(dt, mods);
     }
 
+    fieldView?.update(state, squads.selectedId(), paused || state.gameOver ? 0 : rawDt * speed);
+    squads?.update();
+    evacuationView?.update(state);
     drainEvents();
 
     // Tutorial: watches state deltas (phase, buildings, staffing) and the
@@ -559,6 +620,7 @@ function startGame({ engine, screens, assets, params }) {
       researchPanel.update(state);
       laborPanel.update(state);
     }
+    buildMenu.setSitePreview(placement.extractionPreview(), placement.proximityPreview());
     const mode = placement.mode();
     buildMenu.setMode(
       mode === 'placing' ? 'build' : mode,
@@ -587,6 +649,15 @@ function startGame({ engine, screens, assets, params }) {
 
     updateLighting(mods);
 
+    if (nightThreats) {
+      const incidents = nightThreats.incidents();
+      const night = state.phase === 'night';
+      const twilight = Math.min(1, state.timeInPhase / (phases.phaseDuration() * TWILIGHT_FRACTION));
+      const nightAmount = night ? twilight : state.day === 1 ? 0 : 1 - twilight;
+      nightAlert.update(incidents);
+      nightThreatView.update({ night, nightAmount, zombies: zombies.zombies, incidents, camera: iso.camera });
+    }
+
     hud.update(state, BUILDING_DEFS, {
       phaseTimeLeft: Math.max(0, phases.phaseDuration() - state.timeInPhase),
       phaseDuration: phases.phaseDuration(),
@@ -603,7 +674,7 @@ function startGame({ engine, screens, assets, params }) {
   }
 
   const bootWeather = WEATHERS[state.weather.current] ?? WEATHERS.clear;
-  hud.toast(`☀ Day ${state.day} — ${bootWeather.icon} ${bootWeather.name}`, 'info');
+  hud.toast(`☀ 第 ${state.day} 天 · ${bootWeather.icon} ${bootWeather.name}`, 'info');
   persist(); // autosave at the start of day 1 (or refresh the loaded save)
   updateLighting(getModifiers(state, grid));
   requestAnimationFrame(frame);

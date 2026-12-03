@@ -571,11 +571,21 @@ describe('computeResourceBalance', () => {
     addSurvivor(state);
     const balance = computeResourceBalance(state, DEFS);
     expect(balance.food.consumed).toEqual([
-      { label: 'Survivors ×2', rate: (100 / (1.5 * 40)) * 2 },
+      { label: '幸存者 ×2', rate: (100 / (1.5 * 40)) * 2 },
     ]);
-    expect(balance.water.consumed).toEqual([{ label: 'Survivors ×2', rate: 5 }]);
+    expect(balance.water.consumed).toEqual([{ label: '幸存者 ×2', rate: 5 }]);
     expect(balance.food.net).toBeCloseTo(-3.333, 2);
     expect(balance.water.net).toBeCloseTo(-5);
+  });
+
+  it('projects actual heat and needs modifiers without double-counting background balance', () => {
+    const state = createGameState();
+    for(let i=0;i<5;i++) addSurvivor(state);
+    const b=computeResourceBalance(state,DEFS,{thirstRate:1.5,hungerRate:.85});
+    expect(b.water.consumed[0].rate).toBe(18.75);
+    expect(b.food.consumed[0].rate).toBeCloseTo(7.083333);
+    expect(b.water.net).toBe(-18.75);
+    expect(b.water.backgroundNet).toBe(0);
   });
 
   it('excludes research points from the balance', () => {

@@ -14,9 +14,9 @@ import { ICONS } from './buildmenu.js';
 // Per-building worker priority (b.priority): the row button cycles
 // normal → high → low. Indexed on the 0/1/2 value.
 const PRIORITIES = [
-  { icon: '▼', label: 'low' },
-  { icon: '●', label: 'normal' },
-  { icon: '▲', label: 'high' },
+  { icon: '▼', label: '低' },
+  { icon: '●', label: '普通' },
+  { icon: '▲', label: '高' },
 ];
 
 function h(tag, className, text) {
@@ -51,12 +51,12 @@ export function createLaborPanel(root) {
   const rootEl = h('div', 'labor-panel');
 
   const head = h('div', 'labor-head');
-  head.appendChild(h('span', 'labor-title', '👷 Workers'));
+  head.appendChild(h('span', 'labor-title', '👷 劳动力'));
   const idleEl = h('span', 'labor-idle');
   head.appendChild(idleEl);
   const closeBtn = h('button', 'labor-close', '✖');
   closeBtn.type = 'button';
-  closeBtn.title = 'Close';
+  closeBtn.title = '关闭';
   closeBtn.addEventListener('click', close);
   head.appendChild(closeBtn);
 
@@ -79,28 +79,28 @@ export function createLaborPanel(root) {
       const controls = h('div', 'labor-controls');
       const minusBtn = h('button', 'labor-btn', '−');
       minusBtn.type = 'button';
-      minusBtn.title = 'Remove a worker';
+      minusBtn.title = '撤下一名工人';
       minusBtn.addEventListener('click', () => {
         if (unassignWorker(state, b.id)) update(state);
       });
       const workersEl = h('span', 'labor-workers');
       const plusBtn = h('button', 'labor-btn', '+');
       plusBtn.type = 'button';
-      plusBtn.title = 'Assign a worker';
+      plusBtn.title = '分配一名工人';
       plusBtn.addEventListener('click', () => {
         if (assignWorker(state, b.id, BUILDING_DEFS)) update(state);
       });
-      const autoBadge = h('span', 'labor-auto', 'auto');
-      autoBadge.title = 'Automatic worker assignment active';
-      const autoBtn = h('button', 'labor-btn labor-auto-btn', 'Auto');
+      const autoBadge = h('span', 'labor-auto', '自动');
+      autoBadge.title = '正在自动分配工人';
+      const autoBtn = h('button', 'labor-btn labor-auto-btn', '自动');
       autoBtn.type = 'button';
-      autoBtn.title = 'Return to automatic assignment';
+      autoBtn.title = '恢复自动分配';
       autoBtn.addEventListener('click', () => {
         b.autoAssign = true;
         update(state);
       });
-      const offBadge = h('span', 'labor-off', 'off');
-      offBadge.title = 'Building switched off: inert, no workers';
+      const offBadge = h('span', 'labor-off', '停工');
+      offBadge.title = '该建筑已停工，不占用工人';
       // Priority cycle: also works while switched off (applies on reactivation).
       const priorityBtn = h('button', 'labor-btn labor-priority');
       priorityBtn.type = 'button';
@@ -114,7 +114,7 @@ export function createLaborPanel(root) {
       list.appendChild(row);
     }
     if (jobBuildings.length === 0) {
-      list.appendChild(h('div', 'labor-empty', 'No buildings with job slots.'));
+      list.appendChild(h('div', 'labor-empty', '还没有设有岗位的建筑。'));
     }
   }
 
@@ -123,7 +123,7 @@ export function createLaborPanel(root) {
     lastState = state;
     if (!visible) return;
     const idle = idleCount(state);
-    idleEl.textContent = `— ${idle} free`;
+    idleEl.textContent = `· ${idle} 人空闲`;
 
     const jobBuildings = state.buildings.filter(
       (b) => (BUILDING_DEFS[b.defId]?.jobs ?? 0) > 0
@@ -148,7 +148,7 @@ export function createLaborPanel(root) {
       row.autoBtn.style.display = !off && !isAuto ? '' : 'none';
       const pri = PRIORITIES[b.priority ?? 1] ?? PRIORITIES[1];
       row.priorityBtn.textContent = pri.icon;
-      row.priorityBtn.title = `Worker priority: ${pri.label} (click to change)`;
+      row.priorityBtn.title = `分配优先级：${pri.label}（点击切换）`;
     }
   }
 

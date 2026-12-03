@@ -1,9 +1,9 @@
 // Survivor lifecycle: hunger, thirst, eating, drinking, death, jobs,
 // recruitment. Pure logic.
 
-import { addSurvivor, pushEvent } from './state.js';
+import { CONFIG, addSurvivor, pushEvent } from './state.js';
 
-const DAY_LENGTH = 90; // seconds per game day (mirrors state.js CONFIG)
+
 const STARVATION_DAYS = 1.5; // days from full to starved
 const DEHYDRATION_DAYS = 1; // days from full to dead of thirst
 const EAT_THRESHOLD = 50; // hunger above this triggers a meal
@@ -16,9 +16,20 @@ const RECRUIT_MIN_WATER = 20; // water stock required to attract a survivor
 // Advances hunger/thirst and resolves eating, drinking and death for dt
 // seconds. mods (optional) scales the hunger/thirst rates via
 // mods.hungerRate / mods.thirstRate.
+export function supplyNeeds(resource,mods) {
+  if(resource==='food')return {
+    meter:'hunger',threshold:EAT_THRESHOLD,restored:EAT_AMOUNT,
+    gain:100*(mods?.hungerRate??1)/(STARVATION_DAYS*CONFIG.dayLength),
+  };
+  if(resource==='water')return {
+    meter:'thirst',threshold:DRINK_THRESHOLD,restored:DRINK_AMOUNT,
+    gain:100*(mods?.thirstRate??1)/(DEHYDRATION_DAYS*CONFIG.dayLength),
+  };
+  return null;
+}
 export function tickSurvivors(state, dt, mods) {
-  const hungerGain = (100 * dt * (mods?.hungerRate ?? 1)) / (STARVATION_DAYS * DAY_LENGTH);
-  const thirstGain = (100 * dt * (mods?.thirstRate ?? 1)) / (DEHYDRATION_DAYS * DAY_LENGTH);
+  const hungerGain = dt*supplyNeeds('food',mods).gain;
+  const thirstGain = dt*supplyNeeds('water',mods).gain;
   const starved = [];
   const dehydrated = [];
   for (const s of state.survivors) {
@@ -35,14 +46,14 @@ export function tickSurvivors(state, dt, mods) {
     if (s.hunger >= 100) starved.push(s);
     else if (s.thirst >= 100) dehydrated.push(s);
   }
-  bury(state, starved, (s) => `Survivor #${s.id} starved to death.`);
-  bury(state, dehydrated, (s) => `Survivor #${s.id} died of thirst.`);
+  loseSurvivors(state, starved, (s) => `幸存者 #${s.id} 因饥饿去世。`);
+  loseSurvivors(state, dehydrated, (s) => `幸存者 #${s.id} 因缺水去世。`);
 }
 
 // Removes dead survivors from the colony and from every job slot,
 // emitting one death event each. Every death weighs on the colony's
 // reputation (see tickReputation).
-function bury(state, dead, message) {
+export function loseSurvivors(state, dead, message) {
   if (dead.length === 0) return;
   const deadIds = new Set(dead.map((s) => s.id));
   state.survivors = state.survivors.filter((s) => !deadIds.has(s.id));
@@ -56,7 +67,7 @@ function bury(state, dead, message) {
 }
 
 // Uccide tutti i sopravvissuti che lavorano nell'edificio b (muoiono con
-// lui quando viene distrutto): stessa pulizia di bury() — gli id spariscono
+// lui quando viene distrutto): stessa pulizia di loseSurvivors() — gli id spariscono
 // da state.survivors e da ogni workers — ma senza eventi di morte singoli:
 // le perdite le racconta il chiamante (combat.js arricchisce l'evento di
 // distruzione). Il buildingId dei morti non serve ripulirlo: l'edificio
@@ -100,7 +111,7 @@ export function assignJobs(state, DEFS) {
   const buildingIds = new Set(state.buildings.map((b) => b.id));
   const idle = [];
   for (const s of state.survivors) {
-    if (s.buildingId === null || !buildingIds.has(s.buildingId)) {
+    if (!s.field && (s.buildingId === null || !buildingIds.has(s.buildingId))) {
       s.buildingId = null;
       idle.push(s);
     }
@@ -145,7 +156,7 @@ export function assignWorker(state, buildingId, DEFS) {
   if (b.enabled === false) return false; // spento: niente personale
   const buildingIds = new Set(state.buildings.map((x) => x.id));
   const s = state.survivors.find(
-    (x) => x.buildingId === null || !buildingIds.has(x.buildingId)
+    (x) => !x.field && (x.buildingId === null || !buildingIds.has(x.buildingId))
   );
   if (!s) return false;
   b.autoAssign = false;
@@ -196,7 +207,7 @@ export function setBuildingEnabled(state, b, on) {
 
 // Number of survivors without a job.
 export function idleCount(state) {
-  return state.survivors.filter((s) => s.buildingId === null).length;
+  return state.survivors.filter((s) => !s.field && s.buildingId === null).length;
 }
 
 // Total beds provided by all standing buildings.
@@ -219,7 +230,7 @@ export function tryRecruit(state, DEFS, count = 1) {
     if ((state.resources.water ?? 0) <= RECRUIT_MIN_WATER) break;
     if (state.survivors.length >= housingCapacity(state, DEFS)) break;
     const s = addSurvivor(state);
-    pushEvent(state, 'recruit', `A new survivor has joined the colony. (#${s.id})`);
+    pushEvent(state, 'recruit', `新幸存者 #${s.id} 加入营地。`);
     recruited.push(s);
   }
   return recruited;

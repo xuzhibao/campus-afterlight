@@ -8,6 +8,8 @@ import { createEngine } from './core/engine.js';
 import { loadAll } from './assets/loader.js';
 import { createScreens } from './ui/screens.js';
 import { readRecord } from './persistence.js';
+import { DISTRICT_MODE } from './campus/district-map.js';
+import { loadCampus } from './campus/map.js';
 
 // Seed from ?seed=N or #N, or null when a random one should be rolled.
 export function parseSeed(params) {
@@ -36,25 +38,30 @@ export function showMessage(text) {
 
 export function boot({ startGame }) {
   const params = new URLSearchParams(window.location.search);
-  const engine = createEngine(document.getElementById('game'));
+  const mapMode = params.get('map') === 'original' ? 'original' : params.get('district') === '1' ? DISTRICT_MODE : 'campus';
+  const engine = createEngine(document.getElementById('game'), { crispCampus: mapMode !== 'original' });
   const screens = createScreens(document.getElementById('ui'));
 
-  const assetsPromise = loadAll();
+  // Settle the combined load immediately, including failures before Start.
+  const pending = Promise.all([loadAll(), mapMode !== 'original' ? loadCampus({district:mapMode===DISTRICT_MODE}) : null])
+    .then(([assets, campus]) => ({ assets, campus }), error => ({ error }));
 
   const begin = () => {
-    const loading = showMessage('Loading assets…');
-    assetsPromise
-      .then((assets) => {
+    const loading = showMessage('正在加载场景…');
+    pending
+      .then(({ assets, campus, error }) => {
+        if (error) throw error;
+        startGame({ engine, screens, assets, params, campus, mapMode });
         loading.remove();
-        startGame({ engine, screens, assets, params });
       })
       .catch((err) => {
-        loading.textContent = `Failed to load the assets: ${err.message}`;
+        console.error(err);
+        loading.textContent = '未能启动游戏，请刷新后重试。';
       });
   };
 
   // ?autostart=1 skips the title screen (headless tests); the title screen
   // lets the assets finish loading in the background meanwhile.
   if (params.has('autostart')) begin();
-  else screens.showTitle(begin, readRecord());
+  else screens.showTitle(begin, readRecord(mapMode), mapMode !== 'original');
 }

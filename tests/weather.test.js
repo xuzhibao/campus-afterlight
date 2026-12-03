@@ -4,7 +4,7 @@ import { WEATHERS, rollWeatherForDay, advanceWeather } from '../src/sim/weather.
 describe('WEATHERS table', () => {
   it('matches the v3 contract', () => {
     expect(Object.keys(WEATHERS).sort()).toEqual(['clear', 'fog', 'heat', 'rain', 'storm']);
-    expect(WEATHERS.clear).toMatchObject({ name: 'Clear', icon: '☀️', weight: 40, mods: {} });
+    expect(WEATHERS.clear).toMatchObject({ name: '晴朗', icon: '☀️', weight: 40, mods: {} });
     expect(WEATHERS.rain.mods).toEqual({
       rainProd: 2,
       farmProd: 1.25,

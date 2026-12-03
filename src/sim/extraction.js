@@ -2,6 +2,7 @@
 // extractors, and renewable planting by foresters. Pure logic, no I/O.
 
 import { levelMultiplier, effectiveCaps } from './economy.js';
+import { touchCampusNavigation } from '../world/grid.js';
 
 const DAY_LENGTH = 90; // seconds per game day (mirrors state.js CONFIG)
 
@@ -52,6 +53,15 @@ export function countNodesInRange(grid, b, type) {
     if (cell.type === type) count += 1;
   });
   return count;
+}
+
+// A hover estimate, not a promise of personal yield. Partial extraction is
+// tracked per building, so only an upper bound can be read from map tiles.
+export function previewExtractorReserve(grid, footprint, type) {
+  const yieldDef = TILE_YIELDS[type];
+  if (!grid || !footprint || !yieldDef) return null;
+  const remainingNodes = countNodesInRange(grid, footprint, type);
+  return { type, remainingNodes, resource: yieldDef.resource, upperBound: remainingNodes * yieldDef.amount };
 }
 
 // The closest tile of the given type within extraction range, as
@@ -159,5 +169,6 @@ export function tickExtraction(state, grid, dt, DEFS, mods) {
       tickForester(state, grid, b, ratio, dt, result);
     }
   }
+  if (result.depleted.length || result.planted.length) touchCampusNavigation(grid);
   return result;
 }

@@ -26,7 +26,7 @@ import {
 } from '../sim/state.js';
 import { canAfford, payCost, effectiveCaps } from '../sim/economy.js';
 import { isUnlocked, TECHS } from '../sim/research.js';
-import { countNodesInRange } from '../sim/extraction.js';
+import { countNodesInRange, previewExtractorReserve } from '../sim/extraction.js';
 import { BUILDING_DEFS, getDef } from './definitions.js';
 import { getModel } from '../assets/loader.js';
 import { scaleForFootprint } from './visuals.js';
@@ -122,6 +122,19 @@ export function proximityEfficiencyAt(grid, def, footprint) {
 }
 
 /**
+ * Expected full output of a fresh, fully staffed proximity building.
+ * The same site multiplier is stored on the building at construction.
+ */
+export function previewProximityOutput(grid, def, footprint) {
+  if (!grid || !footprint || !def?.proximity) return null;
+  const efficiency = proximityEfficiencyAt(grid, def, footprint);
+  const rates = Object.entries(def.produces ?? {})
+    .filter(([, rate]) => rate > 0)
+    .map(([resource, best]) => ({ resource, best, rate: best * efficiency }));
+  return { terrain: def.proximity.tile, efficiency, jobs: def.jobs ?? 0, rates };
+}
+
+/**
  * Tiles of a wall line between two tiles: straight along the dominant axis
  * (|dx| ≥ |dz| → horizontal row on start.z, vertical column on start.x
  * otherwise), both ends clamped to the grid. Pure function, safe to import
@@ -162,6 +175,9 @@ export function wallLineTiles(start, end) {
  * @param {object} [deps.overlay] world/overlay.js overlay: the tower-range
  *   ring follows the ghost while placing a tower (optional, headless tests
  *   may omit it)
+ * @param {boolean} [deps.campusSingleBuild] confirm ordinary buildings once
+ * @param {Function} [deps.onInvalid] immediate placement feedback
+ * @param {Function} [deps.canPlaceFootprint] extra solid-footprint checks (campus only)
  * @returns {{
  *   startPlacing: (defId: string) => void,
  *   startDemolish: () => void,
@@ -172,7 +188,7 @@ export function wallLineTiles(start, end) {
  *   demolishBuilding: (building: object) => void,
  * }}
  */
-export function createPlacement({ scene, grid, state, input, visuals, assets, overlay }) {
+export function createPlacement({ scene, grid, state, input, visuals, assets, overlay, canPlaceFootprint, campusSingleBuild = false, onInvalid }) {
   let currentMode = 'idle'; // 'idle' | 'placing' | 'demolish'
   let def = null;
   let defId = null;
@@ -182,6 +198,16 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
   let valid = false;
   let wallDrag = null; // { start: {x, z} } while dragging a wall line
   let ringOwnedByGhost = false; // tower-range ring currently driven by us
+  let lastInvalid = '';
+  let lastInvalidAt = -Infinity;
+  let extractionPreview = null;
+  let proximityPreview = null;
+  const extractLabel = { ruins: '黄褐色废料圈', forest: '绿色林木圈', ore: '浅灰蓝色矿石圈' };
+  const missingExtraction = (tile, w, h) => campusSingleBuild && def?.extracts &&
+    countNodesInRange(grid, { ...tile, w, h }, def.extracts) === 0;
+  const freeAt = (x, z, w, h) =>
+    isFree(grid, x, z, w, h) &&
+    (def?.isRoad || def?.isTrap || !canPlaceFootprint || canPlaceFootprint(x, z, w, h));
 
   // Wall-line drag preview: a pool of per-tile highlight planes, grown on
   // demand and reused across drags (one per tile of wallLineTiles).
@@ -277,7 +303,7 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
     if (!d) return;
     if (!isUnlocked(state, d)) {
       const techName = TECHS[d.requiresTech]?.name ?? d.requiresTech;
-      pushEvent(state, 'error', `Requires research: ${techName}.`);
+      pushEvent(state, 'error', `需要先研究：${techName}。`);
       return;
     }
     cancel();
@@ -303,6 +329,8 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
     def = null;
     defId = null;
     cursorTile = null;
+    extractionPreview = null;
+    proximityPreview = null;
     valid = false;
   }
 
@@ -358,6 +386,8 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
     const ground = input.ground;
     if (!ground) {
       cursorTile = null;
+      extractionPreview = null;
+      proximityPreview = null;
       valid = false;
       if (ghost) ghost.visible = false;
       highlight.visible = false;
@@ -369,7 +399,11 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
     const { w, h } = effSize();
     const center = footprintCenter(tile.x, tile.z, w, h);
 
-    valid = isFree(grid, tile.x, tile.z, w, h) && canAfford(state, def);
+    extractionPreview = campusSingleBuild && def.extracts
+      ? previewExtractorReserve(grid, { ...tile, w, h }, def.extracts) : null;
+    valid = freeAt(tile.x, tile.z, w, h) && canAfford(state, def) &&
+      (extractionPreview?.remainingNodes !== 0);
+    proximityPreview = valid ? previewProximityOutput(grid, def, { ...tile, w, h }) : null;
     const color = ghostColor(tile, w, h);
 
     if (ghost) {
@@ -410,7 +444,7 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
       const c = tileToWorld(tiles[i].x, tiles[i].z);
       mesh.position.set(c.x, 0.05, c.z);
       const ok =
-        i < affordable && isFree(grid, tiles[i].x, tiles[i].z, 1, 1);
+        i < affordable && freeAt(tiles[i].x, tiles[i].z, 1, 1);
       mesh.material.color.set(ok ? VALID_COLOR : INVALID_COLOR);
       mesh.visible = true;
     }
@@ -471,11 +505,29 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
   }
 
   function placeBuilding() {
-    if (!cursorTile || !valid) return;
+    if (!cursorTile || !valid) {
+      if (campusSingleBuild && onInvalid) {
+        const { w, h } = effSize();
+        const why = !cursorTile ? '请选择校园内的空地。'
+          : !canAfford(state, def) ? '材料不足，无法建造。'
+          : !isFree(grid, cursorTile.x, cursorTile.z, w, h) ? '这片地形不可建，或已有建筑。换一块空地试试。'
+          : missingExtraction(cursorTile, w, h) ? `这个位置采不到资源。请靠近${extractLabel[def.extracts] ?? '对应资源点'}。`
+          : '这里会挡住外勤或撤离路线。';
+        const now = performance.now();
+        if (why !== lastInvalid || now - lastInvalidAt > 1250) {
+          onInvalid(why);
+          lastInvalid = why;
+          lastInvalidAt = now;
+        }
+      }
+      return;
+    }
     const { w, h } = effSize();
     if (!buildAt(cursorTile, w, h)) return;
-    pushEvent(state, 'build', `${def.name} built.`);
-    // Stay in placing mode for consecutive placements.
+    pushEvent(state, 'build', `已建成${def.name}。`);
+    // Campus ordinary buildings are single-confirmation; wall and road
+    // runs stay selected for deliberate continuous building.
+    if (campusSingleBuild && !def.isWall && !def.isRoad) cancel();
   }
 
   // Wall drag release: builds the line in order, stopping at the first tile
@@ -483,7 +535,7 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
   function placeWallLine(tiles) {
     let placed = 0;
     for (const tile of tiles) {
-      if (!isFree(grid, tile.x, tile.z, 1, 1) || !canAfford(state, def)) break;
+      if (!freeAt(tile.x, tile.z, 1, 1) || !canAfford(state, def)) break;
       if (!buildAt(tile, 1, 1)) break;
       placed++;
     }
@@ -491,7 +543,7 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
       pushEvent(
         state,
         'build',
-        placed === 1 ? `${def.name} built.` : `${def.name} ×${placed} built.`
+        placed === 1 ? `已建成${def.name}。` : `已建成${def.name} ×${placed}。`
       );
     }
     // Stay in placing mode, like single-click placement.
@@ -517,7 +569,7 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
     release(grid, building.id);
     removeBuilding(state, building.id);
     visuals.remove(building.id);
-    pushEvent(state, 'demolish', `${d?.name ?? 'Building'} demolished.`);
+    pushEvent(state, 'demolish', `已拆除${d?.name ?? '建筑'}。`);
   }
 
   function demolishAt(payload) {
@@ -601,5 +653,7 @@ export function createPlacement({ scene, grid, state, input, visuals, assets, ov
     rotateGhost,
     update,
     demolishBuilding,
+    extractionPreview: () => extractionPreview,
+    proximityPreview: () => proximityPreview,
   };
 }

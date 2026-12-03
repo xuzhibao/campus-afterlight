@@ -14,44 +14,50 @@ import {
 import { levelMultiplier, effectiveCaps } from './sim/economy.js';
 import { createGrid, occupy, occupyTrap, getCell } from './world/grid.js';
 import { generateMap } from './world/mapgen.js';
+import { restoreFieldPaths, restoreFieldSurvivor, serializeFieldSurvivor } from './campus/field.js';
+import { restoreEvacuation, serializeEvacuation } from './campus/evacuation.js';
+import { DISTRICT_MODE } from './campus/district-map.js';
+import { restoreDistrict, serializeDistrict } from './campus/district.js';
 import { BUILDING_DEFS, getDef } from './buildings/definitions.js';
 
 export const SAVE_KEY = 'cbs-save';
 export const SAVE_VERSION = 4;
 export const RECORD_KEY = 'cbs-record'; // best nights survived, across runs
+const saveKey = mode => mode === DISTRICT_MODE ? 'campus-afterlight-south-district-save-v1' : mode === 'campus' ? 'campus-afterlight-last-refuge-save-v1' : SAVE_KEY;
+const recordKey = mode => mode === DISTRICT_MODE ? 'campus-afterlight-south-district-record-v1' : mode === 'campus' ? 'campus-afterlight-last-refuge-record-v1' : RECORD_KEY;
 const RESOURCE_KEYS = ['food', 'water', 'wood', 'metal', 'energy', 'fuel'];
 
 // Best run (nights survived), persisted apart from the save so it survives
 // restarts; 0 when no record exists or storage is unavailable.
-export function readRecord() {
+export function readRecord(mode) {
   try {
-    const n = Number.parseInt(localStorage.getItem(RECORD_KEY), 10);
+    const n = Number.parseInt(localStorage.getItem(recordKey(mode)), 10);
     return Number.isFinite(n) && n > 0 ? n : 0;
   } catch {
     return 0;
   }
 }
 
-export function writeRecord(n) {
+export function writeRecord(n, mode) {
   try {
-    localStorage.setItem(RECORD_KEY, String(n));
+    localStorage.setItem(recordKey(mode), String(n));
   } catch {
     // Storage unavailable: the record just won't persist.
   }
 }
 
 // Wipes the save (restart, defeat): the next load starts a fresh game.
-export function clearSave() {
+export function clearSave(mode) {
   try {
-    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(saveKey(mode));
   } catch {
     // ignore
   }
 }
 
-export function readSave() {
+export function readSave(mode) {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(saveKey(mode));
     if (!raw) return null;
     const data = JSON.parse(raw);
     // Only v4 saves load; older versions silently start a fresh game.
@@ -68,18 +74,21 @@ export function readSave() {
 // Serializes the run (state + map seed + the changed-tile log) to a v4 save.
 // Silently does nothing when storage is unavailable: keep playing without
 // saves.
-export function saveGame(state, seed, changedTiles) {
+export function saveGame(state, seed, changedTiles, mode) {
   try {
     const data = {
       version: SAVE_VERSION,
       seed,
       day: state.day,
+      ...(mode === DISTRICT_MODE ? { district: serializeDistrict(state) } : {}),
+      ...(mode === 'campus' || mode === DISTRICT_MODE ? { evacuation: serializeEvacuation(state) } : {}),
       resources: { ...state.resources },
       survivors: state.survivors.map((s) => ({
         id: s.id,
         hunger: s.hunger,
         thirst: s.thirst,
         buildingId: s.buildingId,
+        ...(mode === 'campus' || mode === DISTRICT_MODE ? serializeFieldSurvivor(s) : {}),
       })),
       buildings: state.buildings.map((b) => ({
         id: b.id,
@@ -102,7 +111,7 @@ export function saveGame(state, seed, changedTiles) {
       kills: state.kills,
       reputation: state.reputation ?? 0,
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    localStorage.setItem(saveKey(mode), JSON.stringify(data));
   } catch {
     // Storage unavailable: keep playing without saves.
   }
@@ -112,8 +121,8 @@ export function saveGame(state, seed, changedTiles) {
 // caller falls back to a fresh game. Changed tiles are replayed onto the
 // freshly generated grid, so buildTerrain (which runs after this) renders
 // them natively.
-export function restoreSave(data) {
-  const grid = generateMap(createGrid(), data.seed);
+export function restoreSave(data, newGrid = seed => generateMap(createGrid(), seed)) {
+  const grid = newGrid(data.seed);
   const state = createGameState();
   state.mapSeed = data.seed;
 
@@ -150,7 +159,7 @@ export function restoreSave(data) {
       if (!Number.isInteger(t?.x) || !Number.isInteger(t?.z)) continue;
       if (t.toType !== 'grass' && t.toType !== 'forest' && t.toType !== 'trail') continue;
       const cell = getCell(grid, t.x, t.z);
-      if (!cell) continue;
+      if (!cell || (grid.campus && (cell.staticBlocker || !cell.walkable || cell.type === 'wasteland' || cell.districtGate || cell.districtStreet))) continue;
       cell.type = t.toType;
       cell.walkable = true; // grass, (planted) forest and trails are all walkable
       changedTiles.push({ x: t.x, z: t.z, toType: t.toType });
@@ -163,6 +172,16 @@ export function restoreSave(data) {
   for (const b of data.buildings) {
     const def = getDef(b?.defId);
     if (!def || !Number.isInteger(b.x) || !Number.isInteger(b.z)) continue;
+    if (grid.campus) {
+      const { x: hx, z: hz } = grid.hqTile;
+      if (b.defId === 'hq' && (b.x !== hx || b.z !== hz)) throw new Error('Saved Refuge is not at the campus courtyard');
+      for (let z = b.z; z < b.z + def.h; z++) for (let x = b.x; x < b.x + def.w; x++) {
+        const c = getCell(grid, x, z);
+        if (!c || c.staticBlocker || c.occupiedBy || c.trap || c.type === 'water' || c.type === 'wasteland' || c.districtStreet || c.districtGate) {
+          throw new Error('Saved building conflicts with the campus map');
+        }
+      }
+    }
     const building = addBuilding(state, b.defId, def, b.x, b.z);
     if (Number.isInteger(b.id) && b.id > 0) {
       building.id = b.id;
@@ -226,6 +245,7 @@ export function restoreSave(data) {
     if (Number.isInteger(s?.buildingId) && buildingIds.has(s.buildingId)) {
       survivor.buildingId = s.buildingId;
     }
+    if (grid.campus) restoreFieldSurvivor(grid, survivor, s);
   }
   state.nextSurvivorId = Math.max(state.nextSurvivorId, maxSurvivorId + 1);
   if (state.survivors.length === 0) {
@@ -245,5 +265,10 @@ export function restoreSave(data) {
     }
   }
 
+  if (grid.campus) {
+    restoreFieldPaths(state, grid);
+    restoreEvacuation(state, grid, data.evacuation);
+    restoreDistrict(state, grid, data.district);
+  }
   return { grid, state, seed: data.seed, changedTiles };
 }

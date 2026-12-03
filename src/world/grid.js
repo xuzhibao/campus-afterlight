@@ -34,7 +34,7 @@ export function isFree(grid, x, z, w = 1, h = 1) {
   for (let dz = 0; dz < h; dz++) {
     for (let dx = 0; dx < w; dx++) {
       const cell = getCell(grid, x + dx, z + dz);
-      if (!cell) return false;
+      if (!cell || cell.staticBlocker) return false;
       if (!BUILDABLE_TYPES.has(cell.type)) return false;
       if (cell.occupiedBy !== null) return false;
       if (cell.trap) return false; // a trap blocks building, but not walking
@@ -43,16 +43,21 @@ export function isFree(grid, x, z, w = 1, h = 1) {
   return true;
 }
 
+export function touchCampusNavigation(grid) {
+  if (grid.campus) grid.campusNavigationVersion = (grid.campusNavigationVersion ?? 0) + 1;
+}
+
 // The optional `isRoad` flag marks the tiles with `cell.road = true`: road
 // buildings still occupy their tiles (placement/demolition unchanged) but
 // the zombie pathfinding treats them as traversable (see
 // zombies/pathfinding.js). Like `trap`, the field is absent on fresh cells,
 // so readers must tolerate undefined; release() clears the mark.
 export function occupy(grid, x, z, w, h, id, isRoad = false) {
+  touchCampusNavigation(grid);
   for (let dz = 0; dz < h; dz++) {
     for (let dx = 0; dx < w; dx++) {
       const cell = getCell(grid, x + dx, z + dz);
-      if (!cell) return false;
+      if (!cell || cell.staticBlocker) return false;
       cell.occupiedBy = id;
       cell.walkable = false;
       if (isRoad) cell.road = true;
@@ -68,23 +73,26 @@ export function occupy(grid, x, z, w, h, id, isRoad = false) {
 // so every reader must tolerate undefined.
 export function occupyTrap(grid, x, z, id) {
   const cell = getCell(grid, x, z);
-  if (!cell) return false;
+  if (!cell || cell.staticBlocker) return false;
   cell.trap = id;
   return true;
 }
 
 export function release(grid, id) {
+  let changed = false;
   for (let z = 0; z < grid.size; z++) {
     for (let x = 0; x < grid.size; x++) {
       const cell = grid.cells[z][x];
       if (cell.occupiedBy === id) {
         cell.occupiedBy = null;
-        cell.walkable = cell.type !== 'water';
+        cell.walkable = !cell.staticBlocker && cell.type !== 'water';
         cell.road = false; // clear the road mark left by occupy(isRoad)
+        changed = true;
       }
       if (cell.trap === id) cell.trap = null;
     }
   }
+  if (changed) touchCampusNavigation(grid);
 }
 
 // Tile coords -> world coords (tile center). Map is centered on the origin.

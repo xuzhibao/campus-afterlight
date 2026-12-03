@@ -41,7 +41,7 @@ const SPEC = {
   },
   tent: { category: 'abitazioni', cost: { wood: 10 }, w: 1, h: 1, hp: 100, houses: 2, model: 'tent' },
   shack: {
-    category: 'abitazioni', name: 'Shack', cost: { wood: 15 }, w: 1, h: 1, hp: 80,
+    category: 'abitazioni', name: '铁皮棚屋', cost: { wood: 15 }, w: 1, h: 1, hp: 80,
     houses: 3, model: 'shack',
   },
   house: { category: 'abitazioni', cost: { wood: 25, metal: 10 }, w: 2, h: 2, hp: 200, houses: 4, model: 'house' },
@@ -50,87 +50,87 @@ const SPEC = {
     produces: { food: 8 }, consumes: { water: 3 }, model: 'farm',
   },
   garden: {
-    category: 'sostentamento', name: 'Garden', cost: { wood: 15 }, w: 1, h: 1, hp: 100,
+    category: 'sostentamento', name: '菜园', cost: { wood: 15 }, w: 1, h: 1, hp: 100,
     jobs: 1, produces: { food: 4 }, consumes: { water: 2 }, model: 'garden',
   },
   greenhouse: {
-    category: 'sostentamento', name: 'Greenhouse', cost: { wood: 40, metal: 20 }, w: 2, h: 2, hp: 180,
+    category: 'sostentamento', name: '温室', cost: { wood: 40, metal: 20 }, w: 2, h: 2, hp: 180,
     jobs: 2, produces: { food: 14 }, consumes: { water: 5 }, requiresEnergy: 1, model: 'greenhouse',
   },
   rain: {
-    category: 'sostentamento', name: 'Rain Collector', cost: { wood: 15 }, w: 1, h: 1, hp: 80,
+    category: 'sostentamento', name: '集雨器', cost: { wood: 15 }, w: 1, h: 1, hp: 80,
     produces: { water: 4 }, model: 'rain-collector',
   },
   well: {
-    category: 'sostentamento', name: 'Well', cost: { wood: 20, metal: 10 }, w: 1, h: 1, hp: 100,
+    category: 'sostentamento', name: '水井', cost: { wood: 20, metal: 10 }, w: 1, h: 1, hp: 100,
     jobs: 0, produces: { water: 8 }, model: 'well',
     proximity: { tile: 'water', range: 3, poor: 0.4 },
   },
   cistern: {
-    category: 'sostentamento', name: 'Cistern', cost: { metal: 25 }, w: 1, h: 1, hp: 150,
+    category: 'sostentamento', name: '蓄水池', cost: { metal: 25 }, w: 1, h: 1, hp: 150,
     produces: { water: 2 }, capBonus: { water: 60 }, model: 'cistern',
   },
   hunt: {
-    category: 'sostentamento', name: 'Hunting Cabin', cost: { wood: 20 }, w: 1, h: 1, hp: 100,
+    category: 'sostentamento', name: '狩猎小屋', cost: { wood: 20 }, w: 1, h: 1, hp: 100,
     jobs: 1, produces: { food: 6 }, model: 'hunt',
     proximity: { tile: 'forest', range: 3, poor: 0.5 },
   },
   fish: {
-    category: 'sostentamento', name: 'Fishing Cabin', cost: { wood: 15 }, w: 1, h: 1, hp: 100,
+    category: 'sostentamento', name: '渔屋', cost: { wood: 15 }, w: 1, h: 1, hp: 100,
     jobs: 1, produces: { food: 5 }, model: 'fish',
     proximity: { tile: 'water', range: 2, poor: 0.5 },
   },
   ranch: {
-    category: 'sostentamento', name: 'Ranch', cost: { wood: 40 }, w: 2, h: 2, hp: 150,
+    category: 'sostentamento', name: '牧场', cost: { wood: 40 }, w: 2, h: 2, hp: 150,
     jobs: 2, produces: { food: 10 }, model: 'ranch',
     proximity: { tile: 'wildlife', range: 3, poor: 0.5 },
   },
   lumber: {
-    category: 'risorse', name: 'Lumberjack', cost: { wood: 15 }, w: 1, h: 1, hp: 120,
+    category: 'risorse', name: '伐木站', cost: { wood: 15 }, w: 1, h: 1, hp: 120,
     jobs: 2, extracts: 'forest', extractRate: 10, model: 'lumber',
   },
   forester: {
-    category: 'risorse', name: 'Forester', cost: { wood: 20 }, w: 1, h: 1, hp: 120,
+    category: 'risorse', name: '育林站', cost: { wood: 20 }, w: 1, h: 1, hp: 120,
     jobs: 1, extracts: null, plants: 'forest', requiresTech: 'forestry', model: 'forester',
   },
   scavenger: {
-    category: 'risorse', name: 'Scavenger', cost: { wood: 25 }, w: 2, h: 2, hp: 150,
+    category: 'risorse', name: '废料回收站', cost: { wood: 25 }, w: 2, h: 2, hp: 150,
     jobs: 2, extracts: 'ruins', extractRate: 6, model: 'scrapyard',
   },
   mine: {
-    category: 'risorse', name: 'Mine', cost: { wood: 30, metal: 20 }, w: 2, h: 2, hp: 250,
+    category: 'risorse', name: '矿场', cost: { wood: 30, metal: 20 }, w: 2, h: 2, hp: 250,
     jobs: 3, extracts: 'ore', extractRate: 8, requiresTech: 'mining', model: 'mine',
   },
   smelter: {
-    category: 'risorse', name: 'Smelter', cost: { wood: 30, metal: 30 }, w: 2, h: 2, hp: 250,
+    category: 'risorse', name: '冶炼站', cost: { wood: 30, metal: 30 }, w: 2, h: 2, hp: 250,
     jobs: 2, produces: { metal: 3 }, consumes: { wood: 2 }, model: 'smelter',
   },
   distillery: {
-    category: 'risorse', name: 'Distillery', cost: { wood: 30, metal: 15 }, w: 1, h: 1, hp: 120,
+    category: 'risorse', name: '燃料蒸馏站', cost: { wood: 30, metal: 15 }, w: 1, h: 1, hp: 120,
     jobs: 1, produces: { fuel: 4 }, consumes: { wood: 3 }, model: 'distillery',
   },
   garage: {
-    category: 'risorse', name: 'Garage', cost: { wood: 40, metal: 30 }, w: 2, h: 2, hp: 200,
+    category: 'risorse', name: '车库', cost: { wood: 40, metal: 30 }, w: 2, h: 2, hp: 200,
     jobs: 1, consumes: { fuel: 3 }, model: 'garage',
   },
   warehouse: {
-    category: 'risorse', name: 'Warehouse', cost: { wood: 40 }, w: 2, h: 2, hp: 300,
+    category: 'risorse', name: '仓库', cost: { wood: 40 }, w: 2, h: 2, hp: 300,
     capBonus: { food: 100, wood: 100, metal: 100 }, model: 'warehouse',
   },
   lab: {
-    category: 'infrastrutture', name: 'Laboratory', cost: { wood: 30, metal: 25 }, w: 2, h: 2,
+    category: 'infrastrutture', name: '实验室', cost: { wood: 30, metal: 25 }, w: 2, h: 2,
     hp: 200, jobs: 2, researchRate: 4, model: 'lab',
   },
   clinic: {
-    category: 'infrastrutture', name: 'Clinic', cost: { wood: 30, metal: 15 }, w: 2, h: 2,
+    category: 'infrastrutture', name: '诊所', cost: { wood: 30, metal: 15 }, w: 2, h: 2,
     hp: 200, jobs: 1, model: 'clinic',
   },
   radio: {
-    category: 'infrastrutture', name: 'Emergency Radio', cost: { wood: 30, metal: 20 },
+    category: 'infrastrutture', name: '应急电台', cost: { wood: 30, metal: 20 },
     w: 1, h: 1, hp: 120, jobs: 1, model: 'radio',
   },
   road: {
-    category: 'infrastrutture', name: 'Road', cost: { wood: 2 }, w: 1, h: 1, hp: 50,
+    category: 'infrastrutture', name: '道路', cost: { wood: 2 }, w: 1, h: 1, hp: 50,
     jobs: 0, model: 'road', isRoad: true,
   },
   solar: {
@@ -138,60 +138,60 @@ const SPEC = {
     produces: { energy: 5 }, energyDayOnly: true, model: 'solar-panel',
   },
   'solar-plant': {
-    category: 'energia', name: 'Solar Plant', cost: { metal: 80 }, w: 2, h: 2, hp: 150,
+    category: 'energia', name: '光伏电站', cost: { metal: 80 }, w: 2, h: 2, hp: 150,
     produces: { energy: 14 }, energyDayOnly: true, requiresTech: 'solar2', model: 'solar-plant',
   },
   wind: {
-    category: 'energia', name: 'Wind Turbine', cost: { metal: 45 }, w: 1, h: 1, hp: 120,
+    category: 'energia', name: '风力发电机', cost: { metal: 45 }, w: 1, h: 1, hp: 120,
     produces: { energy: 3 }, model: 'wind-turbine',
   },
   generator: {
-    category: 'energia', name: 'Generator', cost: { metal: 40 }, w: 1, h: 1, hp: 120,
+    category: 'energia', name: '发电机', cost: { metal: 40 }, w: 1, h: 1, hp: 120,
     jobs: 1, produces: { energy: 6 }, consumes: { wood: 3 }, model: 'generator',
   },
   motor: {
-    category: 'energia', name: 'Electric Motor', cost: { metal: 30 }, w: 1, h: 1, hp: 120,
+    category: 'energia', name: '电动机', cost: { metal: 30 }, w: 1, h: 1, hp: 120,
     jobs: 0, requiresEnergy: 2, model: 'motor',
   },
   battery: {
-    category: 'energia', name: 'Battery', cost: { metal: 35 }, w: 1, h: 1, hp: 100,
+    category: 'energia', name: '储能电池', cost: { metal: 35 }, w: 1, h: 1, hp: 100,
     capBonus: { energy: 50 }, requiresTech: 'batteries', model: 'battery',
   },
   palisade: {
-    category: 'difesa', name: 'Palisade', cost: { wood: 8 }, w: 1, h: 1, hp: 200,
+    category: 'difesa', name: '木栅栏', cost: { wood: 8 }, w: 1, h: 1, hp: 200,
     isWall: true, model: 'palisade',
   },
   'scrap-wall': {
-    category: 'difesa', name: 'Scrap Wall', cost: { metal: 15 }, w: 1, h: 1, hp: 450,
+    category: 'difesa', name: '废铁围墙', cost: { metal: 15 }, w: 1, h: 1, hp: 450,
     isWall: true, model: 'scrap-wall',
   },
   'brick-wall': {
-    category: 'difesa', name: 'Brick Wall', cost: { wood: 20 }, w: 1, h: 1, hp: 800,
+    category: 'difesa', name: '砖墙', cost: { wood: 20 }, w: 1, h: 1, hp: 800,
     isWall: true, model: 'brick-wall',
   },
   'concrete-wall': {
-    category: 'difesa', name: 'Concrete Wall', cost: { metal: 30 }, w: 1, h: 1, hp: 1400,
+    category: 'difesa', name: '混凝土墙', cost: { metal: 30 }, w: 1, h: 1, hp: 1400,
     isWall: true, requiresTech: 'concrete', model: 'concrete-wall',
   },
   tower: {
-    category: 'difesa', name: 'Watch Tower', cost: { wood: 20, metal: 30 }, w: 1, h: 1, hp: 200,
+    category: 'difesa', name: '瞭望塔', cost: { wood: 20, metal: 30 }, w: 1, h: 1, hp: 200,
     jobs: 1, isTower: true, damage: 10, range: 6, fireRate: 1, requiresEnergy: 1, model: 'tower',
   },
   sniper: {
-    category: 'difesa', name: 'Sniper Turret', cost: { metal: 35 }, w: 1, h: 1, hp: 250,
+    category: 'difesa', name: '远程炮塔', cost: { metal: 35 }, w: 1, h: 1, hp: 250,
     jobs: 1, isTower: true, damage: 22, range: 8, fireRate: 0.8, requiresEnergy: 2,
     requiresTech: 'ballistics', model: 'sniper-tower',
   },
   spotlight: {
-    category: 'difesa', name: 'Field Spotlight', cost: { wood: 25, metal: 15 }, w: 1, h: 1,
+    category: 'difesa', name: '探照灯', cost: { wood: 25, metal: 15 }, w: 1, h: 1,
     hp: 120, jobs: 0, requiresEnergy: 2, model: 'spotlight',
   },
   streetlamp: {
-    category: 'difesa', name: 'Street Lamp', cost: { wood: 10, metal: 5 }, w: 1, h: 1,
+    category: 'difesa', name: '路灯', cost: { wood: 10, metal: 5 }, w: 1, h: 1,
     hp: 80, jobs: 0, requiresEnergy: 1, model: 'streetlamp',
   },
   trap: {
-    category: 'difesa', name: 'Trap Field', cost: { wood: 10 }, w: 1, h: 1, hp: 100,
+    category: 'difesa', name: '陷阱区', cost: { wood: 10 }, w: 1, h: 1, hp: 100,
     isTrap: true, trapDamage: 6, model: 'trap',
   },
 };
@@ -251,12 +251,12 @@ describe('BUILDING_DEFS', () => {
 
   it('CATEGORIES lists the six categories in display order', () => {
     expect(CATEGORIES).toEqual([
-      { id: 'abitazioni', name: 'Housing', icon: '🏠' },
-      { id: 'sostentamento', name: 'Sustenance', icon: '🥫' },
-      { id: 'risorse', name: 'Resources', icon: '🪵' },
-      { id: 'energia', name: 'Energy', icon: '⚡' },
-      { id: 'difesa', name: 'Defense', icon: '🛡️' },
-      { id: 'infrastrutture', name: 'Infrastructure', icon: '🏛️' },
+      { id: 'abitazioni', name: '居住', icon: '🏠' },
+      { id: 'sostentamento', name: '生存补给', icon: '🥫' },
+      { id: 'risorse', name: '资源', icon: '🪵' },
+      { id: 'energia', name: '能源', icon: '⚡' },
+      { id: 'difesa', name: '防御', icon: '🛡️' },
+      { id: 'infrastrutture', name: '基础设施', icon: '🏛️' },
     ]);
   });
 

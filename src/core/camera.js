@@ -27,9 +27,12 @@ const PAN_SPEED = 1.4; // frustum half-heights per second while key-panning
  *   focus: (wx: number, wz: number) => void,
  * }}
  */
-export function createIsoCamera(aspect = 1) {
+export function createIsoCamera(aspect = 1, { campus = false, district = false } = {}) {
+  const elevation = campus ? THREE.MathUtils.degToRad(44) : ELEVATION;
+  const minSize = campus ? 8 : MIN_VIEW_SIZE;
+  const maxSize = campus ? 66 : MAX_VIEW_SIZE;
   let aspectRatio = aspect;
-  let viewSize = DEFAULT_VIEW_SIZE;
+  let viewSize = campus ? (aspect < 1 ? 22 : 26) : DEFAULT_VIEW_SIZE;
   let yaw = INITIAL_YAW; // interpolated (visual) yaw
   let targetYaw = INITIAL_YAW; // snapped goal yaw (always a multiple of 90°)
   const target = new THREE.Vector3(0, 0, 0); // look-at point on the ground
@@ -61,10 +64,10 @@ export function createIsoCamera(aspect = 1) {
   }
 
   function applyTransform() {
-    const cosEl = Math.cos(ELEVATION);
+    const cosEl = Math.cos(elevation);
     camera.position.set(
       target.x + Math.sin(yaw) * cosEl * CAMERA_DISTANCE,
-      target.y + Math.sin(ELEVATION) * CAMERA_DISTANCE,
+      target.y + Math.sin(elevation) * CAMERA_DISTANCE,
       target.z + Math.cos(yaw) * cosEl * CAMERA_DISTANCE,
     );
     camera.lookAt(target);
@@ -80,6 +83,12 @@ export function createIsoCamera(aspect = 1) {
     const cos = Math.cos(yaw);
     target.x += dx * cos - dz * sin;
     target.z += -dx * sin - dz * cos;
+    // Campus scenery continues beyond the grid, but keep the camera within
+    // reach of the actual playable district. The original mode is unchanged.
+    if (campus) {
+      target.x = THREE.MathUtils.clamp(target.x, -57, 57);
+      target.z = THREE.MathUtils.clamp(target.z, -67, district ? 102 : 67);
+    }
     applyTransform();
   }
 
@@ -89,7 +98,7 @@ export function createIsoCamera(aspect = 1) {
    * (e.g. wheel deltaY * 0.02).
    */
   function zoom(delta) {
-    viewSize = Math.min(MAX_VIEW_SIZE, Math.max(MIN_VIEW_SIZE, viewSize + delta));
+    viewSize = Math.min(maxSize, Math.max(minSize, viewSize + delta));
     applyFrustum();
   }
 

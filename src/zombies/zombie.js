@@ -38,7 +38,7 @@ export function pickZombieModel(roll = Math.random()) {
 }
 
 /**
- * @param {{ scene: THREE.Scene, grid: object, state: object, assets: object }} deps
+ * @param {{ scene: THREE.Scene, grid: object, state: object, assets: object, onBuildingHit?: (building: object, zombie: object) => void }} deps
  * @returns {{
  *   zombies: Array<object>,
  *   spawn(x: number, z: number, wave: object): object,
@@ -48,7 +48,7 @@ export function pickZombieModel(roll = Math.random()) {
  *   count(): number,
  * }}
  */
-export function createZombieManager({ scene, grid, state, assets }) {
+export function createZombieManager({ scene, grid, state, assets, onBuildingHit }) {
   /** @type {Array<object>} */
   const zombies = [];
   let nextId = 1;
@@ -184,7 +184,9 @@ export function createZombieManager({ scene, grid, state, assets }) {
     }
     const center = buildingCenter(target);
     faceToward(z, center.x - z.wx, center.z - z.wz, dt);
-    target.hp -= z.damage * dt * ZOMBIE_BUILDING_DPS_MUL;
+    const damage = z.damage * dt * ZOMBIE_BUILDING_DPS_MUL;
+    target.hp -= damage;
+    if (damage > 0) onBuildingHit?.(target, z);
   }
 
   function spawn(x, z, wave = {}) {
