@@ -83,7 +83,7 @@ try{
  await p.locator('#aid-stop[data-phase=issued]').waitFor({state:'visible'});
  const reopened=await read(p);assert.deepEqual(reopened.xz,claimed.xz);assert.deepEqual(reopened.aid,claimed.aid);assert.equal(reopened.med,1);
  await click(p,'[data-grid-goal]');
- await p.waitForFunction(()=>document.getElementById('qname').textContent.includes('配电枢纽')&&parseFloat(document.getElementById('qdetail').textContent.replace('距离',''))>480);
+ await p.waitForFunction(()=>document.getElementById('qname').textContent.includes('东站旧配电柜')&&parseFloat(document.getElementById('qdetail').textContent.replace('距离',''))>480);
  report.ordinary={atStart,reached,claimed,reopened,nextAction:(await read(p)).action};await ctx.close();ctx=null;
 
  const diagnostic=new URL('?debug=1&autostart=1',root);

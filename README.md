@@ -1,14 +1,14 @@
 # 余烬校园
 
-## 当前P0：压缩包界面与校园基线
+## 游玩 R277 校园
 
-主入口已改用ember-campus-source.zip中的UI、PNG图标、完整校园模型和交互源码，模块位于src/ember，运行资产位于public/ember-campus。不再加载此前主城UI。I背包、C人物、M地图、B建筑、J日志、O设置；Q/E旋转视角。
+`npm ci` 安装依赖，`npm run dev` 启动游戏。默认入口载入 Tiled R277 全校，开局位于西侧指挥所。按 M 查看六个地标，按 B 查楼，滚轮缩放；「正北俯瞰」对照原画，「斜角巡察」可从四方查看场景。「步行前往」让角色沿校园道路出发，任务需要走到现场操作。
 
-重构进行中：现阶段新入口使用包内参考玩法，旧RPG业务和旧副本仍待适配，旧角色存档保持独立且可从新设置窗口导出。本轮按用户要求停止测试与浏览器验收，只更新预览产物。详细范围与剩余事项见[P0重构记录](docs/p0-archive-refactor.md)。
+室外运行代码在 `src/ember/`，地图在 `public/ember-campus/tiled-r277/`。见[地图与坐标](docs/tiled-r277-world.md)、[宿舍双坡屋顶](docs/tiled-r277-dorm-roofs.md)及[东站检修步道](docs/tiled-r277-grid-service.md)。`npm test` 执行回归，`npm run build` 生成发行构建。旧 GLB 校园保留在 `?campus=legacy`，使用独立档案。早期源码包移植见[P0 记录](docs/p0-archive-refactor.md)。
 
 以下为迁移前迭代记录，快捷键及界面描述不代表当前新主入口。
 
-私有开发仓库： https://github.com/xuzhibao/campus-afterlight
+项目仓库： https://github.com/xuzhibao/campus-afterlight
 
 ## 2026-10-27 委托路线
 

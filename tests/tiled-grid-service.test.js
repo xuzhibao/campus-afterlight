@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {EAST_DISTRIBUTION,gridRestored,distributionVisit,restoreDistribution} from '../src/ember/tiled-grid-service.js';
+import {EAST_DISTRIBUTION,EAST_GRID_RECEIPT,eastGridWorkOrder,gridRestored,distributionVisit,restoreDistribution} from '../src/ember/tiled-grid-service.js';
 import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIGHTS} from '../src/ember/tiled-look-distribution.js';
 import {prepareTiledWorld,worldFromPixel,tiledNavClass,tiledLineClear,buildTiledModel} from '../src/ember/tiled-campus.js';
 import {makeBox,mapLayerVisible} from '../src/ember/renderer.js';
@@ -51,4 +51,22 @@ test('active geometry is independent from the immutable north art and ground col
  assert.equal(lamps.length,5);
  assert.ok(lamps.every(p=>p.boxPx[0]>=2301&&p.boxPx[2]<=2312));
  assert.equal(TILED_DISTRIBUTION_LIGHTS.filter(p=>p.role==='r25-recessed-cable').length,21);
+});
+
+test('the east station work order names its real walk lamp before the trip and only reports it lit after restoration',()=>{
+ const off=save({x:x+520.7,z}),offVisit=distributionVisit(off,site,{outdoor:true,walkable:false});
+ const nearVisit=distributionVisit(save(),site,action),repaired=restoreDistribution(save(),site,action);
+ const onVisit=distributionVisit({...save(),gridService:repaired.record},site,action);
+ const far=eastGridWorkOrder(offVisit),near=eastGridWorkOrder(nearVisit),on=eastGridWorkOrder(onVisit);
+ assert.equal(TILED_DISTRIBUTION_POWER.receiver.sourceLampObjectId,627);
+ assert.match(TILED_DISTRIBUTION_POWER.receiver.name,/检修步道/);
+ for(const order of [far,near,on]){
+  assert.match(order.title,/检修步道的路灯/);
+  assert.match(order.detail,/东区应急电站/);
+ }
+ assert.equal(EAST_DISTRIBUTION.name,'东站旧配电柜');
+ assert.match(far.title,/^点亮/);assert.match(far.detail,/接通旧配电柜.*521 米$/);
+ assert.equal(near.title,far.title);assert.match(near.detail,/\[E\] 送电/);
+ assert.match(on.title,/已亮$/);assert.match(on.detail,/配电柜已送电/);
+ assert.match(EAST_GRID_RECEIPT,/检修步道的路灯亮了/);
 });

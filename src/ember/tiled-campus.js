@@ -9,11 +9,13 @@ import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
 import {makeDormSouthFacade} from './tiled-look-dorm-window.js';
 import {makeDormEndwalls,DORM_END_REPLACES} from './tiled-look-dorm-endwalls.js';
 import {makeDorm09CourtFacades} from './tiled-look-dorm09-court.js';
+import {makeDorm08Roof} from './tiled-look-dorm08-roof.js';
+import {makeDorm09Roof} from './tiled-look-dorm09-roof.js';
 import {TILED_STAND_AID_PARTS} from './tiled-look-stand-aid.js';
 const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...TILED_EAST_CABINET_REPLACES_SPRITES]);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
 const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
-const replacedDormFaces={'dorm-08':['s',...DORM_END_REPLACES],'dorm-09':['s','n']};
+const replacedDormFaces={'dorm-08':['s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','roof']};
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
 export const TILED_ID='ember-campus-r277';
@@ -256,8 +258,8 @@ function volumeFaces(b,asset,atlas){
   const [x0,z0,x1,z1]=b.bounds,y=3,r=y+b.h,zMid=(z0+z1)/2,ridge=Math.max(0,b.ridgeWorld??0);
   const f=(tag,pos,triangle=false)=>{
     const region=b.atlasRegions?.[tag]?.rect;
-    // The rebuilt walls are perforated. The old opaque face would fill every
-    // reveal. An end wall includes its matching triangle up to the ridge.
+    // Retire only registered surfaces. A roof tag covers both old slopes;
+    // the adjoining end-wall triangles have independent east/west tags.
     if(replacedDormFaces[b.id]?.includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag))return null;
     if(!region)return null;
     const uv=regionUV(region,...atlas);
@@ -379,6 +381,8 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     ...makeDormSouthFacade(worldFromPixel,northAsset),
     ...makeDormEndwalls(worldFromPixel,northAsset),
     ...makeDorm09CourtFacades(worldFromPixel,northAsset),
+    ...makeDorm08Roof(worldFromPixel,northAsset),
+    ...makeDorm09Roof(worldFromPixel,northAsset),
   ]).map(g=>({...g,name:'r277-dorm-courtyard-material-'+g.tiledMaterial}));
   const modelGroups=[...combineMeshes(groups),paving,...courtyard];
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:modelGroups,

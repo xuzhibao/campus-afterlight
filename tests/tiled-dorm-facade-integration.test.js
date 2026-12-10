@@ -7,6 +7,8 @@ import {TILED_LOOK_REPLACED_FACES} from '../src/ember/tiled-look-landmarks.js';
 import {makeDormSouthFacade} from '../src/ember/tiled-look-dorm-window.js';
 import {makeDormEndwalls} from '../src/ember/tiled-look-dorm-endwalls.js';
 import {makeDorm09CourtFacades} from '../src/ember/tiled-look-dorm09-court.js';
+import {makeDorm08Roof} from '../src/ember/tiled-look-dorm08-roof.js';
+import {makeDorm09Roof} from '../src/ember/tiled-look-dorm09-roof.js';
 
 const assetsRoot=new URL('../public/ember-campus/tiled-r277/',import.meta.url);
 const read=n=>JSON.parse(readFileSync(new URL(n,assetsRoot),'utf8'));
@@ -15,7 +17,7 @@ const w=prepareTiledWorld(book,buildings,read('game-bindings.json'));
 const atlas='art/building-materials.png',size=buildings.materialAtlas.size;
 const model=buildTiledModel(w,{[atlas]:{width:size[0],height:size[1]}},makeBox,{buildingAtlas:atlas,atlasSize:size});
 
-test('only the five rebuilt courtyard atlas faces retire; all other registered exterior walls and roof UVs survive',()=>{
+test('only the five rebuilt courtyard walls and two pairs of roof slopes lose their generic atlas material',()=>{
  const counters=new Map();
  const numSlotsX=size[0]/64;
  for(const g of model.groups.filter(m=>m.tiledAsset===atlas)){
@@ -30,7 +32,7 @@ test('only the five rebuilt courtyard atlas faces retire; all other registered e
   const gabled=b.ridgeWorld>0&&b.roofShape==='gable-ridge-x';
   for(const [tag,entry] of Object.entries(b.atlasRegions)){
    const [x,y]=entry.rect,key=(y/32)*numSlotsX+x/64;
-   const retired=b.id==='dorm-08'&&['s','e','w'].includes(tag)||b.id==='dorm-09'&&['s','n'].includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag);
+   const retired=b.id==='dorm-08'&&['s','e','w','roof'].includes(tag)||b.id==='dorm-09'&&['s','n','roof'].includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag);
    const expected=retired?0:gabled&&tag==='roof'?12:gabled&&['e','w'].includes(tag)?9:6;
    expectedCounts.set(key,(expectedCounts.get(key)??0)+expected);
    labels.set(key,[...(labels.get(key)??[]),b.id+' '+tag]);
@@ -40,7 +42,7 @@ test('only the five rebuilt courtyard atlas faces retire; all other registered e
 });
 test('material batching preserves every source triangle, UV, normal and position of the courtyard including the accepted 08 south',()=>{
  const native=book.art.northReference;
- const sections=[...makeDormSouthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native)];
+ const sections=[...makeDormSouthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native),...makeDorm08Roof(worldFromPixel,native),...makeDorm09Roof(worldFromPixel,native)];
  const courtyard=model.groups.filter(g=>g.name.startsWith('r277-dorm-courtyard-material-'));
  assert.equal(new Set(courtyard.map(g=>g.tiledMaterial)).size,courtyard.length);
  for(const g of courtyard){
@@ -91,6 +93,8 @@ function firstWallDepth(groups,axis,forward,lateral,height,face){
 }
 test('08 end-wall crowns close to the original ridge and both 09 courtyard walls block sight at human and upper-storey heights',()=>{
  const court=model.groups.filter(g=>g.name.startsWith('r277-dorm-courtyard-material-'));
+ const native=book.art.northReference;
+ const wallShells=[...makeDormSouthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native)];
  for(const [id,faces] of [['dorm-08',['e','w']],['dorm-09',['n','s']]]){
   const b=w.getBuilding(id),[x0,z0,x1,z1]=b.bounds;
   for(const tag of faces){
@@ -102,7 +106,9 @@ test('08 end-wall crowns close to the original ridge and both 09 courtyard walls
      const d=firstWallDepth(court,axis,forward,at,y,face);
      assert.ok(Number.isFinite(d),`${id}/${tag} open at ${f}, y=${y}`);
     }
-    assert.equal(firstWallDepth(court,axis,forward,at,rim+.18,face),-Infinity,'nothing floats over the original roofline');
+    // A side ray above the wall can legitimately meet the pitched roof behind
+    // its eave. Hold the original end-wall silhouette independently of the roof.
+    assert.equal(firstWallDepth(wallShells,axis,forward,at,rim+.18,face),-Infinity,'no floating wall over the original roofline');
    }
   }
  }

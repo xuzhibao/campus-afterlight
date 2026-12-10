@@ -21,7 +21,7 @@ import {WEST_STAND_AID,aidCacheIssued,aidCacheVisit,takeAidCache} from './tiled-
 import {makeRelayRoute,dispatchRelay,relayObservation,makeRelayClock,reconcileRelaySave} from './tiled-relay-dispatch.js';
 import './tiled-relay-dispatch.css';
 import {WEST_RELAY_NOTE,fieldNoteRecorded,fieldNoteVisit,recordFieldNote} from './tiled-field-note.js';
-import {EAST_DISTRIBUTION,gridRestored,distributionVisit,restoreDistribution} from './tiled-grid-service.js';
+import {EAST_DISTRIBUTION,EAST_GRID_RECEIPT,eastGridWorkOrder,gridRestored,distributionVisit,restoreDistribution} from './tiled-grid-service.js';
 import {loadCampusModel} from './model-loader.js';
 import {loadGroundMaterial} from './ground-material.js';
 import {TILED_ID,loadTiledCampus,tiledNavClass,nearestTiledWalk,seedTiledPosition,seedTiledActors,wireTiledServices,
@@ -1860,7 +1860,7 @@ function connectGridSite(){
  if(!persistFixtureRecord('gridService',proposed.record)){
   notify('供电记录未能写入。',true);return {changed:false,result:'save-unavailable'};
  }
- say('馈线已接通。东区走廊已复电。');
+ say(EAST_GRID_RECEIPT);
  renderer.gridRestored=true;renderQuestTracker();ui.dirty=true;
  return proposed;
 }
@@ -1965,19 +1965,17 @@ function renderGridGoal(el,visit){
    setView('follow');$('#world').focus({preventScroll:true});
   };
  }
- const restored=visit.phase==='restored',near=visit.phase==='near';
+ const restored=visit.phase==='restored',near=visit.phase==='near',order=eastGridWorkOrder(visit);
  if(card.dataset.phase!==visit.phase){
   card.dataset.phase=visit.phase;
-  card.querySelector('[data-grid-status]').textContent=restored?'供电恢复':near?'已到达':'等候复电';
+  card.querySelector('[data-grid-status]').textContent=order.status;
   card.querySelector('[data-grid-mark]').innerHTML=restored?GRID_TASK_MARKS.restored:GRID_TASK_MARKS.idle;
-  card.querySelector('[data-grid-title]').textContent=restored?'走廊已复电':'修复配电枢纽';
+  card.querySelector('[data-grid-title]').textContent=order.title;
   card.querySelector('[data-grid-goal]').hidden=restored||near;
   card.querySelector('[data-grid-radio]').hidden=!restored;
  }
- const detail=restored?'东区应急电站 · 走廊灯已亮。':near?'东区应急电站 · 按 [E] 接通馈线。':
-  '走近东区应急电站的旧配电枢纽 · 直线 '+Math.round(visit.dist)+' 米';
  const line=card.querySelector('[data-grid-desc]');
- if(line.textContent!==detail)line.textContent=detail;
+ if(line.textContent!==order.detail)line.textContent=order.detail;
  const action=card.querySelector('[data-grid-goal]');
  const walkTitle=fieldNoteRecorded(state)||aidCacheIssued(state)?'继续前往东站':'步行前往';
  if(action.textContent!==walkTitle)action.textContent=walkTitle;
@@ -1990,7 +1988,7 @@ function renderGridSiteLabel(){
  if(!visit||visit.dist>28||isWorldPaused()||rig.height>=120){el.classList.add('hidden');return;}
  const p=rig.project([distributionSite.x,5.65,distributionSite.z-2.4]);
  if(p.x<95||p.x>innerWidth-95||p.y<45||p.y>innerHeight-104){el.classList.add('hidden');return;}
- const text=visit.phase==='restored'?'馈线已接通':visit.near?'[E] 接通馈线':'配电枢纽';
+ const text=visit.phase==='restored'?'馈线已接通':visit.near?'[E] 接通馈线':EAST_DISTRIBUTION.name;
  if(el.textContent!==text)el.textContent=text;
  el.dataset.phase=visit.phase;el.style.left=p.x+'px';el.style.top=p.y+'px';el.classList.remove('hidden');
 }

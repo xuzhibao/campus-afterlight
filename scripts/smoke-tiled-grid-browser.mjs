@@ -28,7 +28,7 @@ const read=(p)=>p.evaluate(({key,legacy})=>{
  return {hero:[p.x,p.z],metres:p.meters,tag:document.querySelector('#grid-task')?.dataset.phase,
   lights:e.model.distributionLights,enabled:!!e.renderer.gridRestored,status:state.gridService??null,
   saved:disk.gridService??null,legacy:localStorage.getItem(legacy),stock:state.bag.map(x=>[x.type,x.qty]).sort(),
-  walk:document.querySelector('#qname')?.textContent??'',logs:state.logs.filter(x=>x.text.includes('走廊已复电')).length};
+  walk:document.querySelector('#qname')?.textContent??'',logs:state.logs.filter(x=>x.text.includes('检修步道的路灯亮了')).length};
 },{key,legacy});
 let cold,near;
 try{
@@ -45,10 +45,10 @@ try{
  await p.locator('#world').focus();await p.keyboard.press('e');
  assert.equal((await read(p)).saved,null);
  await p.locator('[data-grid-goal]').click();
- await p.waitForFunction(()=>document.querySelector('#qname').textContent.includes('配电枢纽'));
+ await p.waitForFunction(()=>document.querySelector('#qname').textContent.includes('东站旧配电柜'));
  await p.waitForFunction(()=>EMBER.state.player.meters>0.5,{},{timeout:30000});
  const walking=await read(p);
- assert.match(walking.walk,/步行前往.*配电枢纽/);
+ assert.match(walking.walk,/步行前往.*东站旧配电柜/);
  assert.ok(Math.hypot(walking.hero[0]-pad[0],walking.hero[1]-pad[1])>400);
  assert.equal(walking.saved,null);
  report.fresh={initial:fresh.hero,traveled:walking.metres,queue:walking.walk};
