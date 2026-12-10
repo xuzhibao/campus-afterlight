@@ -2474,8 +2474,72 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 /* R277 map centering/overview controls avoid the right-side threat panels. */
 .tiled-campus #views { left:96px;right:auto;top:88px; }
 .tiled-campus #views .qa-only { max-width:180px; }
-.tiled-districts { display:flex;flex-wrap:wrap;gap:5px;padding:7px; }
-.tiled-districts button { min-height:28px; }
+/* Keep tactical controls in their own rows. Only the painted inset fits down. */
+.win[data-win="map"]:has(> .tiled-map-body):not(.minimized) { min-height:232px; }
+.win > .tiled-map-body {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  container:tactical-map / inline-size;
+}
+.tactical-map-head { min-width:0; }
+.tactical-map-stage {
+  min-height:0;
+  min-width:0;
+  position:relative;
+  isolation:isolate;
+  margin:8px 11px 0;
+  background:#111a15;
+  box-shadow:inset 0 0 0 1px #384a3d;
+}
+.tactical-map-stage .mapcanvas {
+  position:absolute;
+  inset:0;
+  object-fit:contain;
+  object-position:center;
+  image-rendering:pixelated;
+  background:transparent;
+}
+.tactical-map-dock {
+  min-width:0;
+  background:linear-gradient(#252f27,#19221c);
+  margin:8px 11px 11px;
+  border:1px solid #596253;
+  padding:4px 6px 6px;
+}
+.tactical-map-caption {
+  color:var(--muted);
+  font-size:11px;
+  line-height:15px;
+  letter-spacing:.075em;
+  padding:0 3px 3px;
+}
+.tiled-districts {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:5px;
+}
+.tiled-districts button {
+  display:flex;
+  min-height:32px;
+  width:100%;
+  align-items:center;
+  justify-content:flex-start;
+  gap:7px;
+  padding:3px 8px;
+  min-width:0;
+  text-align:left;
+  color:#e8dfc7;
+  border-color:#617060;
+  background:#222c24;
+}
+.tiled-districts button svg { flex:0 0 16px; width:16px; height:16px; color:var(--brass); }
+.tiled-districts button span { min-width:0; overflow-wrap:anywhere; }
+.tiled-districts button:hover { background:#314135; border-color:var(--brass); }
+.tiled-districts button:focus-visible { outline:2px solid #fff0c9; outline-offset:1px; }
+.tiled-districts button:active { background:#141c16; box-shadow:inset 0 2px 2px #080c09; }
+@container tactical-map (max-width:450px) {
+  .tiled-districts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 @media (max-width:640px) {
   .tiled-campus #views { left:84px; }
   .tiled-campus #views .qa-only { max-width:90px; }

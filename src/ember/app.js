@@ -7,6 +7,8 @@ import LEGACY_LAYOUT from './campus-layout.json';
 import ICONS from './icons.json';
 import {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree} from './renderer.js';
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
+import {TACTICAL_POINT_ICONS} from './tiled-tactical-icons.js';
+import {containedMapPoint} from './tiled-tactical-map.js';
 import {loadCampusModel} from './model-loader.js';
 import {loadGroundMaterial} from './ground-material.js';
 import {TILED_ID,loadTiledCampus,tiledNavClass,nearestTiledWalk,seedTiledPosition,seedTiledActors,wireTiledServices,
@@ -105,12 +107,32 @@ function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="w
  $('#pz-shout-btn').onclick=()=>campusShoutLure();$('#pauseq').onclick=()=>{if(ui.queue.current||ui.queue.jobs.length){ui.queue.paused=!ui.queue.paused;updateQueue();}else if(rpg.game.state.schedule.status==='running')rpgChanged(pauseSchedule());else if(rpg.game.state.schedule.status==='paused'&&rpg.game.state.schedule.current&&(!rpg.game.state.activity||field?.active)&&!state.pausedRpgActivity)rpgChanged(startSchedule());else rpgChanged(rpg.toggleActivityPause());};$('#stopq').onclick=()=>{const plan=rpg.game.state.schedule;if(!ui.queue.current&&!ui.queue.jobs.length&&(plan.status==='running'||plan.status==='paused'&&plan.current&&(!rpg.game.state.activity||field?.active)&&!state.pausedRpgActivity))rpgChanged(rpg.stopSchedule());else stopActions(TXT.interrupted);};$('#collapseq').onclick=()=>$('#queue').classList.toggle('collapsed');document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))closeMenu();if(!e.target.closest('.itemrow'))hideTooltip()});document.addEventListener('contextmenu',e=>{if(e.target.closest('.win'))e.preventDefault()});window.addEventListener('resize',()=>{clampWindows();ui.dirty=true});window.addEventListener('beforeunload',persist);document.addEventListener('visibilitychange',handleVisibility);window.addEventListener('pagehide',suspendCampus);window.addEventListener('pageshow',handleVisibility);window.addEventListener('blur',()=>ui.keys.clear());document.addEventListener('keydown',keyDown);document.addEventListener('keyup',e=>ui.keys.delete(e.code));window.addEventListener('storage',handleStorageEvent);for(const type of ['pointerdown','pointerup','click','contextmenu','keydown','drop','change','input'])document.addEventListener(type,event=>{if(!restoreTransition||event.target?.closest?.('#dialog'))return;event.stopPropagation();event.preventDefault();},true);
 }
 function win(id,title,x,y,w,h){const el=document.createElement('section');el.className='win hidden';el.dataset.win=id;el.setAttribute('role','dialog');el.setAttribute('aria-label',title);el.innerHTML=`<header><b>${title}</b><button class="mini" aria-label="${TXT.minimize}">&#8722;</button><button class="close" aria-label="${TXT.close}">&#215;</button></header><div class="body"></div><span class="resize"></span>`;const layout=state.layouts[id]||{x,y,w,h};el.style.cssText=`left:${layout.x}px;top:${layout.y}px;width:${layout.w}px;height:${layout.h}px`;$('#windows').append(el);ui.windows[id]=el;el.addEventListener('pointerdown',()=>focusWindow(el));el.querySelector('.close').onclick=()=>hideWindow(el);el.querySelector('.mini').onclick=()=>{el.classList.toggle('minimized');if(id==='expedition'&&el.classList.contains('minimized'))endStoryReading();remember(el)};
- const start=(e,resizing)=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();const r=el.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);const node=e.currentTarget;const move=e=>{if(resizing){el.style.width=Math.max(290,Math.min(innerWidth-r.x-6,r.width+e.clientX-sx))+'px';el.style.height=Math.max(165,Math.min(innerHeight-r.y-25,r.height+e.clientY-sy))+'px'}else{el.style.left=Math.max(0,Math.min(innerWidth-r.width,e.clientX-sx+r.x))+'px';el.style.top=Math.max(0,Math.min(innerHeight-55,e.clientY-sy+r.y))+'px'}};const end=()=>{node.removeEventListener('pointermove',move);node.removeEventListener('pointerup',end);remember(el);if(id==='map')renderMap()};node.addEventListener('pointermove',move);node.addEventListener('pointerup',end)};el.querySelector('header').onpointerdown=e=>start(e,false);el.querySelector('.resize').onpointerdown=e=>start(e,true);return el}
+ const start=(e,resizing)=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();const r=el.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);const node=e.currentTarget;const move=e=>{if(resizing){el.style.width=Math.max(290,Math.min(innerWidth-r.x-6,r.width+e.clientX-sx))+'px';el.style.height=Math.max(165,Math.min(innerHeight-r.y-25,r.height+e.clientY-sy))+'px'}else{el.style.left=Math.max(0,Math.min(innerWidth-r.width,e.clientX-sx+r.x))+'px';el.style.top=Math.max(0,Math.min(innerHeight-55,e.clientY-sy+r.y))+'px'}};const end=()=>{node.removeEventListener('pointermove',move);node.removeEventListener('pointerup',end);if(id==='map')renderMap();remember(el)};node.addEventListener('pointermove',move);node.addEventListener('pointerup',end)};el.querySelector('header').onpointerdown=e=>start(e,false);el.querySelector('.resize').onpointerdown=e=>start(e,true);return el}
 function endStoryReading(){if(field?.stories.endReading()){ui.dirty=true;updateQueue();fieldUI?.render();saveSoon();}}
 function syncToolRail(){$$('#toolrail button[data-tool]').forEach(b=>{const id=b.dataset.tool,w=ui.windows[id];b.classList.toggle('active-win',!!(w&&!w.classList.contains('hidden')));});}
-function hideWindow(el){if(el.dataset.win==='expedition')endStoryReading();el.classList.add('hidden');hideTooltip();syncToolRail();}
+function hideWindow(el){
+ if(el.dataset.win==='expedition')endStoryReading();
+ const active=document.activeElement;
+ const restoreFocus=el.dataset.win==='map'&&(active===document.body||el.contains(active))?ui.tacticalMapOpener:null;
+ if(el.dataset.win==='map')ui.tacticalMapOpener=null;
+ el.classList.add('hidden');hideTooltip();syncToolRail();
+ if(restoreFocus)(restoreFocus.isConnected?restoreFocus:$('#world')).focus({preventScroll:true});
+}
 function focusWindow(el){$$('.win.focus').forEach(x=>x.classList.remove('focus'));el.classList.add('focus');el.style.zIndex=++ui.z}function remember(el){const r=el.getBoundingClientRect();state.layouts[el.dataset.win]={x:r.x,y:r.y,w:r.width,h:parseFloat(el.style.height)};saveSoon()}
-function clampWindows(){Object.values(ui.windows).forEach(el=>{el.style.left=Math.max(0,Math.min(parseFloat(el.style.left),innerWidth-Math.min(parseFloat(el.style.width),innerWidth-12)))+'px';el.style.top=Math.max(0,Math.min(parseFloat(el.style.top),innerHeight-170))+'px'})}
+function clampTacticalMap(el){
+ if(el.classList.contains('hidden')||!el.querySelector('.tiled-map-body'))return;
+ const r=el.getBoundingClientRect();
+ const x=Math.max(0,Math.min(r.left,innerWidth-r.width-8)),y=Math.max(0,Math.min(r.top,innerHeight-r.height-8));
+ if(x!==r.left)el.style.left=x+'px';
+ if(y!==r.top)el.style.top=y+'px';
+}
+function clampWindows(){
+ Object.values(ui.windows).forEach(el=>{
+  el.style.left=Math.max(0,Math.min(parseFloat(el.style.left),innerWidth-Math.min(parseFloat(el.style.width),innerWidth-12)))+'px';
+  el.style.top=Math.max(0,Math.min(parseFloat(el.style.top),innerHeight-170))+'px';
+  if(el.dataset.win==='map')clampTacticalMap(el);
+ });
+}
 function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimized');focusWindow(el);clampWindows();syncToolRail();if(id==='character')renderCharacter();if(id==='craft')renderCraft();if(id==='buildings')renderBuildings();if(id==='log')renderLog();if(id==='settings')renderSettings();if(id==='map')renderMap();if(id==='services')services.render();if(id==='schedule')scheduleUI.render(true);if(id==='expedition')fieldUI.render()}
 function toggle(id){if(!ready)return;if(id==='bag'){const open=ui.windows.bag.classList.contains('hidden');for(const n of ['bag','nearby']){if(open)show(n);else ui.windows[n].classList.add('hidden')}syncToolRail();renderInventories();return}if(ui.windows[id].classList.contains('hidden'))show(id);else hideWindow(ui.windows[id])}
 function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby,Math.max(78,innerWidth-390),260,356,340);win('character',TXT.character,Math.max(650,innerWidth-448),182,428,488);win('craft',TXT.craft,520,126,460,520);win('buildings',TXT.buildings,Math.max(620,innerWidth-364),165,332,484);win('map',TXT.map,175,115,620,520);win('log',TXT.log,100,200,430,335);win('settings',TXT.settings,180,160,420,442);win('services',TXT.services,Math.max(78,innerWidth-600),118,540,540);win('schedule',TXT.schedule,Math.max(78,innerWidth-450),130,420,500);win('expedition',TXT.expedition,Math.max(78,innerWidth-600),125,540,540);
@@ -1529,7 +1551,13 @@ function renderIndoorMap(){
  }
  g.fillStyle='#8fd49e';g.beginPath();g.arc(X(state.player.x),Z(state.player.z),5.5,0,Math.PI*2);g.fill();
 }
-function renderMap(){if(field?.active){renderFieldMap();return;}if(ui.indoor){renderIndoorMap();return;}if(tiledWorld){renderTiledMap();return;}const body=ui.windows.map.querySelector('.body');const _inS=(state.player.x>=-215&&state.player.x<=275&&state.player.z>=305&&state.player.z<=530);body.innerHTML=`<div class="weightline"><span>${_inS?'南生活区':'全校探索区'} · 第 ${state.pz?.dayNumber||7} 日 (尸群 +${Math.round((getDifficultyMods(state).escalation-1)*100)}% · 储水 ${state.pz?.safehouse?.waterReserve??60}%)</span><b>N &#8593;</b></div><canvas class="mapcanvas"></canvas><footer><span class="muted">单击定位镜头，不会传送角色</span></footer>`;const c=body.querySelector('canvas');c.width=c.clientWidth;c.height=c.clientHeight;const px=state.player.x,pzCoord=state.player.z,inSouth=(px>=-215&&px<=275&&pzCoord>=305&&pzCoord<=530),g=c.getContext('2d'),x0=inSouth?-225:px-255,z0=inSouth?305:pzCoord-115,s=Math.min(c.width/510,c.height/230),ox=(c.width-510*s)/2,oy=(c.height-230*s)/2,X=x=>ox+(x-x0)*s,Z=z=>oy+(z-z0)*s;g.fillStyle='#131d1b';g.fillRect(0,0,c.width,c.height);
+function renderMap(){
+ const body=ui.windows.map.querySelector('.body');
+ body.classList.toggle('tiled-map-body',!!tiledWorld&&!field?.active&&!ui.indoor);
+ if(field?.active){renderFieldMap();return;}
+ if(ui.indoor){renderIndoorMap();return;}
+ if(tiledWorld){renderTiledMap();return;}
+ const _inS=(state.player.x>=-215&&state.player.x<=275&&state.player.z>=305&&state.player.z<=530);body.innerHTML=`<div class="weightline"><span>${_inS?'南生活区':'全校探索区'} · 第 ${state.pz?.dayNumber||7} 日 (尸群 +${Math.round((getDifficultyMods(state).escalation-1)*100)}% · 储水 ${state.pz?.safehouse?.waterReserve??60}%)</span><b>N &#8593;</b></div><canvas class="mapcanvas"></canvas><footer><span class="muted">单击定位镜头，不会传送角色</span></footer>`;const c=body.querySelector('canvas');c.width=c.clientWidth;c.height=c.clientHeight;const px=state.player.x,pzCoord=state.player.z,inSouth=(px>=-215&&px<=275&&pzCoord>=305&&pzCoord<=530),g=c.getContext('2d'),x0=inSouth?-225:px-255,z0=inSouth?305:pzCoord-115,s=Math.min(c.width/510,c.height/230),ox=(c.width-510*s)/2,oy=(c.height-230*s)/2,X=x=>ox+(x-x0)*s,Z=z=>oy+(z-z0)*s;g.fillStyle='#131d1b';g.fillRect(0,0,c.width,c.height);
  g.strokeStyle='rgba(82,209,184,0.07)';g.lineWidth=1;
  for(let gx=0;gx<c.width;gx+=32){g.beginPath();g.moveTo(gx,0);g.lineTo(gx,c.height);g.stroke();}
  for(let gz=0;gz<c.height;gz+=32){g.beginPath();g.moveTo(0,gz);g.lineTo(c.width,gz);g.stroke();}
@@ -1540,11 +1568,11 @@ function renderMap(){if(field?.active){renderFieldMap();return;}if(ui.indoor){re
  g.strokeStyle='rgba(82,209,184,0.45)';g.lineWidth=2;g.beginPath();g.arc(X(state.player.x),Z(state.player.z),9,0,Math.PI*2);g.stroke();g.fillStyle='#52d1b8';g.beginPath();g.arc(X(state.player.x),Z(state.player.z),4.5,0,Math.PI*2);g.fill();c.onclick=e=>{const r=c.getBoundingClientRect();rig.target=[(e.clientX-r.left-ox)/s+x0,5,(e.clientY-r.top-oy)/s+z0];rig.follow=false;rig.height=145;rig.update();ui.dirty=true}}
 
 function renderTiledMap(){
- const body=ui.windows.map.querySelector('.body');
- body.innerHTML='<div class="weightline"><span>校园战术图 · R277</span><b>N ↑</b></div><canvas class="mapcanvas"></canvas><div class="sheet tiled-districts"></div>';
- const canvas=body.querySelector('canvas'),g=canvas.getContext('2d');
+ const body=ui.windows.map.querySelector('.body'),previous=document.activeElement?.dataset.tacticalPoint;
+ body.innerHTML='<div class="weightline tactical-map-head"><span>校园战术图 · R277</span><b>N ↑</b></div><div class="tactical-map-stage"><canvas class="mapcanvas" aria-label="校园俯视图"></canvas></div><div class="tactical-map-dock"><div class="tactical-map-caption">只定位镜头</div><div class="tiled-districts" role="group" aria-label="镜头定位"></div></div>';
+ const canvas=body.querySelector('canvas'),g=canvas.getContext('2d'),dock=body.querySelector('.tiled-districts');
  canvas.width=352;canvas.height=480;
- const w=canvas.width,h=canvas.height,W=2816,H=3840;
+ const w=canvas.width,h=canvas.height,W=tiledMapImage.width,H=tiledMapImage.height;
  g.imageSmoothingEnabled=false;g.drawImage(tiledMapImage,0,0,w,h);
  const [px,pz]=pixelFromWorld(state.player.x,state.player.z),x=px/W*w,y=pz/H*h;
  g.fillStyle='#52d1b8';g.strokeStyle='#07120e';g.lineWidth=2;
@@ -1555,13 +1583,20 @@ function renderTiledMap(){
  }
  const look=(a,b)=>{rig.target=[a,4,b];rig.height=135;rig.follow=false;rig.update();ui.dirty=true;};
  canvas.onclick=e=>{
-  const r=canvas.getBoundingClientRect();
-  look(...worldFromPixel((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H));
+  const point=containedMapPoint(canvas.getBoundingClientRect(),W,H,e.clientX,e.clientY);
+  if(point)look(...worldFromPixel(...point));
  };
+ let restore=null;
  for(const p of tiledWorld.tactical){
-  const b=document.createElement('button');b.textContent=p.name;b.onclick=()=>look(p.x,p.z);
-  body.querySelector('.tiled-districts').append(b);
+  const button=document.createElement('button'),label=document.createElement('span');
+  button.type='button';button.dataset.tacticalPoint=p.id;
+  button.innerHTML=TACTICAL_POINT_ICONS[p.id]??'';
+  label.textContent=p.name;button.append(label);button.onclick=()=>look(p.x,p.z);
+  dock.append(button);
+  if(previous===String(p.id))restore=button;
  }
+ clampTacticalMap(ui.windows.map);
+ restore?.focus({preventScroll:true});
 }
 function advanceTutorial(stepDone){
  const pz=ensurePzState(state,LAYOUT.buildings);
@@ -1991,7 +2026,23 @@ function keyDown(e){
  if(e.code==='Escape'){e.preventDefault();const pm=$('#pause-menu');if(pm&&!pm.classList.contains('hidden')){pm.classList.add('hidden');return;}if(!$('#dialog').classList.contains('hidden'))return $('#dialog').classList.add('hidden');if(!$('#menu').classList.contains('hidden'))return closeMenu();const top=Object.values(ui.windows).filter(w=>!w.classList.contains('hidden')).sort((a,b)=>(+b.style.zIndex||0)-(+a.style.zIndex||0))[0];if(top){hideWindow(top);return;}if(ui.queue.current||rpg.game.state.schedule.status==='running'){stopActions(TXT.interrupted);return;}showPauseMenu();return;}
  if(e.target?.closest?.('input,select,textarea')||!$('#dialog').classList.contains('hidden'))return;
  const shortcuts={KeyI:'bag',KeyC:'character',KeyK:'craft',KeyM:'map',KeyB:'buildings',KeyJ:'log',KeyO:'settings',KeyT:'services',KeyY:'schedule',KeyV:'expedition'};
- if(shortcuts[e.code]&&!e.repeat){e.preventDefault();toggle(shortcuts[e.code]);return;}
+ if(shortcuts[e.code]&&!e.repeat){
+  e.preventDefault();
+  const previous=document.activeElement,map=ui.windows.map;
+  toggle(shortcuts[e.code]);
+  if(e.code==='KeyM'&&!map.classList.contains('hidden')){
+   const first=map.querySelector('[data-tactical-point]');
+   if(first){
+    ui.tacticalMapOpener=previous!==document.body?previous:$('#world');
+    first.focus({preventScroll:true});
+   }
+  }
+  return;
+ }
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('[data-tactical-point]')){
+  if(e.repeat)e.preventDefault();
+  return; // native control activation must never trigger an avatar action
+ }
  if(field?.isDungeon&&!e.repeat&&e.code==='Enter'){e.preventDefault();rpgChanged(field.action('start'));return;}
  if(field?.isDungeon&&!e.repeat&&field.simulation.state.phase==='upgrade'&&/^Digit[1-3]$/.test(e.code)){e.preventDefault();const choice=field.simulation.state.upgrades[+e.code.slice(-1)-1];if(choice)rpgChanged(field.action('upgrade',choice.id));return;}
  const fieldKeys={KeyP:'pause',KeyG:'auto',KeyR:'interact',KeyF:'smash',KeyZ:'trap',KeyX:'turret',KeyH:'heal',Space:'dash'};

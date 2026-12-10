@@ -1,6 +1,9 @@
 import {createWorldData} from "../world-data.js";
 import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches,landmarkWeatherCode,facadeWeather} from './tiled-light.js';
 import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from './tiled-look-landmarks.js';
+import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from './tiled-look-annex-zinc.js';
+const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
+const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
 export const TILED_ID='ember-campus-r277';
@@ -214,7 +217,7 @@ function scenery(item,image){
 }
 function mergeLookParts(makeBox){
  const bins=new Map();
- for(const part of TILED_LOOK_PARTS){
+ for(const part of sceneDetail){
   const [x0,z0]=worldFromPixel(...part.boxPx.slice(0,2)),[x1,z1]=worldFromPixel(...part.boxPx.slice(2));
   const [bottom,top]=part.y,material=R277_MATERIAL[part.response]??R277_MATERIAL.stone;
   const color=linearColor(part.color);
@@ -290,7 +293,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:combineMeshes(groups),
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,0),
-    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:TILED_LOOK_PARTS.length};
+    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length};
 }
 
 export async function loadTiledCampus(baseUrl,makeBox){

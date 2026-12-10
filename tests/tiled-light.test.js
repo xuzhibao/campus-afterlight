@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {R277_SUN,makeTiledContactField,linearColor,reliefPatches,landmarkWeatherCode,facadeWeather} from '../src/ember/tiled-light.js';
 import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from '../src/ember/tiled-look-landmarks.js';
+import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from '../src/ember/tiled-look-annex-zinc.js';
 import {prepareTiledWorld,buildTiledModel,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {makeBox,mapLayerVisible} from '../src/ember/renderer.js';
 const path=new URL('../public/ember-campus/tiled-r277/',import.meta.url);
@@ -89,4 +90,22 @@ test('weather atlas remains opt-in, world geometry anchored, nearest-profile sta
  const glass=new Set(TILED_LOOK_PARTS.filter(x=>x.role==='inset-opaque-glass').map(landmarkWeatherCode));
  assert.deepEqual([...glass].sort((a,b)=>a-b),[2,6,10,14]);
  assert.equal(createHash('sha256').update(png).digest('hex'),meta.atlas.sha256);
+});
+
+test('food service annex preserves active core, hard-limits roof assembly to original blocked cells',()=>{
+ const ids=new Set(TILED_LOOK_PARTS.map(p=>p.id));
+ assert.equal(TILED_ANNEX_ZINC_REPLACES.length,4);
+ assert.ok(TILED_ANNEX_ZINC_REPLACES.every(x=>ids.has(x)));
+ assert.ok(TILED_ANNEX_ZINC_REPLACES.every(x=>!/body|base|tin/.test(x)));
+ assert.ok(TILED_ANNEX_ZINC_PARTS.length>=35);
+ const model=buildTiledModel(world,{},makeBox);
+ assert.equal(model.lookPartCount,TILED_LOOK_PARTS.length-TILED_ANNEX_ZINC_REPLACES.length+TILED_ANNEX_ZINC_PARTS.length);
+ const grid=manifest.navigation.cells;
+ for(const part of TILED_ANNEX_ZINC_PARTS){
+  const [x0,z0,x1,z1]=part.boxPx;
+  assert.ok(x0>=353&&z0>=3329&&x1<=410&&z1<=3427);
+  for(let x=Math.floor(x0/32);x<Math.ceil(x1/32);x++)
+   for(let z=Math.floor(z0/32);z<Math.ceil(z1/32);z++)
+    assert.equal(grid[z*88+x],2,part.id);
+ }
 });
