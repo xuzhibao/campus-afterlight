@@ -70,9 +70,11 @@ test('new rear forms cover both lens directions without adding entrances or chan
  assert.deepEqual(faces['dining-01'],['s','e','n','w']);
  assert.equal(Object.values(faces).flat().length,19);
  assert.ok(TILED_LOOK_PARTS.some(p=>p.role==='rear-closed-louver'));
- assert.equal(bind.entries.filter(b=>b.id==='dining-01').length,1);
- assert.equal(createHash('sha256').update(read('game-bindings.json')).digest('hex'),
-   '1d89008233c36b22c5a2654dc8c0cb355813d381dc6d220cd9f3cbf06ac9d2f7');
+ assert.deepEqual(bind.entries.find(b=>b.id==='dining-01'),{
+  id:'dining-01',visualThresholdPx:[522.5,3630],footPx:[528,3664],cell:[16,114],class:0,interiorMode:'auto',
+  visualRule:'manually checked central steps; game approach at next existing southern walkable cell',
+ });
+ assert.deepEqual(bind.entries.map(b=>b.id),['dining-01','dorm-08']);
 });
 test('weather atlas remains opt-in, world geometry anchored, nearest-profile stable, and local on disk',()=>{
  const meta=parse(manifest.art.facadeWeather),png=read(meta.file);

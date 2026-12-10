@@ -12,6 +12,7 @@
 // rebuilt, trimmed or renamed, so unknown compatibility fields survive.
 import {PORTABLE_FORMAT} from '../rpg-save.js';
 import {gridRestored} from './tiled-grid-service.js';
+import {dormStudySearched} from './tiled-dorm-study.js';
 import {aidCacheIssued} from './tiled-aid-cache.js';
 import {fieldNoteRecorded} from './tiled-field-note.js';
 
@@ -35,7 +36,7 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const WORLD_KEYS = new Set([
   'version', 'player', 'bag', 'containers', 'logs', 'options', 'layouts', 'rpg',
   'activeField', 'activeDungeon', 'dungeonRun', 'dungeon', 'fieldStory',
-  'campusReturn', 'scheduleAdapterVersion', 'pausedRpgActivity', 'gridService', 'fieldNote', 'aidCache',
+  'campusReturn', 'scheduleAdapterVersion', 'pausedRpgActivity', 'gridService', 'fieldNote', 'aidCache', 'dormStudy',
 ]);
 const ENVELOPE_KEYS = new Set(['format', 'version', 'createdAt', 'state']);
 const encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
@@ -475,6 +476,8 @@ function readWorld(state, ctx) {
     fail('invalid_field_note','西侧巡检记录与当前校园档案不一致。','state.fieldNote');
   if (has(state,'aidCache')&&!aidCacheIssued(state))
     fail('invalid_aid_cache','看台补给记录与当前校园档案不一致。','state.aidCache');
+  if (has(state,'dormStudy')&&!dormStudySearched(state))
+    fail('invalid_dorm_study','宿舍搜刮记录与当前校园档案不一致。','state.dormStudy');
   // world rows and the RPG ledger are two mirrors of the same gear. Each layer
   // is checked for duplicates on its own; the mirror is compared, not merged.
   const missing = [...seen.worldUids].filter(uid => !seen.rpgUids.has(uid));

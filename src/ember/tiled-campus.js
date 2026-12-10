@@ -4,6 +4,7 @@ import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from './tiled-look-landmarks
 import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from './tiled-look-annex-zinc.js';
 import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIGHTS,TILED_DISTRIBUTION_REPLACES_SPRITES} from './tiled-look-distribution.js';
 import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_CABINET_GROUND} from './tiled-look-distribution-cabinet.js';
+import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
 import {TILED_STAND_AID_PARTS} from './tiled-look-stand-aid.js';
 const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...TILED_EAST_CABINET_REPLACES_SPRITES]);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
@@ -56,6 +57,11 @@ export function tiledLineClear(nav,a,b,requireFast=false){
 }
 
 const position=([x,z])=>({x,z});
+export function tiledDoorReachable(nav,building,player,reach=3.2){
+  const [x,,z]=building?.entrance??[];
+  return !!building?.playableInterior&&!!player&&Math.hypot(player.x-x,player.z-z)<=reach&&
+    tiledNavClass(nav,player.x,player.z)!==BLOCKED&&tiledLineClear(nav,[player.x,player.z],[x,z]);
+}
 export function nearestTiledWalk(nav,x,z,maxRadius=20){
   if(tiledNavClass(nav,x,z)!==BLOCKED)return [x,z];
   const i=Math.floor((x-nav.origin[0])/nav.cell),j=Math.floor((z-nav.origin[1])/nav.cell);
@@ -97,7 +103,7 @@ export function prepareTiledWorld(manifest,buildingData={buildings:[]},bindings=
     // separately authored and verified game binding grants interior travel.
     const want=[x,z1+nav.cell*.7],approach=playable?newApproach:(nearestTiledWalk(nav,...want,7)??want);
     return {...b,id:String(b.id),x,z,w:x1-x0,d:z1-z0,bounds:[x0,z0,x1,z1],floors:b.floors??1,h:b.heightWorld??Math.max(4,(b.floors??2)*2.8),
-      name:b.name??b.clusterLabel,entrance:[approach[0],3.25,approach[1]],playableInterior:playable,interiorMode:bind?.interiorMode,entryVisualPx:bind?.visualThresholdPx,entranceSource:playable?'r277-game-binding':'view-only'};
+      name:b.name??b.clusterLabel,entrance:[approach[0],3.25,approach[1]],playableInterior:playable,interiorMode:bind?.interiorMode,openFloors:bind?.openFloors,entryVisualPx:bind?.visualThresholdPx,entranceSource:playable?'r277-game-binding':'view-only'};
   });
   return {manifest,nav,tactical,point,start,buildings,bounds:[...TILED_BOUNDS],getBuilding:id=>buildings.find(b=>b.id===id)};
 }
@@ -279,7 +285,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   if(art.originalProps&&assets[art.originalProps])groups.push(ground(world,art.originalProps,'angled',2,3.045));
   for(const b of world.buildings){
     const faces=volumeFaces(b,options.buildingAtlas,options.atlasSize??[320,928]);
-    if(b.playableInterior&&b.entryVisualPx&&!TILED_LOOK_REPLACED_FACES[b.id]?.includes('s')){
+    if(b.playableInterior&&b.id!=='dorm-08'&&b.entryVisualPx&&!TILED_LOOK_REPLACED_FACES[b.id]?.includes('s')){
       const [x]=worldFromPixel(...b.entryVisualPx),door=makeBox(x,4.27,b.z+b.d/2+.025,2.7,2.54,.15,[.16,.21,.19]);
       door.tiledView='angled';groups.push(door);
     }
@@ -296,7 +302,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
    const [a,b,c,d]=pad.boundsPx,[x0,z0]=worldFromPixel(a,b),[x1,z1]=worldFromPixel(c,d),y=pad.heightWorld;
    groups.push(polygon({pos:[x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0],uv:uvFull,asset:pad.file,view:'angled',textureMode:2,material:R277_MATERIAL.ground}));
   }
-  groups.push(...mergeLookParts(makeBox,[...sceneDetail,...TILED_DISTRIBUTION_PARTS,...TILED_EAST_CABINET_PARTS,...TILED_STAND_AID_PARTS]));
+  groups.push(...mergeLookParts(makeBox,[...sceneDetail,...TILED_DISTRIBUTION_PARTS,...TILED_EAST_CABINET_PARTS,...TILED_STAND_AID_PARTS,...TILED_DORM_THRESHOLD_PARTS]));
   groups.push(...mergeLookParts(makeBox,TILED_DISTRIBUTION_LIGHTS,'east-distribution'));
   const [x0,z0,x1,z1]=world.bounds;
   const [a,b,c,d]=TILED_DISTRIBUTION_POWER.receiver.pavingBoundsPx;
@@ -305,7 +311,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:combineMeshes(groups),
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,0),
-    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length,standAidParts:TILED_STAND_AID_PARTS.length};
+    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length,standAidParts:TILED_STAND_AID_PARTS.length,dormThresholdParts:TILED_DORM_THRESHOLD_PARTS.length};
 }
 
 export async function loadTiledCampus(baseUrl,makeBox){

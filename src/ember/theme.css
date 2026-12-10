@@ -2576,3 +2576,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 #aid-site-label[data-phase="issued"] { color:#d7dfc6; }
 #aid-stop button { padding:3px 6px; font-size:10px; min-height:24px; white-space:nowrap; }
 #aid-site-label { pointer-events:none; color:#fff0d0; }
+
+#edge-prompt svg { width:16px; height:16px; flex:0 0 16px; pointer-events:none; color:#e3c48b; }
+#dorm-study-card .qt-desc { margin-bottom:0; }
+[data-dorm-building] button { min-width:58px; }

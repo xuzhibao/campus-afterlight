@@ -2,6 +2,7 @@
   "format":"ember-r277-game-bindings/v1",
   "source":"R277 exact visual door review and unchanged 88×120 navigation. Play bindings separate from Tiled source points.",
   "entries":[
-    {"id":"dining-01","visualThresholdPx":[522.5,3630],"footPx":[528,3664],"cell":[16,114],"class":0,"interiorMode":"auto","visualRule":"manually checked central steps; game approach at next existing southern walkable cell"}
+    {"id":"dining-01","visualThresholdPx":[522.5,3630],"footPx":[528,3664],"cell":[16,114],"class":0,"interiorMode":"auto","visualRule":"manually checked central steps; game approach at next existing southern walkable cell"},
+    {"id":"dorm-08","visualThresholdPx":[1384,3483],"footPx":[1384,3494],"cell":[43,109],"class":0,"interiorMode":"living","openFloors":1,"sourceFootprintId":364,"sourceFacadeId":1236,"visualRule":"central double leaves of the original 08 south facade; next southern native WALK apron"}
   ]
 }
