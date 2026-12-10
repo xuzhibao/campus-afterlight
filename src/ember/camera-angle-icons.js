@@ -1,0 +1,5 @@
+// Original 16 px camera dial stamps. The buttons provide their own accessible names.
+export const CAMERA_ANGLE_ICONS = Object.freeze({
+  north: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M7 1h2v1h-2zM6 2h4v1h-4zM5 3h6v1h-6zM7 4h2v1h-2zM7 5h2v1h-2zM2 6h3v1h-3zM7 6h2v1h-2zM11 6h3v1h-3zM2 7h1v1h-1zM13 7h1v1h-1zM2 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM6 9h4v1h-4zM13 9h1v1h-1zM2 10h1v1h-1zM6 10h1v1h-1zM9 10h1v1h-1zM13 10h1v1h-1zM2 11h1v1h-1zM6 11h4v1h-4zM13 11h1v1h-1zM2 12h1v1h-1zM13 12h1v1h-1zM2 13h12v1h-12z"/></svg>',
+  dimetric: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M7 2h2v1h-2zM5 3h2v1h-2zM9 3h2v1h-2zM3 4h2v1h-2zM11 4h2v1h-2zM1 5h2v1h-2zM13 5h2v1h-2zM1 6h2v1h-2zM13 6h2v1h-2zM1 7h1v1h-1zM3 7h2v1h-2zM11 7h2v1h-2zM14 7h1v1h-1zM1 8h1v1h-1zM5 8h2v1h-2zM9 8h2v1h-2zM14 8h1v1h-1zM2 9h3v1h-3zM7 9h2v1h-2zM11 9h3v1h-3zM5 10h2v1h-2zM9 10h2v1h-2zM7 11h2v1h-2z"/></svg>',
+});

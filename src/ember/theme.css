@@ -391,7 +391,8 @@ img {
   box-shadow: var(--shadow-md);
 }
 
-#views button {
+#views button,
+#camera-angles button {
   background: #141915;
   border: 1px solid #2b3329;
   font-size: 11.5px;
@@ -401,16 +402,71 @@ img {
   box-shadow: none;
 }
 
-#views button:hover {
+#views button:hover,
+#camera-angles button:not(:disabled):hover {
   color: var(--text);
   border-color: var(--brass);
 }
 
-#views button.active {
+#views button.active,
+#camera-angles button[aria-pressed="true"] {
   background: linear-gradient(180deg, #3c3422 0%, #282317 100%);
   border-color: var(--accent);
   color: #fff;
   font-weight: 700;
+}
+
+#camera-angles {
+  position: absolute;
+  top: 140px;
+  left: 96px;
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--frame-mid);
+  box-shadow: var(--shadow-md);
+}
+
+#camera-angles button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+#camera-angles svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  shape-rendering: crispEdges;
+}
+
+#camera-angles button[aria-pressed="true"] svg {
+  color: var(--brass);
+}
+
+@media (max-width: 640px) {
+  #camera-angles { left: 84px; flex-direction: column; }
+  #camera-angles button { min-height: 32px; padding-inline: 6px; }
+}
+
+#camera-quarter-turn {
+  min-width: 58px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+#camera-quarter-turn:disabled {
+  color: var(--muted);
+  opacity: .55;
+  cursor: default;
+}
+
+#camera-angles button:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 1px;
 }
 
 #compass {

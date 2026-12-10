@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {CameraRig,V3,M4} from './camera-rig.js';
 
 /* Renderer adapter v6.0:
    1. 16-slot 256x16 RGBA8 Texture Atlas extracted from caizhi.zip with 1:1 mapping for all 25 GLB material groups.
@@ -33,9 +34,6 @@ export function decodeCaizhiAtlas() {
   return out;
 }
 
-const V3={sub:(a,b)=>a.map((x,i)=>x-b[i]),add:(a,b)=>a.map((x,i)=>x+b[i]),dot:(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit:a=>{const n=Math.hypot(...a)||1;return a.map(x=>x/n)},scale:(a,s)=>a.map(x=>x*s)};
-const M4={mul:(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o},ortho:(l,r,b,t,n,f)=>new Float32Array([2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1]),look:(eye,at)=>{const z=V3.unit(V3.sub(eye,at)),x=V3.unit(V3.cross([0,1,0],z)),y=V3.cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-V3.dot(x,eye),-V3.dot(y,eye),-V3.dot(z,eye),1])},point:(a,p)=>[a[0]*p[0]+a[4]*p[1]+a[8]*p[2]+a[12],a[1]*p[0]+a[5]*p[1]+a[9]*p[2]+a[13],a[2]*p[0]+a[6]*p[1]+a[10]*p[2]+a[14]]};
-
 function parseModel(buffer){
   const d=new DataView(buffer);if(d.getUint32(0,true)!==0x46546c67)throw Error('Invalid GLB header');const jl=d.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jl))),bo=28+jl;
   const read=i=>{const a=j.accessors[i],v=j.bufferViews[a.bufferView],type={5126:Float32Array,5125:Uint32Array,5123:Uint16Array}[a.componentType],cols={SCALAR:1,VEC3:3,VEC4:4}[a.type]||3;return new type(buffer,bo+(v.byteOffset||0)+(a.byteOffset||0),a.count*cols)};
@@ -62,14 +60,6 @@ function parseModel(buffer){
   }
   const merged=[];groups.forEach((g,mi)=>{if(!g.length)return;const pcount=g.reduce((s,x)=>s+x.pos.length,0),icount=g.reduce((s,x)=>s+x.idx.length,0),pos=new Float32Array(pcount),normal=new Float32Array(pcount),idx=new Uint32Array(icount),hasVC=g.some(x=>x.vc),vc=hasVC?new Float32Array(pcount):null;let p=0,i=0;for(const a of g){pos.set(a.pos,p);normal.set(a.normal,p);if(vc&&a.vc)vc.set(a.vc,p);for(let k=0;k<a.idx.length;k++)idx[i+k]=a.idx[k]+p/3;i+=a.idx.length;p+=a.pos.length}merged.push({...mats[mi],color:vc||mats[mi].color,pos,normal,idx})});
   return{groups:merged,triangles,nodes:j.nodes.length,document:j,mats,rawMeshes};
-}
-
-class CameraRig{
-  constructor(canvas){this.canvas=canvas;this.target=[26,5,418];this.yaw=.22;this.pitch=.91;this.height=295;this.follow=false;this.update()}
-  update(){const aspect=this.canvas.clientWidth/this.canvas.clientHeight;this.back=[Math.sin(this.yaw)*Math.cos(this.pitch),Math.sin(this.pitch),Math.cos(this.yaw)*Math.cos(this.pitch)];this.right=[Math.cos(this.yaw),0,-Math.sin(this.yaw)];this.up=V3.cross(this.back,this.right);this.eye=V3.add(this.target,V3.scale(this.back,1500));this.view=M4.look(this.eye,this.target);this.projection=M4.ortho(-this.height*aspect/2,this.height*aspect/2,-this.height/2,this.height/2,1,4000);this.vp=M4.mul(this.projection,this.view)}
-  project(p){const q=M4.point(this.vp,p);return{x:(q[0]*.5+.5)*this.canvas.clientWidth,y:(.5-q[1]*.5)*this.canvas.clientHeight,depth:q[2]}}
-  ground(x,y){const w=this.canvas.clientWidth,h=this.canvas.clientHeight,dx=(x/w-.5)*this.height*w/h,dy=(.5-y/h)*this.height;const p=V3.add(this.target,V3.add(V3.scale(this.right,dx),V3.scale(this.up,dy)));return V3.add(p,V3.scale(this.back,(3.25-p[1])/this.back[1]))}
-  pan(dx,dy){const s=this.height/this.canvas.clientHeight;this.target[0]-=dx*s*this.right[0];this.target[2]-=dx*s*this.right[2];const step=dy*s/Math.max(.25,Math.sin(this.pitch));this.target[0]-=step*Math.sin(this.yaw);this.target[2]-=step*Math.cos(this.yaw);this.follow=false;this.update()}
 }
 
 function makeBox(x,y,z,w,h,d,color){
@@ -361,11 +351,27 @@ class OfflineRenderer{
   }
 }
 
+// Apply the analytic rig's axes to the same orthographic view rendered by
+// Three, rather than asking lookAt to recover a horizontal axis at the pole.
+export function configureThreeCamera(camera,basis,rig,aspect){
+  const halfHeight=rig.height/2, halfWidth=halfHeight*aspect;
+  camera.left=-halfWidth;
+  camera.right=halfWidth;
+  camera.top=halfHeight;
+  camera.bottom=-halfHeight;
+  camera.near=1;
+  camera.far=4000;
+  camera.position.fromArray(rig.eye);
+  const [rx,ry,rz]=rig.right,[ux,uy,uz]=rig.up,[bx,by,bz]=rig.back;
+  camera.quaternion.setFromRotationMatrix(basis.set(rx,ux,bx,0,ry,uy,by,0,rz,uz,bz,0,0,0,0,1));
+  camera.updateProjectionMatrix();
+}
+
 class ThreeRenderer{
-  constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.hemi=new T.HemisphereLight(0xe8e8d6,0x686d58,1.75);this.scene.add(this.hemi);this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.atlasData=decodeCaizhiAtlas();this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1;this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];}
+  constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.cameraBasis=new T.Matrix4();this.hemi=new T.HemisphereLight(0xe8e8d6,0x686d58,1.75);this.scene.add(this.hemi);this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.atlasData=decodeCaizhiAtlas();this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1;this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];}
   setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const hasVC=!!(g.color&&g.color.length===g.pos.length);if(hasVC)geom.setAttribute('color',new T.BufferAttribute(g.color,3));const mesh=new T.Mesh(geom,new T.MeshStandardMaterial({color:hasVC?0xffffff:new T.Color().fromArray(g.color),vertexColors:hasVC,roughness:.88,side:T.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
   setDynamic(parts){const T=THREE;if(this.dynamic){this.scene.remove(this.dynamic);this.dynamic.geometry.dispose();this.dynamic.material.dispose()}const d=mergeParts(parts),g=new T.BufferGeometry();for(const [k,a]of[['position',d.pos],['normal',d.normal],['color',d.color]])g.setAttribute(k,new T.BufferAttribute(a,3));g.setIndex(new T.BufferAttribute(d.idx,1));this.dynamic=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.9}));this.dynamic.castShadow=true;this.scene.add(this.dynamic)}
-  render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;this.camera.left=-r.height*w/h/2;this.camera.right=r.height*w/h/2;this.camera.top=r.height/2;this.camera.bottom=-r.height/2;this.camera.near=1;this.camera.far=4000;this.camera.position.fromArray(r.eye);this.camera.lookAt(...r.target);this.camera.updateProjectionMatrix();const ln=this.lightness??1;if(this.hemi)this.hemi.intensity=1.75*Math.max(0.16,ln);this.sun.intensity=2*Math.max(0.08,ln);this.scene.background.setRGB(0.16*ln,0.20*ln,0.18*ln);this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
+  render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;configureThreeCamera(this.camera,this.cameraBasis,r,w/h);const ln=this.lightness??1;if(this.hemi)this.hemi.intensity=1.75*Math.max(0.16,ln);this.sun.intensity=2*Math.max(0.08,ln);this.scene.background.setRGB(0.16*ln,0.20*ln,0.18*ln);this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
 }
 function preferThree(){return Promise.resolve(false)}
 
