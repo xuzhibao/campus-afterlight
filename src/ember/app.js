@@ -1,14 +1,16 @@
-import {CAMPUS_SAVE_KEY,legacySaveAvailable,exportCampusSession,exportLegacyCharacter,CAMPUS_IMPORT_LIMITS,parseCampusImport} from './persistence.js';
+import {CAMPUS_SAVE_KEY,IS_TILED_CAMPUS,LEGACY_CAMPUS_SAVE_KEY,legacySaveAvailable,exportCampusSession,exportLegacyCharacter,CAMPUS_IMPORT_LIMITS,parseCampusImport} from './persistence.js';
 import {prepareCampusRestore} from './campus-restore-state.js';
 import {commitCampusRestore,readCampusEpoch} from './campus-restore-store.js';
 import SOURCE_MANIFEST from './source-manifest.json';
 import './theme.css';
-import LAYOUT from './campus-layout.json';
+import LEGACY_LAYOUT from './campus-layout.json';
 import ICONS from './icons.json';
 import {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree} from './renderer.js';
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
 import {loadCampusModel} from './model-loader.js';
 import {loadGroundMaterial} from './ground-material.js';
+import {TILED_ID,loadTiledCampus,tiledNavClass,nearestTiledWalk,seedTiledPosition,seedTiledActors,wireTiledServices,
+  worldFromPixel,pixelFromWorld,tiledLineClear,createTiledArena} from './tiled-campus.js';
 import {CampusRpgBridge} from './rpg-bridge.js';
 import {CampusServicesUI} from './services-ui.js';
 import {CampusScheduleUI} from './schedule-ui.js';
@@ -17,22 +19,23 @@ import {CampusFieldUI} from './field-ui.js';
 import {CampusDungeonLedger} from './dungeon-ledger.js';
 import {createDungeonArena} from './dungeon-arena.js';
 import {label as scheduleLabel} from '../rpg-schedule.js';
-import {SERVICE_POINTS,servicePoint,serviceName} from './service-points.js';
+import {SERVICE_POINTS,STORAGE_POINTS,DEPOT_POSITION,servicePoint,serviceName} from './service-points.js';
 import {describeEnemy} from '../rpg-enemy-traits.js';
 import {pzAudio} from './pz-audio.js';
 import {GameEventBus,ACTIVITY_DEFS,ActivityRunner,countSearchedContainers} from './logic-tree.js';
 import {getItemDefs} from './data-loader.js';
-import {ALL_SCENES_ATLAS,MAP_EDGE_PORTALS,OUTDOOR_LANDMARKS,buildExpandedCampusModel,createIndoorScene,getExistingAssetTemplates,stampTemplate,detectSeamlessBuilding,isSeamlessInteriorWalkable,getSeamlessCutawayScene} from './pz-interiors.js';
+import {ALL_SCENES_ATLAS,MAP_EDGE_PORTALS as LEGACY_PORTALS,OUTDOOR_LANDMARKS as LEGACY_LANDMARKS,buildExpandedCampusModel,createIndoorScene,getExistingAssetTemplates,stampTemplate,detectSeamlessBuilding,isSeamlessInteriorWalkable,getSeamlessCutawayScene} from './pz-interiors.js';
 import {SURVIVOR_CLASSES,applySurvivorClass,getDifficultyMods,getConsumableEffectiveness,canSafehouseRest,canUseSafehouseWater,computeThreatCausalSummary,advanceNpcQuestScavenge,deliverNpcQuestSupply,adjustFactionReputation,getFactionTradeModifiers,BODY_PARTS,WOUND_TYPES,STANCES,WEATHER_PRESETS,SURVIVAL_SKILLS,SURVIVOR_TRAITS,CRAFT_RECIPES,SVG_HUD_ICONS,renderAnatomicalSilhouetteSVG,ensurePzState,formatPzClock,computeMoodles,emitNoiseRipple,bandagePart,disinfectOrSplintPart,craftSurvivalRecipe,triggerCampusMetaEvent,lootAirdropCrate,barricadeBuilding,scavengeBuildingFloor,tickPzCampus,performCampusMeleeSwing,performCampusShoveOrStomp,performCampusDodgeRoll,getAimedZombie,toggleCampusDoor,lerpAngle,DEFAULT_WORLD_DOORS,fireCampusWeapon,interactCampusVehicle,tendCampusCrop,handleZombieCorpse,createMcpBridge} from './pz-survival.js';
 
 'use strict';
+let LAYOUT=LEGACY_LAYOUT,MAP_EDGE_PORTALS=LEGACY_PORTALS,OUTDOOR_LANDMARKS=LEGACY_LANDMARKS,tiledWorld=null,tiledMapImage=null;
 const TXT={title:'\u4f59\u70ec\u6821\u56ed',district:'\u5357\u751f\u6d3b\u533a',bag:'\u968f\u8eab\u80cc\u5305',nearby:'\u9644\u8fd1\u5bb9\u5668',character:'\u4eba\u7269',map:'\u6821\u56ed\u5730\u56fe',buildings:'\u5efa\u7b51\u7d22\u5f15',log:'\u884c\u52a8\u65e5\u5fd7',settings:'\u8bbe\u7f6e',health:'\u5065\u5eb7',equipment:'\u88c5\u5907',attributes:'\u5c5e\u6027',skills:'\u6280\u80fd',close:'\u5173\u95ed',minimize:'\u6700\u5c0f\u5316',quantity:'\u6570\u91cf',weight:'\u8d1f\u91cd',name:'\u7269\u54c1',category:'\u5206\u7c7b',condition:'\u72b6\u6001',transfer:'\u8f6c\u79fb',transferSelected:'\u8f6c\u79fb\u6240\u9009',takeAll:'\u62ff\u53d6\u5168\u90e8',selected:'\u5df2\u9009',search:'\u641c\u7d22\u7269\u54c1...',empty:'\u6ca1\u6709\u7b26\u5408\u6761\u4ef6\u7684\u7269\u54c1',used:'\u4f7f\u7528',equip:'\u88c5\u5907',unequip:'\u5378\u4e0b\u88c5\u5907',equipped:'\u5df2\u88c5\u5907',split:'\u62c6\u5206\u5806\u53e0',drop:'\u4e22\u5f03\u5230\u5730\u9762',inspect:'\u67e5\u770b\u8be6\u60c5',cancel:'\u53d6\u6d88',confirm:'\u786e\u5b9a',pause:'\u6682\u505c',resume:'\u7ee7\u7eed',stop:'\u505c\u6b62',action:'\u884c\u52a8\u961f\u5217',open:'\u6253\u5f00\u5bb9\u5668',approach:'\u9760\u8fd1\u5e76\u6253\u5f00',focus:'\u67e5\u770b',walk:'\u524d\u5f80',distance:'\u8ddd\u79bb',dining:'\u5357\u533a\u98df\u5802',dorm:'\u5bbf\u820d',floor:'\u5c42',full:'\u5168\u6821',south:'\u751f\u6d3b\u533a',follow:'\u8ddf\u968f',move:'\u6b65\u884c\u524d\u5f80',completed:'\u5df2\u5b8c\u6210',interrupted:'\u5df2\u4e2d\u65ad',tooFar:'\u8ddd\u79bb\u8fc7\u8fdc\uff0c\u8bf7\u5148\u9760\u8fd1\u5bb9\u5668',fullBag:'\u76ee\u6807\u5bb9\u5668\u5269\u4f59\u8d1f\u91cd\u4e0d\u8db3',missing:'\u7269\u54c1\u6570\u91cf\u5df2\u53d8\u5316',equippedError:'\u8bf7\u5148\u5378\u4e0b\u5df2\u88c5\u5907\u7684\u7269\u54c1',noPath:'\u627e\u4e0d\u5230\u53ef\u901a\u884c\u8def\u7ebf',defaultHint:'I \u80cc\u5305 / C \u4eba\u7269 / B \u5efa\u7b51 / \u53f3\u952e\u4ea4\u4e92',save:'\u672c\u5730\u5b58\u6863',saved:'\u5df2\u4fdd\u5b58\u5230\u6b64\u6d4f\u89c8\u5668',notSaved:'\u6d4f\u89c8\u5668\u7981\u6b62\u672c\u5730\u5b58\u6863\uff0c\u5f53\u524d\u4f1a\u8bdd\u4ecd\u53ef\u6e38\u73a9',reset:'\u91cd\u7f6e\u53c2\u8003\u5b58\u6863',restoreLayout:'\u91cd\u7f6e\u7a97\u53e3\u5e03\u5c40',normal:'\u826f\u597d',buildingInfo:'一楼门窗已被木板封死，可在建筑入口集结或搜寻外围物资箱',survivor:'\u6821\u56ed\u5e78\u5b58\u8005',supply:'\u503c\u5b88\u70b9\u50a8\u7269\u67dc',medical:'\u533b\u7597\u8865\u7ed9\u7bb1',workshop:'\u7ef4\u4fee\u5de5\u5177\u67dc',ground:'\u5730\u9762\u7269\u54c1',mark:'\u6807\u8bb0\u4f4d\u7f6e',toolMissing:'\u7f3a\u5c11\u64ac\u9501\u5de5\u5177',lockpick:'\u64ac\u9501',tools:'\u5de5\u5177',food:'\u98df\u54c1',medicine:'\u533b\u7597',material:'\u6750\u6599',clothing:'\u8863\u7269',knowledge:'\u8d44\u6599'};
 TXT.services='营地电台';TXT.schedule='巡逻计划';TXT.expedition='废墟出征';TXT.craft='手工与改装';TXT.pzskills='专长';TXT.defaultHint='左键移动/挥砍 · 按住右键瞄准 · [Space]翻滚/推搡 · [E]交互 · [I]背包 · [T]电台任务';TXT.reset='重置求生档案';TXT.tooFar='够不着该储物箱，请走近至 3 米内再翻找。';
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEFS=getItemDefs();
 
 const uid=()=>Math.random().toString(36).slice(2,10);const stack=(type,qty=1,dur=100,equipped=false)=>({id:uid(),type,qty,dur,equipped});
-function initialState(){return{version:3,player:{x:61,z:375,yaw:0,health:86,stamina:94,food:67,water:72,infection:0,xp:12,meters:0},bag:[stack('water',2),stack('food',2),stack('bandage',4),stack('knife',1,86,true),stack('coat',1,76,true),stack('battery',2),stack('scrap',6),stack('book'),stack('bag',1,91,true)],containers:[{id:'supply',name:TXT.supply,x:60,z:377,capacity:160,searched:false,items:[stack('water',8),stack('food',6),stack('bandage',5),stack('wrench',1,72),stack('coat',1,81),...Array.from({length:26},(_,i)=>stack(['scrap','battery','knife','book'][i%4],i%4<2?2+i%5:1,45+i*2))]},{id:'medical',name:TXT.medical,x:60,z:388,capacity:30,searched:false,items:[stack('bandage',12),stack('medkit',3),stack('water',4)]},{id:'workshop',name:TXT.workshop,x:-102,z:465,capacity:100,searched:false,items:[stack('wrench',2,94),stack('scrap',18),stack('battery',9)]}],logs:[],options:{labels:true,sound:true,volume:0.7,shadows:true,resScale:0.75,uiScale:1,reduceMotion:false,timeScale:1,qaTools:false},layouts:{}}}
+function initialState(){const next={version:3,player:{x:61,z:375,yaw:0,health:86,stamina:94,food:67,water:72,infection:0,xp:12,meters:0},bag:[stack('water',2),stack('food',2),stack('bandage',4),stack('knife',1,86,true),stack('coat',1,76,true),stack('battery',2),stack('scrap',6),stack('book'),stack('bag',1,91,true)],containers:[{id:'supply',name:TXT.supply,x:60,z:377,capacity:160,searched:false,items:[stack('water',8),stack('food',6),stack('bandage',5),stack('wrench',1,72),stack('coat',1,81),...Array.from({length:26},(_,i)=>stack(['scrap','battery','knife','book'][i%4],i%4<2?2+i%5:1,45+i*2))]},{id:'medical',name:TXT.medical,x:60,z:388,capacity:30,searched:false,items:[stack('bandage',12),stack('medkit',3),stack('water',4)]},{id:'workshop',name:TXT.workshop,x:-102,z:465,capacity:100,searched:false,items:[stack('wrench',2,94),stack('scrap',18),stack('battery',9)]}],logs:[],options:{labels:true,sound:true,volume:0.7,shadows:true,resScale:0.75,uiScale:1,reduceMotion:false,timeScale:1,qaTools:false},layouts:{}};return tiledWorld?seedTiledPosition(next,tiledWorld):next;}
 let state,loadFailure=null,campusRaw=null,pageCampusEpoch='',campusReadError=null;
 try{campusRaw=localStorage.getItem(CAMPUS_SAVE_KEY);}catch(e){campusReadError=e;}
 try{
@@ -40,6 +43,7 @@ try{
  if(campusRaw===null)state=initialState();else{
   const s=JSON.parse(campusRaw);
   if(s?.version!==3||!Array.isArray(s.bag)||!Array.isArray(s.containers)||!Array.isArray(s.logs)||!s.player||!s.options||!s.layouts)throw Error('存档版本或结构不受支持。');
+  if(IS_TILED_CAMPUS&&s.mapId!==TILED_ID)throw Error('此档案不属于 R277 校园；旧档请从旧版入口打开');
   state=s;
  }
 }catch(e){state=initialState();loadFailure='无法读取现有校园存档，已停止写入并保留原数据：'+e.message;}
@@ -59,7 +63,11 @@ function writeCampusState(next){
   let diskEpoch='';
   try{diskEpoch=readCampusEpoch(current);}catch(error){loadFailure='磁盘校园存档的 epoch 字段无效，已停止写入与模拟；请重新载入或先导出存档。';ready=false;return false;}
   if(diskEpoch!==pageCampusEpoch){loadFailure='校园存档已在其他页面更新（epoch 不一致），已停止写入与模拟；请重新载入或先导出存档。';ready=false;return false;}
-  localStorage.setItem(CAMPUS_SAVE_KEY,JSON.stringify(next));return true;
+  const disk=tiledWorld&&ui.indoor&&ui.outdoorReturnPos?{
+   ...next,player:{...next.player,...ui.outdoorReturnPos},
+   pz:{...next.pz,zombies:ui.outdoorZombies??next.pz?.zombies}
+  }:next;
+  localStorage.setItem(CAMPUS_SAVE_KEY,JSON.stringify(disk));return true;
  }catch{return false;}
 }
 function persist(){if(!rpg||loadFailure||!ready||restoreTransition)return false;try{rpg.saveInto(state);return writeCampusState(state)}catch{return false}}function saveSoon(){if(saveTimer||restoreTransition)return;saveTimer=setTimeout(()=>{saveTimer=null;persist();},2500)}
@@ -76,7 +84,7 @@ function handleStorageEvent(event){
 function sound(ok=true){if(!state.options.sound)return;try{ui.sound ||= new(window.AudioContext||window.webkitAudioContext)();const o=ui.sound.createOscillator(),g=ui.sound.createGain();o.frequency.value=ok?510:220;g.gain.setValueAtTime(.022,ui.sound.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ui.sound.currentTime+.08);o.connect(g);g.connect(ui.sound.destination);o.start();o.stop(ui.sound.currentTime+.09)}catch{}}
 function notify(text,error=false){const t=$('#toast');t.textContent=text;t.className='show'+(error?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='',3300);$('#status').textContent=text;sound(!error)}
 function log(text,error=false){state.logs.unshift({t:new Date().toLocaleTimeString('zh-CN',{hour12:false}),text,error});state.logs=state.logs.slice(0,80);if(ui.windows.log&&!ui.windows.log.classList.contains('hidden'))renderLog();saveSoon()}function say(text,error=false){notify(text,error);log(text,error)}
-function owner(id){if(id==='bag')return{id:'bag',name:TXT.bag,items:state.bag,capacity:rpg?.capacity()||25,x:state.player.x,z:state.player.z};const c=state.containers.find(c=>c.id===id);return c?.id==='rpg-depot'?{...c,capacity:Infinity}:c}function ownerFor(side){return owner(side==='bag'?'bag':ui.container)}function weight(items){return items.reduce((s,i)=>s+DEFS[i.type].weight*i.qty,0)}function distance(o){return Math.hypot(o.x-state.player.x,o.z-state.player.z)}function accessible(o){return o&&(o.id==='bag'||(o.zone||'campus')===rpg.zone&&distance(o)<=3)}function currentItem(id,side){return ownerFor(side)?.items.find(i=>i.id===id)}function img(icon){return `<img alt="" src="${ICONS[icon]}">`}function formatWeight(x){return x.toFixed(2)+' kg'}function buildingName(b){return b.id==='north-admin'?'北区尚学行政主楼':b.id==='central-lab'?'中区联合实验中心':b.id==='west-stadium'?'西区大型综合体育馆':b.type==='dining'?TXT.dining:TXT.dorm+' '+b.id.slice(-2)}
+function owner(id){if(id==='bag')return{id:'bag',name:TXT.bag,items:state.bag,capacity:rpg?.capacity()||25,x:state.player.x,z:state.player.z};const c=state.containers.find(c=>c.id===id);return c?.id==='rpg-depot'?{...c,capacity:Infinity}:c}function ownerFor(side){return owner(side==='bag'?'bag':ui.container)}function weight(items){return items.reduce((s,i)=>s+DEFS[i.type].weight*i.qty,0)}function distance(o){return Math.hypot(o.x-state.player.x,o.z-state.player.z)}function accessible(o){return o&&(o.id==='bag'||(o.zone||'campus')===rpg.zone&&distance(o)<=3)}function currentItem(id,side){return ownerFor(side)?.items.find(i=>i.id===id)}function img(icon){return `<img alt="" src="${ICONS[icon]}">`}function formatWeight(x){return x.toFixed(2)+' kg'}function buildingName(b){if(b.name)return b.name;return b.id==='north-admin'?'北区尚学行政主楼':b.id==='central-lab'?'中区联合实验中心':b.id==='west-stadium'?'西区大型综合体育馆':b.type==='dining'?TXT.dining:TXT.dorm+' '+b.id.slice(-2)}
 function renderHotbar(){
  const hb=$('#hotbar');if(!hb||!state?.bag)return;
  const slots=['knife','water','food','bandage','medkit'];
@@ -425,7 +433,15 @@ function campusToggleDoor(doorId=null){
 }
 function campusContextInteract(){
  const pz=ensurePzState(state,LAYOUT.buildings),p=state.player;
- const nearDoor=(pz.doors||[]).filter(d=>Math.hypot(d.x-p.x,d.z-p.z)<=3.4).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+ if(tiledWorld&&ui.indoor){
+  const exit=ui.indoor.props.find(prop=>prop.kind==='exit');
+  if(exit&&Math.hypot(exit.x-p.x,exit.z-p.z)<=1.8)return exitBuildingInterior();
+ }
+ if(tiledWorld&&!ui.indoor&&!field?.active){
+  const building=LAYOUT.buildings.find(b=>b.playableInterior&&Math.hypot(b.entrance[0]-p.x,b.entrance[2]-p.z)<3.2);
+  if(building)return enterBuildingInterior(building.id);
+ }
+ const nearDoor=(tiledWorld&&!ui.indoor?[]:(pz.doors||[])).filter(d=>Math.hypot(d.x-p.x,d.z-p.z)<=3.4).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
  const activeProps=(ui.indoor?.props)||(ui.seamlessScene?.props)||[];
  const nearProp=activeProps.filter(pr=>pr.kind!=='exit'&&Math.hypot(pr.x-p.x,pr.z-p.z)<=3.2).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
  if(nearProp&&(!nearDoor||Math.hypot(nearProp.x-p.x,nearProp.z-p.z)<Math.hypot(nearDoor.x-p.x,nearDoor.z-p.z))){
@@ -718,6 +734,15 @@ function isFreeIndoor(x,z){
 }
 function enterBuildingInterior(buildingId='dorm-08',floor=1,roomMode='living'){
  if(field?.active)return{ok:false,message:'请先从野外返回校园，再进入楼宇室内场景。'};
+ if(tiledWorld){
+  const binding=tiledWorld.getBuilding(buildingId);
+  if(!binding?.playableInterior)return{ok:false,message:'这栋楼目前只开放室外巡察。'};
+  if(!ui.indoor&&Math.hypot(state.player.x-binding.entrance[0],state.player.z-binding.entrance[2])>3.2){
+   moveTo(binding.entrance[0],binding.entrance[2],buildingName(binding));
+   return {ok:true,walking:true,message:'已标记楼门。到达后按 E 进入。'};
+  }
+  if(binding.interiorMode==='auto'&&roomMode==='living')roomMode='auto';
+ }
  const b=LAYOUT.buildings.find(x=>x.id===buildingId)||LAYOUT.buildings[0];
  const pz=ensurePzState(state,LAYOUT.buildings);
  const targetFloor=Math.max(1,Math.min(b.floors||6,Number(floor)||1));
@@ -784,6 +809,7 @@ function exitBuildingInterior(){
 }
 
 function switchModelLod(lodId='rebuilt'){
+ if(tiledWorld){renderer.setModel(ui.indoor?ui.indoor.model:model);ui.dirty=true;return;}
  ui.modelLod=lodId;
  const labels={
   rebuilt:'ember-campus-rebuilt.glb (默认分层剖面 25材质模型 · 562k TRI)',
@@ -872,7 +898,23 @@ function checkActiveEdgePortal(){
   promptEl.classList.add('hidden');
   return;
  }
- if(!ui.indoor&&!field?.active&&model){
+ if(tiledWorld){
+  const p=state.player;
+  const nearest=tiledWorld.tactical.reduce((winner,point)=>Math.hypot(point.x-p.x,point.z-p.z)<Math.hypot(winner.x-p.x,winner.z-p.z)?point:winner);
+  const label=nearest.name;
+  if(ui.lastDistrictName!==label){
+   ui.lastDistrictName=label;
+   $('#location').innerHTML=esc(label)+'<br><span class="muted">校园 R277 · [M] 战术图 · [E] 交互</span>';
+  }
+  const b=tiledWorld.buildings.find(x=>x.playableInterior&&Math.hypot(x.entrance[0]-p.x,x.entrance[2]-p.z)<3.2);
+  if(b){
+   promptEl.classList.remove('hidden');
+   promptEl.innerHTML=`<kbd>E</kbd><span>进入${esc(buildingName(b))}</span>`;
+   promptEl.onclick=()=>enterBuildingInterior(b.id);
+  }else promptEl.classList.add('hidden');
+  return;
+ }
+ if(!tiledWorld&&!ui.indoor&&!field?.active&&model){
   const pz=state.player.z,px=state.player.x;
   const seamB=detectSeamlessBuilding(px,pz,LAYOUT.buildings);
   if(seamB){
@@ -958,6 +1000,17 @@ function switchScene(sceneId){
   ui.dirty=true;
   say(`已抵达「${sc.name.replace(/^[0-9]+\s*·\s*/,'')}」`);
   return{ok:true,sceneId:sc.id,entered,message:sc.name};
+ }
+ if(tiledWorld){
+  if(field?.active)return field.action('retreat');
+  const point=({south_camp:351,north_campus:356,central_campus:352,west_stadium:354})[sceneId];
+  if(point){
+   const anchor=tiledWorld.point(point);
+   rig.follow=false;rig.target=[anchor.x,4,anchor.z];rig.height=150;rig.update();ui.dirty=true;
+   return {ok:true,sceneId:sc.id,message:anchor.name};
+  }
+  setView('full');
+  return {ok:true,sceneId:sc.id,message:'已打开 R277 全校机位'};
  }
  if(field?.active){
   field.zone='campus';field.simulation=null;delete state.activeField;delete state.activeDungeon;
@@ -1154,7 +1207,7 @@ function renderBuildings(){
  const atlasRows=(location.search.includes('debug=1')||state.options?.qaTools)?('<div class="sectionlabel" style="margin:8px 12px 6px">开发者全校场景跳转</div>'+ALL_SCENES_ATLAS.map(sc=>`<div class="buildingrow"><span><b>${esc(sc.name)}</b><small>${esc(sc.desc)}</small></span><button data-switch-scene="${sc.id}" style="border-color:var(--accent);color:#fff">跳转</button></div>`).join('')+'<div class="sectionlabel" style="margin:12px 12px 6px">南生活区楼宇防线</div>'):'<div class="sectionlabel" style="margin:10px 12px 6px">南生活区楼宇防线与室内入口</div>';
  body.innerHTML='<div class="weightline"><span>南生活区楼宇防线与营地设施</span><b>游荡尸群 '+liveZeds+' · 已清剿 '+pz.kills+'</b></div><div class="sheet" style="padding:0">'+indBanner+atlasRows+LAYOUT.buildings.map(b=>{
   const info=pz.barricades[b.id]||{planks:0,maxPlanks:4,scavengedFloors:0,maxFloors:b.floors};
-  return `<div class="buildingrow"><span><b>${buildingName(b)} ${ui.indoor?.buildingId===b.id?'<span style="color:var(--accent)">['+ui.indoor.floor+'F室内]</span>':''}</b><small>防暴板 ${info.planks}/${info.maxPlanks} · 已搜 ${info.scavengedFloors}/${b.floors}F</small></span><button data-enter-b="${b.id}" style="border-color:var(--accent);color:#fff" title="进入 3D 剖面室内场景自由探索">进楼</button><button data-barricade="${b.id}">钉板</button><button data-scavenge="${b.id}">速搜</button><button data-focus="${b.id}">${TXT.focus}</button></div>`;
+  return `<div class="buildingrow"><span><b>${buildingName(b)} ${ui.indoor?.buildingId===b.id?'<span style="color:var(--accent)">['+ui.indoor.floor+'F室内]</span>':''}</b><small>防暴板 ${info.planks}/${info.maxPlanks} · 已搜 ${info.scavengedFloors}/${b.floors}F</small></span>${!tiledWorld||b.playableInterior?`<button data-enter-b="${b.id}" style="border-color:var(--accent);color:#fff" title="进入校舍室内">进楼</button><button data-barricade="${b.id}">钉板</button><button data-scavenge="${b.id}">速搜</button>`:''}<button data-focus="${b.id}">${TXT.focus}</button></div>`;
  }).join('')+'<div class="sectionlabel" style="margin:12px 12px 6px">校园特种载具与农耕菜畦 (PZ 载具/农耕体系)</div>'+(pz.vehicles||[]).map(v=>`<div class="buildingrow"><span><b>🚗 ${esc(v.name)} ${pz.drivingVehicleId===v.id?'<span style="color:var(--accent)">[驾驶中]</span>':''}</b><small>坐标 (${Math.round(v.x)}, ${Math.round(v.z)}) · 车况 ${Math.round(v.hp)}% · 燃油 ${Math.round(v.fuel)}% ${v.siren?'· 🚨警笛鸣响':''}</small></span><button data-veh-drive="${v.id}">${pz.drivingVehicleId===v.id?'下车':'驾驶'}</button><button data-veh-repair="${v.id}" title="消耗2份金属废料检修引擎">检修</button><button data-veh-siren="${v.id}">警笛</button></div>`).join('')+(pz.crops||[]).map(c=>`<div class="buildingrow"><span><b>🌱 ${esc(c.name)}</b><small>生长进度 ${c.growth}% · 状态：${c.growth>=100?'已成熟可收获':'生长中'}</small></span><button data-crop-tend="${c.id}">${c.growth>=100?'收获作物':'浇水催熟'}</button></div>`).join('')+'<div class="sectionlabel" style="margin:12px 12px 6px">空投补给与同区幸存者小队</div>'+(pz.airdrops||[]).filter(d=>!d.looted).map(d=>`<div class="buildingrow"><span><b>📦 ${esc(d.name)}</b><small>坐标 (${d.x}, ${d.z}) · 内含急救包、口粮与电池</small></span><button data-loot-drop="${d.id}">开启空投</button><button data-focus-drop="${d.id}">定位</button></div>`).join('')+(pz.rivalAgents||[]).map(ag=>`<div class="buildingrow"><span><b>${esc(ag.name)} · <span style="color:${ag.hostile?'var(--danger)':'var(--teal)'}">${esc(ag.faction)} (${ag.diplomacy==='following'?'随行护卫':ag.hostile?'敌对':'中立/同盟'})</span></b><small>${esc(ag.intent)} · 击杀 ${ag.kills} / 搜刮 ${ag.lootCount}</small></span><button data-agent-ally="${ag.id}">${ag.diplomacy==='following'?'已随行':'招募护卫'}</button><button data-agent-trade="${ag.id}" title="用2份金属废料交换2卷洁净绷带">交易</button><button data-agent-focus="${ag.id}">定位</button></div>`).join('')+'</div><footer><span class="muted">走近入口可「钉板」加固防线或「搜楼」翻找物资；敲击声会惊动附近尸群</span></footer>';
  body.onclick=e=>{
   if(e.target.dataset.switchScene){switchScene(e.target.dataset.switchScene);return;}
@@ -1290,6 +1343,9 @@ function prepareImportRestore(){
  if(restoreTransition)return notify('恢复转换进行中，页面已冻结。',true);
  if(p.status!=='parsed'||!p.result?.ok||p.result.ready!==true)return notify('只有结构预检通过的候选才能准备恢复。',true);
  if(p.prepared?.ok)return notify('该候选已准备好，请在下方确认恢复。');
+ const candidateId=p.result.candidate?.state?.mapId;
+ if(tiledWorld&&candidateId!==TILED_ID)return notify('旧校园与新地图坐标分开保存。请从标题页进入旧版校园，再恢复该档。',true);
+ if(!tiledWorld&&candidateId===TILED_ID)return notify('这是 R277 档案，请从新版校园入口恢复。',true);
  let prepared;
  try{prepared=prepareCampusRestore(p.result,{now:Date.now()});}
  catch(error){prepared={ok:false,message:'准备调用失败：'+(error&&error.message?error.message:String(error)),gaps:[],warnings:[]};}
@@ -1467,7 +1523,7 @@ function renderIndoorMap(){
  }
  g.fillStyle='#8fd49e';g.beginPath();g.arc(X(state.player.x),Z(state.player.z),5.5,0,Math.PI*2);g.fill();
 }
-function renderMap(){if(field?.active){renderFieldMap();return;}if(ui.indoor){renderIndoorMap();return;}const body=ui.windows.map.querySelector('.body');const _inS=(state.player.x>=-215&&state.player.x<=275&&state.player.z>=305&&state.player.z<=530);body.innerHTML=`<div class="weightline"><span>${_inS?'南生活区':'全校探索区'} · 第 ${state.pz?.dayNumber||7} 日 (尸群 +${Math.round((getDifficultyMods(state).escalation-1)*100)}% · 储水 ${state.pz?.safehouse?.waterReserve??60}%)</span><b>N &#8593;</b></div><canvas class="mapcanvas"></canvas><footer><span class="muted">单击定位镜头，不会传送角色</span></footer>`;const c=body.querySelector('canvas');c.width=c.clientWidth;c.height=c.clientHeight;const px=state.player.x,pzCoord=state.player.z,inSouth=(px>=-215&&px<=275&&pzCoord>=305&&pzCoord<=530),g=c.getContext('2d'),x0=inSouth?-225:px-255,z0=inSouth?305:pzCoord-115,s=Math.min(c.width/510,c.height/230),ox=(c.width-510*s)/2,oy=(c.height-230*s)/2,X=x=>ox+(x-x0)*s,Z=z=>oy+(z-z0)*s;g.fillStyle='#131d1b';g.fillRect(0,0,c.width,c.height);
+function renderMap(){if(field?.active){renderFieldMap();return;}if(ui.indoor){renderIndoorMap();return;}if(tiledWorld){renderTiledMap();return;}const body=ui.windows.map.querySelector('.body');const _inS=(state.player.x>=-215&&state.player.x<=275&&state.player.z>=305&&state.player.z<=530);body.innerHTML=`<div class="weightline"><span>${_inS?'南生活区':'全校探索区'} · 第 ${state.pz?.dayNumber||7} 日 (尸群 +${Math.round((getDifficultyMods(state).escalation-1)*100)}% · 储水 ${state.pz?.safehouse?.waterReserve??60}%)</span><b>N &#8593;</b></div><canvas class="mapcanvas"></canvas><footer><span class="muted">单击定位镜头，不会传送角色</span></footer>`;const c=body.querySelector('canvas');c.width=c.clientWidth;c.height=c.clientHeight;const px=state.player.x,pzCoord=state.player.z,inSouth=(px>=-215&&px<=275&&pzCoord>=305&&pzCoord<=530),g=c.getContext('2d'),x0=inSouth?-225:px-255,z0=inSouth?305:pzCoord-115,s=Math.min(c.width/510,c.height/230),ox=(c.width-510*s)/2,oy=(c.height-230*s)/2,X=x=>ox+(x-x0)*s,Z=z=>oy+(z-z0)*s;g.fillStyle='#131d1b';g.fillRect(0,0,c.width,c.height);
  g.strokeStyle='rgba(82,209,184,0.07)';g.lineWidth=1;
  for(let gx=0;gx<c.width;gx+=32){g.beginPath();g.moveTo(gx,0);g.lineTo(gx,c.height);g.stroke();}
  for(let gz=0;gz<c.height;gz+=32){g.beginPath();g.moveTo(0,gz);g.lineTo(c.width,gz);g.stroke();}
@@ -1477,6 +1533,30 @@ function renderMap(){if(field?.active){renderFieldMap();return;}if(ui.indoor){re
  g.strokeStyle='rgba(240,168,84,0.35)';g.lineWidth=1.5;g.beginPath();g.arc(X(state.player.x),Z(state.player.z),Math.max(6,(pz.noiseLevel||6)*s),0,Math.PI*2);g.stroke();
  g.strokeStyle='rgba(82,209,184,0.45)';g.lineWidth=2;g.beginPath();g.arc(X(state.player.x),Z(state.player.z),9,0,Math.PI*2);g.stroke();g.fillStyle='#52d1b8';g.beginPath();g.arc(X(state.player.x),Z(state.player.z),4.5,0,Math.PI*2);g.fill();c.onclick=e=>{const r=c.getBoundingClientRect();rig.target=[(e.clientX-r.left-ox)/s+x0,5,(e.clientY-r.top-oy)/s+z0];rig.follow=false;rig.height=145;rig.update();ui.dirty=true}}
 
+function renderTiledMap(){
+ const body=ui.windows.map.querySelector('.body');
+ body.innerHTML='<div class="weightline"><span>校园战术图 · R277</span><b>N ↑</b></div><canvas class="mapcanvas"></canvas><div class="sheet tiled-districts"></div>';
+ const canvas=body.querySelector('canvas'),g=canvas.getContext('2d');
+ canvas.width=352;canvas.height=480;
+ const w=canvas.width,h=canvas.height,W=2816,H=3840;
+ g.imageSmoothingEnabled=false;g.drawImage(tiledMapImage,0,0,w,h);
+ const [px,pz]=pixelFromWorld(state.player.x,state.player.z),x=px/W*w,y=pz/H*h;
+ g.fillStyle='#52d1b8';g.strokeStyle='#07120e';g.lineWidth=2;
+ g.beginPath();g.arc(x,y,4,0,Math.PI*2);g.fill();g.stroke();
+ for(const p of tiledWorld.tactical){
+  const cx=p.pixel[0]/W*w,cz=p.pixel[1]/H*h;
+  g.fillStyle='#e8c585';g.fillRect(cx-3,cz-3,6,6);g.strokeRect(cx-3,cz-3,6,6);
+ }
+ const look=(a,b)=>{rig.target=[a,4,b];rig.height=135;rig.follow=false;rig.update();ui.dirty=true;};
+ canvas.onclick=e=>{
+  const r=canvas.getBoundingClientRect();
+  look(...worldFromPixel((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H));
+ };
+ for(const p of tiledWorld.tactical){
+  const b=document.createElement('button');b.textContent=p.name;b.onclick=()=>look(p.x,p.z);
+  body.querySelector('.tiled-districts').append(b);
+ }
+}
 function advanceTutorial(stepDone){
  const pz=ensurePzState(state,LAYOUT.buildings);
  if(!pz.tut)pz.tut={active:true,step:1,done:[false,false,false]};
@@ -1554,12 +1634,16 @@ function showPauseMenu(){
 function showStartScreen(){
  const el=$('#start-screen');if(!el)return;
  const hasSave=campusRaw!==null;
+ let legacyFound=false;
+ if(tiledWorld)try{legacyFound=localStorage.getItem(LEGACY_CAMPUS_SAVE_KEY)!==null;}catch{}
  let diff=state.options?.difficulty||'standard',sClass=state.pz?.survivorClass||'medic';
  el.classList.remove('hidden');
  const render=()=>{
-  el.innerHTML=`<div class="start-card"><div class="start-kicker">末日生存沙盒 · 封锁区实景求生</div><h1 class="start-title">余烬校园 · EMBER CAMPUS</h1><p class="start-sub">封锁第 07 日 · 南生活区避难营地</p><div class="start-brief"><b>无线电紧急简报：</b>校外撤离车队已失联 48 小时。你在昨晚突围时左臂被感染体抓伤，虽已草草包扎，但仍需尽快补充水分与食物、搜刮附近补给箱，并建立稳定的营地补给线——在这里，<b>重伤昏迷会遗落物资，你必须真正活下来。</b></div><div class="start-diff"><button data-diff="standard" class="${diff==='standard'?'active':''}"><b>标准生存</b><br><span class="muted">3 次重伤上限 · 平衡消耗</span></button><button data-diff="hardcore" class="${diff==='hardcore'?'active':''}"><b>硬核拟真（永久死亡）</b><br><span class="muted">极暗夜晚 · 伤害与饥渴 ×1.45</span></button></div><div class="start-diff" style="grid-template-columns:repeat(3,1fr)">${Object.values(SURVIVOR_CLASSES).map(c=>`<button data-sclass="${c.id}" class="${sClass===c.id?'active':''}"><b>${c.name}</b><br><span class="muted">${c.desc}</span></button>`).join('')}</div><div class="start-actions">${hasSave?'<button id="btn-continue" class="primary">继续求生档案</button>':''}<button id="btn-newgame" class="${hasSave?'':'primary'}">开始新游戏</button><button id="btn-start-opt">画面与音频设置</button></div><div class="start-controls"><div><kbd>WASD</kbd> / <kbd>左键地面</kbd> 移动</div><div><kbd>按住右键</kbd> + <kbd>左键</kbd> 瞄准挥砍</div><div><kbd>Space</kbd> 翻滚闪避 / 推搡踩踏</div><div><kbd>E</kbd> 推门进屋 / 搜刮交互</div></div></div>`;
+  el.innerHTML=`<div class="start-card"><div class="start-kicker">末日生存沙盒 · 封锁区实景求生</div><h1 class="start-title">余烬校园 · EMBER CAMPUS</h1><p class="start-sub">封锁第 07 日 · ${tiledWorld?esc(tiledWorld.start.name):'南生活区避难营地'}</p><div class="start-brief"><b>无线电紧急简报：</b>校外撤离车队已失联 48 小时。你在昨晚突围时左臂被感染体抓伤，虽已草草包扎，但仍需尽快补充水分与食物、搜刮附近补给箱，并建立稳定的营地补给线——在这里，<b>重伤昏迷会遗落物资，你必须真正活下来。</b></div><div class="start-diff"><button data-diff="standard" class="${diff==='standard'?'active':''}"><b>标准生存</b><br><span class="muted">3 次重伤上限 · 平衡消耗</span></button><button data-diff="hardcore" class="${diff==='hardcore'?'active':''}"><b>硬核拟真（永久死亡）</b><br><span class="muted">极暗夜晚 · 伤害与饥渴 ×1.45</span></button></div><div class="start-diff" style="grid-template-columns:repeat(3,1fr)">${Object.values(SURVIVOR_CLASSES).map(c=>`<button data-sclass="${c.id}" class="${sClass===c.id?'active':''}"><b>${c.name}</b><br><span class="muted">${c.desc}</span></button>`).join('')}</div><div class="start-actions">${hasSave?'<button id="btn-continue" class="primary">继续求生档案</button>':''}<button id="btn-newgame" class="${hasSave?'':'primary'}">开始新游戏</button><button id="btn-start-opt">画面与音频设置</button>${legacyFound?'<button id="btn-legacy-campus">打开旧版校园档案</button>':''}</div><div class="start-controls"><div><kbd>WASD</kbd> / <kbd>左键地面</kbd> 移动</div><div><kbd>按住右键</kbd> + <kbd>左键</kbd> 瞄准挥砍</div><div><kbd>Space</kbd> 翻滚闪避 / 推搡踩踏</div><div><kbd>E</kbd> 推门进屋 / 搜刮交互</div></div></div>`;
   el.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>{diff=b.dataset.diff;state.options.difficulty=diff;render();});
   el.querySelectorAll('[data-sclass]').forEach(b=>b.onclick=()=>{sClass=b.dataset.sclass;render();});
+  const old=el.querySelector('#btn-legacy-campus');
+  if(old)old.onclick=()=>{const url=new URL(location.href);url.searchParams.set('campus','legacy');url.searchParams.delete('autostart');location.assign(url);};
   const cont=el.querySelector('#btn-continue');
   if(cont)cont.onclick=()=>{if(loadFailure){say(loadFailure,true);return;}el.classList.add('hidden');setView('follow');applyUiPrefs();renderInventories();renderHotbar();updateHUD();renderTutorialHud();renderQuestTracker();ui.dirty=true;};
   const launchFresh=()=>{
@@ -1569,6 +1653,7 @@ function showStartScreen(){
    state.options.difficulty=diff;
    if(rpg){rpg.attach(state,{fresh:true});}
    const {pz}=applySurvivorClass(state,sClass,LAYOUT.buildings);
+   if(tiledWorld)seedTiledActors(pz,tiledWorld);
    if(sClass==='medic'){state.bag.push(stack('medkit',1));}
    else if(sClass==='mechanic'){state.bag.push(stack('wrench',1,92),stack('scrap',4));}
    else if(sClass==='athlete'){state.bag.push(stack('water',1));}
@@ -1668,10 +1753,13 @@ function handleVisibility(){
 }
 /* Navigation: bounded A* on the collision grid exported by build_model.py. */
 class MinHeap{constructor(){this.a=[]}push(v){const a=this.a;let i=a.length;a.push(v);while(i){const p=(i-1)>>1;if(a[p][0]<=v[0])break;a[i]=a[p];i=p}a[i]=v}pop(){const a=this.a,out=a[0],v=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1][0]<a[j][0])j++;if(a[j][0]>=v[0])break;a[i]=a[j];i=j}a[i]=v}return out}get length(){return this.a.length}}
-function cellAt(x,z){return[Math.floor((x-nav.origin[0])/nav.cell),Math.floor((z-nav.origin[1])/nav.cell)]}function isFreeCell(x,y){return x>=1&&y>=1&&x<nav.width-1&&y<nav.height-1&&!nav.grid[y*nav.width+x]}function isFree(x,z){const s=isSeamlessInteriorWalkable(x,z,LAYOUT.buildings,state?.pz?.doors||[]);if(s==='blocked')return false;if(s==='walkable')return true;return isFreeCell(...cellAt(x,z))}
+function cellAt(x,z){return[Math.floor((x-nav.origin[0])/nav.cell),Math.floor((z-nav.origin[1])/nav.cell)]}function isFreeCell(x,y){return x>=0&&y>=0&&x<nav.width&&y<nav.height&&
+ (tiledWorld?nav.grid[y*nav.width+x]<2:(x>=1&&y>=1&&x<nav.width-1&&y<nav.height-1&&!nav.grid[y*nav.width+x]))}
+function slowAt(x,z){return tiledWorld&&!ui.indoor&&tiledNavClass(nav,x,z)===1?.62:1}
+function isFree(x,z){if(tiledWorld)return tiledNavClass(nav,x,z)<2;const s=isSeamlessInteriorWalkable(x,z,LAYOUT.buildings,state?.pz?.doors||[]);if(s==='blocked')return false;if(s==='walkable')return true;return isFreeCell(...cellAt(x,z))}
 function nearestFree(x,z){const [gx,gy]=cellAt(x,z);if(isFreeCell(gx,gy))return[gx,gy];for(let r=1;r<=12;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;if(isFreeCell(gx+dx,gy+dy))return[gx+dx,gy+dy]}return null}
-function lineClear(a,b){const d=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.ceil(d/(nav.cell*.35));for(let i=0;i<=steps;i++){const t=steps?i/steps:0;if(!isFree(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))return false}return true}
-function findPath(x,z,tx,tz){const s=nearestFree(x,z),t=nearestFree(tx,tz);if(!s||!t)return null;const world=([a,b])=>[nav.origin[0]+(a+.5)*nav.cell,nav.origin[1]+(b+.5)*nav.cell],goal=isFree(tx,tz)?[tx,tz]:world(t);if(lineClear([x,z],goal))return[goal];const W=nav.width,N=W*nav.height,start=s[1]*W+s[0],end=t[1]*W+t[0],cost=new Float32Array(N).fill(Infinity),parent=new Int32Array(N).fill(-1),closed=new Uint8Array(N),heap=new MinHeap();cost[start]=0;heap.push([0,start]);let expanded=0;const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];while(heap.length&&expanded++<120000){const[,id]=heap.pop();if(closed[id])continue;closed[id]=1;if(id===end){const ids=[];let q=end;while(q!==start&&q>=0){ids.push(world([q%W,Math.floor(q/W)]));q=parent[q]}ids.reverse();ids.push(goal);const smooth=[];let prev=[x,z],i=0;while(i<ids.length){let far=i;while(far+1<ids.length&&lineClear(prev,ids[far+1]))far++;smooth.push(ids[far]);prev=ids[far];i=far+1}return smooth}const cx=id%W,cy=Math.floor(id/W);for(const[dx,dy]of dirs){const nx=cx+dx,ny=cy+dy;if(!isFreeCell(nx,ny)||(dx&&dy&&(!isFreeCell(cx+dx,cy)||!isFreeCell(cx,cy+dy))))continue;const ni=ny*W+nx,nc=cost[id]+(dx&&dy?1.41421356:1);if(nc>=cost[ni])continue;cost[ni]=nc;parent[ni]=id;heap.push([nc+Math.hypot(nx-t[0],ny-t[1]),ni])}}return null}
+function lineClear(a,b,requireFast=false){if(tiledWorld)return tiledLineClear(nav,a,b,requireFast);const d=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.ceil(d/(nav.cell*.35));for(let i=0;i<=steps;i++){const t=steps?i/steps:0;const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;if(!isFree(x,z)||requireFast&&tiledWorld&&tiledNavClass(nav,x,z)!==0)return false}return true}
+function findPath(x,z,tx,tz){const s=nearestFree(x,z),t=nearestFree(tx,tz);if(!s||!t)return null;const world=([a,b])=>[nav.origin[0]+(a+.5)*nav.cell,nav.origin[1]+(b+.5)*nav.cell],goal=isFree(tx,tz)?[tx,tz]:world(t);if(lineClear([x,z],goal,true))return[goal];const W=nav.width,N=W*nav.height,start=s[1]*W+s[0],end=t[1]*W+t[0],cost=new Float32Array(N).fill(Infinity),parent=new Int32Array(N).fill(-1),closed=new Uint8Array(N),heap=new MinHeap();cost[start]=0;heap.push([0,start]);let expanded=0;const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];while(heap.length&&expanded++<120000){const[,id]=heap.pop();if(closed[id])continue;closed[id]=1;if(id===end){const ids=[];let q=end;while(q!==start&&q>=0){ids.push(world([q%W,Math.floor(q/W)]));q=parent[q]}ids.reverse();ids.push(goal);const smooth=[];let prev=[x,z],i=0;while(i<ids.length){let far=i;while(far+1<ids.length&&lineClear(prev,ids[far+1],true))far++;smooth.push(ids[far]);prev=ids[far];i=far+1}return smooth}const cx=id%W,cy=Math.floor(id/W);for(const[dx,dy]of dirs){const nx=cx+dx,ny=cy+dy;if(!isFreeCell(nx,ny)||(dx&&dy&&(!isFreeCell(cx+dx,cy)||!isFreeCell(cx,cy+dy))))continue;const ni=ny*W+nx,nc=cost[id]+(dx&&dy?1.41421356:1)*(tiledWorld&&nav.grid[ni]===1?1/.62:1);if(nc>=cost[ni])continue;cost[ni]=nc;parent[ni]=id;heap.push([nc+Math.hypot(nx-t[0],ny-t[1]),ni])}}return null}
 function pathLength(path){let x=state.player.x,z=state.player.z,s=0;for(const p of path){s+=Math.hypot(p[0]-x,p[1]-z);[x,z]=p}return s}
 function moveTo(x,z,name,open){stopActions();enqueue({kind:'move',x,z,name:TXT.move+' / '+(name||TXT.district),open});ui.mark=[x,3.3,z];ui.dirty=true}
 function fieldInput(){
@@ -1695,7 +1783,7 @@ function movePlayer(dt){
   else if((!ui.keys.has('ShiftLeft')||ui.aiming)&&pz.stance==='sprint')pz.stance='walk';
   const aimSlowdown=ui.aiming?0.74:1.0;
   const stMult=(pz.drivingVehicleId?2.0:(STANCES[pz.stance]?.speedMult||1))*((pz.fatigue||0)>=70?0.78:1)*aimSlowdown;
-  const speed=5.6*stMult,dx=mx/len*speed*dt,dz=mz/len*speed*dt;
+  const speed=5.6*stMult*slowAt(p.x,p.z),dx=mx/len*speed*dt,dz=mz/len*speed*dt;
   moveDx=dx;moveDz=dz;
   const ox=p.x,oz=p.z;
   const freeCheck=ui.indoor?isFreeIndoor:isFree;
@@ -1704,7 +1792,7 @@ function movePlayer(dt){
   const d=Math.hypot(p.x-ox,p.z-oz);
   p.meters+=d;moved=d>.001;
  }else if(ui.path.length&&!ui.queue.paused){
-  let remaining=6.5*dt;
+  let remaining=6.5*dt*slowAt(p.x,p.z);
   while(ui.path.length&&remaining>0){
    const next=ui.path[0],d=Math.hypot(next[0]-p.x,next[1]-p.z);
    if(d<.06){ui.path.shift();continue;}
@@ -1734,7 +1822,21 @@ function movePlayer(dt){
  if(moved)saveSoon();
  return moved;
 }
-function setView(mode){rig.follow=mode==='follow';if(field?.active){const p=mode==='south'?field.simulation._initial.spawn:mode==='full'?{x:0,z:0}:state.player;rig.target=[p.x,4,p.z];rig.height=mode==='full'?(field.isDungeon?220:125):(field.isDungeon?65:86);rig.pitch=.91;}else if(mode==='full'){rig.target=[0,5,0];rig.height=1200;rig.yaw=0;rig.pitch=1.21}else if(mode==='south'){rig.target=[25,5,417];rig.height=295;rig.yaw=.22;rig.pitch=.91}else{rig.target=[state.player.x,4,state.player.z];rig.height=86;rig.pitch=.91}rig.update();$$('#views [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===mode));ui.dirty=true}
+function setView(mode){
+ if(tiledWorld&&!field?.active&&!ui.indoor){
+  const [x0,z0,x1,z1]=tiledWorld.bounds,r=rig.canvas.clientWidth/Math.max(1,rig.canvas.clientHeight);
+  const p=mode==='south'?tiledWorld.start:state.player;
+  rig.follow=mode==='follow';
+  if(mode==='full'){
+   rig.target=[(x0+x1)/2,3.25,(z0+z1)/2];rig.height=Math.max(z1-z0,(x1-x0)/r)*1.06;rig.setAnglePreset('north');
+  }else{
+   rig.target=[p.x,4,p.z];rig.height=mode==='south'?150:86;
+   if(mode==='south')rig.setAnglePreset('dimetric');else rig.update();
+  }
+  $$('#views [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===mode));
+  ui.dirty=true;return;
+ }
+ rig.follow=mode==='follow';if(field?.active){const p=mode==='south'?field.simulation._initial.spawn:mode==='full'?{x:0,z:0}:state.player;rig.target=[p.x,4,p.z];rig.height=mode==='full'?(field.isDungeon?220:125):(field.isDungeon?65:86);rig.pitch=.91;}else if(mode==='full'){rig.target=[0,5,0];rig.height=1200;rig.yaw=0;rig.pitch=1.21}else if(mode==='south'){rig.target=[25,5,417];rig.height=295;rig.yaw=.22;rig.pitch=.91}else{rig.target=[state.player.x,4,state.player.z];rig.height=86;rig.pitch=.91}rig.update();$$('#views [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===mode));ui.dirty=true}
 function syncCameraAngles(){
  const active=rig.anglePreset;
  for(const button of $$('#camera-angles [data-angle]')){
@@ -1833,7 +1935,14 @@ function setupWorld(){
   if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true;
   if(drag.moved){
    if(drag.button===1){rig.yaw-=dx*.006;if(dy)rig.pitch=Math.max(.35,Math.min(Math.PI/2,rig.pitch+dy*.005));rig.follow=false;}
-   else if(drag.button===0&&!ui.aiming){rig.pan(dx,dy);}
+   else if(drag.button===0&&!ui.aiming){
+    rig.pan(dx,dy);
+    if(tiledWorld&&!field?.active&&!ui.indoor){
+     const [x0,z0,x1,z1]=tiledWorld.bounds;
+     rig.target[0]=Math.max(x0,Math.min(x1,rig.target[0]));
+     rig.target[2]=Math.max(z0,Math.min(z1,rig.target[2]));
+    }
+   }
    rig.update();ui.dirty=true;
   }
   drag.lastX=e.clientX;drag.lastY=e.clientY;
@@ -1971,7 +2080,7 @@ function dynamicParts(){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v
    makeRing(rp.x,3.36,rp.z,Math.max(0.5,r-0.25),r,[240,168,84],32);
   }
  }
- for(const npc of (field?.active||ui.indoor?[]:Object.values(SERVICE_POINTS))){parts.push(stampTemplate(tpl.npcSurvivor||tpl.survivor,npc.x,3.32,npc.z,0,1.0));}for(const c of (ui.indoor?[]:rpg.visibleContainers())){if(c.id==='cabinet')continue;parts.push(stampTemplate(c.id==='medical'?tpl.supplyCase:tpl.crate,c.x,3.32,c.z,0,1.0));}if(!field?.active&&!ui.indoor){for(const pt of MAP_EDGE_PORTALS){const c=pt.kind==='edge'?[82,209,184]:[235,178,72];box(pt.x,3.36,pt.z,3.2,0.08,3.2,c);box(pt.x-1.5,4.1,pt.z,0.22,1.5,0.22,c);box(pt.x+1.5,4.1,pt.z,0.22,1.5,0.22,c);}}if(ui.mark){const[x,y,z]=ui.mark;box(x,3.35,z,1.8,.08,.12,[211,208,154]);box(x,3.35,z,.12,.08,1.8,[211,208,154])}for(const v of ui.path.slice(0,20))box(v[0],3.35,v[1],.55,.06,.55,[154,172,130]);if(field?.active)parts.push(...field.parts());return parts}
+ for(const npc of (field?.active||ui.indoor?[]:Object.values(SERVICE_POINTS))){parts.push(stampTemplate(tpl.npcSurvivor||tpl.survivor,npc.x,3.32,npc.z,0,1.0));}for(const c of (ui.indoor?[]:rpg.visibleContainers())){if(c.id==='cabinet')continue;parts.push(stampTemplate(c.id==='medical'?tpl.supplyCase:tpl.crate,c.x,3.32,c.z,0,1.0));}if(!field?.active&&!ui.indoor){if(tiledWorld&&rig.height<480)for(const point of tiledWorld.tactical){makeRing(point.x,3.344,point.z,.85,1.1,[171,141,94],4);}for(const pt of MAP_EDGE_PORTALS){const c=pt.kind==='edge'?[82,209,184]:[235,178,72];box(pt.x,3.36,pt.z,3.2,0.08,3.2,c);box(pt.x-1.5,4.1,pt.z,0.22,1.5,0.22,c);box(pt.x+1.5,4.1,pt.z,0.22,1.5,0.22,c);}}if(ui.mark){const[x,y,z]=ui.mark;box(x,3.35,z,1.8,.08,.12,[211,208,154]);box(x,3.35,z,.12,.08,1.8,[211,208,154])}for(const v of ui.path.slice(0,20))box(v[0],3.35,v[1],.55,.06,.55,[154,172,130]);if(field?.active)parts.push(...field.parts());return parts}
 function updateLabels(){
  const placedRects=[];
  const place=(el,p,pri=1)=>{
@@ -2061,17 +2170,55 @@ function tick(now){
  }
 }
 async function inflate(b64,format){const a=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));return await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream(format))).arrayBuffer()}
-async function boot(){shell();if(loadFailure)throw Error(loadFailure);rpg=new CampusRpgBridge(state,DEFS);if(document.hidden)suspendCampus();const terrainRequest=loadGroundMaterial(import.meta.env?.BASE_URL || '/').catch(error=>{console.warn('[Ember ground material]',error);return null});const canvas=$('#world');rig=new CameraRig(canvas);$('#loadtext').textContent='\u52a0\u8f7d\u6821\u56ed\u6a21\u578b...';model=buildExpandedCampusModel(parseModel(await loadCampusModel(value=>{const progress=$('#loading progress');if(progress){progress.max=1;progress.value=value;}})),makeBox);nav={...LAYOUT.navigation,grid:new Uint8Array(await inflate(LAYOUT.navigation.data,'deflate'))};
+async function boot(){
+ shell();
+ if(loadFailure)throw Error(loadFailure);
+ const base=import.meta.env?.BASE_URL||'/';
+ const canvas=$('#world');
+ rig=new CameraRig(canvas);
+ if(IS_TILED_CAMPUS){
+  $('#loadtext').textContent='载入校园地形与战术点册…';
+  const loaded=await loadTiledCampus(base,makeBox);
+  tiledWorld=loaded.world;tiledMapImage=loaded.mapImage;
+  model=loaded.model;nav=tiledWorld.nav;
+  LAYOUT={...LEGACY_LAYOUT,buildings:tiledWorld.buildings,navigation:{width:nav.width,height:nav.height,cell:nav.cell,origin:nav.origin},tacticalPoints:tiledWorld.tactical};
+  MAP_EDGE_PORTALS=[];
+  OUTDOOR_LANDMARKS=tiledWorld.tactical.map(p=>({...p,id:String(p.id),desc:'R277 战术点'}));
+  wireTiledServices(tiledWorld,SERVICE_POINTS,DEPOT_POSITION,STORAGE_POINTS);
+  if(campusRaw===null)state=seedTiledPosition(state,tiledWorld);
+  if(!state.activeField&&!state.activeDungeon){
+   const [x,z]=nearestTiledWalk(nav,state.player.x,state.player.z)??[tiledWorld.start.x,tiledWorld.start.z];
+   Object.assign(state.player,{x,z});
+   seedTiledActors(ensurePzState(state,LAYOUT.buildings),tiledWorld);
+  }
+  document.body.classList.add('tiled-campus');
+  TXT.district=tiledWorld.start.name;
+  $('#location').innerHTML=esc(tiledWorld.start.name)+'<br><span class="muted">校园 R277 · [M] 战术图 · [E] 交互</span>';
+  $('#views [data-view="south"]').textContent='指挥所';
+ }else{
+  $('#loadtext').textContent='载入旧版校园模型…';
+  model=buildExpandedCampusModel(parseModel(await loadCampusModel(value=>{const progress=$('#loading progress');if(progress){progress.max=1;progress.value=value;}})),makeBox);
+  nav={...LAYOUT.navigation,grid:new Uint8Array(await inflate(LAYOUT.navigation.data,'deflate'))};
+ }
+ rpg=new CampusRpgBridge(state,DEFS);
+ if(document.hidden)suspendCampus();
  // Probe only on an expendable canvas; a 2D context cannot replace an existing WebGL context.
  const probe=document.createElement('canvas');let canGL=false;try{canGL=!!probe.getContext('webgl2')}catch{}if(canGL){$('#loadtext').textContent='\u521d\u59cb\u5316\u6e32\u67d3\u5f15\u64ce...';const three=await preferThree();try{renderer=three?new ThreeRenderer(canvas,model,rig):new OfflineRenderer(canvas,model,rig)}catch(e){console.warn('GPU renderer unavailable',e);const fresh=canvas.cloneNode();canvas.replaceWith(fresh);rig.canvas=fresh;renderer=new SoftwareRenderer(fresh,model,rig)}}else renderer=new SoftwareRenderer(canvas,model,rig);
- const groundMaterial=await terrainRequest;if(groundMaterial)renderer.setGroundMaterial(groundMaterial);
- const metaResponse=await fetch((import.meta.env?.BASE_URL || "/")+'assets/campus-meta.json');if(!metaResponse.ok)throw Error('副本投影元数据加载失败（HTTP '+metaResponse.status+'）。');
- const arena=createDungeonArena(model,nav,await metaResponse.json()),sp=arena.servicePoint,cell=nearestFree(sp.x,sp.z);if(!cell)throw Error('运动场服务点无法映射，未准备或扣票。');
- Object.assign(SERVICE_POINTS.stadium,isFree(sp.x,sp.z)?sp:{x:nav.origin[0]+(cell[0]+.5)*nav.cell,z:nav.origin[1]+(cell[1]+.5)*nav.cell});rpg.setLocationsReady();
+ let arena;
+ if(tiledWorld){
+  arena=createTiledArena(model,tiledWorld);
+ }else{
+  const groundMaterial=await loadGroundMaterial(base).catch(error=>{console.warn('[Ember ground material]',error);return null});if(groundMaterial)renderer.setGroundMaterial(groundMaterial);
+  const metaResponse=await fetch(base+'assets/campus-meta.json');if(!metaResponse.ok)throw Error('副本投影元数据加载失败（HTTP '+metaResponse.status+'）。');
+  arena=createDungeonArena(model,nav,await metaResponse.json());
+  const sp=arena.servicePoint,cell=nearestFree(sp.x,sp.z);if(!cell)throw Error('运动场服务点无法映射，未准备或扣票。');
+  Object.assign(SERVICE_POINTS.stadium,isFree(sp.x,sp.z)?sp:{x:nav.origin[0]+(cell[0]+.5)*nav.cell,z:nav.origin[1]+(cell[1]+.5)*nav.cell});
+ }
+ rpg.setLocationsReady();
  if(rpg.game.state.roomId==='stadium'&&rpg.game.state.activity&&distance(SERVICE_POINTS.stadium)>4.5){rpg.toggleActivityPause();rpg.note='运动场服务已映射到包内实际模型；原训练/排程进度保留，请抵达后继续。';}
  renderer.shadows=state.options.shadows;
  dungeonLedger=new CampusDungeonLedger(rpg,{storage:localStorage,writeCampus:writeCampusState,canWrite:()=>ready&&!loadFailure&&!restoreTransition,arena,notify:say,onSettled:()=>field.finishDungeon(),onPhase:phase=>{if(fieldUI&&['ready','upgrade','won','dead'].includes(phase)){fieldUI.tab='dungeon';show('expedition');}}});
- field=new CampusFieldSession(rpg,{sceneChanged:fieldSceneChanged,notify:say,dungeon:dungeonLedger,canAct:()=>ready&&!loadFailure&&!restoreTransition,onStoryOpen:()=>{ui.keys.clear();ui.path=[];ui.queue.current=null;ui.queue.jobs=[];ui.queue.paused=false;if(fieldUI){fieldUI.tab='investigate';show('expedition');}ui.dirty=true;saveSoon();}});const restored=field.restore();if(!restored.ok)throw Error(restored.message);setupWindows();setupWorld();setView(field.active?'follow':'south');$('#world').dataset.zone=field.zone;$('#engine').textContent=renderer.name+' / '+Math.round(renderer.model.triangles/1000)+'k TRI';renderer.setDynamic(dynamicParts());renderer.render();updateLabels();ready=true;if(!persist())say(loadFailure||TXT.notSaved,true);$('#loading').classList.add('hidden');lastTick=performance.now();ui.dirty=false;requestAnimationFrame(tick);ensurePzState(state,LAYOUT.buildings);
+ field=new CampusFieldSession(rpg,{sceneChanged:fieldSceneChanged,notify:say,dungeon:dungeonLedger,canAct:()=>ready&&!loadFailure&&!restoreTransition,onStoryOpen:()=>{ui.keys.clear();ui.path=[];ui.queue.current=null;ui.queue.jobs=[];ui.queue.paused=false;if(fieldUI){fieldUI.tab='investigate';show('expedition');}ui.dirty=true;saveSoon();}});const restored=field.restore();if(!restored.ok)throw Error(restored.message);setupWindows();setupWorld();setView(field.active?'follow':'south');$('#world').dataset.zone=field.zone;$('#engine').textContent=renderer.name+(tiledWorld?' / TILED R277':' / '+Math.round(renderer.model.triangles/1000)+'k TRI');renderer.setDynamic(dynamicParts());renderer.render();updateLabels();ready=true;if(!persist())say(loadFailure||TXT.notSaved,true);$('#loading').classList.add('hidden');lastTick=performance.now();ui.dirty=false;requestAnimationFrame(tick);ensurePzState(state,LAYOUT.buildings);
  const _mcpApi=createMcpBridge({getState:()=>state,getRpg:()=>rpg,getLayout:()=>LAYOUT,moveTo,toggleStance:togglePzStance,toggleFlashlight:togglePzFlashlight,shout:campusShoutLure,swing:campusMeleeSwing,fireWeapon:campusFireWeapon,interactVehicle:campusVehicleAction,tendCrop:campusTendCrop,handleCorpse:campusCorpseAction,bandage:campusBandagePart,clinicalTreat:campusClinicalTreat,craftRecipe:campusCraftRecipe,triggerEvent:campusTriggerEvent,lootAirdrop:campusLootAirdrop,setAgentDiplomacy:campusSetAgentDiplomacy,barricade:campusBarricadeBuilding,scavengeFloor:campusScavengeFloor,enterBuilding:enterBuildingInterior,exitBuilding:exitBuildingInterior,interactIndoor:interactIndoorProp,switchScene,walkToPortal:walkToPortalAndEnter,switchModelLod,shoveOrStomp:campusShoveOrStomp,campusDodgeRoll,toggleDoor:campusToggleDoor});
- const _emberApi={get pz(){return state.pz;},spawnFloater,showPauseMenu,audio:pzAudio,mcp:_mcpApi,scenes:ALL_SCENES_ATLAS,portals:MAP_EDGE_PORTALS,walkToPortalAndEnter,switchScene,switchModelLod,enterBuildingInterior,exitBuildingInterior,interactIndoorProp,landmarks:OUTDOOR_LANDMARKS,togglePzStance,togglePzFlashlight,campusShoutLure,campusMeleeSwing,campusShoveOrStomp,campusDodgeRoll,campusToggleDoor,campusContextInteract,campusFireWeapon,campusVehicleAction,campusTendCrop,campusCorpseAction,campusBandagePart,campusClinicalTreat,campusCraftRecipe,campusTriggerEvent,campusLootAirdrop,campusSetAgentDiplomacy,campusBarricadeBuilding,campusScavengeFloor,source:SOURCE_MANIFEST,get state(){return state},ui,model,rig,renderer,layout:LAYOUT,owner,weight,transferError,queueTransfers,stopActions,moveTo,findPath,isFree,show,setView,focusBuilding,renderInventories,refresh:()=>{ui.dirty=true},initialState,rpg,services,scheduleUI,field,fieldUI,dungeonLedger,startSchedule,pauseSchedule,servicePoints:SERVICE_POINTS,reset:resetCampus,project:p=>rig.project(p),get ready(){return ready}};log(field.active?'电台重连成功：当前身处校外危险区，按 [V] 打开战地指挥，[G] 切换自主迎敌。':'电台重连成功：当前位于南生活区避难营地，按 [I] 整理行囊，[T] 联络营地伙伴，[V] 开拔出征。');if(rpg.note)say(rpg.note);if(field.isDungeon&&field.simulation.state.phase!=='playing'){fieldUI.tab='dungeon';show('expedition');}driveSchedule();updateQueue();if(location.search.includes('debug=1')||state.options?.qaTools){window.CAMPUS_MCP=_mcpApi;window.EMBER=_emberApi;$$('.qa-only').forEach(x=>x.classList.remove('qa-hidden'));}applyUiPrefs();if(!location.search.includes('autostart=1'))showStartScreen();else{renderTutorialHud();renderQuestTracker();}}
+ const _emberApi={get pz(){return state.pz;},spawnFloater,showPauseMenu,audio:pzAudio,mcp:_mcpApi,scenes:ALL_SCENES_ATLAS,portals:MAP_EDGE_PORTALS,walkToPortalAndEnter,switchScene,switchModelLod,enterBuildingInterior,exitBuildingInterior,interactIndoorProp,landmarks:OUTDOOR_LANDMARKS,togglePzStance,togglePzFlashlight,campusShoutLure,campusMeleeSwing,campusShoveOrStomp,campusDodgeRoll,campusToggleDoor,campusContextInteract,campusFireWeapon,campusVehicleAction,campusTendCrop,campusCorpseAction,campusBandagePart,campusClinicalTreat,campusCraftRecipe,campusTriggerEvent,campusLootAirdrop,campusSetAgentDiplomacy,campusBarricadeBuilding,campusScavengeFloor,source:tiledWorld?.manifest??SOURCE_MANIFEST,tiledWorld,nav,get state(){return state},ui,model,rig,renderer,layout:LAYOUT,owner,weight,transferError,queueTransfers,stopActions,moveTo,findPath,isFree,show,setView,focusBuilding,renderInventories,refresh:()=>{ui.dirty=true},initialState,rpg,services,scheduleUI,field,fieldUI,dungeonLedger,startSchedule,pauseSchedule,servicePoints:SERVICE_POINTS,reset:resetCampus,project:p=>rig.project(p),get ready(){return ready}};log(field.active?'电台重连成功：当前身处校外危险区，按 [V] 打开战地指挥，[G] 切换自主迎敌。':'电台重连成功：当前位于'+(tiledWorld?tiledWorld.start.name:'南生活区避难营地')+'，按 [I] 整理行囊，[T] 联络营地伙伴，[V] 开拔出征。');if(rpg.note)say(rpg.note);if(field.isDungeon&&field.simulation.state.phase!=='playing'){fieldUI.tab='dungeon';show('expedition');}driveSchedule();updateQueue();if(location.search.includes('debug=1')||state.options?.qaTools){window.CAMPUS_MCP=_mcpApi;window.EMBER=_emberApi;$$('.qa-only').forEach(x=>x.classList.remove('qa-hidden'));}applyUiPrefs();if(!location.search.includes('autostart=1'))showStartScreen();else{renderTutorialHud();renderQuestTracker();}}
 boot().catch(e=>{loadFailure ||= e.message;console.error(e);$('#loadtext').textContent='\u521d\u59cb\u5316\u5931\u8d25: '+e.message;$('#loading progress')?.remove()});

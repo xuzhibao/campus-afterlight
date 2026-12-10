@@ -1,7 +1,10 @@
 // Separate the new campus session from all existing RPG and reference saves.
 import {SAVE_KEY,readJSON} from '../mud-storage.js';
 import {encodePortableSave} from '../rpg-save.js';
-export const CAMPUS_SAVE_KEY = 'ember-campus-project-v1';
+export const LEGACY_CAMPUS_SAVE_KEY='ember-campus-project-v1';
+export const TILED_CAMPUS_SAVE_KEY='ember-campus-r277-v1';
+export const IS_TILED_CAMPUS=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('campus')!=='legacy';
+export const CAMPUS_SAVE_KEY=IS_TILED_CAMPUS?TILED_CAMPUS_SAVE_KEY:LEGACY_CAMPUS_SAVE_KEY;
 export function legacySaveAvailable() {try{return !!readJSON(localStorage,SAVE_KEY);}catch{return false;}}
 function download(text,name) {
  const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));

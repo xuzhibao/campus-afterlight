@@ -2470,3 +2470,13 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   display: grid;
   gap: 3px;
 }
+
+/* R277 map centering/overview controls avoid the right-side threat panels. */
+.tiled-campus #views { left:96px;right:auto;top:88px; }
+.tiled-campus #views .qa-only { max-width:180px; }
+.tiled-districts { display:flex;flex-wrap:wrap;gap:5px;padding:7px; }
+.tiled-districts button { min-height:28px; }
+@media (max-width:640px) {
+  .tiled-campus #views { left:84px; }
+  .tiled-campus #views .qa-only { max-width:90px; }
+}

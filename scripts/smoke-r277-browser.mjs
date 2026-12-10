@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 
 const preview=new URL(process.argv[2]??'http://127.0.0.1:4173/');
 assert.ok(['127.0.0.1','localhost','[::1]'].includes(preview.hostname),'Use an isolated local production preview.');
-preview.search='?debug=1&autostart=1';
+preview.search='?campus=legacy&debug=1&autostart=1';
 const outDir=resolve(process.argv[3]??'output/r277-browser-smoke');
 const source=process.env.PLAYWRIGHT_MODULE;
 const playwright=await import(source?pathToFileURL(resolve(source)).href:'playwright');

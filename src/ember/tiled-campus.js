@@ -1,0 +1,297 @@
+import {createWorldData} from "../world-data.js";
+// R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
+// metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
+export const TILED_ID='ember-campus-r277';
+export const METRES_PER_PIXEL=.2;
+export const TILED_ORIGIN=Object.freeze([-253.25,-263.2]);
+export const WALK=0,SLOW=1,BLOCKED=2;
+export const TILED_PATH='ember-campus/tiled-r277/';
+export const TILED_BOUNDS=Object.freeze([TILED_ORIGIN[0],TILED_ORIGIN[1],TILED_ORIGIN[0]+2816*METRES_PER_PIXEL,TILED_ORIGIN[1]+3840*METRES_PER_PIXEL]);
+
+export function worldFromPixel(x,y){
+  return [TILED_ORIGIN[0]+x*METRES_PER_PIXEL,TILED_ORIGIN[1]+y*METRES_PER_PIXEL];
+}
+export function pixelFromWorld(x,z){
+  return [(x-TILED_ORIGIN[0])/METRES_PER_PIXEL,(z-TILED_ORIGIN[1])/METRES_PER_PIXEL];
+}
+export function tiledNavClass(nav,x,z){
+  const i=Math.floor((x-nav.origin[0])/nav.cell),j=Math.floor((z-nav.origin[1])/nav.cell);
+  return i<0||j<0||i>=nav.width||j>=nav.height?BLOCKED:nav.grid[j*nav.width+i];
+}
+// Amanatides-Woo traversal with closed boundary/corner checks. Unlike point
+// sampling this detects a blocked cell even if the route only grazes its corner.
+export function tiledLineClear(nav,a,b,requireFast=false){
+  const allowed=(x,z)=>x>=0&&z>=0&&x<nav.width&&z<nav.height&&nav.grid[z*nav.width+x]<(requireFast?SLOW:BLOCKED);
+  const x0=(a[0]-nav.origin[0])/nav.cell,z0=(a[1]-nav.origin[1])/nav.cell;
+  const x1=(b[0]-nav.origin[0])/nav.cell,z1=(b[1]-nav.origin[1])/nav.cell;
+  if(![x0,z0,x1,z1].every(Number.isFinite))return false;
+  let x=Math.floor(x0),z=Math.floor(z0);
+  const tx=Math.floor(x1),tz=Math.floor(z1),dx=x1-x0,dz=z1-z0;
+  const ix=Math.sign(dx),iz=Math.sign(dz),sx=ix?1/Math.abs(dx):Infinity,sz=iz?1/Math.abs(dz):Infinity;
+  const crossX=!ix&&Math.abs(x0-Math.round(x0))<1e-10;
+  const crossZ=!iz&&Math.abs(z0-Math.round(z0))<1e-10;
+  const safe=(i,j)=>allowed(i,j)&&(!crossX||allowed(i-1,j))&&(!crossZ||allowed(i,j-1))&&
+   (!crossX||!crossZ||allowed(i-1,j-1));
+  let nx=ix?((ix>0?x+1:x)-x0)/dx:Infinity,nz=iz?((iz>0?z+1:z)-z0)/dz:Infinity;
+  if(!safe(x,z)||!safe(tx,tz))return false;
+  while(x!==tx||z!==tz){
+    const stepX=x===tx?Infinity:nx,stepZ=z===tz?Infinity:nz;
+    if(Math.abs(stepX-stepZ)<=1e-12){
+      if(!safe(x+ix,z)||!safe(x,z+iz))return false;
+      x+=ix;z+=iz;nx+=sx;nz+=sz;
+    }else if(stepX<stepZ){x+=ix;nx+=sx;}
+    else {z+=iz;nz+=sz;}
+    if(!safe(x,z))return false;
+  }
+  return true;
+}
+
+const position=([x,z])=>({x,z});
+export function nearestTiledWalk(nav,x,z,maxRadius=20){
+  if(tiledNavClass(nav,x,z)!==BLOCKED)return [x,z];
+  const i=Math.floor((x-nav.origin[0])/nav.cell),j=Math.floor((z-nav.origin[1])/nav.cell);
+  let best=null,score=Infinity;
+  for(let dz=-maxRadius;dz<=maxRadius;dz++)for(let dx=-maxRadius;dx<=maxRadius;dx++){
+    const a=i+dx,b=j+dz;
+    if(a<0||b<0||a>=nav.width||b>=nav.height||nav.grid[b*nav.width+a]===BLOCKED)continue;
+    const px=nav.origin[0]+(a+.5)*nav.cell,pz=nav.origin[1]+(b+.5)*nav.cell;
+    const d=(px-x)**2+(pz-z)**2;
+    if(d<score){best=[px,pz];score=d;}
+  }
+  return best;
+}
+
+function pointRows(value){
+  if(!Array.isArray(value)||value.length!==6)throw Error('R277 战术点册必须与地图一致');
+  return value.map(p=>{
+    if(!Array.isArray(p.pixel)||p.pixel.length!==2||!p.pixel.every(Number.isFinite))throw Error('R277 战术点像素坐标无效');
+    const world=worldFromPixel(...p.pixel);
+    return {...p,...position(world),kind:'tactical'};
+  });
+}
+export function prepareTiledWorld(manifest,buildingData={buildings:[]},bindings={entries:[]}){
+  const cells=manifest.navigation?.cells;
+  if(manifest.schemaVersion!==1||manifest.columns!==88||manifest.rows!==120||manifest.pixelsPerTile!==32||
+    !Array.isArray(cells)||cells.length!==10560||!cells.every(n=>n===WALK||n===SLOW||n===BLOCKED))throw Error('R277 校园碰撞格不完整');
+  const nav={width:88,height:120,origin:[...TILED_ORIGIN],cell:32*METRES_PER_PIXEL,grid:Uint8Array.from(cells),mapId:TILED_ID};
+  const tactical=pointRows(manifest.tacticalPoints),point=id=>tactical.find(p=>String(p.id)===String(id));
+  const start=point(351);
+  if(!start||tiledNavClass(nav,start.x,start.z)===BLOCKED)throw Error('R277 西侧指挥所出生格不可通行');
+
+  const buildings=buildingData.buildings.map(b=>{
+    const [x0,z0]=worldFromPixel(...b.footprintPx.slice(0,2)),[x1,z1]=worldFromPixel(...b.footprintPx.slice(2));
+    const x=(x0+x1)/2,z=(z0+z1)/2;
+    const bind=bindings.entries?.find(entry=>entry.id===b.id);
+    const newApproach=bind?worldFromPixel(...bind.footPx):null;
+    const playable=!!newApproach&&tiledNavClass(nav,...newApproach)===WALK;
+    // Read-only exterior focus can still show an inferred structure; only a
+    // separately authored and verified game binding grants interior travel.
+    const want=[x,z1+nav.cell*.7],approach=playable?newApproach:(nearestTiledWalk(nav,...want,7)??want);
+    return {...b,id:String(b.id),x,z,w:x1-x0,d:z1-z0,bounds:[x0,z0,x1,z1],floors:b.floors??1,h:b.heightWorld??Math.max(4,(b.floors??2)*2.8),
+      name:b.name??b.clusterLabel,entrance:[approach[0],3.25,approach[1]],playableInterior:playable,interiorMode:bind?.interiorMode,entryVisualPx:bind?.visualThresholdPx,entranceSource:playable?'r277-game-binding':'view-only'};
+  });
+  return {manifest,nav,tactical,point,start,buildings,bounds:[...TILED_BOUNDS],getBuilding:id=>buildings.find(b=>b.id===id)};
+}
+
+function offsetWalk(world,base,dx,dz){
+  return position(nearestTiledWalk(world.nav,base.x+dx,base.z+dz,8)??[base.x,base.z]);
+}
+
+export function wireTiledServices(world,services,depots,storage){
+  const {start,point,getBuilding}=world;
+  const med=point(355),rally=point(354),power=point(352),depot=point(356),relay=point(353);
+  const canteen=getBuilding('dining-01')?.entrance;
+  const anchors={
+    shelter:offsetWalk(world,start,0,2.5),
+    clinic:offsetWalk(world,med,2,0),
+    stadium:offsetWalk(world,rally,0,2),
+    library:offsetWalk(world,relay,1,2),
+    workshop:offsetWalk(world,power,-1,2),
+    canteen:canteen?{x:canteen[0],z:canteen[2]}:offsetWalk(world,relay,0,3),
+  };
+  for(const [name,point] of Object.entries(anchors))Object.assign(services[name],point);
+  Object.assign(depots,offsetWalk(world,depot,1,1));
+  Object.assign(storage['campus-locker'],offsetWalk(world,start,-1,2));
+  Object.assign(storage['campus-workshop'],offsetWalk(world,power,-2,1));
+  return anchors;
+}
+
+export function seedTiledPosition(state,world){
+  const {start,point,nav}=world;
+  Object.assign(state.player,{x:start.x,z:start.z});
+  const boxAnchors={
+    supply:offsetWalk(world,start,0,1.8),medical:offsetWalk(world,point(355),-1,1),
+    cabinet:offsetWalk(world,start,2.7,1.3),tool:offsetWalk(world,point(352),1.5,1),
+  };
+  for(const [i,c] of state.containers.entries()){
+    const anchor=boxAnchors[c.id]??offsetWalk(world,point(356),2+i%3,1+i);
+    if(!c.zone||c.zone==='campus')Object.assign(c,anchor);
+  }
+  state.mapId=TILED_ID;
+  return state;
+}
+export function seedTiledActors(pz,world){
+  if(!pz||pz.tiledSeed===TILED_ID)return pz;
+  const districts=[world.point(351),world.point(355),world.point(354),world.point(353),world.point(356),world.point(352)];
+  const actors=[...(pz.zombies??[]),...(pz.rivalAgents??[]),...(pz.vehicles??[]),...(pz.crops??[]),...(pz.airdrops??[])];
+  for(const [i,actor] of actors.entries()){
+    const anchor=districts[i%districts.length];
+    const angle=i*2.399963229728653;
+    const radius=anchor.id==351?24+2*(i%7):13+2*(i%11);
+    const p=offsetWalk(world,anchor,Math.sin(angle)*radius,Math.cos(angle)*radius);
+    Object.assign(actor,p);
+    for(const [x,z] of [['homeX','homeZ'],['spawnX','spawnZ'],['originX','originZ']]){
+      if(x in actor){actor[x]=p.x;actor[z]=p.z;}
+    }
+  }
+  pz.tiledSeed=TILED_ID;
+  return pz;
+}
+
+async function fetchJSON(url){
+  const response=await fetch(url);
+  if(!response.ok)throw Error('校园卷册无法读取：'+response.status);
+  return response.json();
+}
+async function loadImage(url){
+  const response=await fetch(url);
+  if(!response.ok)throw Error('校园图层无法读取：'+response.status+' '+url);
+  return createImageBitmap(await response.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+}
+const white=[1,1,1];
+const uvFull=[0,0,0,1,1,1,1,0];
+const regionUV=([x,y,w,h],W,H)=>[(x+.5)/W,(y+.5)/H,(x+.5)/W,(y+h-.5)/H,
+  (x+w-.5)/W,(y+h-.5)/H,(x+w-.5)/W,(y+.5)/H];
+function polygon({pos,uv,asset,view='all',textureMode=2,billboard,normal,castShadow=false}){
+  const vertices=pos.length/3;
+  const a=pos.slice(0,3),b=pos.slice(3,6).map((v,i)=>v-a[i]),c=pos.slice(6,9).map((v,i)=>v-a[i]);
+  const cross=[b[1]*c[2]-b[2]*c[1],b[2]*c[0]-b[0]*c[2],b[0]*c[1]-b[1]*c[0]];
+  const n=normal??cross.map(x=>x/(Math.hypot(...cross)||1));
+  return {pos:new Float32Array(pos),normal:new Float32Array(Array.from({length:vertices},()=>n).flat()),
+    uv:new Float32Array(uv),billboard:billboard&&new Float32Array(billboard),
+    idx:new Uint32Array(vertices===3?[0,1,2]:[0,1,2,0,2,3]),color:white,name:'r277-authored',
+    tiledAsset:asset,tiledView:view,tiledTextureMode:textureMode,tiledCastShadow:castShadow};
+}
+function ground(world,asset,view,mode,y=3){
+  const [x0,z0,x1,z1]=world.bounds;
+  return polygon({pos:[x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0],uv:uvFull,asset,view,textureMode:mode});
+}
+function volumeFaces(b,asset,atlas){
+  const [x0,z0,x1,z1]=b.bounds,y=3,r=y+b.h,zMid=(z0+z1)/2,ridge=Math.max(0,b.ridgeWorld??0);
+  const f=(tag,pos,triangle=false)=>{
+    const region=b.atlasRegions?.[tag]?.rect;
+    if(!region)return null;
+    const uv=regionUV(region,...atlas);
+    return polygon({pos,uv:triangle?[uv[2],uv[3],uv[4],uv[5],(uv[0]+uv[6])/2,uv[1]]:uv,asset,view:'angled',castShadow:true});
+  };
+  const faces=[
+    f('s',[x0,r,z1,x0,y,z1,x1,y,z1,x1,r,z1]),
+    f('n',[x1,r,z0,x1,y,z0,x0,y,z0,x0,r,z0]),
+    f('e',[x1,r,z1,x1,y,z1,x1,y,z0,x1,r,z0]),
+    f('w',[x0,r,z0,x0,y,z0,x0,y,z1,x0,r,z1]),
+  ];
+  if(ridge>0&&b.roofShape==='gable-ridge-x'){
+    faces.push(f('roof',[x0,r,z0,x0,r+ridge,zMid,x1,r+ridge,zMid,x1,r,z0]),
+      f('roof',[x0,r+ridge,zMid,x0,r,z1,x1,r,z1,x1,r+ridge,zMid]),
+      f('e',[x1,r,z1,x1,r,z0,x1,r+ridge,zMid],true),
+      f('w',[x0,r,z0,x0,r,z1,x0,r+ridge,zMid],true));
+  }else{
+    faces.push(f('roof',[x0,r,z0,x0,r,z1,x1,r,z1,x1,r,z0]));
+  }
+  return faces.filter(Boolean);
+}
+function scenery(item,image){
+  const [a,b,w,h]=item.pixelRect,[footX,footZ]=item.footPx;
+  const l=(a-footX)*METRES_PER_PIXEL,r=(a+w-footX)*METRES_PER_PIXEL;
+  const vertical=h*METRES_PER_PIXEL*(item.role==='canopy'?.84:1);
+  const [x,z]=worldFromPixel(footX,footZ),y=3.065;
+  return polygon({pos:[x,y+vertical,z,x,y,z,x,y,z,x,y+vertical,z],
+    uv:regionUV(item.crop,image.width,image.height),asset:item.file,view:'angled',
+    billboard:[l,l,r,r],normal:[0,.58,.82]});
+}
+function combineMeshes(groups){
+  const bins=new Map(),result=[];
+  for(const g of groups){
+    if(!g.tiledAsset){result.push(g);continue;}
+    const key=[g.tiledAsset,g.tiledView,g.tiledTextureMode,!!g.billboard,g.tiledCastShadow].join('|');
+    if(!bins.has(key))bins.set(key,[]);
+    bins.get(key).push(g);
+  }
+  for(const list of bins.values()){
+    if(list.length===1){result.push(list[0]);continue;}
+    const g=list[0],vertices=list.reduce((s,e)=>s+e.pos.length/3,0),indices=list.reduce((s,e)=>s+e.idx.length,0);
+    const p=new Float32Array(vertices*3),n=new Float32Array(vertices*3),uv=new Float32Array(vertices*2),
+      billboard=g.billboard?new Float32Array(vertices):undefined,idx=new Uint32Array(indices);
+    let v=0,i=0;
+    for(const item of list){
+      p.set(item.pos,v*3);n.set(item.normal,v*3);uv.set(item.uv,v*2);
+      if(billboard)billboard.set(item.billboard,v);
+      for(const loc of item.idx)idx[i++]=loc+v;
+      v+=item.pos.length/3;
+    }
+    result.push({...g,pos:p,normal:n,uv,billboard,idx});
+  }
+  return result;
+}
+export function buildTiledModel(world,assets,makeBox,options={}){
+  const art=world.manifest.art,northAsset=art.northReference;
+  const groups=[ground(world,art.ground,'angled',2),ground(world,northAsset,'north',1)];
+  if(art.unraisedArchitecture&&assets[art.unraisedArchitecture])groups.push(ground(world,art.unraisedArchitecture,'angled',2,3.025));
+  if(art.originalProps&&assets[art.originalProps])groups.push(ground(world,art.originalProps,'angled',2,3.045));
+  for(const b of world.buildings){
+    const faces=volumeFaces(b,options.buildingAtlas,options.atlasSize??[320,928]);
+    if(b.playableInterior&&b.entryVisualPx){
+      const [x]=worldFromPixel(...b.entryVisualPx),door=makeBox(x,4.27,b.z+b.d/2+.025,2.7,2.54,.15,[.16,.21,.19]);
+      door.tiledView='angled';groups.push(door);
+    }
+    if(faces.length&&assets[options.buildingAtlas]){groups.push(...faces);continue;}
+    const c=(b.wall??[41,46,42]).map(v=>v/255);
+    const body=makeBox(b.x,3+b.h/2,b.z,b.w,b.h,b.d,c);
+    body.tiledView='angled';groups.push(body);
+  }
+  for(const item of (options.sprites??[])){
+    const bitmap=assets[item.file];if(bitmap)groups.push(scenery(item,bitmap));
+  }
+  const [x0,z0,x1,z1]=world.bounds;
+  return {kind:TILED_ID,tiled:world,tiledAssets:assets,rawMeshes:[],groups:combineMeshes(groups),
+    center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,0),
+    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length};
+}
+
+export async function loadTiledCampus(baseUrl,makeBox){
+  const base=baseUrl+TILED_PATH;
+  const [manifest,buildings,bindings,spriteAtlas]=await Promise.all([
+    fetchJSON(base+'r277-world.json'),fetchJSON(base+'buildings.json'),
+    fetchJSON(base+'game-bindings.json'),fetchJSON(base+'sprites.json')
+  ]);
+  const world=prepareTiledWorld(manifest,buildings,bindings);
+  const art=manifest.art,buildingAtlas='art/building-materials.png';
+  const pages=spriteAtlas.pages.map(x=>typeof x==='string'?x:x.file);
+  const names=[art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,...pages].filter(Boolean);
+  const assets=Object.fromEntries(await Promise.all(names.map(async file=>[file,await loadImage(base+file)])));
+  return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites}),
+    mapImage:assets[art.northReference]};
+}
+
+export function createTiledArena(campus,world){
+  // The rally encounter keeps its own local coordinates/simulation. The same
+  // tiled textures and mesh vertices back its scene; the outdoor state remains
+  // a different save namespace from legacy GLB campaigns.
+  const rally=world.point(354),offX=rally.x,offZ=rally.z;
+  const groups=campus.groups.map(g=>{
+    const pos=new Float32Array(g.pos);
+    for(let i=0;i<pos.length;i+=3){pos[i]-=offX;pos[i+2]-=offZ;}
+    return {...g,pos};
+  });
+  const model={...campus,center:[0,3.25,0],groups};
+  const n=world.nav,collisionRectangles=[];
+  for(let z=0;z<n.height;z++)for(let x=0;x<n.width;x++){
+    if(n.grid[z*n.width+x]!==BLOCKED)continue;
+    const x0=n.origin[0]+x*n.cell-offX,z0=n.origin[1]+z*n.cell-offZ;
+    if(x0 < -110||x0>110||z0 < -110||z0>110)continue;
+    collisionRectangles.push({worldXZ:[x0,z0,x0+n.cell,z0+n.cell]});
+  }
+  const data=createWorldData({collisionRectangles,suggestedSpawn:{world:[0,0,0]}});
+  data.mechanics={kind:'dungeon',terminals:[],hazards:[]};
+  return {version:1,model,data,legacy:data,servicePoint:{x:rally.x,z:rally.z}};
+}

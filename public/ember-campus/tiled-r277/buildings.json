@@ -1,0 +1,4957 @@
+{
+  "format": "ember-tiled-r277-building-volumes/v2",
+  "mapRevision": "R277",
+  "sourceZipSha256": "f624b3d348a411b5c869bc5e82a04a7708cbc2ab09ad45066f3afd5169e3a5bb",
+  "sourceTMXSHA256": "7c5231ac9fffeea63a659d0caa6406c4ead80c8ba0baf41b1cde24c79210b623",
+  "pinnedLegacyLayoutBlob": "786da05611e4c2727d33d800990c601772e5414b",
+  "footprintFrame": "native R277 px; x east, second component south",
+  "sourceAlphaLayers": [
+    2,
+    447,
+    448,
+    449,
+    450,
+    455,
+    456,
+    457,
+    458,
+    736,
+    737,
+    738,
+    739,
+    740,
+    741
+  ],
+  "heightFrame": "game legacy 3D heights; with target 6.4 world units per 32px tile",
+  "materialAtlas": {
+    "file": "r277-building-materials-expanded.png",
+    "sha256": "8806123b8b01814ba5ec47f6e97bc02931aea0e7802e025de6b0585eaffec940",
+    "size": [
+      320,
+      928
+    ],
+    "filter": "nearest, no crushed perspective raster",
+    "regionUnits": "native texel xywh",
+    "uvFrame": "north-up roof, axis-aligned facades",
+    "directionalBindings": {
+      "45": [
+        "s",
+        "e"
+      ],
+      "135": [
+        "n",
+        "e"
+      ],
+      "225": [
+        "n",
+        "w"
+      ],
+      "315": [
+        "s",
+        "w"
+      ]
+    }
+  },
+  "northUpRemainder": "show entire exact R277 building layer; there is no inference of the unregistered footprint per unknown building.",
+  "outOfScope": "central and north object apparent bounds, no same-source footprint object. Their top raster is preserved, not used as vertical volumes.",
+  "buildings": [
+    {
+      "id": "dorm-01",
+      "originalSrcId": "dorm-01",
+      "tmxObjectId": 357,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        1608.75,
+        3107,
+        2003.75,
+        3195
+      ],
+      "height": 20.4,
+      "heightWorld": 20.4,
+      "heightTilesAt6p4WorldPerTile": 3.1874999999999996,
+      "floors": 6,
+      "type": "dormitory",
+      "roofShape": "gable-ridge-x",
+      "ridgeWorld": 2,
+      "roof": [
+        60,
+        82,
+        93
+      ],
+      "wall": [
+        90,
+        88,
+        90
+      ],
+      "trim": [
+        103,
+        109,
+        114
+      ],
+      "window": [
+        24,
+        40,
+        52
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          1806.25,
+          3215.0
+        ],
+        "navCell": [
+          56,
+          100
+        ],
+        "nativeTiledNavLocalId": 2,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            0,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3060,
+            1697,
+            3092
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            0,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3151,
+            1697,
+            3184
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            0,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3151,
+            1697,
+            3184
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            0,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3151,
+            1697,
+            3184
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            0,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3151,
+            1697,
+            3184
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "dorm-02",
+      "originalSrcId": "dorm-02",
+      "tmxObjectId": 358,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        2113.75,
+        3107,
+        2508.75,
+        3195
+      ],
+      "height": 20.4,
+      "heightWorld": 20.4,
+      "heightTilesAt6p4WorldPerTile": 3.1874999999999996,
+      "floors": 6,
+      "type": "dormitory",
+      "roofShape": "gable-ridge-x",
+      "ridgeWorld": 2,
+      "roof": [
+        100,
+        93,
+        74
+      ],
+      "wall": [
+        91,
+        84,
+        85
+      ],
+      "trim": [
+        104,
+        108,
+        112
+      ],
+      "window": [
+        24,
+        40,
+        52
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          2311.25,
+          3215.0
+        ],
+        "navCell": [
+          72,
+          100
+        ],
+        "nativeTiledNavLocalId": 2,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            32,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3060,
+            2202,
+            3092
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            32,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3151,
+            2202,
+            3184
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            32,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3151,
+            2202,
+            3184
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            32,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3151,
+            2202,
+            3184
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            32,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3151,
+            2202,
+            3184
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "dorm-03",
+      "originalSrcId": "dorm-03",
+      "tmxObjectId": 359,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        1608.75,
+        3291,
+        2003.75,
+        3379
+      ],
+      "height": 20.4,
+      "heightWorld": 20.4,
+      "heightTilesAt6p4WorldPerTile": 3.1874999999999996,
+      "floors": 6,
+      "type": "dormitory",
+      "roofShape": "gable-ridge-x",
+      "ridgeWorld": 2,
+      "roof": [
+        88,
+        100,
+        93
+      ],
+      "wall": [
+        89,
+        90,
+        90
+      ],
+      "trim": [
+        104,
+        113,
+        119
+      ],
+      "window": [
+        24,
+        40,
+        51
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          1806.25,
+          3399.0
+        ],
+        "navCell": [
+          56,
+          106
+        ],
+        "nativeTiledNavLocalId": 2,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            64,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3244,
+            1697,
+            3276
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            64,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3335,
+            1697,
+            3368
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            64,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3335,
+            1697,
+            3368
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            64,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3335,
+            1697,
+            3368
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            64,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3335,
+            1697,
+            3368
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "dorm-04",
+      "originalSrcId": "dorm-04",
+      "tmxObjectId": 360,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        2113.75,
+        3291,
+        2508.75,
+        3379
+      ],
+      "height": 20.4,
+      "heightWorld": 20.4,
+      "heightTilesAt6p4WorldPerTile": 3.1874999999999996,
+      "floors": 6,
+      "type": "dormitory",
+      "roofShape": "gable-ridge-x",
+      "ridgeWorld": 2,
+      "roof": [
+        74,
+        102,
+        97
+      ],
+      "wall": [
+        80,
+        88,
+        94
+      ],
+      "trim": [
+        98,
+        113,
+        122
+      ],
+      "window": [
+        25,
+        41,
+        53
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          2311.25,
+          3399.0
+        ],
+        "navCell": [
+          72,
+          106
+        ],
+        "nativeTiledNavLocalId": 2,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            96,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3244,
+            2202,
+            3276
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            96,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3335,
+            2202,
+            3368
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            96,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3335,
+            2202,
+            3368
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            96,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3335,
+            2202,
+            3368
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            96,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3335,
+            2202,
+            3368
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "dorm-05",
+      "originalSrcId": "dorm-05",
+      "tmxObjectId": 361,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        1608.75,
+        3471,
+        2003.75,
+        3559
+      ],
+      "height": 20.4,
+      "heightWorld": 20.4,
+      "heightTilesAt6p4WorldPerTile": 3.1874999999999996,
+      "floors": 6,
+      "type": "dormitory",
+      "roofShape": "gable-ridge-x",
+      "ridgeWorld": 2,
+      "roof": [
+        54,
+        66,
+        71
+      ],
+      "wall": [
+        65,
+        67,
+        74
+      ],
+      "trim": [
+        91,
+        107,
+        117
+      ],
+      "window": [
+        24,
+        35,
+        45
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          1806.25,
+          3579.0
+        ],
+        "navCell": [
+          56,
+          111
+        ],
+        "nativeTiledNavLocalId": 2,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            128,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3424,
+            1697,
+            3456
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            128,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3515,
+            1697,
+            3548
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            128,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3515,
+            1697,
+            3548
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            128,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3515,
+            1697,
+            3548
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            128,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1625,
+            3515,
+            1697,
+            3548
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "dorm-06",
+      "originalSrcId": "dorm-06",
+      "tmxObjectId": 362,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        2113.75,
+        3471,
+        2508.75,
+        3559
+      ],
+      "height": 20.4,
+      "heightWorld": 20.4,
+      "heightTilesAt6p4WorldPerTile": 3.1874999999999996,
+      "floors": 6,
+      "type": "dormitory",
+      "roofShape": "gable-ridge-x",
+      "ridgeWorld": 2,
+      "roof": [
+        55,
+        67,
+        72
+      ],
+      "wall": [
+        64,
+        67,
+        74
+      ],
+      "trim": [
+        91,
+        106,
+        117
+      ],
+      "window": [
+        22,
+        34,
+        45
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          2311.25,
+          3579.0
+        ],
+        "navCell": [
+          72,
+          111
+        ],
+        "nativeTiledNavLocalId": 2,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            160,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3424,
+            2202,
+            3456
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            160,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3515,
+            2202,
+            3548
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            160,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3515,
+            2202,
+            3548
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            160,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3515,
+            2202,
+            3548
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            160,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2130,
+            3515,
+            2202,
+            3548
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "dorm-07",
+      "originalSrcId": "dorm-07",
+      "tmxObjectId": 363,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        1596.25,
+        3665,
+        2516.25,
+        3749
+      ],
+      "height": 20.4,
+      "heightWorld": 20.4,
+      "heightTilesAt6p4WorldPerTile": 3.1874999999999996,
+      "floors": 6,
+      "type": "dormitory",
+      "roofShape": "gable-ridge-x",
+      "ridgeWorld": 2,
+      "roof": [
+        54,
+        66,
+        71
+      ],
+      "wall": [
+        69,
+        71,
+        76
+      ],
+      "trim": [
+        91,
+        105,
+        114
+      ],
+      "window": [
+        28,
+        40,
+        50
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          2056.25,
+          3769.0
+        ],
+        "navCell": [
+          64,
+          117
+        ],
+        "nativeTiledNavLocalId": 0,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            192,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1613,
+            3618,
+            1685,
+            3650
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            192,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1613,
+            3705,
+            1685,
+            3738
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            192,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1613,
+            3705,
+            1685,
+            3738
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            192,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1613,
+            3705,
+            1685,
+            3738
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            192,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1613,
+            3705,
+            1685,
+            3738
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "dorm-08",
+      "originalSrcId": "dorm-08",
+      "tmxObjectId": 364,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        1221.25,
+        3385,
+        1541.25,
+        3477
+      ],
+      "height": 20.4,
+      "heightWorld": 20.4,
+      "heightTilesAt6p4WorldPerTile": 3.1874999999999996,
+      "floors": 6,
+      "type": "dormitory",
+      "roofShape": "gable-ridge-x",
+      "ridgeWorld": 2,
+      "roof": [
+        55,
+        67,
+        72
+      ],
+      "wall": [
+        64,
+        67,
+        74
+      ],
+      "trim": [
+        91,
+        106,
+        116
+      ],
+      "window": [
+        23,
+        35,
+        44
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          1381.25,
+          3497.0
+        ],
+        "navCell": [
+          43,
+          109
+        ],
+        "nativeTiledNavLocalId": 0,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            224,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3338,
+            1310,
+            3370
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            224,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3433,
+            1310,
+            3466
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            224,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3433,
+            1310,
+            3466
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            224,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3433,
+            1310,
+            3466
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            224,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3433,
+            1310,
+            3466
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "dorm-09",
+      "originalSrcId": "dorm-09",
+      "tmxObjectId": 365,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        1221.25,
+        3629,
+        1541.25,
+        3721
+      ],
+      "height": 20.4,
+      "heightWorld": 20.4,
+      "heightTilesAt6p4WorldPerTile": 3.1874999999999996,
+      "floors": 6,
+      "type": "dormitory",
+      "roofShape": "gable-ridge-x",
+      "ridgeWorld": 2,
+      "roof": [
+        54,
+        67,
+        72
+      ],
+      "wall": [
+        66,
+        68,
+        75
+      ],
+      "trim": [
+        90,
+        103,
+        112
+      ],
+      "window": [
+        25,
+        36,
+        46
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          1381.25,
+          3741.0
+        ],
+        "navCell": [
+          43,
+          116
+        ],
+        "nativeTiledNavLocalId": 2,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            256,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3582,
+            1310,
+            3614
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            256,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3677,
+            1310,
+            3710
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            256,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3677,
+            1310,
+            3710
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            256,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3677,
+            1310,
+            3710
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            256,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1238,
+            3677,
+            1310,
+            3710
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "dining-01",
+      "originalSrcId": "dining-01",
+      "tmxObjectId": 366,
+      "sourceLayerId": 7,
+      "footprintPx": [
+        403.75,
+        3319,
+        638.75,
+        3623
+      ],
+      "height": 12.6,
+      "heightWorld": 12.6,
+      "heightTilesAt6p4WorldPerTile": 1.9687499999999998,
+      "floors": 3,
+      "type": "dining",
+      "roofShape": "flat",
+      "ridgeWorld": 0,
+      "roof": [
+        101,
+        99,
+        81
+      ],
+      "wall": [
+        115,
+        119,
+        111
+      ],
+      "trim": [
+        128,
+        131,
+        124
+      ],
+      "window": [
+        24,
+        39,
+        51
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": {
+        "footPx": [
+          521.25,
+          3643.0
+        ],
+        "navCell": [
+          16,
+          113
+        ],
+        "nativeTiledNavLocalId": 2,
+        "bindApproved": false,
+        "reason": "legacy authored exterior point; no Tiled entrance identity"
+      },
+      "nativeRoofSceneStatus": "look down retained raw building raster; source material does not replace exact roof silhouette",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            288,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            420,
+            3338,
+            492,
+            3370
+          ],
+          "status": "native roof swatch",
+          "sourceDirection": null
+        },
+        "s": {
+          "rect": [
+            64,
+            288,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            420,
+            3579,
+            492,
+            3612
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": "south exterior seen by north-up source"
+        },
+        "e": {
+          "rect": [
+            128,
+            288,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            420,
+            3579,
+            492,
+            3612
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "n": {
+          "rect": [
+            192,
+            288,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            420,
+            3579,
+            492,
+            3612
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        },
+        "w": {
+          "rect": [
+            256,
+            288,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            420,
+            3579,
+            492,
+            3612
+          ],
+          "status": "new planar facade, true source palette",
+          "sourceDirection": null
+        }
+      }
+    },
+    {
+      "id": "r277-visual-teaching-north-rear-1",
+      "clusterId": "teaching-north",
+      "clusterLabel": "北教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1120,
+        192,
+        1888,
+        320
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 24,
+      "heightWorld": 24,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            320,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1145,
+            144,
+            1209,
+            176
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            320,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1180,
+            225,
+            1244,
+            257
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            320,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1180,
+            225,
+            1244,
+            257
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            320,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1180,
+            225,
+            1244,
+            257
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            320,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1180,
+            225,
+            1244,
+            257
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        195,
+        194,
+        186
+      ],
+      "wall": [
+        81,
+        97,
+        107
+      ],
+      "trim": [
+        85,
+        120,
+        141
+      ],
+      "window": [
+        56,
+        47,
+        51
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-north-front-1",
+      "clusterId": "teaching-north",
+      "clusterLabel": "北教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1120,
+        416,
+        1888,
+        544
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 21,
+      "heightWorld": 21,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            352,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1200,
+            363,
+            1264,
+            395
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            352,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1200,
+            455,
+            1264,
+            487
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            352,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1200,
+            455,
+            1264,
+            487
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            352,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1200,
+            455,
+            1264,
+            487
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            352,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1200,
+            455,
+            1264,
+            487
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        72,
+        115,
+        139
+      ],
+      "wall": [
+        99,
+        115,
+        125
+      ],
+      "trim": [
+        138,
+        151,
+        159
+      ],
+      "window": [
+        63,
+        63,
+        70
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-north-west-link-1",
+      "clusterId": "teaching-north",
+      "clusterLabel": "北教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1088,
+        288,
+        1120,
+        320
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 16,
+      "heightWorld": 16,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1100,
+            209,
+            1164,
+            241
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1220,
+            246,
+            1284,
+            278
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1220,
+            246,
+            1284,
+            278
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1220,
+            246,
+            1284,
+            278
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1220,
+            246,
+            1284,
+            278
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        73,
+        113,
+        136
+      ],
+      "wall": [
+        84,
+        98,
+        107
+      ],
+      "trim": [
+        88,
+        103,
+        112
+      ],
+      "window": [
+        58,
+        50,
+        54
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-north-west-link-2",
+      "clusterId": "teaching-north",
+      "clusterLabel": "北教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1088,
+        320,
+        1184,
+        416
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 16,
+      "heightWorld": 16,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1100,
+            209,
+            1164,
+            241
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1220,
+            246,
+            1284,
+            278
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1220,
+            246,
+            1284,
+            278
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1220,
+            246,
+            1284,
+            278
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            384,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1220,
+            246,
+            1284,
+            278
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        73,
+        113,
+        136
+      ],
+      "wall": [
+        84,
+        98,
+        107
+      ],
+      "trim": [
+        88,
+        103,
+        112
+      ],
+      "window": [
+        58,
+        50,
+        54
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-north-east-link-1",
+      "clusterId": "teaching-north",
+      "clusterLabel": "北教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1824,
+        320,
+        1952,
+        416
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 17,
+      "heightWorld": 17,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            416,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1827,
+            250,
+            1891,
+            282
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            416,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1828,
+            384,
+            1892,
+            416
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            416,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1828,
+            384,
+            1892,
+            416
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            416,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1828,
+            384,
+            1892,
+            416
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            416,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1828,
+            384,
+            1892,
+            416
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        196,
+        195,
+        186
+      ],
+      "wall": [
+        198,
+        198,
+        189
+      ],
+      "trim": [
+        205,
+        204,
+        195
+      ],
+      "window": [
+        192,
+        191,
+        182
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-south-rear-1",
+      "clusterId": "teaching-south",
+      "clusterLabel": "南教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1120,
+        1056,
+        1824,
+        1216
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 24,
+      "heightWorld": 24,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            448,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1150,
+            1044,
+            1214,
+            1076
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            448,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1180,
+            1115,
+            1244,
+            1147
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            448,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1180,
+            1115,
+            1244,
+            1147
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            448,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1180,
+            1115,
+            1244,
+            1147
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            448,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1180,
+            1115,
+            1244,
+            1147
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        98,
+        131,
+        150
+      ],
+      "wall": [
+        104,
+        125,
+        139
+      ],
+      "trim": [
+        116,
+        136,
+        149
+      ],
+      "window": [
+        61,
+        64,
+        72
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-south-front-1",
+      "clusterId": "teaching-south",
+      "clusterLabel": "南教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1120,
+        1280,
+        1920,
+        1408
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 20,
+      "heightWorld": 20,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1145,
+            1249,
+            1209,
+            1281
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        145,
+        152,
+        154
+      ],
+      "wall": [
+        82,
+        88,
+        95
+      ],
+      "trim": [
+        97,
+        101,
+        107
+      ],
+      "window": [
+        53,
+        45,
+        49
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-south-front-2",
+      "clusterId": "teaching-south",
+      "clusterLabel": "南教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1120,
+        1408,
+        1440,
+        1440
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 20,
+      "heightWorld": 20,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1145,
+            1249,
+            1209,
+            1281
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        145,
+        152,
+        154
+      ],
+      "wall": [
+        82,
+        88,
+        95
+      ],
+      "trim": [
+        97,
+        101,
+        107
+      ],
+      "window": [
+        53,
+        45,
+        49
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-south-front-3",
+      "clusterId": "teaching-south",
+      "clusterLabel": "南教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1568,
+        1408,
+        1920,
+        1440
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 20,
+      "heightWorld": 20,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1145,
+            1249,
+            1209,
+            1281
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            480,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1160,
+            1330,
+            1224,
+            1362
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        145,
+        152,
+        154
+      ],
+      "wall": [
+        82,
+        88,
+        95
+      ],
+      "trim": [
+        97,
+        101,
+        107
+      ],
+      "window": [
+        53,
+        45,
+        49
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-south-atrium-1",
+      "clusterId": "teaching-south",
+      "clusterLabel": "南教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1440,
+        1216,
+        1600,
+        1280
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 13,
+      "heightWorld": 13,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            512,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1445,
+            1086,
+            1509,
+            1118
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            512,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1450,
+            1140,
+            1514,
+            1172
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            512,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1450,
+            1140,
+            1514,
+            1172
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            512,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1450,
+            1140,
+            1514,
+            1172
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            512,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1450,
+            1140,
+            1514,
+            1172
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        87,
+        126,
+        147
+      ],
+      "wall": [
+        198,
+        198,
+        189
+      ],
+      "trim": [
+        206,
+        206,
+        197
+      ],
+      "window": [
+        186,
+        186,
+        178
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-teaching-south-east-glass-1",
+      "clusterId": "teaching-south",
+      "clusterLabel": "南教学楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        1824,
+        1056,
+        1952,
+        1280
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "teaching",
+      "volumeKind": "inferred-visual-only",
+      "height": 17,
+      "heightWorld": 17,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            544,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1836,
+            1035,
+            1900,
+            1067
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            544,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1825,
+            1239,
+            1889,
+            1271
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            544,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1825,
+            1239,
+            1889,
+            1271
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            544,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1825,
+            1239,
+            1889,
+            1271
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            544,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            1825,
+            1239,
+            1889,
+            1271
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        195,
+        194,
+        185
+      ],
+      "wall": [
+        194,
+        193,
+        184
+      ],
+      "trim": [
+        199,
+        199,
+        190
+      ],
+      "window": [
+        118,
+        96,
+        92
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-west-observatory-main-1",
+      "clusterId": "west-observatory",
+      "clusterLabel": "西观测楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        224,
+        544,
+        512,
+        928
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "observatory",
+      "volumeKind": "inferred-visual-only",
+      "height": 17,
+      "heightWorld": 17,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            576,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            231,
+            516,
+            295,
+            548
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            576,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            235,
+            865,
+            299,
+            897
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            576,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            235,
+            865,
+            299,
+            897
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            576,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            235,
+            865,
+            299,
+            897
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            576,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            235,
+            865,
+            299,
+            897
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        150,
+        153,
+        150
+      ],
+      "wall": [
+        77,
+        84,
+        71
+      ],
+      "trim": [
+        83,
+        95,
+        94
+      ],
+      "window": [
+        68,
+        77,
+        73
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-west-observatory-east-deck-1",
+      "clusterId": "west-observatory",
+      "clusterLabel": "西观测楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        512,
+        640,
+        640,
+        736
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "observatory",
+      "volumeKind": "inferred-visual-only",
+      "height": 10,
+      "heightWorld": 10,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            608,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            520,
+            661,
+            584,
+            693
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            608,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            235,
+            865,
+            299,
+            897
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            608,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            235,
+            865,
+            299,
+            897
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            608,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            235,
+            865,
+            299,
+            897
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            608,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            235,
+            865,
+            299,
+            897
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        109,
+        122,
+        131
+      ],
+      "wall": [
+        77,
+        84,
+        71
+      ],
+      "trim": [
+        83,
+        95,
+        94
+      ],
+      "window": [
+        68,
+        77,
+        73
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-west-observatory-south-wing-1",
+      "clusterId": "west-observatory",
+      "clusterLabel": "西观测楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        224,
+        928,
+        640,
+        1024
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "observatory",
+      "volumeKind": "inferred-visual-only",
+      "height": 13,
+      "heightWorld": 13,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            640,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            210,
+            858,
+            274,
+            890
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            640,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            222,
+            951,
+            286,
+            983
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            640,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            222,
+            951,
+            286,
+            983
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            640,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            222,
+            951,
+            286,
+            983
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            640,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            222,
+            951,
+            286,
+            983
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        79,
+        86,
+        77
+      ],
+      "wall": [
+        72,
+        83,
+        84
+      ],
+      "trim": [
+        81,
+        95,
+        103
+      ],
+      "window": [
+        39,
+        54,
+        60
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-northeast-nursery-rear-1",
+      "clusterId": "northeast-nursery",
+      "clusterLabel": "东北育苗楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        2112,
+        192,
+        2528,
+        320
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "nursery",
+      "volumeKind": "inferred-visual-only",
+      "height": 11,
+      "heightWorld": 11,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            672,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2119,
+            187,
+            2183,
+            219
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            672,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2220,
+            257,
+            2284,
+            289
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            672,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2220,
+            257,
+            2284,
+            289
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            672,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2220,
+            257,
+            2284,
+            289
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            672,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2220,
+            257,
+            2284,
+            289
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        47,
+        61,
+        69
+      ],
+      "wall": [
+        71,
+        85,
+        92
+      ],
+      "trim": [
+        91,
+        105,
+        112
+      ],
+      "window": [
+        31,
+        47,
+        59
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-northeast-nursery-west-1",
+      "clusterId": "northeast-nursery",
+      "clusterLabel": "东北育苗楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        2112,
+        320,
+        2240,
+        512
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "nursery",
+      "volumeKind": "inferred-visual-only",
+      "height": 9,
+      "heightWorld": 9,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            704,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2103,
+            294,
+            2167,
+            326
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            704,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2110,
+            452,
+            2174,
+            484
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            704,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2110,
+            452,
+            2174,
+            484
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            704,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2110,
+            452,
+            2174,
+            484
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            704,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2110,
+            452,
+            2174,
+            484
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        64,
+        79,
+        85
+      ],
+      "wall": [
+        158,
+        161,
+        158
+      ],
+      "trim": [
+        186,
+        188,
+        183
+      ],
+      "window": [
+        55,
+        70,
+        77
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-northeast-nursery-east-1",
+      "clusterId": "northeast-nursery",
+      "clusterLabel": "东北育苗楼",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        2400,
+        320,
+        2560,
+        512
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "nursery",
+      "volumeKind": "inferred-visual-only",
+      "height": 10,
+      "heightWorld": 10,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            736,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2425,
+            299,
+            2489,
+            331
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            736,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2422,
+            449,
+            2486,
+            481
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            736,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2422,
+            449,
+            2486,
+            481
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            736,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2422,
+            449,
+            2486,
+            481
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            736,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2422,
+            449,
+            2486,
+            481
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        191,
+        190,
+        181
+      ],
+      "wall": [
+        146,
+        149,
+        146
+      ],
+      "trim": [
+        173,
+        176,
+        173
+      ],
+      "window": [
+        58,
+        71,
+        77
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-east-exhibition-north-hall-1",
+      "clusterId": "east-exhibition",
+      "clusterLabel": "东长楼与展廊",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        2144,
+        1120,
+        2656,
+        1472
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "exhibition",
+      "volumeKind": "inferred-visual-only",
+      "height": 18,
+      "heightWorld": 18,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            768,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2151,
+            1139,
+            2215,
+            1171
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            768,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2150,
+            1394,
+            2214,
+            1426
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            768,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2150,
+            1394,
+            2214,
+            1426
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            768,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2150,
+            1394,
+            2214,
+            1426
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            768,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2150,
+            1394,
+            2214,
+            1426
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        53,
+        66,
+        71
+      ],
+      "wall": [
+        65,
+        79,
+        84
+      ],
+      "trim": [
+        84,
+        101,
+        106
+      ],
+      "window": [
+        45,
+        57,
+        62
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-east-exhibition-east-link-1",
+      "clusterId": "east-exhibition",
+      "clusterLabel": "东长楼与展廊",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        2560,
+        1472,
+        2688,
+        1728
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "exhibition",
+      "volumeKind": "inferred-visual-only",
+      "height": 10,
+      "heightWorld": 10,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            800,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2560,
+            1474,
+            2624,
+            1506
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            800,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2570,
+            1492,
+            2634,
+            1524
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            800,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2570,
+            1492,
+            2634,
+            1524
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            800,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2570,
+            1492,
+            2634,
+            1524
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            800,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2570,
+            1492,
+            2634,
+            1524
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        56,
+        85,
+        97
+      ],
+      "wall": [
+        56,
+        88,
+        101
+      ],
+      "trim": [
+        71,
+        107,
+        121
+      ],
+      "window": [
+        42,
+        54,
+        60
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-east-exhibition-south-hall-1",
+      "clusterId": "east-exhibition",
+      "clusterLabel": "东长楼与展廊",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        2144,
+        1760,
+        2688,
+        2112
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "exhibition",
+      "volumeKind": "inferred-visual-only",
+      "height": 19,
+      "heightWorld": 19,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2150,
+            1681,
+            2214,
+            1713
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2168,
+            1990,
+            2232,
+            2022
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2168,
+            1990,
+            2232,
+            2022
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2168,
+            1990,
+            2232,
+            2022
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2168,
+            1990,
+            2232,
+            2022
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        47,
+        60,
+        67
+      ],
+      "wall": [
+        63,
+        78,
+        83
+      ],
+      "trim": [
+        85,
+        102,
+        108
+      ],
+      "window": [
+        37,
+        50,
+        57
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-east-exhibition-south-hall-2",
+      "clusterId": "east-exhibition",
+      "clusterLabel": "东长楼与展廊",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        2144,
+        2112,
+        2656,
+        2144
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "exhibition",
+      "volumeKind": "inferred-visual-only",
+      "height": 19,
+      "heightWorld": 19,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2150,
+            1681,
+            2214,
+            1713
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2168,
+            1990,
+            2232,
+            2022
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2168,
+            1990,
+            2232,
+            2022
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2168,
+            1990,
+            2232,
+            2022
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            832,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            2168,
+            1990,
+            2232,
+            2022
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        47,
+        60,
+        67
+      ],
+      "wall": [
+        63,
+        78,
+        83
+      ],
+      "trim": [
+        85,
+        102,
+        108
+      ],
+      "window": [
+        37,
+        50,
+        57
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-west-grandstand-north-1",
+      "clusterId": "west-grandstand",
+      "clusterLabel": "西看台",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        512,
+        2208,
+        608,
+        2432
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "grandstand",
+      "volumeKind": "inferred-visual-only",
+      "height": 5,
+      "heightWorld": 5,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            864,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            525,
+            2210,
+            589,
+            2242
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            864,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            525,
+            2200,
+            589,
+            2232
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            864,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            525,
+            2200,
+            589,
+            2232
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            864,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            525,
+            2200,
+            589,
+            2232
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            864,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            525,
+            2200,
+            589,
+            2232
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        102,
+        120,
+        123
+      ],
+      "wall": [
+        145,
+        151,
+        149
+      ],
+      "trim": [
+        179,
+        183,
+        180
+      ],
+      "window": [
+        85,
+        101,
+        107
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    },
+    {
+      "id": "r277-visual-west-grandstand-south-1",
+      "clusterId": "west-grandstand",
+      "clusterLabel": "西看台",
+      "originalSrcId": null,
+      "sourceLayerId": 2,
+      "footprintPx": [
+        512,
+        2592,
+        608,
+        2848
+      ],
+      "footprintSource": "visually chosen silhouette with exact R277 blocked-cells support (not a measured wall)",
+      "type": "grandstand",
+      "volumeKind": "inferred-visual-only",
+      "height": 5,
+      "heightWorld": 5,
+      "ridgeWorld": 0,
+      "roofShape": "flat",
+      "atlasRegions": {
+        "roof": {
+          "rect": [
+            0,
+            896,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            526,
+            2598,
+            590,
+            2630
+          ],
+          "status": "native-roof-swatch"
+        },
+        "s": {
+          "rect": [
+            64,
+            896,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            524,
+            2590,
+            588,
+            2622
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "e": {
+          "rect": [
+            128,
+            896,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            524,
+            2590,
+            588,
+            2622
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "n": {
+          "rect": [
+            192,
+            896,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            524,
+            2590,
+            588,
+            2622
+          ],
+          "status": "re-authored-from-source-palette"
+        },
+        "w": {
+          "rect": [
+            256,
+            896,
+            64,
+            32
+          ],
+          "sourceCropPxLTRB": [
+            524,
+            2590,
+            588,
+            2622
+          ],
+          "status": "re-authored-from-source-palette"
+        }
+      },
+      "roof": [
+        81,
+        107,
+        122
+      ],
+      "wall": [
+        111,
+        126,
+        130
+      ],
+      "trim": [
+        117,
+        134,
+        137
+      ],
+      "window": [
+        53,
+        73,
+        91
+      ],
+      "entrancePx": null,
+      "legacyApproachCandidate": null,
+      "navWrite": false,
+      "interactive": false
+    }
+  ],
+  "authoredTacticalPoints": [
+    {
+      "objectId": 351,
+      "name": "西侧指挥所",
+      "role": "spawn",
+      "worldPx": [
+        336,
+        2896
+      ],
+      "cell": [
+        10,
+        90
+      ],
+      "navLocalId": 0
+    },
+    {
+      "objectId": 352,
+      "name": "东区应急电站",
+      "role": "capture",
+      "worldPx": [
+        2032,
+        944
+      ],
+      "cell": [
+        63,
+        29
+      ],
+      "navLocalId": 0
+    },
+    {
+      "objectId": 353,
+      "name": "南区中继站",
+      "role": "capture",
+      "worldPx": [
+        1424,
+        3024
+      ],
+      "cell": [
+        44,
+        94
+      ],
+      "navLocalId": 0
+    },
+    {
+      "objectId": 354,
+      "name": "田径场集结点",
+      "role": "rally",
+      "worldPx": [
+        880,
+        2992
+      ],
+      "cell": [
+        27,
+        93
+      ],
+      "navLocalId": 0
+    },
+    {
+      "objectId": 355,
+      "name": "临时救护站",
+      "role": "heal",
+      "worldPx": [
+        368,
+        3248
+      ],
+      "cell": [
+        11,
+        101
+      ],
+      "navLocalId": 0
+    },
+    {
+      "objectId": 356,
+      "name": "北区物资点",
+      "role": "supply",
+      "worldPx": [
+        720,
+        1104
+      ],
+      "cell": [
+        22,
+        34
+      ],
+      "navLocalId": 0
+    }
+  ],
+  "authoredVolumeCount": 10,
+  "estimatedVolumePartsCount": 23,
+  "estimatedClusters": [
+    {
+      "id": "teaching-north",
+      "sourceLabel": "北教学楼",
+      "type": "teaching",
+      "nativeReviewComponent": 0,
+      "parts": [
+        {
+          "id": "rear",
+          "selectedCellBBox": [
+            35,
+            6,
+            59,
+            10
+          ],
+          "derivedRectsXYXY": [
+            [
+              35,
+              6,
+              59,
+              10
+            ]
+          ],
+          "supportCells": 96,
+          "heightWorldEstimate": 24,
+          "roofSample": [
+            1145,
+            144,
+            1209,
+            176
+          ],
+          "wallPaletteSample": [
+            1180,
+            225,
+            1244,
+            257
+          ]
+        },
+        {
+          "id": "front",
+          "selectedCellBBox": [
+            35,
+            13,
+            59,
+            17
+          ],
+          "derivedRectsXYXY": [
+            [
+              35,
+              13,
+              59,
+              17
+            ]
+          ],
+          "supportCells": 96,
+          "heightWorldEstimate": 21,
+          "roofSample": [
+            1200,
+            363,
+            1264,
+            395
+          ],
+          "wallPaletteSample": [
+            1200,
+            455,
+            1264,
+            487
+          ]
+        },
+        {
+          "id": "west-link",
+          "selectedCellBBox": [
+            34,
+            9,
+            37,
+            13
+          ],
+          "derivedRectsXYXY": [
+            [
+              34,
+              9,
+              35,
+              10
+            ],
+            [
+              34,
+              10,
+              37,
+              13
+            ]
+          ],
+          "supportCells": 10,
+          "heightWorldEstimate": 16,
+          "roofSample": [
+            1100,
+            209,
+            1164,
+            241
+          ],
+          "wallPaletteSample": [
+            1220,
+            246,
+            1284,
+            278
+          ]
+        },
+        {
+          "id": "east-link",
+          "selectedCellBBox": [
+            57,
+            10,
+            61,
+            13
+          ],
+          "derivedRectsXYXY": [
+            [
+              57,
+              10,
+              61,
+              13
+            ]
+          ],
+          "supportCells": 12,
+          "heightWorldEstimate": 17,
+          "roofSample": [
+            1827,
+            250,
+            1891,
+            282
+          ],
+          "wallPaletteSample": [
+            1828,
+            384,
+            1892,
+            416
+          ]
+        }
+      ]
+    },
+    {
+      "id": "teaching-south",
+      "sourceLabel": "南教学楼",
+      "type": "teaching",
+      "nativeReviewComponent": 4,
+      "parts": [
+        {
+          "id": "rear",
+          "selectedCellBBox": [
+            35,
+            33,
+            57,
+            38
+          ],
+          "derivedRectsXYXY": [
+            [
+              35,
+              33,
+              57,
+              38
+            ]
+          ],
+          "supportCells": 110,
+          "heightWorldEstimate": 24,
+          "roofSample": [
+            1150,
+            1044,
+            1214,
+            1076
+          ],
+          "wallPaletteSample": [
+            1180,
+            1115,
+            1244,
+            1147
+          ]
+        },
+        {
+          "id": "front",
+          "selectedCellBBox": [
+            35,
+            40,
+            60,
+            45
+          ],
+          "derivedRectsXYXY": [
+            [
+              35,
+              40,
+              60,
+              44
+            ],
+            [
+              35,
+              44,
+              45,
+              45
+            ],
+            [
+              49,
+              44,
+              60,
+              45
+            ]
+          ],
+          "supportCells": 121,
+          "heightWorldEstimate": 20,
+          "roofSample": [
+            1145,
+            1249,
+            1209,
+            1281
+          ],
+          "wallPaletteSample": [
+            1160,
+            1330,
+            1224,
+            1362
+          ]
+        },
+        {
+          "id": "atrium",
+          "selectedCellBBox": [
+            45,
+            38,
+            50,
+            40
+          ],
+          "derivedRectsXYXY": [
+            [
+              45,
+              38,
+              50,
+              40
+            ]
+          ],
+          "supportCells": 10,
+          "heightWorldEstimate": 13,
+          "roofSample": [
+            1445,
+            1086,
+            1509,
+            1118
+          ],
+          "wallPaletteSample": [
+            1450,
+            1140,
+            1514,
+            1172
+          ]
+        },
+        {
+          "id": "east-glass",
+          "selectedCellBBox": [
+            57,
+            33,
+            61,
+            40
+          ],
+          "derivedRectsXYXY": [
+            [
+              57,
+              33,
+              61,
+              40
+            ]
+          ],
+          "supportCells": 28,
+          "heightWorldEstimate": 17,
+          "roofSample": [
+            1836,
+            1035,
+            1900,
+            1067
+          ],
+          "wallPaletteSample": [
+            1825,
+            1239,
+            1889,
+            1271
+          ]
+        }
+      ]
+    },
+    {
+      "id": "west-observatory",
+      "sourceLabel": "西观测楼",
+      "type": "observatory",
+      "nativeReviewComponent": 3,
+      "parts": [
+        {
+          "id": "main",
+          "selectedCellBBox": [
+            7,
+            17,
+            16,
+            29
+          ],
+          "derivedRectsXYXY": [
+            [
+              7,
+              17,
+              16,
+              29
+            ]
+          ],
+          "supportCells": 108,
+          "heightWorldEstimate": 17,
+          "roofSample": [
+            231,
+            516,
+            295,
+            548
+          ],
+          "wallPaletteSample": [
+            235,
+            865,
+            299,
+            897
+          ]
+        },
+        {
+          "id": "east-deck",
+          "selectedCellBBox": [
+            16,
+            20,
+            20,
+            23
+          ],
+          "derivedRectsXYXY": [
+            [
+              16,
+              20,
+              20,
+              23
+            ]
+          ],
+          "supportCells": 12,
+          "heightWorldEstimate": 10,
+          "roofSample": [
+            520,
+            661,
+            584,
+            693
+          ],
+          "wallPaletteSample": [
+            235,
+            865,
+            299,
+            897
+          ]
+        },
+        {
+          "id": "south-wing",
+          "selectedCellBBox": [
+            7,
+            29,
+            20,
+            32
+          ],
+          "derivedRectsXYXY": [
+            [
+              7,
+              29,
+              20,
+              32
+            ]
+          ],
+          "supportCells": 39,
+          "heightWorldEstimate": 13,
+          "roofSample": [
+            210,
+            858,
+            274,
+            890
+          ],
+          "wallPaletteSample": [
+            222,
+            951,
+            286,
+            983
+          ]
+        }
+      ]
+    },
+    {
+      "id": "northeast-nursery",
+      "sourceLabel": "东北育苗楼",
+      "type": "nursery",
+      "nativeReviewComponent": 1,
+      "parts": [
+        {
+          "id": "rear",
+          "selectedCellBBox": [
+            66,
+            6,
+            79,
+            10
+          ],
+          "derivedRectsXYXY": [
+            [
+              66,
+              6,
+              79,
+              10
+            ]
+          ],
+          "supportCells": 52,
+          "heightWorldEstimate": 11,
+          "roofSample": [
+            2119,
+            187,
+            2183,
+            219
+          ],
+          "wallPaletteSample": [
+            2220,
+            257,
+            2284,
+            289
+          ]
+        },
+        {
+          "id": "west",
+          "selectedCellBBox": [
+            66,
+            10,
+            70,
+            16
+          ],
+          "derivedRectsXYXY": [
+            [
+              66,
+              10,
+              70,
+              16
+            ]
+          ],
+          "supportCells": 24,
+          "heightWorldEstimate": 9,
+          "roofSample": [
+            2103,
+            294,
+            2167,
+            326
+          ],
+          "wallPaletteSample": [
+            2110,
+            452,
+            2174,
+            484
+          ]
+        },
+        {
+          "id": "east",
+          "selectedCellBBox": [
+            75,
+            10,
+            80,
+            16
+          ],
+          "derivedRectsXYXY": [
+            [
+              75,
+              10,
+              80,
+              16
+            ]
+          ],
+          "supportCells": 30,
+          "heightWorldEstimate": 10,
+          "roofSample": [
+            2425,
+            299,
+            2489,
+            331
+          ],
+          "wallPaletteSample": [
+            2422,
+            449,
+            2486,
+            481
+          ]
+        }
+      ]
+    },
+    {
+      "id": "east-exhibition",
+      "sourceLabel": "东长楼与展廊",
+      "type": "exhibition",
+      "nativeReviewComponent": 5,
+      "parts": [
+        {
+          "id": "north-hall",
+          "selectedCellBBox": [
+            67,
+            35,
+            83,
+            46
+          ],
+          "derivedRectsXYXY": [
+            [
+              67,
+              35,
+              83,
+              46
+            ]
+          ],
+          "supportCells": 176,
+          "heightWorldEstimate": 18,
+          "roofSample": [
+            2151,
+            1139,
+            2215,
+            1171
+          ],
+          "wallPaletteSample": [
+            2150,
+            1394,
+            2214,
+            1426
+          ]
+        },
+        {
+          "id": "east-link",
+          "selectedCellBBox": [
+            80,
+            46,
+            84,
+            54
+          ],
+          "derivedRectsXYXY": [
+            [
+              80,
+              46,
+              84,
+              54
+            ]
+          ],
+          "supportCells": 32,
+          "heightWorldEstimate": 10,
+          "roofSample": [
+            2560,
+            1474,
+            2624,
+            1506
+          ],
+          "wallPaletteSample": [
+            2570,
+            1492,
+            2634,
+            1524
+          ]
+        },
+        {
+          "id": "south-hall",
+          "selectedCellBBox": [
+            67,
+            55,
+            84,
+            67
+          ],
+          "derivedRectsXYXY": [
+            [
+              67,
+              55,
+              84,
+              66
+            ],
+            [
+              67,
+              66,
+              83,
+              67
+            ]
+          ],
+          "supportCells": 203,
+          "heightWorldEstimate": 19,
+          "roofSample": [
+            2150,
+            1681,
+            2214,
+            1713
+          ],
+          "wallPaletteSample": [
+            2168,
+            1990,
+            2232,
+            2022
+          ]
+        }
+      ]
+    },
+    {
+      "id": "west-grandstand",
+      "sourceLabel": "西看台",
+      "type": "grandstand",
+      "nativeReviewComponent": 6,
+      "parts": [
+        {
+          "id": "north",
+          "selectedCellBBox": [
+            16,
+            69,
+            19,
+            76
+          ],
+          "derivedRectsXYXY": [
+            [
+              16,
+              69,
+              19,
+              76
+            ]
+          ],
+          "supportCells": 21,
+          "heightWorldEstimate": 5,
+          "roofSample": [
+            525,
+            2210,
+            589,
+            2242
+          ],
+          "wallPaletteSample": [
+            525,
+            2200,
+            589,
+            2232
+          ]
+        },
+        {
+          "id": "south",
+          "selectedCellBBox": [
+            16,
+            81,
+            19,
+            89
+          ],
+          "derivedRectsXYXY": [
+            [
+              16,
+              81,
+              19,
+              89
+            ]
+          ],
+          "supportCells": 24,
+          "heightWorldEstimate": 5,
+          "roofSample": [
+            526,
+            2598,
+            590,
+            2630
+          ],
+          "wallPaletteSample": [
+            524,
+            2590,
+            588,
+            2622
+          ]
+        }
+      ]
+    }
+  ],
+  "unknownRoles": {
+    "library": "No stable standalone library object authored in R277. The western structure here remains west-observatory; no source role inferred."
+  },
+  "inferredPolicy": "No adds to collision. Every estimated volume part is supported by Tiled BLOCKED cells inside a selected visual building envelope. Coverage is visual, not a measured wall. Campus-wide north-up art stays exact."
+}

@@ -75,6 +75,9 @@ precision highp float;
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec3 aColor;
+layout(location=3) in vec2 aTexCoord;
+layout(location=4) in float aFootOffset;
+uniform vec2 uFootRight;
 uniform mat4 uVP;
 uniform mat4 uLight;
 uniform bool uVertexColor;
@@ -83,12 +86,14 @@ out vec3 N;
 out vec3 C;
 out vec4 S;
 out vec3 P;
+out vec2 vTexCoord;
 void main(){
- P=aPos;
+ vTexCoord=aTexCoord;
+ P=aPos+vec3(uFootRight.x*aFootOffset,0.,uFootRight.y*aFootOffset);
  N=aNormal;
  C=uVertexColor?aColor:uColor;
- S=uLight*vec4(aPos,1.);
- gl_Position=uVP*vec4(aPos,1.);
+ S=uLight*vec4(P,1.);
+ gl_Position=uVP*vec4(P,1.);
 }`;
 
 const FS=`#version 300 es
@@ -97,6 +102,9 @@ in vec3 N;
 in vec3 C;
 in vec4 S;
 in vec3 P;
+in vec2 vTexCoord;
+uniform sampler2D uMapImage;
+uniform int uMapImageMode;
 uniform sampler2D uShadow;
 uniform sampler2D uAtlas;
 uniform sampler2D uTerrain;
@@ -143,6 +151,12 @@ bool segIntersect(vec2 A, vec2 B, vec2 C, vec2 D){
 }
 
 void main(){
+ vec4 authoredColor=vec4(0.);
+ if(uMapImageMode>0){
+  authoredColor=texture(uMapImage,vTexCoord);
+  if(authoredColor.a<.5)discard;
+  if(uMapImageMode==1){outColor=vec4(authoredColor.rgb,1.);return;}
+ }
  vec3 n=normalize(N);
  vec3 an=abs(n);
  vec2 uv=an.y>0.65?P.xz:(an.x>an.z?P.zy:P.xy);
@@ -250,7 +264,7 @@ void main(){
   shadow*=0.25;
  }
  float hemi=.64+.16*max(bumpedN.y,0.);
- vec3 baseCol=C*texTint*groundAO;
+ vec3 baseCol=uMapImageMode>0?pow(authoredColor.rgb,vec3(2.2)):C*texTint*groundAO;
  if(uTerrainSurface&&n.y>uTerrainUp&&P.y>=uTerrainHeight.x&&P.y<uTerrainHeight.y){
   vec2 terrainUV=(P.xz-uTerrainBounds.xy)/(uTerrainBounds.zw-uTerrainBounds.xy);
   if(all(greaterThanEqual(terrainUV,vec2(0.)))&&all(lessThan(terrainUV,vec2(1.)))){
@@ -300,9 +314,14 @@ layout(location=0) in vec3 aPos;uniform mat4 uVP;void main(){gl_Position=uVP*vec
 const DFS=`#version 300 es
 precision highp float;out vec4 outColor;void main(){outColor=vec4(1.);}`;
 
+export function mapLayerVisible(group,rig){
+  const top=Math.abs(rig.pitch-Math.PI/2)<1e-7;
+  return !group.tiledView||group.tiledView==='all'||group.tiledView===(top?'north':'angled');
+}
+
 class OfflineRenderer{
   constructor(canvas,model,rig){
-    this.name='Offline WebGL 2';this.canvas=canvas;this.rig=rig;this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:true});if(!this.gl)throw Error('WebGL 2 unavailable. Enable browser hardware acceleration.');const gl=this.gl;this.program=this.programFor(VS,FS);this.depthProgram=this.programFor(DVS,DFS);this.outdoorModel=model;this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.shadows=true;this.lightness=1;this.dirtyShadow=true;this.dynamic=null;
+    this.name='Offline WebGL 2';this.canvas=canvas;this.rig=rig;this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:true});if(!this.gl)throw Error('WebGL 2 unavailable. Enable browser hardware acceleration.');const gl=this.gl;this.program=this.programFor(VS,FS);this.depthProgram=this.programFor(DVS,DFS);this.outdoorModel=model;this.tiledTextures=new WeakMap();this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.shadows=true;this.lightness=1;this.dirtyShadow=true;this.dynamic=null;
     this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];const dbg=gl.getExtension('WEBGL_debug_renderer_info');const rStr=String(gl.getParameter(dbg?dbg.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');this.isSwiftShader=/SwiftShader|llvmpipe|Software/i.test(rStr);
     this.shadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     this.atlas=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,16,0,gl.RGBA,gl.UNSIGNED_BYTE,decodeCaizhiAtlas());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
@@ -311,6 +330,9 @@ class OfflineRenderer{
     this.u={
       dVP:gl.getUniformLocation(this.depthProgram,'uVP'),
       vp:gl.getUniformLocation(this.program,'uVP'),
+      mapImage:gl.getUniformLocation(this.program,'uMapImage'),
+      mapImageMode:gl.getUniformLocation(this.program,'uMapImageMode'),
+      footRight:gl.getUniformLocation(this.program,'uFootRight'),
       light:gl.getUniformLocation(this.program,'uLight'),
       shadow:gl.getUniformLocation(this.program,'uShadow'),
       atlas:gl.getUniformLocation(this.program,'uAtlas'),
@@ -331,6 +353,20 @@ class OfflineRenderer{
       color:gl.getUniformLocation(this.program,'uColor'),
     };
   }
+  mapTextureFor(image){
+    if(this.tiledTextures.has(image))return this.tiledTextures.get(image);
+    const gl=this.gl,texture=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    this.tiledTextures.set(image,texture);
+    return texture;
+  }
   setGroundMaterial(terrain){
     const gl=this.gl;
     if(this.terrainTexture)gl.deleteTexture(this.terrainTexture);
@@ -345,11 +381,11 @@ class OfflineRenderer{
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   }
   programFor(v,f){const g=this.gl,p=g.createProgram();for(const [t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
-  buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0],[g.normal,1],[g.color,2]].forEach(([a,i])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
+  buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0,3],[g.normal,1,3],[g.color,2,3],[g.uv,3,2],[g.billboard,4,1]].forEach(([a,i,n])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
   setModel(model){if(this.model===model)return;const gl=this.gl;for(const g of this.groups){gl.deleteVertexArray(g.gpu.vao);g.gpu.buffers.forEach(b=>gl.deleteBuffer(b));}this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.dirtyShadow=true;}
   setDynamic(parts){const gl=this.gl;if(this.dynamic){gl.deleteVertexArray(this.dynamic.vao);this.dynamic.buffers.forEach(b=>gl.deleteBuffer(b))}this.dynamic=this.buffer(mergeParts(parts))}
   render(){const gl=this.gl,c=this.canvas,u=this.u,ratio=Math.min(devicePixelRatio||1,1.25)*(this.resScale||0.75),w=Math.max(320,Math.round(c.clientWidth*ratio)),h=Math.max(240,Math.round(c.clientHeight*ratio));if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update()}
-    if(this.dirtyShadow&&this.shadows){gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(this.depthProgram);gl.uniformMatrix4fv(u.dVP,false,this.lightVP);for(const g of this.groups){gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}gl.bindFramebuffer(gl.FRAMEBUFFER,null);this.dirtyShadow=false}
+    if(this.dirtyShadow&&this.shadows){gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(this.depthProgram);gl.uniformMatrix4fv(u.dVP,false,this.lightVP);for(const g of this.groups){if((g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north')continue;gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}gl.bindFramebuffer(gl.FRAMEBUFFER,null);this.dirtyShadow=false}
     gl.viewport(0,0,w,h);const ln=this.lightness??1;gl.clearColor(.06*ln,.09*ln,.08*ln,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const p=this.program;gl.useProgram(p);gl.uniformMatrix4fv(u.vp,false,this.rig.vp);gl.uniformMatrix4fv(u.light,false,this.lightVP);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.uniform1i(u.shadow,0);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(u.atlas,1);
@@ -371,7 +407,13 @@ class OfflineRenderer{
       for(let i=0;i<wCount;i++)flatW.set(this.walls[i],i*4);
       gl.uniform4fv(u.walls,flatW);
     }
+    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(u.mapImage,3);
+    gl.uniform2f(u.footRight,this.rig.right[0],this.rig.right[2]);
     for(const g of this.groups){
+      if(!mapLayerVisible(g,this.rig))continue;
+      const image=this.model.tiledAssets?.[g.tiledAsset];
+      gl.uniform1i(u.mapImageMode,image?g.tiledTextureMode:0);
+      if(image)gl.bindTexture(gl.TEXTURE_2D,this.mapTextureFor(image));
       const hasVC=!!(g.color&&g.color.length===g.pos.length);
       gl.uniform1i(u.vertexColor,hasVC);
       gl.uniform1i(u.matSlot,g.matSlot??-1);
@@ -381,6 +423,7 @@ class OfflineRenderer{
       gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0);
     }
     if(this.dynamic){
+      gl.uniform1i(u.mapImageMode,0);
       gl.uniform1i(u.vertexColor,true);
       gl.uniform1i(u.matSlot,-2);
       gl.uniform1i(u.terrainSurface,0);
@@ -460,11 +503,24 @@ class ThreeRenderer{
 function preferThree(){return Promise.resolve(false)}
 
 class SoftwareRenderer{
-  constructor(canvas,model,rig){this.name='Canvas 3D / compatibility';this.outdoorModel=model;this.model=model;this.canvas=canvas;this.rig=rig;this.ctx=canvas.getContext('2d',{alpha:false});this.groups=model.groups;this.shadows=true;this.lightness=1;this.dynamic=[];this.key='';this.error=0;this.staticPaints=0;this.faceCount=0;this.lightVP=lightMatrix(model);this.shadowSize=768;this.shadow=new Float32Array(this.shadowSize*this.shadowSize).fill(Infinity);this.atlasData=decodeCaizhiAtlas();this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true)}
+  constructor(canvas,model,rig){this.name='Canvas 3D / compatibility';this.mapPixels=new WeakMap();this.outdoorModel=model;this.model=model;this.canvas=canvas;this.rig=rig;this.ctx=canvas.getContext('2d',{alpha:false});this.groups=model.groups;this.shadows=true;this.lightness=1;this.dynamic=[];this.key='';this.error=0;this.staticPaints=0;this.faceCount=0;this.lightVP=lightMatrix(model);this.shadowSize=768;this.shadow=new Float32Array(this.shadowSize*this.shadowSize).fill(Infinity);this.atlasData=decodeCaizhiAtlas();this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true)}
   setModel(model){if(this.model===model)return;this.model=model;this.groups=model.groups;this.lightVP=lightMatrix(model);this.key='';this.shadow.fill(Infinity);this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true);}
+  mapTextureFor(image){
+    if(this.mapPixels.has(image))return this.mapPixels.get(image);
+    const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+    const context=c.getContext('2d',{willReadFrequently:true});
+    context.drawImage(image,0,0);
+    const texture={width:c.width,height:c.height,rgba:context.getImageData(0,0,c.width,c.height).data};
+    this.mapPixels.set(image,texture);
+    return texture;
+  }
   setGroundMaterial(terrain){this.terrain=terrain;this.key=''}
   setDynamic(parts){this.dynamic=parts}
-  raster(groups,m,w,h,zbuf,pixels,depthOnly=false){let faces=0;const localTerrain=!depthOnly&&groups===this.groups&&this.model===this.outdoorModel?this.terrain:null;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){const p=g.pos,n=g.normal,ix=g.idx,col=g.color;for(let k=0;k<ix.length;k+=3){const a=ix[k]*3,b=ix[k+1]*3,c=ix[k+2]*3,nx=n[a],ny=n[a+1],nz=n[a+2];if(nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const x=p[o],y=p[o+1],z=p[o+2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
+  raster(groups,m,w,h,zbuf,pixels,depthOnly=false){let faces=0;const localTerrain=!depthOnly&&groups===this.groups&&this.model===this.outdoorModel?this.terrain:null;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){
+  if(depthOnly?((g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north'):!mapLayerVisible(g,this.rig))continue;
+  const image=this.model.tiledAssets?.[g.tiledAsset],map=image?this.mapTextureFor(image):null;
+  const p=g.pos,n=g.normal,ix=g.idx,col=g.color,uv=g.uv;
+  for(let k=0;k<ix.length;k+=3){const a=ix[k]*3,b=ix[k+1]*3,c=ix[k+2]*3,nx=n[a],ny=n[a+1],nz=n[a+2];if(!g.billboard&&nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const bo=g.billboard?.[o/3]??0,x=p[o]+bo*this.rig.right[0],y=p[o+1],z=p[o+2]+bo*this.rig.right[2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
   const x0=Math.max(0,Math.ceil(Math.min(...X)-.5)),x1=Math.min(w-1,Math.floor(Math.max(...X)-.5)),y0=Math.max(0,Math.ceil(Math.min(...Y)-.5)),y1=Math.min(h-1,Math.floor(Math.max(...Y)-.5));if(x0>x1||y0>y1)continue;const area=(X[1]-X[0])*(Y[2]-Y[0])-(Y[1]-Y[0])*(X[2]-X[0]);if(Math.abs(area)<.05)continue;faces++;
   const ax=(Y[1]-Y[2])/area,ay=(X[2]-X[1])/area,bx=(Y[2]-Y[0])/area,by=(X[0]-X[2])/area;let wa=((X[1]-(x0+.5))*(Y[2]-(y0+.5))-(Y[1]-(y0+.5))*(X[2]-(x0+.5)))/area,wb=((X[2]-(x0+.5))*(Y[0]-(y0+.5))-(Y[2]-(y0+.5))*(X[0]-(x0+.5)))/area;
   const baseCol=col.length===p.length?[col[a],col[a+1],col[a+2]]:col;
@@ -475,8 +531,20 @@ class SoftwareRenderer{
     if(vd>5.2){const al=(vx*fx+vz*fz)/(vd*(Math.hypot(fx,fz)||1));if(al<-0.1)coneMult=0.68;}
   }
   const light=(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness*coneMult,pack=(f,src=baseCol)=>{const rgb=src.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly?0:pack(1),shade=depthOnly?0:pack(.71);
-  for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;zbuf[i]=z;if(depthOnly)continue;let shadowed=false;if(this.shadows){const sx=(a0*S[0]+b0*S[1]+cc*S[2])|0,sy=(a0*T[0]+b0*T[1]+cc*T[2])|0;if(sx>=0&&sx<ss&&sy>=0&&sy<ss&&a0*D[0]+b0*D[1]+cc*D[2]-.0017>sd[sy*ss+sx])shadowed=true}let color=shadowed?shade:lit;
-    if(material){
+  for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;
+    let mapSample=-1;
+    if(map){
+      const ta=ix[k]*2,tb=ix[k+1]*2,tc=ix[k+2]*2;
+      const u=a0*uv[ta]+b0*uv[tb]+cc*uv[tc],v=a0*uv[ta+1]+b0*uv[tb+1]+cc*uv[tc+1];
+      const sx=Math.max(0,Math.min(map.width-1,Math.floor(u*map.width))),sy=Math.max(0,Math.min(map.height-1,Math.floor(v*map.height)));
+      mapSample=(sy*map.width+sx)*4;
+      if(map.rgba[mapSample+3]<128)continue;
+    }
+    zbuf[i]=z;if(depthOnly)continue;let shadowed=false;if(this.shadows){const sx=(a0*S[0]+b0*S[1]+cc*S[2])|0,sy=(a0*T[0]+b0*T[1]+cc*T[2])|0;if(sx>=0&&sx<ss&&sy>=0&&sy<ss&&a0*D[0]+b0*D[1]+cc*D[2]-.0017>sd[sy*ss+sx])shadowed=true}let color=shadowed?shade:lit;
+    if(mapSample>=0){
+      if(g.tiledTextureMode===1)color=(255<<24)|(map.rgba[mapSample+2]<<16)|(map.rgba[mapSample+1]<<8)|map.rgba[mapSample];
+      else color=pack(shadowed?.71:1,[0,1,2].map(j=>Math.pow(map.rgba[mapSample+j]/255,2.2)));
+    } else if(material){
       const xw=a0*p[a]+b0*p[b]+cc*p[c],zw=a0*p[a+2]+b0*p[b+2]+cc*p[c+2];
       const q=groundTexel(material,xw,zw);
       if(q>=0&&material.rgba[q+3]){

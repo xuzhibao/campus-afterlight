@@ -6,7 +6,7 @@ import {ZONES} from '../expansion-maps.js';
 import {QUALITIES,formatAffix} from '../rpg-loot.js';
 import {PACK,ensureStorage,itemWeight,packCapacity,unequipStoredItem,quoteTransfer,transferItems,quoteContainer,performContainer} from '../rpg-storage.js';
 import {SAVE_KEY,readJSON} from '../mud-storage.js';
-import {CAMPUS_SAVE_KEY} from './persistence.js';
+import {CAMPUS_SAVE_KEY,IS_TILED_CAMPUS} from './persistence.js';
 import {SERVICE_POINTS,DEPOT_POSITION,STORAGE_POINTS,servicePoint} from './service-points.js';
 
 const clone=v=>structuredClone(v);
@@ -36,7 +36,7 @@ export class CampusRpgBridge {
  attach(world,{fresh=false}={}){
   this.world=world;const save=fresh?null:world.rpg;let legacy=null;
   if(save&&![1,2].includes(save.version))throw Error('角色档案版本不受支持，请先导出校园存档。');
-  if(!fresh&&!save){
+  if(!IS_TILED_CAMPUS&&!fresh&&!save){
    try{legacy=readJSON(localStorage,SAVE_KEY);}catch{legacy=null;}
    if(legacy&&![1,2].includes(legacy.version))throw Error('迁移前角色版本不受支持，原档案未修改。');
    if(legacy){
