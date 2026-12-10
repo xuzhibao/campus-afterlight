@@ -7,6 +7,7 @@ import LEGACY_LAYOUT from './campus-layout.json';
 import ICONS from './icons.json';
 import {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree} from './renderer.js';
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
+import {tiledFootPlace} from './tiled-place-name.js';
 import {TACTICAL_POINT_ICONS} from './tiled-tactical-icons.js';
 import {containedMapPoint} from './tiled-tactical-map.js';
 import {GRID_TASK_MARKS} from './tiled-grid-task-marks.js';
@@ -966,10 +967,8 @@ function liftDormView(){
  $('#world').focus({preventScroll:true});updateTiledDistrict();syncCameraAngles();
 }
 function updateTiledDistrict(){
- const p=state.player,look=dormLookContext();
- const nearBuilding=tiledWorld.buildings.find(b=>b.playableInterior&&Math.hypot(b.entrance[0]-p.x,b.entrance[2]-p.z)<11);
- const nearest=tiledWorld.tactical.reduce((winner,point)=>Math.hypot(point.x-p.x,point.z-p.z)<Math.hypot(winner.x-p.x,winner.z-p.z)?point:winner);
- const location=look?'08号宿舍 · 南廊':nearBuilding?buildingName(nearBuilding):nearest.name;
+ const p=state.player,porch=dormApproachInSightline(nav,tiledWorld.getBuilding('dorm-08'),p);
+ const location=tiledFootPlace(tiledWorld,p,porch),look=porch?dormLookContext():null;
  const key=location+(look?(look.pitch?'|below':'|clear'):'');
  if(ui.lastDistrictName!==key){
   ui.lastDistrictName=key;

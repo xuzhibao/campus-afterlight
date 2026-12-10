@@ -6,7 +6,7 @@ const read=name=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r
 const book=read('r277-world.json'),w=prepareTiledWorld(book,read('buildings.json'),read('game-bindings.json')),nav=w.nav;
 test('only the southeastern tip of each surveyed WALK cell overlaps the physical footprint, never a changed nav cell',()=>{
  assert.deepEqual([...nav.grid],book.navigation.cells);
- assert.deepEqual(nav.dormClips.map(c=>c.id).sort(),['dorm-08','dorm-09']);
+ assert.deepEqual(nav.dormClips.filter(c=>!c.fullFootprint).map(c=>c.id).sort(),['dorm-08','dorm-09']);
  for(const [id,j,n,s] of [['dorm-08',108,3456,3477],['dorm-09',116,3712,3721]]){
   const {box,turn}=nav.dormClips.find(c=>c.id===id),expected=[...pt(1536,n),...pt(1541.25,s)];
   assert.ok(box.every((v,i)=>Math.abs(v-expected[i])<.000001));

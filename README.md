@@ -4,7 +4,19 @@
 
 `npm ci` 安装依赖，`npm run dev` 启动游戏。默认入口载入 Tiled R277 全校，开局位于西侧指挥所。按 M 查看六个地标，按 B 查楼，滚轮缩放；「正北俯瞰」对照原画，「斜角巡察」可从四方查看场景。「步行前往」让角色沿校园道路出发，任务需要走到现场操作。
 
+东侧 07A、07B 是[同一栋长宿舍楼的两个门厅](docs/tiled-r277-dorm07-street.md)。沿东路顺着街面上两块「07B」铜牌南行，从街底向西折返；两边门厅均保持关闭。宿舍外的位置牌按角色脚下的楼号和方位更新，打开战术图查看别处不会改变所在地点。
+
 室外运行代码在 `src/ember/`，地图在 `public/ember-campus/tiled-r277/`。见[地图与坐标](docs/tiled-r277-world.md)、[宿舍双坡屋顶](docs/tiled-r277-dorm-roofs.md)、[08 北院阅览窗与楼梯间](docs/tiled-r277-dorm08-north-art.md)、[09 号东侧楼梯窗与西侧圆风口](docs/tiled-r277-dorm09-ends.md)及[东站检修步道](docs/tiled-r277-grid-service.md)。`npm test` 执行回归，`npm run build` 生成发行构建。旧 GLB 校园保留在 `?campus=legacy`，使用独立档案。早期源码包移植见[P0 记录](docs/p0-archive-refactor.md)。
+
+将 07 街区版本包放在已有仓库的根目录，另开游玩目录即可保留手头分支：
+```sh
+git fetch --no-tags "./EmberCampus_R277_Dorm07_Street.bundle" refs/heads/dot/campus-camera-presets
+git worktree add --detach ../campus-r277-play FETCH_HEAD
+cd ../campus-r277-play
+npm ci
+npm run dev
+```
+用新浏览器配置打开 Vite 输出的地址，即可从西侧指挥所开始，原来的角色档案不受影响。
 
 以下为迁移前迭代记录，快捷键及界面描述不代表当前新主入口。
 

@@ -6,12 +6,14 @@ import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIG
 import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_CABINET_GROUND} from './tiled-look-distribution-cabinet.js';
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
+import {makeDorm07Street,DORM07_STREET} from './tiled-look-dorm07-street.js';
 import {makeDormSouthFacade} from './tiled-look-dorm-window.js';
 import {makeDorm08NorthFacade} from './tiled-look-dorm08-north.js';
 import {makeDormEndwalls,DORM_END_REPLACES} from './tiled-look-dorm-endwalls.js';
 import {makeDorm09CourtFacades} from './tiled-look-dorm09-court.js';
 import {makeDorm09Endwalls} from './tiled-look-dorm09-ends.js';
 import {makeDorm08Roof} from './tiled-look-dorm08-roof.js';
+import {makeDorm07StreetPlates} from './tiled-look-07-street.js';
 import {makeDorm09Roof} from './tiled-look-dorm09-roof.js';
 import {TILED_STAND_AID_PARTS} from './tiled-look-stand-aid.js';
 const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...TILED_EAST_CABINET_REPLACES_SPRITES]);
@@ -21,7 +23,7 @@ const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...
 const r53RoofPlanMark=({sourceLayerId,id})=>sourceLayerId===110&&(id===775||id===776);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
 const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
-const replacedDormFaces={'dorm-08':['n','s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','e','w','roof']};
+const replacedDormFaces={'dorm-07':DORM07_STREET.replace,'dorm-08':['n','s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','e','w','roof']};
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
 export const TILED_ID='ember-campus-r277';
@@ -42,10 +44,8 @@ export function tiledNavClass(nav,x,z){
   return i<0||j<0||i>=nav.width||j>=nav.height?BLOCKED:nav.grid[j*nav.width+i];
 }
 
-// The survey leaves most of both southeast corner tiles walkable; a narrow
-// strip of the actual dorm footprint occupies the tile's northwestern tip.
-// Keep the source grid (including both cell centres) and clip just those
-// two intersections for the player's feet and for path smoothing.
+// R277 keeps whole cells at their surveyed terrain class. The exact walls
+// trim only their overlapping fractions, for walking and A* smoothing alike.
 function registerDormFootprints(nav,buildings){
  const clips=[],{origin,cell}=nav;
  for(const b of buildings.filter(b=>b.id==='dorm-08'||b.id==='dorm-09')){
@@ -59,6 +59,14 @@ function registerDormFootprints(nav,buildings){
     clips.push({id:b.id,box,turn:[x1+.08,z1+.08]});
    }
  }
+ const longDorm=buildings.find(b=>b.id==='dorm-07'&&b.tmxObjectId===363);
+ if(longDorm){
+  // One continuous footprint: using the whole face (not 29 adjacent clip
+  // boxes) lets a pre-update survivor slide along it without artificial seams.
+  const box=longDorm.bounds,[w,n,e,s]=box,pad=.08;
+  clips.push({id:longDorm.id,box,fullFootprint:true,
+   turns:[[w-pad,n-pad],[w-pad,s+pad],[e+pad,s+pad],[e+pad,n-pad]]});
+ }
  return clips;
 }
 const insideClip=(x,z,[l,n,r,s])=>x>=l&&x<=r&&z>=n&&z<=s;
@@ -67,12 +75,20 @@ export function tiledFootFree(nav,x,z){
 }
 export function tiledShellClear(nav,a,b){
  const dx=b[0]-a[0],dz=b[1]-a[1];
- for(const {box} of nav.dormClips??[]){
+ for(const {box,fullFootprint} of nav.dormClips??[]){
   const [l,n,r,s]=box;
   if(Math.max(a[0],b[0])<l||Math.min(a[0],b[0])>r||Math.max(a[1],b[1])<n||Math.min(a[1],b[1])>s)continue;
   // A pre-update survivor may already stand in the surveyed sliver. Let
   // them move out towards either open side, without moving the saved feet.
   if(insideClip(a[0],a[1],box)){
+   if(fullFootprint){
+    // A save inside a sliver can slide parallel to its nearest real face or
+    // step out of it. It cannot cut through the block towards the far side.
+    const depth=Math.min(a[0]-l,r-a[0],a[1]-n,s-a[1]),near=depth+1e-8;
+    if((a[0]-l<=near&&dx<=0)||(r-a[0]<=near&&dx>=0)||
+       (a[1]-n<=near&&dz<=0)||(s-a[1]<=near&&dz>=0))continue;
+    return false;
+   }
    if(b[0]>r||b[1]>s||(dx>=0&&dz>=0))continue;
    return false;
   }
@@ -86,10 +102,11 @@ export function tiledSubcellRoute(nav,start,route){
  const result=[];let prev=start;
  for(const next of route){
   if(!tiledShellClear(nav,prev,next)){
-   const pivot=nav.dormClips?.find(c=>!tiledShellClear({dormClips:[c]},prev,next)&&
-     tiledLineClear(nav,prev,c.turn)&&tiledLineClear(nav,c.turn,next));
-   if(!pivot)return null;
-   result.push(pivot.turn);
+   const pivots=(nav.dormClips??[]).filter(c=>!tiledShellClear({dormClips:[c]},prev,next))
+    .flatMap(c=>c.turns??[c.turn]).filter(p=>tiledLineClear(nav,prev,p)&&tiledLineClear(nav,p,next));
+   if(!pivots.length)return null;
+   const length=p=>Math.hypot(p[0]-prev[0],p[1]-prev[1])+Math.hypot(next[0]-p[0],next[1]-p[1]);
+   result.push(pivots.reduce((best,p)=>length(p)<length(best)?p:best));
   }
   result.push(next);prev=next;
  }
@@ -387,6 +404,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   // The courtyard's independent shells share one native colour sheet. Join
   // equal materials once; the original north plan stays a separate pass.
   const courtyard=combineMeshes([
+    ...makeDorm07Street(worldFromPixel,northAsset),
     ...makeDormSouthFacade(worldFromPixel,northAsset),
     ...makeDorm08NorthFacade(worldFromPixel,northAsset),
     ...makeDormEndwalls(worldFromPixel,northAsset),
@@ -394,6 +412,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     ...makeDorm09Endwalls(worldFromPixel,northAsset),
     ...makeDorm08Roof(worldFromPixel,northAsset),
     ...makeDorm09Roof(worldFromPixel,northAsset),
+    ...makeDorm07StreetPlates(worldFromPixel,northAsset),
   ]).map(g=>({...g,name:'r277-dorm-courtyard-material-'+g.tiledMaterial}));
   const modelGroups=[...combineMeshes(groups),paving,...courtyard];
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:modelGroups,
