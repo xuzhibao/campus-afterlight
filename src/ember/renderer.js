@@ -124,6 +124,9 @@ in vec3 vWeatherLocal;
 uniform sampler2D uMapImage;
 uniform int uMapImageMode;
 uniform int uR277Material;
+uniform bool uCircuitLight;
+uniform bool uGridReceiverOn;
+uniform vec4 uGridReceiver;
 uniform vec3 uR277Sun;
 uniform sampler2D uR277Contact;
 uniform vec4 uR277World;
@@ -368,7 +371,15 @@ void main(){
   float shine=pow(max(dot(bumpedN,hVec),0.),mix(42.,12.,rough))*(1.-rough)*nd*receiver;
   float socket=(1.-contact*.32)*(1.-groundDetail.z*.13);
   c=(baseCol*(sky+daylight*receiver)*socket+vec3(.15,.14,.11)*shine)*uLightness;
+  if(uGridReceiverOn&&uR277Material==1&&n.y>.9&&P.y<3.05){
+   vec2 midpoint=(uGridReceiver.xy+uGridReceiver.zw)*.5;
+   vec2 radius=(uGridReceiver.zw-uGridReceiver.xy)*.5;
+   float spot=1.-smoothstep(.18,1.,length((P.xz-midpoint)/radius));
+   c+=baseCol*vec3(.73,.37,.13)*spot; // local receiver only, no change elsewhere
+  }
  }
+
+ if(uCircuitLight)c=max(c,C*.94); // physical lens/line only, still subject to the same visibility rules
 
  // Real-Time 360-degree Vision Cone + True Wall-Occlusion Raycast Fog-of-War
  if(uVisionActive&&!isPitchBlack){
@@ -429,6 +440,9 @@ class OfflineRenderer{
       mapImageMode:gl.getUniformLocation(this.program,'uMapImageMode'),
       footRight:gl.getUniformLocation(this.program,'uFootRight'),
       r277Material:gl.getUniformLocation(this.program,'uR277Material'),
+      circuitLight:gl.getUniformLocation(this.program,'uCircuitLight'),
+      gridReceiverOn:gl.getUniformLocation(this.program,'uGridReceiverOn'),
+      gridReceiver:gl.getUniformLocation(this.program,'uGridReceiver'),
       r277Sun:gl.getUniformLocation(this.program,'uR277Sun'),
       r277Contact:gl.getUniformLocation(this.program,'uR277Contact'),
       r277World:gl.getUniformLocation(this.program,'uR277World'),
@@ -511,7 +525,7 @@ class OfflineRenderer{
         this.r277ShadowKey=shadowFrame.key;this.lightVP=shadowFrame.matrix;this.dirtyShadow=true;
       }
     }
-    if(this.dirtyShadow&&this.shadows&&(!look||angled)){gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(this.depthProgram);gl.uniformMatrix4fv(u.dVP,false,this.lightVP);for(const g of this.groups){if((g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north')continue;gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}gl.bindFramebuffer(gl.FRAMEBUFFER,null);this.dirtyShadow=false}
+    if(this.dirtyShadow&&this.shadows&&(!look||angled)){gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(this.depthProgram);gl.uniformMatrix4fv(u.dVP,false,this.lightVP);for(const g of this.groups){if(g.tiledSignal||(g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north')continue;gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}gl.bindFramebuffer(gl.FRAMEBUFFER,null);this.dirtyShadow=false}
     gl.viewport(0,0,w,h);const ln=this.lightness??1;gl.clearColor(.06*ln,.09*ln,.08*ln,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const p=this.program;gl.useProgram(p);gl.uniformMatrix4fv(u.vp,false,this.rig.vp);gl.uniformMatrix4fv(u.light,false,this.lightVP);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.uniform1i(u.shadow,0);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(u.atlas,1);
@@ -535,6 +549,9 @@ class OfflineRenderer{
     }
     gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,look?this.contactTextureFor(look.contact):this.atlas);gl.uniform1i(u.r277Contact,4);
     gl.uniform3fv(u.r277Sun,R277_SUN);
+    const receiverOn=!!(look?.gridReceiver&&angled&&this.gridRestored);
+    gl.uniform1i(u.gridReceiverOn,receiverOn);
+    if(receiverOn)gl.uniform4fv(u.gridReceiver,look.gridReceiver);
     if(look)gl.uniform4fv(u.r277World,look.contact.bounds);
     const [detailA,detailB]=look?.details??[];
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,detailA?this.mapTextureFor(detailA.image,gl.TEXTURE5):this.atlas);gl.uniform1i(u.r277ReliefA,5);
@@ -548,7 +565,8 @@ class OfflineRenderer{
     gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(u.mapImage,3);
     gl.uniform2f(u.footRight,this.rig.right[0],this.rig.right[2]);
     for(const g of this.groups){
-      if(!mapLayerVisible(g,this.rig))continue;
+      if(!mapLayerVisible(g,this.rig)||(g.tiledSignal&&(!look||!this.gridRestored)))continue;
+      gl.uniform1i(u.circuitLight,g.tiledSignal?1:0);
       const image=this.model.tiledAssets?.[g.tiledAsset];
       gl.uniform1i(u.mapImageMode,image?g.tiledTextureMode:0);
       gl.uniform1i(u.r277Material,look&&angled?g.tiledMaterial??0:0);
@@ -564,6 +582,7 @@ class OfflineRenderer{
     if(this.dynamic){
       gl.uniform1i(u.mapImageMode,0);
       gl.uniform1i(u.r277Material,0);
+      gl.uniform1i(u.circuitLight,0);
       gl.uniform1i(u.vertexColor,true);
       gl.uniform1i(u.matSlot,-2);
       gl.uniform1i(u.terrainSurface,0);
@@ -625,7 +644,7 @@ export function bindThreeGroundMaterial(material,texture,terrain){
 
 class ThreeRenderer{
   constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.cameraBasis=new T.Matrix4();this.hemi=new T.HemisphereLight(0xe8e8d6,0x686d58,1.75);this.scene.add(this.hemi);this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.atlasData=decodeCaizhiAtlas();this.outdoorModel=model;this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1;this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];}
-  setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const hasVC=!!(g.color&&g.color.length===g.pos.length);if(hasVC)geom.setAttribute('color',new T.BufferAttribute(g.color,3));const mesh=new T.Mesh(geom,new T.MeshStandardMaterial({color:hasVC?0xffffff:new T.Color().fromArray(g.color),vertexColors:hasVC,roughness:.88,side:T.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.groundSurface=model===this.outdoorModel&&groundSurfaceName(g.name);if(this.terrain&&mesh.userData.groundSurface)bindThreeGroundMaterial(mesh.material,this.terrainTexture,this.terrain);this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
+  setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const hasVC=!!(g.color&&g.color.length===g.pos.length);if(hasVC)geom.setAttribute('color',new T.BufferAttribute(g.color,3));const mesh=new T.Mesh(geom,new T.MeshStandardMaterial({color:hasVC?0xffffff:new T.Color().fromArray(g.color),vertexColors:hasVC,roughness:.88,side:T.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.groundSurface=model===this.outdoorModel&&groundSurfaceName(g.name);mesh.userData.circuitGroup=g;if(this.terrain&&mesh.userData.groundSurface)bindThreeGroundMaterial(mesh.material,this.terrainTexture,this.terrain);this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
   setGroundMaterial(terrain){
     this.terrainTexture?.dispose();
     this.terrain=terrain;
@@ -638,7 +657,7 @@ class ThreeRenderer{
     }
   }
   setDynamic(parts){const T=THREE;if(this.dynamic){this.scene.remove(this.dynamic);this.dynamic.geometry.dispose();this.dynamic.material.dispose()}const d=mergeParts(parts),g=new T.BufferGeometry();for(const [k,a]of[['position',d.pos],['normal',d.normal],['color',d.color]])g.setAttribute(k,new T.BufferAttribute(a,3));g.setIndex(new T.BufferAttribute(d.idx,1));this.dynamic=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.9}));this.dynamic.castShadow=true;this.scene.add(this.dynamic)}
-  render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;configureThreeCamera(this.camera,this.cameraBasis,r,w/h);const ln=this.lightness??1;if(this.hemi)this.hemi.intensity=1.75*Math.max(0.16,ln);this.sun.intensity=2*Math.max(0.08,ln);this.scene.background.setRGB(0.16*ln,0.20*ln,0.18*ln);this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
+  render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;configureThreeCamera(this.camera,this.cameraBasis,r,w/h);for(const mesh of this.staticGroup.children){const group=mesh.userData.circuitGroup;if(group?.tiledSignal)mesh.visible=this.model===this.outdoorModel&&!!this.gridRestored&&mapLayerVisible(group,r);}const ln=this.lightness??1;if(this.hemi)this.hemi.intensity=1.75*Math.max(0.16,ln);this.sun.intensity=2*Math.max(0.08,ln);this.scene.background.setRGB(0.16*ln,0.20*ln,0.18*ln);this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
 }
 function preferThree(){return Promise.resolve(false)}
 
@@ -657,7 +676,7 @@ class SoftwareRenderer{
   setGroundMaterial(terrain){this.terrain=terrain;this.key=''}
   setDynamic(parts){this.dynamic=parts}
   raster(groups,m,w,h,zbuf,pixels,depthOnly=false){let faces=0;const localTerrain=!depthOnly&&groups===this.groups&&this.model===this.outdoorModel?this.terrain:null;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){
-  if(depthOnly?((g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north'):!mapLayerVisible(g,this.rig))continue;
+  if(depthOnly?(g.tiledSignal||(g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north'):(!mapLayerVisible(g,this.rig)||g.tiledSignal&&(this.model!==this.outdoorModel||!this.gridRestored)))continue;
   const image=this.model.tiledAssets?.[g.tiledAsset],map=image?this.mapTextureFor(image):null;
   const p=g.pos,n=g.normal,ix=g.idx,col=g.color,uv=g.uv;
   for(let k=0;k<ix.length;k+=3){const a=ix[k]*3,b=ix[k+1]*3,c=ix[k+2]*3,nx=n[a],ny=n[a+1],nz=n[a+2];if(!g.billboard&&nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const bo=g.billboard?.[o/3]??0,x=p[o]+bo*this.rig.right[0],y=p[o+1],z=p[o+2]+bo*this.rig.right[2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
@@ -695,7 +714,7 @@ class SoftwareRenderer{
     }
     pixels[i]=color}}
   }}if(!depthOnly)this.faceCount=faces}
-  render(){const c=this.canvas,w=c.clientWidth,h=Math.max(1,c.clientHeight);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update();this.key=''}const key=[w,h,...this.rig.target,this.rig.yaw,this.rig.pitch,this.rig.height,this.lightness,this.shadows].join('|');if(key!==this.key){this.baseDepth=new Float32Array(w*h).fill(Infinity);this.baseImage=new ImageData(w,h);this.basePixels=new Uint32Array(this.baseImage.data.buffer);this.basePixels.fill(0xff2e3329);this.raster(this.groups,this.rig.vp,w,h,this.baseDepth,this.basePixels);this.key=key;this.staticPaints++}const pixels=new Uint32Array(this.basePixels),depth=new Float32Array(this.baseDepth);this.raster(this.dynamic,this.rig.vp,w,h,depth,pixels);this.ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),w,h),0,0)}
+  render(){const c=this.canvas,w=c.clientWidth,h=Math.max(1,c.clientHeight);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update();this.key=''}const key=[w,h,...this.rig.target,this.rig.yaw,this.rig.pitch,this.rig.height,this.lightness,this.shadows,!!this.gridRestored].join('|');if(key!==this.key){this.baseDepth=new Float32Array(w*h).fill(Infinity);this.baseImage=new ImageData(w,h);this.basePixels=new Uint32Array(this.baseImage.data.buffer);this.basePixels.fill(0xff2e3329);this.raster(this.groups,this.rig.vp,w,h,this.baseDepth,this.basePixels);this.key=key;this.staticPaints++}const pixels=new Uint32Array(this.basePixels),depth=new Float32Array(this.baseDepth);this.raster(this.dynamic,this.rig.vp,w,h,depth,pixels);this.ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),w,h),0,0)}
 }
 
 export {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree};

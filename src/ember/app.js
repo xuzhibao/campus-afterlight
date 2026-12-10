@@ -9,6 +9,8 @@ import {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRe
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
 import {TACTICAL_POINT_ICONS} from './tiled-tactical-icons.js';
 import {containedMapPoint} from './tiled-tactical-map.js';
+import {GRID_TASK_MARKS} from './tiled-grid-task-marks.js';
+import {EAST_DISTRIBUTION,gridRestored,distributionVisit,restoreDistribution} from './tiled-grid-service.js';
 import {loadCampusModel} from './model-loader.js';
 import {loadGroundMaterial} from './ground-material.js';
 import {TILED_ID,loadTiledCampus,tiledNavClass,nearestTiledWalk,seedTiledPosition,seedTiledActors,wireTiledServices,
@@ -30,7 +32,7 @@ import {ALL_SCENES_ATLAS,MAP_EDGE_PORTALS as LEGACY_PORTALS,OUTDOOR_LANDMARKS as
 import {SURVIVOR_CLASSES,applySurvivorClass,getDifficultyMods,getConsumableEffectiveness,canSafehouseRest,canUseSafehouseWater,computeThreatCausalSummary,advanceNpcQuestScavenge,deliverNpcQuestSupply,adjustFactionReputation,getFactionTradeModifiers,BODY_PARTS,WOUND_TYPES,STANCES,WEATHER_PRESETS,SURVIVAL_SKILLS,SURVIVOR_TRAITS,CRAFT_RECIPES,SVG_HUD_ICONS,renderAnatomicalSilhouetteSVG,ensurePzState,formatPzClock,computeMoodles,emitNoiseRipple,bandagePart,disinfectOrSplintPart,craftSurvivalRecipe,triggerCampusMetaEvent,lootAirdropCrate,barricadeBuilding,scavengeBuildingFloor,tickPzCampus,performCampusMeleeSwing,performCampusShoveOrStomp,performCampusDodgeRoll,getAimedZombie,toggleCampusDoor,lerpAngle,DEFAULT_WORLD_DOORS,fireCampusWeapon,interactCampusVehicle,tendCampusCrop,handleZombieCorpse,createMcpBridge} from './pz-survival.js';
 
 'use strict';
-let LAYOUT=LEGACY_LAYOUT,MAP_EDGE_PORTALS=LEGACY_PORTALS,OUTDOOR_LANDMARKS=LEGACY_LANDMARKS,tiledWorld=null,tiledMapImage=null;
+let LAYOUT=LEGACY_LAYOUT,MAP_EDGE_PORTALS=LEGACY_PORTALS,OUTDOOR_LANDMARKS=LEGACY_LANDMARKS,tiledWorld=null,tiledMapImage=null,distributionSite=null;
 const TXT={title:'\u4f59\u70ec\u6821\u56ed',district:'\u5357\u751f\u6d3b\u533a',bag:'\u968f\u8eab\u80cc\u5305',nearby:'\u9644\u8fd1\u5bb9\u5668',character:'\u4eba\u7269',map:'\u6821\u56ed\u5730\u56fe',buildings:'\u5efa\u7b51\u7d22\u5f15',log:'\u884c\u52a8\u65e5\u5fd7',settings:'\u8bbe\u7f6e',health:'\u5065\u5eb7',equipment:'\u88c5\u5907',attributes:'\u5c5e\u6027',skills:'\u6280\u80fd',close:'\u5173\u95ed',minimize:'\u6700\u5c0f\u5316',quantity:'\u6570\u91cf',weight:'\u8d1f\u91cd',name:'\u7269\u54c1',category:'\u5206\u7c7b',condition:'\u72b6\u6001',transfer:'\u8f6c\u79fb',transferSelected:'\u8f6c\u79fb\u6240\u9009',takeAll:'\u62ff\u53d6\u5168\u90e8',selected:'\u5df2\u9009',search:'\u641c\u7d22\u7269\u54c1...',empty:'\u6ca1\u6709\u7b26\u5408\u6761\u4ef6\u7684\u7269\u54c1',used:'\u4f7f\u7528',equip:'\u88c5\u5907',unequip:'\u5378\u4e0b\u88c5\u5907',equipped:'\u5df2\u88c5\u5907',split:'\u62c6\u5206\u5806\u53e0',drop:'\u4e22\u5f03\u5230\u5730\u9762',inspect:'\u67e5\u770b\u8be6\u60c5',cancel:'\u53d6\u6d88',confirm:'\u786e\u5b9a',pause:'\u6682\u505c',resume:'\u7ee7\u7eed',stop:'\u505c\u6b62',action:'\u884c\u52a8\u961f\u5217',open:'\u6253\u5f00\u5bb9\u5668',approach:'\u9760\u8fd1\u5e76\u6253\u5f00',focus:'\u67e5\u770b',walk:'\u524d\u5f80',distance:'\u8ddd\u79bb',dining:'\u5357\u533a\u98df\u5802',dorm:'\u5bbf\u820d',floor:'\u5c42',full:'\u5168\u6821',south:'\u751f\u6d3b\u533a',follow:'\u8ddf\u968f',move:'\u6b65\u884c\u524d\u5f80',completed:'\u5df2\u5b8c\u6210',interrupted:'\u5df2\u4e2d\u65ad',tooFar:'\u8ddd\u79bb\u8fc7\u8fdc\uff0c\u8bf7\u5148\u9760\u8fd1\u5bb9\u5668',fullBag:'\u76ee\u6807\u5bb9\u5668\u5269\u4f59\u8d1f\u91cd\u4e0d\u8db3',missing:'\u7269\u54c1\u6570\u91cf\u5df2\u53d8\u5316',equippedError:'\u8bf7\u5148\u5378\u4e0b\u5df2\u88c5\u5907\u7684\u7269\u54c1',noPath:'\u627e\u4e0d\u5230\u53ef\u901a\u884c\u8def\u7ebf',defaultHint:'I \u80cc\u5305 / C \u4eba\u7269 / B \u5efa\u7b51 / \u53f3\u952e\u4ea4\u4e92',save:'\u672c\u5730\u5b58\u6863',saved:'\u5df2\u4fdd\u5b58\u5230\u6b64\u6d4f\u89c8\u5668',notSaved:'\u6d4f\u89c8\u5668\u7981\u6b62\u672c\u5730\u5b58\u6863\uff0c\u5f53\u524d\u4f1a\u8bdd\u4ecd\u53ef\u6e38\u73a9',reset:'\u91cd\u7f6e\u53c2\u8003\u5b58\u6863',restoreLayout:'\u91cd\u7f6e\u7a97\u53e3\u5e03\u5c40',normal:'\u826f\u597d',buildingInfo:'一楼门窗已被木板封死，可在建筑入口集结或搜寻外围物资箱',survivor:'\u6821\u56ed\u5e78\u5b58\u8005',supply:'\u503c\u5b88\u70b9\u50a8\u7269\u67dc',medical:'\u533b\u7597\u8865\u7ed9\u7bb1',workshop:'\u7ef4\u4fee\u5de5\u5177\u67dc',ground:'\u5730\u9762\u7269\u54c1',mark:'\u6807\u8bb0\u4f4d\u7f6e',toolMissing:'\u7f3a\u5c11\u64ac\u9501\u5de5\u5177',lockpick:'\u64ac\u9501',tools:'\u5de5\u5177',food:'\u98df\u54c1',medicine:'\u533b\u7597',material:'\u6750\u6599',clothing:'\u8863\u7269',knowledge:'\u8d44\u6599'};
 TXT.services='营地电台';TXT.schedule='巡逻计划';TXT.expedition='废墟出征';TXT.craft='手工与改装';TXT.pzskills='专长';TXT.defaultHint='左键移动/挥砍 · 按住右键瞄准 · [Space]翻滚/推搡 · [E]交互 · [I]背包 · [T]电台任务';TXT.reset='重置求生档案';TXT.tooFar='够不着该储物箱，请走近至 3 米内再翻找。';
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -96,7 +98,7 @@ function renderHotbar(){
   return `<button data-slot-idx="${i}" data-use="${type}" class="${row?(row.equipped?'equipped-slot':''):'empty-slot'}" title="${d.name} [${i+1}]"><em>${i+1}</em>${img(d.icon)}<i class="slot-cnt">${cnt}</i></button>`;
  }).join('');
 }
-function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="world" tabindex="0" aria-label="3D campus"></canvas><div id="hud"><div id="brand"><strong>${TXT.title}</strong><small>末日求生沙盒</small></div><div id="location">${TXT.district}<br><span class="muted">南生活区避难营地 · 封锁第 07 日</span></div><nav id="toolrail"></nav><div id="clock"><strong>16:42</strong><div>09 / 21 &nbsp; \u5b66\u671f\u7b2c 07 \u65e5</div><div>\u6674\u95f4\u591a\u4e91 &nbsp; 21 &#176;C</div></div><div id="views"><select id="quick-scene-sel" class="qa-only qa-hidden" aria-label="12大场景切换" style="height:28px;font-size:11.5px;background:#141a15;color:#e8dec0;border:1px solid #5a6650;padding:0 6px;margin-right:4px"><option value="">🗺️ 12大场景直达...</option>${ALL_SCENES_ATLAS.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select><button data-view="full">${TXT.full}</button><button data-view="south" class="active">${TXT.south}</button><button data-view="follow">${TXT.follow}</button></div><div id="camera-angles" role="group" aria-label="观察机位"><button type="button" data-angle="north" aria-pressed="false">${CAMERA_ANGLE_ICONS.north}<span>正北俯瞰</span></button><button type="button" data-angle="dimetric" aria-pressed="false">${CAMERA_ANGLE_ICONS.dimetric}<span>斜角巡察</span></button><button type="button" id="camera-quarter-turn" aria-label="斜角机位转向 90 度" title="斜角机位转向 90 度" disabled><span aria-hidden="true">↻</span> <span id="camera-bearing">90°</span></button></div><div id="compass">N &#8593;</div><div id="moodlerail" aria-label="PZ生存状态徽章栏"></div><div id="quest-tracker" class="hidden"></div><div id="tutorial-hud" class="hidden"></div><div id="causal-hud" class="causal-hud"></div><div id="start-screen" class="hidden"></div><div id="pause-menu" class="hidden"></div><div id="world-hover" class="hidden"></div><div id="worldlabels"></div><div id="combat-floaters"></div><div id="pz-tv-win" class="hidden" role="dialog" aria-label="瓦卢科技电视"></div><div id="edge-prompt" class="hidden" role="button" tabindex="0"></div><div id="playerlabel" class="worldlabel">${TXT.survivor}</div><div id="bottomhud"><div id="survivor"><b>${TXT.survivor}</b><span class="ecg-box" title="实时心率与应激波形"><svg viewBox="0 0 54 16" fill="none"><polyline id="ecg-line" points="0,9 10,9 14,3 18,14 22,6 26,11 30,9 54,9" stroke="#76b888" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span id="carry"></span></div><div id="vitals"><div><label>HP <span id="hptext"></span></label><div class="bar red"><i id="hpbar"></i></div></div><div><label>STA <span id="statext"></span></label><div class="bar"><i id="stabar"></i></div></div></div><div class="vitals-mini-grid" id="vitals-mini"></div><div id="hotbar"></div><div id="pzactions"><button id="pz-stance-btn" title="切换潜行/常速姿态 [X]">${SVG_HUD_ICONS.stance}<span>常速</span><kbd>X</kbd></button><button id="pz-flash-btn" title="开关战术手电筒光锥 [F]">${SVG_HUD_ICONS.flashlight}<span>手电</span><kbd>F</kbd></button><button id="pz-swing-btn" title="按住右键瞄准后左键挥砍，或点击直接挥砍">${SVG_HUD_ICONS.swing}<span>挥砍</span><kbd>左键</kbd></button><button id="pz-fire-btn" title="9mm手枪远程射击 [R]">${SVG_HUD_ICONS.firearm}<span id="pz-ammo-txt">射击 16</span><kbd>R</kbd></button><button id="pz-shout-btn" title="大声呼喊制造声波引开尸群 [H]">${SVG_HUD_ICONS.shout}<span>呼喊</span><kbd>H</kbd></button></div></div><div id="footer"><span id="status">${TXT.defaultHint}</span><span id="engine" class="qa-only qa-hidden"></span></div></div><div id="windows"></div><div id="queue" class="queue hidden"><div class="queuehead"><span>${TXT.action}</span><button id="collapseq" aria-label="collapse">&#8722;</button></div><div class="qbody"><strong id="qname"></strong><small id="qdetail"></small><div class="bar"><i id="qprogress"></i></div><small id="qnext"></small><div class="controls"><button id="pauseq">${TXT.pause}</button><button id="stopq">${TXT.stop}</button></div></div></div><div id="menu" class="hidden" role="menu"></div><div id="tooltip" class="hidden"></div><div id="toast" role="status"></div><div id="dialog" class="dialog-overlay hidden"></div><div id="loading"><b>${TXT.title}</b><progress></progress><small id="loadtext">\u8f7d\u5165\u6821\u56ed\u6a21\u578b...</small></div>`;
+function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="world" tabindex="0" aria-label="3D campus"></canvas><div id="hud"><div id="brand"><strong>${TXT.title}</strong><small>末日求生沙盒</small></div><div id="location">${TXT.district}<br><span class="muted">南生活区避难营地 · 封锁第 07 日</span></div><nav id="toolrail"></nav><div id="clock"><strong>16:42</strong><div>09 / 21 &nbsp; \u5b66\u671f\u7b2c 07 \u65e5</div><div>\u6674\u95f4\u591a\u4e91 &nbsp; 21 &#176;C</div></div><div id="views"><select id="quick-scene-sel" class="qa-only qa-hidden" aria-label="12大场景切换" style="height:28px;font-size:11.5px;background:#141a15;color:#e8dec0;border:1px solid #5a6650;padding:0 6px;margin-right:4px"><option value="">🗺️ 12大场景直达...</option>${ALL_SCENES_ATLAS.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select><button data-view="full">${TXT.full}</button><button data-view="south" class="active">${TXT.south}</button><button data-view="follow">${TXT.follow}</button></div><div id="camera-angles" role="group" aria-label="观察机位"><button type="button" data-angle="north" aria-pressed="false">${CAMERA_ANGLE_ICONS.north}<span>正北俯瞰</span></button><button type="button" data-angle="dimetric" aria-pressed="false">${CAMERA_ANGLE_ICONS.dimetric}<span>斜角巡察</span></button><button type="button" id="camera-quarter-turn" aria-label="斜角机位转向 90 度" title="斜角机位转向 90 度" disabled><span aria-hidden="true">↻</span> <span id="camera-bearing">90°</span></button></div><div id="compass">N &#8593;</div><div id="moodlerail" aria-label="PZ生存状态徽章栏"></div><div id="quest-tracker" class="hidden"></div><div id="tutorial-hud" class="hidden"></div><div id="causal-hud" class="causal-hud"></div><div id="start-screen" class="hidden"></div><div id="pause-menu" class="hidden"></div><div id="world-hover" class="hidden"></div><div id="worldlabels"></div><span id="grid-site-label" class="worldlabel hidden" aria-hidden="true"></span><div id="combat-floaters"></div><div id="pz-tv-win" class="hidden" role="dialog" aria-label="瓦卢科技电视"></div><div id="edge-prompt" class="hidden" role="button" tabindex="0"></div><div id="playerlabel" class="worldlabel">${TXT.survivor}</div><div id="bottomhud"><div id="survivor"><b>${TXT.survivor}</b><span class="ecg-box" title="实时心率与应激波形"><svg viewBox="0 0 54 16" fill="none"><polyline id="ecg-line" points="0,9 10,9 14,3 18,14 22,6 26,11 30,9 54,9" stroke="#76b888" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span id="carry"></span></div><div id="vitals"><div><label>HP <span id="hptext"></span></label><div class="bar red"><i id="hpbar"></i></div></div><div><label>STA <span id="statext"></span></label><div class="bar"><i id="stabar"></i></div></div></div><div class="vitals-mini-grid" id="vitals-mini"></div><div id="hotbar"></div><div id="pzactions"><button id="pz-stance-btn" title="切换潜行/常速姿态 [X]">${SVG_HUD_ICONS.stance}<span>常速</span><kbd>X</kbd></button><button id="pz-flash-btn" title="开关战术手电筒光锥 [F]">${SVG_HUD_ICONS.flashlight}<span>手电</span><kbd>F</kbd></button><button id="pz-swing-btn" title="按住右键瞄准后左键挥砍，或点击直接挥砍">${SVG_HUD_ICONS.swing}<span>挥砍</span><kbd>左键</kbd></button><button id="pz-fire-btn" title="9mm手枪远程射击 [R]">${SVG_HUD_ICONS.firearm}<span id="pz-ammo-txt">射击 16</span><kbd>R</kbd></button><button id="pz-shout-btn" title="大声呼喊制造声波引开尸群 [H]">${SVG_HUD_ICONS.shout}<span>呼喊</span><kbd>H</kbd></button></div></div><div id="footer"><span id="status">${TXT.defaultHint}</span><span id="engine" class="qa-only qa-hidden"></span></div></div><div id="windows"></div><div id="queue" class="queue hidden"><div class="queuehead"><span>${TXT.action}</span><button id="collapseq" aria-label="collapse">&#8722;</button></div><div class="qbody"><strong id="qname"></strong><small id="qdetail"></small><div class="bar"><i id="qprogress"></i></div><small id="qnext"></small><div class="controls"><button id="pauseq">${TXT.pause}</button><button id="stopq">${TXT.stop}</button></div></div></div><div id="menu" class="hidden" role="menu"></div><div id="tooltip" class="hidden"></div><div id="toast" role="status"></div><div id="dialog" class="dialog-overlay hidden"></div><div id="loading"><b>${TXT.title}</b><progress></progress><small id="loadtext">\u8f7d\u5165\u6821\u56ed\u6a21\u578b...</small></div>`;
  const tool=[['bag','bag','I'],['character','person','C'],['craft','wrench','K'],['services','services','T'],['schedule','schedule','Y'],['expedition','expedition','V'],['map','map','M'],['buildings','building','B'],['log','book','J'],['settings','settings','O']];$('#toolrail').innerHTML=tool.map(([id,icon,key])=>`<button title="${TXT[id]} [${key}]" aria-label="${TXT[id]}" data-tool="${id}">${img(icon)}<span class="key">${key}</span></button>`).join('');$('#toolrail').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)toggle(b.dataset.tool)};
  $('#views').onclick=e=>{if(e.target.dataset.view)setView(e.target.dataset.view)};
  $('#camera-angles').onclick=e=>{const button=e.target.closest('button');if(button?.id==='camera-quarter-turn')setCameraAngle('quarter-turn');else if(button?.dataset.angle)setCameraAngle(button.dataset.angle)};const qSel=$('#quick-scene-sel');if(qSel)qSel.onchange=e=>{if(e.target.value)switchScene(e.target.value);};renderHotbar();$('#hotbar').onclick=e=>{const b=e.target.closest('[data-use]');if(b)quickUse(b.dataset.use)};
@@ -460,6 +462,7 @@ function campusContextInteract(){
   if(exit&&Math.hypot(exit.x-p.x,exit.z-p.z)<=1.8)return exitBuildingInterior();
  }
  if(tiledWorld&&!ui.indoor&&!field?.active){
+  if(currentGridVisit()?.near&&!isWorldPaused())return connectGridSite();
   const building=LAYOUT.buildings.find(b=>b.playableInterior&&Math.hypot(b.entrance[0]-p.x,b.entrance[2]-p.z)<3.2);
   if(building)return enterBuildingInterior(building.id);
  }
@@ -1633,9 +1636,73 @@ function renderCausalHud(){
  el.innerHTML=`<div class="causal-head"><span>威胁与因果 · 逼近 ${sum.approachingCount} 只</span><button id="causal-toggle" type="button">${ui.causalOpen?'收起 ▴':'展开 ▾'}</button></div>`+(ui.causalOpen?`<div class="causal-body"><div><b>最近噪音：</b>${esc(sum.lastNoise.label)} · ${sum.lastNoise.radius}m</div><div><b>逼近尸群：</b>${sum.approachingCount} 只（最近 ${distTxt}）</div><div><b>创伤状态：</b>伤口 ${sum.woundCount} 处 · 感染 ${sum.infection}% · 永久创伤 ${sum.permanentTrauma} 层</div></div>`:'');
  const btn=el.querySelector('#causal-toggle');if(btn)btn.onclick=()=>{ui.causalOpen=!ui.causalOpen;renderCausalHud();};
 }
+function gridInteractionContext(){
+ const p=state.player,outdoor=!!distributionSite&&!ui.indoor&&!field?.active;
+ return {outdoor,walkable:outdoor&&isFree(p.x,p.z)&&Math.hypot(p.x-distributionSite.x,p.z-distributionSite.z)<=EAST_DISTRIBUTION.reach&&
+  tiledLineClear(nav,[p.x,p.z],[distributionSite.x,distributionSite.z])};
+}
+function currentGridVisit(){
+ return distributionSite?distributionVisit(state,distributionSite,gridInteractionContext()):null;
+}
+function connectGridSite(){
+ const proposed=restoreDistribution(state,distributionSite,gridInteractionContext());
+ if(!proposed.changed){
+  if(proposed.result==='already-restored')notify('馈线已经接通。');
+  return proposed;
+ }
+ const previous=state.gridService;
+ state.gridService=proposed.record;
+ if(!persist()){
+  if(previous===undefined)delete state.gridService;else state.gridService=previous;
+  notify('供电记录未能写入。',true);return {changed:false,result:'save-unavailable'};
+ }
+ say('馈线已接通。东区走廊已复电。');
+ renderer.gridRestored=true;renderQuestTracker();ui.dirty=true;
+ return proposed;
+}
+function renderGridGoal(el,visit){
+ let card=el.querySelector('#grid-task');
+ if(!card){
+  el.innerHTML='<section id="grid-task"><div class="qt-head"><span>当前主线目标</span><b data-grid-status aria-live="polite"></b></div><div class="qt-title grid-task-title"><span data-grid-mark></span><span data-grid-title></span></div><div class="qt-desc" data-grid-desc></div><div class="qt-actions"><button type="button" data-grid-goal>步行前往</button><button type="button" data-grid-radio>电台任务 [T]</button></div></section>';
+  card=el.querySelector('#grid-task');
+  card.querySelector('[data-grid-goal]').onclick=()=>{
+   const now=currentGridVisit();
+   if(!now||now.near||now.phase==='restored'||isWorldPaused())return;
+   moveTo(distributionSite.x,distributionSite.z,EAST_DISTRIBUTION.name);
+   setView('follow');$('#world').focus({preventScroll:true});
+  };
+  card.querySelector('[data-grid-radio]').onclick=()=>show('services');
+ }
+ const restored=visit.phase==='restored',near=visit.phase==='near';
+ if(card.dataset.phase!==visit.phase){
+  card.dataset.phase=visit.phase;
+  card.querySelector('[data-grid-status]').textContent=restored?'供电恢复':near?'已到达':'等候复电';
+  card.querySelector('[data-grid-mark]').innerHTML=restored?GRID_TASK_MARKS.restored:GRID_TASK_MARKS.idle;
+  card.querySelector('[data-grid-title]').textContent=restored?'走廊已复电':'修复配电枢纽';
+  card.querySelector('[data-grid-goal]').hidden=restored||near;
+  card.querySelector('[data-grid-radio]').hidden=!restored;
+ }
+ const detail=restored?'东区应急电站 · 走廊灯已亮。':near?'东区应急电站 · 按 [E] 接通馈线。':
+  '走近东区应急电站的旧配电枢纽 · 直线 '+Math.round(visit.dist)+' 米';
+ const line=card.querySelector('[data-grid-desc]');
+ if(line.textContent!==detail)line.textContent=detail;
+ el.classList.remove('hidden');
+}
+function renderGridSiteLabel(){
+ const el=$('#grid-site-label'),visit=currentGridVisit();
+ if(!el)return;
+ if(!visit||visit.dist>28||isWorldPaused()||rig.height>=120){el.classList.add('hidden');return;}
+ const p=rig.project([distributionSite.x,5.65,distributionSite.z-2.4]);
+ if(p.x<95||p.x>innerWidth-95||p.y<45||p.y>innerHeight-104){el.classList.add('hidden');return;}
+ const text=visit.phase==='restored'?'馈线已接通':visit.near?'[E] 接通馈线':'配电枢纽';
+ if(el.textContent!==text)el.textContent=text;
+ el.dataset.phase=visit.phase;el.style.left=p.x+'px';el.style.top=p.y+'px';el.classList.remove('hidden');
+}
 function renderQuestTracker(){
  const el=$('#quest-tracker');if(!el||!rpg)return;
  if(field?.active){el.classList.add('hidden');return;}
+ const staged=currentGridVisit();
+ if(staged){renderGridGoal(el,staged);return;}
  const objs=(typeof rpg.game.getObjectives==='function'?rpg.game.getObjectives():rpg.game.state.objectives)||[];
  const cur=objs.find(o=>o.unlocked&&!o.claimed)||objs[0];
  if(!cur){el.classList.add('hidden');return;}
@@ -2218,7 +2285,7 @@ function tick(now){
   if(ui.dirty&&now-lastPaint>(renderer instanceof SoftwareRenderer?110:renderer?.isSwiftShader?220:16)){
    rig.update();
    if(now-lastDynamicUpload>65){renderer.setDynamic(dynamicParts());lastDynamicUpload=now;}
-   renderer.render();updateLabels();syncCameraAngles();lastPaint=now;ui.dirty=false;
+   renderer.gridRestored=gridRestored(state);renderer.render();updateLabels();renderGridSiteLabel();syncCameraAngles();lastPaint=now;ui.dirty=false;
   }
  }catch(err){
   console.error('[Ember tick error]',err);
@@ -2243,6 +2310,9 @@ async function boot(){
   OUTDOOR_LANDMARKS=tiledWorld.tactical.map(p=>({...p,id:String(p.id),desc:'R277 战术点'}));
   wireTiledServices(tiledWorld,SERVICE_POINTS,DEPOT_POSITION,STORAGE_POINTS);
   if(campusRaw===null)state=seedTiledPosition(state,tiledWorld);
+  const [x,z]=worldFromPixel(...EAST_DISTRIBUTION.approachPx),pin=tiledWorld.point(EAST_DISTRIBUTION.pointId);
+  if(pin&&EAST_DISTRIBUTION.pinPx.every((v,i)=>pin.pixel[i]===v)&&tiledNavClass(tiledWorld.nav,x,z)===0)
+   distributionSite={x,z};
   if(!state.activeField&&!state.activeDungeon){
    const [x,z]=nearestTiledWalk(nav,state.player.x,state.player.z)??[tiledWorld.start.x,tiledWorld.start.z];
    Object.assign(state.player,{x,z});
@@ -2275,7 +2345,7 @@ async function boot(){
  if(rpg.game.state.roomId==='stadium'&&rpg.game.state.activity&&distance(SERVICE_POINTS.stadium)>4.5){rpg.toggleActivityPause();rpg.note='运动场服务已映射到包内实际模型；原训练/排程进度保留，请抵达后继续。';}
  renderer.shadows=state.options.shadows;
  dungeonLedger=new CampusDungeonLedger(rpg,{storage:localStorage,writeCampus:writeCampusState,canWrite:()=>ready&&!loadFailure&&!restoreTransition,arena,notify:say,onSettled:()=>field.finishDungeon(),onPhase:phase=>{if(fieldUI&&['ready','upgrade','won','dead'].includes(phase)){fieldUI.tab='dungeon';show('expedition');}}});
- field=new CampusFieldSession(rpg,{sceneChanged:fieldSceneChanged,notify:say,dungeon:dungeonLedger,canAct:()=>ready&&!loadFailure&&!restoreTransition,onStoryOpen:()=>{ui.keys.clear();ui.path=[];ui.queue.current=null;ui.queue.jobs=[];ui.queue.paused=false;if(fieldUI){fieldUI.tab='investigate';show('expedition');}ui.dirty=true;saveSoon();}});const restored=field.restore();if(!restored.ok)throw Error(restored.message);setupWindows();setupWorld();setView(field.active?'follow':'south');$('#world').dataset.zone=field.zone;$('#engine').textContent=renderer.name+(tiledWorld?' / TILED R277':' / '+Math.round(renderer.model.triangles/1000)+'k TRI');renderer.setDynamic(dynamicParts());renderer.render();updateLabels();ready=true;if(!persist())say(loadFailure||TXT.notSaved,true);$('#loading').classList.add('hidden');lastTick=performance.now();ui.dirty=false;requestAnimationFrame(tick);ensurePzState(state,LAYOUT.buildings);
+ field=new CampusFieldSession(rpg,{sceneChanged:fieldSceneChanged,notify:say,dungeon:dungeonLedger,canAct:()=>ready&&!loadFailure&&!restoreTransition,onStoryOpen:()=>{ui.keys.clear();ui.path=[];ui.queue.current=null;ui.queue.jobs=[];ui.queue.paused=false;if(fieldUI){fieldUI.tab='investigate';show('expedition');}ui.dirty=true;saveSoon();}});const restored=field.restore();if(!restored.ok)throw Error(restored.message);setupWindows();setupWorld();setView(field.active?'follow':'south');$('#world').dataset.zone=field.zone;$('#engine').textContent=renderer.name+(tiledWorld?' / TILED R277':' / '+Math.round(renderer.model.triangles/1000)+'k TRI');renderer.setDynamic(dynamicParts());renderer.gridRestored=gridRestored(state);renderer.render();updateLabels();renderGridSiteLabel();ready=true;if(!persist())say(loadFailure||TXT.notSaved,true);$('#loading').classList.add('hidden');lastTick=performance.now();ui.dirty=false;requestAnimationFrame(tick);ensurePzState(state,LAYOUT.buildings);
  const _mcpApi=createMcpBridge({getState:()=>state,getRpg:()=>rpg,getLayout:()=>LAYOUT,moveTo,toggleStance:togglePzStance,toggleFlashlight:togglePzFlashlight,shout:campusShoutLure,swing:campusMeleeSwing,fireWeapon:campusFireWeapon,interactVehicle:campusVehicleAction,tendCrop:campusTendCrop,handleCorpse:campusCorpseAction,bandage:campusBandagePart,clinicalTreat:campusClinicalTreat,craftRecipe:campusCraftRecipe,triggerEvent:campusTriggerEvent,lootAirdrop:campusLootAirdrop,setAgentDiplomacy:campusSetAgentDiplomacy,barricade:campusBarricadeBuilding,scavengeFloor:campusScavengeFloor,enterBuilding:enterBuildingInterior,exitBuilding:exitBuildingInterior,interactIndoor:interactIndoorProp,switchScene,walkToPortal:walkToPortalAndEnter,switchModelLod,shoveOrStomp:campusShoveOrStomp,campusDodgeRoll,toggleDoor:campusToggleDoor});
  const _emberApi={get pz(){return state.pz;},spawnFloater,showPauseMenu,audio:pzAudio,mcp:_mcpApi,scenes:ALL_SCENES_ATLAS,portals:MAP_EDGE_PORTALS,walkToPortalAndEnter,switchScene,switchModelLod,enterBuildingInterior,exitBuildingInterior,interactIndoorProp,landmarks:OUTDOOR_LANDMARKS,togglePzStance,togglePzFlashlight,campusShoutLure,campusMeleeSwing,campusShoveOrStomp,campusDodgeRoll,campusToggleDoor,campusContextInteract,campusFireWeapon,campusVehicleAction,campusTendCrop,campusCorpseAction,campusBandagePart,campusClinicalTreat,campusCraftRecipe,campusTriggerEvent,campusLootAirdrop,campusSetAgentDiplomacy,campusBarricadeBuilding,campusScavengeFloor,source:tiledWorld?.manifest??SOURCE_MANIFEST,tiledWorld,nav,get state(){return state},ui,model,rig,renderer,layout:LAYOUT,owner,weight,transferError,queueTransfers,stopActions,moveTo,findPath,isFree,show,setView,focusBuilding,renderInventories,refresh:()=>{ui.dirty=true},initialState,rpg,services,scheduleUI,field,fieldUI,dungeonLedger,startSchedule,pauseSchedule,servicePoints:SERVICE_POINTS,reset:resetCampus,project:p=>rig.project(p),get ready(){return ready}};log(field.active?'电台重连成功：当前身处校外危险区，按 [V] 打开战地指挥，[G] 切换自主迎敌。':'电台重连成功：当前位于'+(tiledWorld?tiledWorld.start.name:'南生活区避难营地')+'，按 [I] 整理行囊，[T] 联络营地伙伴，[V] 开拔出征。');if(rpg.note)say(rpg.note);if(field.isDungeon&&field.simulation.state.phase!=='playing'){fieldUI.tab='dungeon';show('expedition');}driveSchedule();updateQueue();if(location.search.includes('debug=1')||state.options?.qaTools){window.CAMPUS_MCP=_mcpApi;window.EMBER=_emberApi;$$('.qa-only').forEach(x=>x.classList.remove('qa-hidden'));}applyUiPrefs();if(!location.search.includes('autostart=1'))showStartScreen();else{renderTutorialHud();renderQuestTracker();}}
 boot().catch(e=>{loadFailure ||= e.message;console.error(e);$('#loadtext').textContent='\u521d\u59cb\u5316\u5931\u8d25: '+e.message;$('#loading progress')?.remove()});

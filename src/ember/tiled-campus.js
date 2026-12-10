@@ -2,6 +2,8 @@ import {createWorldData} from "../world-data.js";
 import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches,landmarkWeatherCode,facadeWeather} from './tiled-light.js';
 import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from './tiled-look-landmarks.js';
 import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from './tiled-look-annex-zinc.js';
+import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIGHTS,TILED_DISTRIBUTION_REPLACES_SPRITES} from './tiled-look-distribution.js';
+const replacedStationSprites=new Set(TILED_DISTRIBUTION_REPLACES_SPRITES);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
 const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
@@ -215,9 +217,9 @@ function scenery(item,image){
     uv:regionUV(item.crop,image.width,image.height),asset:item.file,view:'angled',
     billboard:[l,l,r,r],normal:[0,.58,.82],material:item.role==='canopy'?R277_MATERIAL.leaf:R277_MATERIAL.wood});
 }
-function mergeLookParts(makeBox){
+function mergeLookParts(makeBox,parts=sceneDetail,tiledSignal){
  const bins=new Map();
- for(const part of sceneDetail){
+ for(const part of parts){
   const [x0,z0]=worldFromPixel(...part.boxPx.slice(0,2)),[x1,z1]=worldFromPixel(...part.boxPx.slice(2));
   const [bottom,top]=part.y,material=R277_MATERIAL[part.response]??R277_MATERIAL.stone;
   const color=linearColor(part.color);
@@ -241,7 +243,7 @@ function mergeLookParts(makeBox){
    }
    v+=g.pos.length/3;
   }
-  return {pos:p,normal:n,weather,idx,color,name:'r277-rebuilt-depth',tiledView:'angled',tiledMaterial:material};
+  return {pos:p,normal:n,weather,idx,color,name:tiledSignal?'r277-circuit-light':'r277-rebuilt-depth',tiledView:'angled',tiledMaterial:material,tiledSignal};
  });
 }
 function combineMeshes(groups){
@@ -285,15 +287,18 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     body.tiledView='angled';groups.push(body);
   }
   for(const item of (options.sprites??[])){
-    const bitmap=assets[item.file];if(bitmap)groups.push(scenery(item,bitmap));
+    const bitmap=assets[item.file];if(bitmap&&!replacedStationSprites.has(item.id))groups.push(scenery(item,bitmap));
   }
-  groups.push(...mergeLookParts(makeBox));
+  groups.push(...mergeLookParts(makeBox,[...sceneDetail,...TILED_DISTRIBUTION_PARTS]));
+  groups.push(...mergeLookParts(makeBox,TILED_DISTRIBUTION_LIGHTS,'east-distribution'));
   const [x0,z0,x1,z1]=world.bounds;
-  const tiledLook={contact:makeTiledContactField(world,options.sprites??[],worldFromPixel),
+  const [a,b,c,d]=TILED_DISTRIBUTION_POWER.receiver.pavingBoundsPx;
+  const gridReceiver=[...worldFromPixel(a,b),...worldFromPixel(c,d)];
+  const tiledLook={gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:combineMeshes(groups),
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,0),
-    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length};
+    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length};
 }
 
 export async function loadTiledCampus(baseUrl,makeBox){

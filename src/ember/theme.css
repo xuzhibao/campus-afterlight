@@ -2544,3 +2544,15 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .tiled-campus #views { left:84px; }
   .tiled-campus #views .qa-only { max-width:90px; }
 }
+
+
+.grid-task-title { display:flex; align-items:center; gap:8px; }
+[data-grid-mark] { flex:0 0 16px; width:16px; height:16px; color:var(--muted); }
+[data-grid-mark] svg { display:block; width:16px; height:16px; }
+#grid-task[data-phase="near"] [data-grid-status],
+#grid-task[data-phase="restored"] [data-grid-mark],
+#grid-task[data-phase="restored"] [data-grid-status] { color:var(--brass); }
+#grid-task .qt-actions:not(:has(> :not([hidden]))) { display:none; }
+#grid-site-label { color:#fff0cf; pointer-events:none; }
+#grid-site-label[data-phase="restored"] { color:var(--brass); }
+#grid-site-label.hidden { display:none; }
