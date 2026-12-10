@@ -4,6 +4,9 @@ import {readFileSync} from 'node:fs';
 import {buildTiledModel,prepareTiledWorld,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {makeBox,mapLayerVisible} from '../src/ember/renderer.js';
 import {TILED_LOOK_REPLACED_FACES} from '../src/ember/tiled-look-landmarks.js';
+import {makeDormSouthFacade} from '../src/ember/tiled-look-dorm-window.js';
+import {makeDormEndwalls} from '../src/ember/tiled-look-dorm-endwalls.js';
+import {makeDorm09CourtFacades} from '../src/ember/tiled-look-dorm09-court.js';
 
 const assetsRoot=new URL('../public/ember-campus/tiled-r277/',import.meta.url);
 const read=n=>JSON.parse(readFileSync(new URL(n,assetsRoot),'utf8'));
@@ -12,7 +15,7 @@ const w=prepareTiledWorld(book,buildings,read('game-bindings.json'));
 const atlas='art/building-materials.png',size=buildings.materialAtlas.size;
 const model=buildTiledModel(w,{[atlas]:{width:size[0],height:size[1]}},makeBox,{buildingAtlas:atlas,atlasSize:size});
 
-test('only the 08 south atlas face is retired; all other registered exterior faces keep their original UV slots',()=>{
+test('only the five rebuilt courtyard atlas faces retire; all other registered exterior walls and roof UVs survive',()=>{
  const counters=new Map();
  const numSlotsX=size[0]/64;
  for(const g of model.groups.filter(m=>m.tiledAsset===atlas)){
@@ -27,13 +30,31 @@ test('only the 08 south atlas face is retired; all other registered exterior fac
   const gabled=b.ridgeWorld>0&&b.roofShape==='gable-ridge-x';
   for(const [tag,entry] of Object.entries(b.atlasRegions)){
    const [x,y]=entry.rect,key=(y/32)*numSlotsX+x/64;
-   const retired=b.id==='dorm-08'&&tag==='s'||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag);
+   const retired=b.id==='dorm-08'&&['s','e','w'].includes(tag)||b.id==='dorm-09'&&['s','n'].includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag);
    const expected=retired?0:gabled&&tag==='roof'?12:gabled&&['e','w'].includes(tag)?9:6;
    expectedCounts.set(key,(expectedCounts.get(key)??0)+expected);
    labels.set(key,[...(labels.get(key)??[]),b.id+' '+tag]);
   }
  }
  for(const [key,expected] of expectedCounts)assert.equal(counters.get(key)??0,expected,labels.get(key).join(', '));
+});
+test('material batching preserves every source triangle, UV, normal and position of the courtyard including the accepted 08 south',()=>{
+ const native=book.art.northReference;
+ const sections=[...makeDormSouthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native)];
+ const courtyard=model.groups.filter(g=>g.name.startsWith('r277-dorm-courtyard-material-'));
+ assert.equal(new Set(courtyard.map(g=>g.tiledMaterial)).size,courtyard.length);
+ for(const g of courtyard){
+  const sources=sections.filter(s=>s.tiledMaterial===g.tiledMaterial);
+  assert.ok(sources.length>0);assert.equal(g.tiledAsset,native);assert.equal(g.tiledView,'angled');assert.equal(g.tiledTextureMode,2);
+  let vertices=0,at=0;
+  for(const s of sources){
+   for(const [field,stride] of [['pos',3],['normal',3],['uv',2]])assert.deepEqual(g[field].subarray(vertices*stride,vertices*stride+s[field].length),s[field]);
+   for(const index of s.idx)assert.equal(g.idx[at++],index+vertices);
+   vertices+=s.pos.length/3;
+  }
+  assert.equal(g.idx.length,at);assert.equal(g.pos.length,vertices*3);
+ }
+ assert.equal(courtyard.reduce((n,g)=>n+g.idx.length,0),sections.reduce((n,s)=>n+s.idx.length,0));
 });
 test('08 window groups sample native art in the angled lighting pass, without touching the plan or the door',()=>{
  const native=book.art.northReference;
@@ -48,4 +69,41 @@ test('08 window groups sample native art in the angled lighting pass, without to
  assert.equal(model.dormThresholdParts,37);
  assert.equal(w.getBuilding('dorm-09').playableInterior,false);
  assert.equal(model.triangles,model.groups.reduce((n,m)=>n+m.idx.length/3,0));
+});
+
+// Intersect a ray normal to a wall, from its exterior. Sample the finished
+// material batches rather than relying on a count of authored apertures.
+function firstWallDepth(groups,axis,forward,lateral,height,face){
+ let closest=-Infinity;
+ for(const g of groups){
+  for(let i=0;i<g.idx.length;i+=3){
+   const a=g.idx[i]*3,b=g.idx[i+1]*3,c=g.idx[i+2]*3,p=g.pos,along=2-axis;
+   const u1=p[b+along]-p[a+along],w1=p[b+1]-p[a+1];
+   const u2=p[c+along]-p[a+along],w2=p[c+1]-p[a+1],den=u1*w2-u2*w1;
+   if(Math.abs(den)<1.e-8)continue;
+   const u=lateral-p[a+along],w=height-p[a+1],s=(u*w2-u2*w)/den,t=(u1*w-u*w1)/den;
+   if(s<-.00001||t<-.00001||s+t>1.00001)continue;
+   const hit=forward*(p[a+axis]+s*(p[b+axis]-p[a+axis])+t*(p[c+axis]-p[a+axis])-face);
+   if(Math.abs(hit)<1.35&&hit>closest)closest=hit;
+  }
+ }
+ return closest;
+}
+test('08 end-wall crowns close to the original ridge and both 09 courtyard walls block sight at human and upper-storey heights',()=>{
+ const court=model.groups.filter(g=>g.name.startsWith('r277-dorm-courtyard-material-'));
+ for(const [id,faces] of [['dorm-08',['e','w']],['dorm-09',['n','s']]]){
+  const b=w.getBuilding(id),[x0,z0,x1,z1]=b.bounds;
+  for(const tag of faces){
+   const end=tag==='e'||tag==='w',axis=end?0:2,forward=tag==='s'||tag==='e'?1:-1,face={s:z1,n:z0,e:x1,w:x0}[tag];
+   for(const f of [.09,.27,.48,.68,.91]){
+    const at=end?z0+(z1-z0)*f:x0+(x1-x0)*f;
+    const rim=3+b.h+(end?2*Math.min(f,1-f)*b.ridgeWorld:0);
+    for(const y of [3+.68,3+2.2,3+b.h*.54,3+b.h-.16,...(end?[rim-.1]:[])]){
+     const d=firstWallDepth(court,axis,forward,at,y,face);
+     assert.ok(Number.isFinite(d),`${id}/${tag} open at ${f}, y=${y}`);
+    }
+    assert.equal(firstWallDepth(court,axis,forward,at,rim+.18,face),-Infinity,'nothing floats over the original roofline');
+   }
+  }
+ }
 });

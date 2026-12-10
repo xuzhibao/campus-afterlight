@@ -7,10 +7,13 @@ import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
 import {makeDormSouthFacade} from './tiled-look-dorm-window.js';
+import {makeDormEndwalls,DORM_END_REPLACES} from './tiled-look-dorm-endwalls.js';
+import {makeDorm09CourtFacades} from './tiled-look-dorm09-court.js';
 import {TILED_STAND_AID_PARTS} from './tiled-look-stand-aid.js';
 const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...TILED_EAST_CABINET_REPLACES_SPRITES]);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
 const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
+const replacedDormFaces={'dorm-08':['s',...DORM_END_REPLACES],'dorm-09':['s','n']};
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
 export const TILED_ID='ember-campus-r277';
@@ -30,9 +33,64 @@ export function tiledNavClass(nav,x,z){
   const i=Math.floor((x-nav.origin[0])/nav.cell),j=Math.floor((z-nav.origin[1])/nav.cell);
   return i<0||j<0||i>=nav.width||j>=nav.height?BLOCKED:nav.grid[j*nav.width+i];
 }
+
+// The survey leaves most of both southeast corner tiles walkable; a narrow
+// strip of the actual dorm footprint occupies the tile's northwestern tip.
+// Keep the source grid (including both cell centres) and clip just those
+// two intersections for the player's feet and for path smoothing.
+function registerDormFootprints(nav,buildings){
+ const clips=[],{origin,cell}=nav;
+ for(const b of buildings.filter(b=>b.id==='dorm-08'||b.id==='dorm-09')){
+  const [x0,z0,x1,z1]=b.bounds;
+  for(let j=Math.floor((z0-origin[1])/cell);j<=Math.floor((z1-origin[1])/cell);j++)
+   for(let i=Math.floor((x0-origin[0])/cell);i<=Math.floor((x1-origin[0])/cell);i++){
+    if(nav.grid[j*nav.width+i]===BLOCKED)continue;
+    const l=origin[0]+i*cell,n=origin[1]+j*cell;
+    const box=[Math.max(l,x0),Math.max(n,z0),Math.min(l+cell,x1),Math.min(n+cell,z1)];
+    if(box[0]>=box[2]||box[1]>=box[3])continue;
+    clips.push({id:b.id,box,turn:[x1+.08,z1+.08]});
+   }
+ }
+ return clips;
+}
+const insideClip=(x,z,[l,n,r,s])=>x>=l&&x<=r&&z>=n&&z<=s;
+export function tiledFootFree(nav,x,z){
+ return tiledNavClass(nav,x,z)!==BLOCKED&&!(nav.dormClips??[]).some(c=>insideClip(x,z,c.box));
+}
+export function tiledShellClear(nav,a,b){
+ const dx=b[0]-a[0],dz=b[1]-a[1];
+ for(const {box} of nav.dormClips??[]){
+  const [l,n,r,s]=box;
+  if(Math.max(a[0],b[0])<l||Math.min(a[0],b[0])>r||Math.max(a[1],b[1])<n||Math.min(a[1],b[1])>s)continue;
+  // A pre-update survivor may already stand in the surveyed sliver. Let
+  // them move out towards either open side, without moving the saved feet.
+  if(insideClip(a[0],a[1],box)){
+   if(b[0]>r||b[1]>s||(dx>=0&&dz>=0))continue;
+   return false;
+  }
+  const ax=dx===0?[-Infinity,Infinity]:[(l-a[0])/dx,(r-a[0])/dx];
+  const az=dz===0?[-Infinity,Infinity]:[(n-a[1])/dz,(s-a[1])/dz];
+  if(Math.max(0,Math.min(...ax),Math.min(...az))<=Math.min(1,Math.max(...ax),Math.max(...az)))return false;
+ }
+ return true;
+}
+export function tiledSubcellRoute(nav,start,route){
+ const result=[];let prev=start;
+ for(const next of route){
+  if(!tiledShellClear(nav,prev,next)){
+   const pivot=nav.dormClips?.find(c=>!tiledShellClear({dormClips:[c]},prev,next)&&
+     tiledLineClear(nav,prev,c.turn)&&tiledLineClear(nav,c.turn,next));
+   if(!pivot)return null;
+   result.push(pivot.turn);
+  }
+  result.push(next);prev=next;
+ }
+ return result;
+}
 // Amanatides-Woo traversal with closed boundary/corner checks. Unlike point
 // sampling this detects a blocked cell even if the route only grazes its corner.
 export function tiledLineClear(nav,a,b,requireFast=false){
+  if(!tiledShellClear(nav,a,b))return false;
   const allowed=(x,z)=>x>=0&&z>=0&&x<nav.width&&z<nav.height&&nav.grid[z*nav.width+x]<(requireFast?SLOW:BLOCKED);
   const x0=(a[0]-nav.origin[0])/nav.cell,z0=(a[1]-nav.origin[1])/nav.cell;
   const x1=(b[0]-nav.origin[0])/nav.cell,z1=(b[1]-nav.origin[1])/nav.cell;
@@ -107,6 +165,7 @@ export function prepareTiledWorld(manifest,buildingData={buildings:[]},bindings=
     return {...b,id:String(b.id),x,z,w:x1-x0,d:z1-z0,bounds:[x0,z0,x1,z1],floors:b.floors??1,h:b.heightWorld??Math.max(4,(b.floors??2)*2.8),
       name:b.name??b.clusterLabel,entrance:[approach[0],3.25,approach[1]],playableInterior:playable,interiorMode:bind?.interiorMode,openFloors:bind?.openFloors,entryVisualPx:bind?.visualThresholdPx,entranceSource:playable?'r277-game-binding':'view-only'};
   });
+  nav.dormClips=registerDormFootprints(nav,buildings);
   return {manifest,nav,tactical,point,start,buildings,bounds:[...TILED_BOUNDS],getBuilding:id=>buildings.find(b=>b.id===id)};
 }
 
@@ -197,9 +256,9 @@ function volumeFaces(b,asset,atlas){
   const [x0,z0,x1,z1]=b.bounds,y=3,r=y+b.h,zMid=(z0+z1)/2,ridge=Math.max(0,b.ridgeWorld??0);
   const f=(tag,pos,triangle=false)=>{
     const region=b.atlasRegions?.[tag]?.rect;
-    // The dorm's southern wall is perforated. A second opaque atlas quad
-    // here would fill each window reveal and hide the inset glass.
-    if((b.id==='dorm-08'&&tag==='s')||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag))return null;
+    // The rebuilt walls are perforated. The old opaque face would fill every
+    // reveal. An end wall includes its matching triangle up to the ridge.
+    if(replacedDormFaces[b.id]?.includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag))return null;
     if(!region)return null;
     const uv=regionUV(region,...atlas);
     return polygon({pos,uv:triangle?[uv[2],uv[3],uv[4],uv[5],(uv[0]+uv[6])/2,uv[1]]:uv,asset,view:'angled',castShadow:true,material:tag==='roof'?R277_MATERIAL.metal:R277_MATERIAL.stone});
@@ -314,10 +373,14 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const tiledLook={gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
-  // Keep these groups distinct: the shell has its own window UVs and
-  // surface normals, while the north reference remains one untouched plane.
-  const dormSouth=makeDormSouthFacade(worldFromPixel,northAsset);
-  const modelGroups=[...combineMeshes(groups),paving,...dormSouth];
+  // The courtyard's independent shells share one native colour sheet. Join
+  // equal materials once; the original north plan stays a separate pass.
+  const courtyard=combineMeshes([
+    ...makeDormSouthFacade(worldFromPixel,northAsset),
+    ...makeDormEndwalls(worldFromPixel,northAsset),
+    ...makeDorm09CourtFacades(worldFromPixel,northAsset),
+  ]).map(g=>({...g,name:'r277-dorm-courtyard-material-'+g.tiledMaterial}));
+  const modelGroups=[...combineMeshes(groups),paving,...courtyard];
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:modelGroups,
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:modelGroups.reduce((n,g)=>n+g.idx.length/3,0),
     sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length,standAidParts:TILED_STAND_AID_PARTS.length,dormThresholdParts:TILED_DORM_THRESHOLD_PARTS.length};

@@ -18,12 +18,14 @@ import {drawDormFloorplan} from './tiled-dorm-floorplan.js';
 import {DORM_STUDY,isDormStudy,dormStudySearched,searchDormStudy} from './tiled-dorm-study.js';
 import {AID_CACHE_MARKS} from './tiled-aid-cache-marks.js';
 import {WEST_STAND_AID,aidCacheIssued,aidCacheVisit,takeAidCache} from './tiled-aid-cache.js';
+import {makeRelayRoute,dispatchRelay,relayObservation,makeRelayClock,reconcileRelaySave} from './tiled-relay-dispatch.js';
+import './tiled-relay-dispatch.css';
 import {WEST_RELAY_NOTE,fieldNoteRecorded,fieldNoteVisit,recordFieldNote} from './tiled-field-note.js';
 import {EAST_DISTRIBUTION,gridRestored,distributionVisit,restoreDistribution} from './tiled-grid-service.js';
 import {loadCampusModel} from './model-loader.js';
 import {loadGroundMaterial} from './ground-material.js';
 import {TILED_ID,loadTiledCampus,tiledNavClass,nearestTiledWalk,seedTiledPosition,seedTiledActors,wireTiledServices,
-  worldFromPixel,pixelFromWorld,tiledLineClear,tiledDoorReachable,createTiledArena} from './tiled-campus.js';
+  worldFromPixel,pixelFromWorld,tiledLineClear,tiledFootFree,tiledShellClear,tiledSubcellRoute,tiledDoorReachable,createTiledArena} from './tiled-campus.js';
 import {CampusRpgBridge} from './rpg-bridge.js';
 import {CampusServicesUI} from './services-ui.js';
 import {CampusScheduleUI} from './schedule-ui.js';
@@ -66,8 +68,10 @@ const activityRunner=new ActivityRunner(eventBus);
 eventBus.on('NoiseEvent',evt=>{if(state?.pz)emitNoiseRipple(state,evt.x,evt.z,evt.radius,evt.label||'翻找声');});
 const ui={container:'supply',causalOpen:false,activityBacklog:new Map(),selected:{bag:new Set(),nearby:new Set()},last:{},filter:{bag:'',nearby:''},sort:{bag:'name',nearby:'name'},charTab:'health',craftTab:'all',z:50,windows:{},queue:{jobs:[],current:null,paused:false},path:[],scheduleTravel:null,mark:null,drag:null,keys:new Set(),dirty:true,sound:null,tooltipTimer:null};
 let rpg,services,scheduleUI,field,fieldUI,dungeonLedger,scheduleStamp='';
+let relayRoute=null,paintRelayMap=null;
+const stepRelay=makeRelayClock();
 let model,rig,renderer,nav,ready=false,lastTick=performance.now(),lastPaint=0,lastStats=0,lastFieldSave=0,saveTimer,toastTimer,restoreTransition=null;
-function writeCampusState(next,{requireUnissuedAid=false,requireUnsearchedDorm=false,resetFixtures=false}={}){
+function writeCampusState(next,{requireUnissuedAid=false,requireUnsearchedDorm=false,resetFixtures=false,issueRelay=false}={}){
  if(!rpg||loadFailure||!ready||restoreTransition)return false;
  try{
   if(pageCampusEpoch)next.campusEpoch=pageCampusEpoch;
@@ -82,6 +86,7 @@ function writeCampusState(next,{requireUnissuedAid=false,requireUnsearchedDorm=f
   if(IS_TILED_CAMPUS&&dormStudySearched(current)&&(requireUnsearchedDorm||(!resetFixtures&&!dormStudySearched(next)))){
    loadFailure='08 号宿舍物资已在另一页登记。请重新载入当前校园档案。';ready=false;return false;
   }
+  if(IS_TILED_CAMPUS&&!reconcileRelaySave(next,current,relayRoute,{newOrder:issueRelay,reset:resetFixtures}))return false;
   const disk=tiledWorld&&ui.indoor&&ui.outdoorReturnPos?{
    ...next,player:{...next.player,...ui.outdoorReturnPos},
    rpg:next.rpg?.worldPlayer?{...next.rpg,worldPlayer:{...next.rpg.worldPlayer,...ui.outdoorReturnPos}}:next.rpg,
@@ -554,6 +559,7 @@ function inheritSameWorldNewSurvivor(){
  if(tiledWorld){
   if(gridRestored(state))fresh.gridService=state.gridService;
   if(fieldNoteRecorded(state))fresh.fieldNote=state.fieldNote;
+  if(state.relayDispatch)fresh.relayDispatch={...state.relayDispatch};
   if(aidCacheIssued(state))fresh.aidCache=state.aidCache;
   if(dormStudySearched(state))fresh.dormStudy=state.dormStudy;
  }
@@ -1760,6 +1766,42 @@ function renderTiledMap(){
   dock.append(button);
   if(previous===String(p.id))restore=button;
  }
+ const caption=body.querySelector('.tactical-map-caption');
+ if(relayRoute){
+  const recorded=fieldNoteRecorded(state);
+  caption.textContent='';
+  const report=document.createElement('span');report.dataset.relayReport='';
+  const issue=document.createElement('button');issue.type='button';issue.dataset.relayDispatch='';
+  const glyph='<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 2h12v12H2zm2 2v8h8V4zM5 5h2v2H5zm3 0h3v1H8zM5 9h6v1H5z"/></svg>';
+  caption.append(report,issue);
+  // Paint only the own-unit signal on top of the camera map; preserve the
+  // patrol imprint, the authored six anchors and all unobserved site states.
+  const base=document.createElement('canvas');base.width=w;base.height=h;base.getContext('2d').drawImage(canvas,0,0);
+  let prev=null,lastText='';
+  paintRelayMap=()=>{
+   if(!report.isConnected||ui.windows.map.classList.contains('hidden')||field?.active||ui.indoor)return;
+   const unit=relayObservation(state.relayDispatch,relayRoute);
+   if(!unit)return;
+   const waiting=unit.stage==='waiting';
+   if(lastText!==unit.stage){
+    lastText=unit.stage;report.textContent=(recorded?'巡检线已记录 · ':'')+(waiting?'地标只定位镜头':unit.label);
+    report.dataset.phase=unit.stage;
+    issue.innerHTML=glyph+(waiting?'派工 · 西侧中继':'工单 01');
+    issue.disabled=!waiting;issue.title=waiting?'派余白从西侧指挥所到旧中继核对，再回所归档':unit.label;
+   }
+   if(prev)g.drawImage(base,prev[0]-6,prev[1]-6,13,13,prev[0]-6,prev[1]-6,13,13);
+   prev=null;
+   if(!waiting){const [u,v]=pixelFromWorld(unit.x,unit.z);const cx=Math.round(u/W*w),cy=Math.round(v/H*h);g.fillStyle='#25332d';g.fillRect(cx-4,cy-4,9,9);g.fillStyle='#cfab6d';g.fillRect(cx-2,cy-2,5,5);g.fillStyle='#fff0be';g.fillRect(cx-1,cy-2,2,2);prev=[cx,cy];}
+  };
+  issue.onclick=()=>{
+   if(!dispatchRelay(state,relayRoute))return;
+   const issued=state.relayDispatch;
+   if(!persist({issueRelay:true})){if(state.relayDispatch===issued)delete state.relayDispatch;paintRelayMap();notify(state.relayDispatch?'西巡工单已登记':'调度簿未落笔',true);return;}
+   log('西巡 01：余白领单，复核西侧旧中继。');
+   paintRelayMap();ui.dirty=true;
+  };
+  paintRelayMap();
+ }
  clampTacticalMap(ui.windows.map);
  restore?.focus({preventScroll:true});
 }
@@ -2135,10 +2177,14 @@ class MinHeap{constructor(){this.a=[]}push(v){const a=this.a;let i=a.length;a.pu
 function cellAt(x,z){return[Math.floor((x-nav.origin[0])/nav.cell),Math.floor((z-nav.origin[1])/nav.cell)]}function isFreeCell(x,y){return x>=0&&y>=0&&x<nav.width&&y<nav.height&&
  (tiledWorld?nav.grid[y*nav.width+x]<2:(x>=1&&y>=1&&x<nav.width-1&&y<nav.height-1&&!nav.grid[y*nav.width+x]))}
 function slowAt(x,z){return tiledWorld&&!ui.indoor&&tiledNavClass(nav,x,z)===1?.62:1}
-function isFree(x,z){if(tiledWorld)return tiledNavClass(nav,x,z)<2;const s=isSeamlessInteriorWalkable(x,z,LAYOUT.buildings,state?.pz?.doors||[]);if(s==='blocked')return false;if(s==='walkable')return true;return isFreeCell(...cellAt(x,z))}
+function isFree(x,z){if(tiledWorld)return tiledFootFree(nav,x,z);const s=isSeamlessInteriorWalkable(x,z,LAYOUT.buildings,state?.pz?.doors||[]);if(s==='blocked')return false;if(s==='walkable')return true;return isFreeCell(...cellAt(x,z))}
 function nearestFree(x,z){const [gx,gy]=cellAt(x,z);if(isFreeCell(gx,gy))return[gx,gy];for(let r=1;r<=12;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;if(isFreeCell(gx+dx,gy+dy))return[gx+dx,gy+dy]}return null}
 function lineClear(a,b,requireFast=false){if(tiledWorld)return tiledLineClear(nav,a,b,requireFast);const d=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.ceil(d/(nav.cell*.35));for(let i=0;i<=steps;i++){const t=steps?i/steps:0;const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;if(!isFree(x,z)||requireFast&&tiledWorld&&tiledNavClass(nav,x,z)!==0)return false}return true}
-function findPath(x,z,tx,tz){const s=nearestFree(x,z),t=nearestFree(tx,tz);if(!s||!t)return null;const world=([a,b])=>[nav.origin[0]+(a+.5)*nav.cell,nav.origin[1]+(b+.5)*nav.cell],goal=isFree(tx,tz)?[tx,tz]:world(t);if(lineClear([x,z],goal,true))return[goal];const W=nav.width,N=W*nav.height,start=s[1]*W+s[0],end=t[1]*W+t[0],cost=new Float32Array(N).fill(Infinity),parent=new Int32Array(N).fill(-1),closed=new Uint8Array(N),heap=new MinHeap();cost[start]=0;heap.push([0,start]);let expanded=0;const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];while(heap.length&&expanded++<120000){const[,id]=heap.pop();if(closed[id])continue;closed[id]=1;if(id===end){const ids=[];let q=end;while(q!==start&&q>=0){ids.push(world([q%W,Math.floor(q/W)]));q=parent[q]}ids.reverse();ids.push(goal);const smooth=[];let prev=[x,z],i=0;while(i<ids.length){let far=i;while(far+1<ids.length&&lineClear(prev,ids[far+1],true))far++;smooth.push(ids[far]);prev=ids[far];i=far+1}return smooth}const cx=id%W,cy=Math.floor(id/W);for(const[dx,dy]of dirs){const nx=cx+dx,ny=cy+dy;if(!isFreeCell(nx,ny)||(dx&&dy&&(!isFreeCell(cx+dx,cy)||!isFreeCell(cx,cy+dy))))continue;const ni=ny*W+nx,nc=cost[id]+(dx&&dy?1.41421356:1)*(tiledWorld&&nav.grid[ni]===1?1/.62:1);if(nc>=cost[ni])continue;cost[ni]=nc;parent[ni]=id;heap.push([nc+Math.hypot(nx-t[0],ny-t[1]),ni])}}return null}
+function findPath(x,z,tx,tz){
+ const path=findGridPath(x,z,tx,tz);
+ return tiledWorld&&path?tiledSubcellRoute(nav,[x,z],path):path;
+}
+function findGridPath(x,z,tx,tz){const s=nearestFree(x,z),t=nearestFree(tx,tz);if(!s||!t)return null;const world=([a,b])=>[nav.origin[0]+(a+.5)*nav.cell,nav.origin[1]+(b+.5)*nav.cell],goal=isFree(tx,tz)?[tx,tz]:world(t);if(lineClear([x,z],goal,true))return[goal];const W=nav.width,N=W*nav.height,start=s[1]*W+s[0],end=t[1]*W+t[0],cost=new Float32Array(N).fill(Infinity),parent=new Int32Array(N).fill(-1),closed=new Uint8Array(N),heap=new MinHeap();cost[start]=0;heap.push([0,start]);let expanded=0;const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];while(heap.length&&expanded++<120000){const[,id]=heap.pop();if(closed[id])continue;closed[id]=1;if(id===end){const ids=[];let q=end;while(q!==start&&q>=0){ids.push(world([q%W,Math.floor(q/W)]));q=parent[q]}ids.reverse();ids.push(goal);const smooth=[];let prev=[x,z],i=0;while(i<ids.length){let far=i;while(far+1<ids.length&&lineClear(prev,ids[far+1],true))far++;smooth.push(ids[far]);prev=ids[far];i=far+1}return smooth}const cx=id%W,cy=Math.floor(id/W);for(const[dx,dy]of dirs){const nx=cx+dx,ny=cy+dy;if(!isFreeCell(nx,ny)||(dx&&dy&&(!isFreeCell(cx+dx,cy)||!isFreeCell(cx,cy+dy))))continue;const ni=ny*W+nx,nc=cost[id]+(dx&&dy?1.41421356:1)*(tiledWorld&&nav.grid[ni]===1?1/.62:1);if(nc>=cost[ni])continue;cost[ni]=nc;parent[ni]=id;heap.push([nc+Math.hypot(nx-t[0],ny-t[1]),ni])}}return null}
 function pathLength(path){let x=state.player.x,z=state.player.z,s=0;for(const p of path){s+=Math.hypot(p[0]-x,p[1]-z);[x,z]=p}return s}
 function moveTo(x,z,name,open){stopActions();enqueue({kind:'move',x,z,name:TXT.move+' / '+(name||TXT.district),open});ui.mark=[x,3.3,z];ui.dirty=true}
 function fieldInput(){
@@ -2155,6 +2201,10 @@ function movePlayer(dt){
   if(ui.keys.has('KeyA')){mx-=Math.cos(rig.yaw);mz+=Math.sin(rig.yaw);}
   if(ui.keys.has('KeyD')){mx+=Math.cos(rig.yaw);mz-=Math.sin(rig.yaw);}
  }
+ // The native walking grid still controls terrain; the physical edge of
+ // an 08/09 exterior corner can split a tile without closing its footpath.
+ const canStep=(ax,az,bx,bz)=>ui.indoor?isFreeIndoor(bx,bz):
+   tiledWorld?tiledNavClass(nav,bx,bz)!==2&&tiledShellClear(nav,[ax,az],[bx,bz]):isFree(bx,bz);
  const len=Math.hypot(mx,mz);
  if(len){
   const pz=ensurePzState(state,LAYOUT.buildings);
@@ -2165,9 +2215,8 @@ function movePlayer(dt){
   const speed=5.6*stMult*slowAt(p.x,p.z),dx=mx/len*speed*dt,dz=mz/len*speed*dt;
   moveDx=dx;moveDz=dz;
   const ox=p.x,oz=p.z;
-  const freeCheck=ui.indoor?isFreeIndoor:isFree;
-  if(freeCheck(p.x+dx,p.z))p.x+=dx;
-  if(freeCheck(p.x,p.z+dz))p.z+=dz;
+  if(canStep(p.x,p.z,p.x+dx,p.z))p.x+=dx;
+  if(canStep(p.x,p.z,p.x,p.z+dz))p.z+=dz;
   const d=Math.hypot(p.x-ox,p.z-oz);
   p.meters+=d;moved=d>.001;
  }else if(ui.path.length&&!ui.queue.paused){
@@ -2176,8 +2225,7 @@ function movePlayer(dt){
    const next=ui.path[0],d=Math.hypot(next[0]-p.x,next[1]-p.z);
    if(d<.06){ui.path.shift();continue;}
    const step=Math.min(d,remaining),nx=p.x+(next[0]-p.x)/d*step,nz=p.z+(next[1]-p.z)/d*step;
-   const freeCheck=ui.indoor?isFreeIndoor:isFree;
-   if(!freeCheck(nx,nz)){stopActions('\u8def\u7ebf\u88ab\u963b\u6321');break;}
+   if(!canStep(p.x,p.z,nx,nz)){stopActions('\u8def\u7ebf\u88ab\u963b\u6321');break;}
    moveDx=nx-p.x;moveDz=nz-p.z;
    p.x=nx;p.z=nz;p.meters+=step;remaining-=step;moved=true;
    if(step>=d)ui.path.shift();
@@ -2381,7 +2429,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('[data-tactical-point],[data-dorm-walk],#dorm-look-up')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],#dorm-look-up')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }
@@ -2482,6 +2530,15 @@ function dynamicParts(){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v
    makeRing(rp.x,3.36,rp.z,Math.max(0.5,r-0.25),r,[240,168,84],32);
   }
  }
+ if(relayRoute&&!field?.active&&!ui.indoor){
+  const tech=relayObservation(state.relayDispatch,relayRoute);
+  if(tech&&Math.hypot(tech.x-p.x,tech.z-p.z)<75){
+   const walk=tpl.npcWalk||tpl.survivorWalk;
+   parts.push(stampTemplate(tech.moving?walk[Math.floor(nowMs/150)%walk.length]:(tpl.npcSurvivor||tpl.survivor),tech.x,3.32,tech.z,tech.yaw,1));
+   const sx=Math.cos(tech.yaw)*.27,sz=-Math.sin(tech.yaw)*.27;
+   box(tech.x+sx,4.04,tech.z+sz,.29,.25,.22,[151,112,65]);
+  }
+ }
  for(const npc of (field?.active||ui.indoor?[]:Object.values(SERVICE_POINTS))){parts.push(stampTemplate(tpl.npcSurvivor||tpl.survivor,npc.x,3.32,npc.z,0,1.0));}for(const c of (ui.indoor?[]:rpg.visibleContainers())){if(c.id==='cabinet')continue;parts.push(stampTemplate(c.id==='medical'?tpl.supplyCase:tpl.crate,c.x,3.32,c.z,0,1.0));}if(!field?.active&&!ui.indoor){if(tiledWorld&&rig.height<480)for(const point of tiledWorld.tactical){makeRing(point.x,3.344,point.z,.85,1.1,[171,141,94],4);}for(const pt of MAP_EDGE_PORTALS){const c=pt.kind==='edge'?[82,209,184]:[235,178,72];box(pt.x,3.36,pt.z,3.2,0.08,3.2,c);box(pt.x-1.5,4.1,pt.z,0.22,1.5,0.22,c);box(pt.x+1.5,4.1,pt.z,0.22,1.5,0.22,c);}}if(ui.mark){const[x,y,z]=ui.mark;box(x,3.35,z,1.8,.08,.12,[211,208,154]);box(x,3.35,z,.12,.08,1.8,[211,208,154])}for(const v of ui.path.slice(0,20))box(v[0],3.35,v[1],.55,.06,.55,[154,172,130]);if(field?.active)parts.push(...field.parts());return parts}
 function updateLabels(){
  const placedRects=[];
@@ -2540,6 +2597,11 @@ function tick(now){
   const paused=isWorldPaused();
   if(!paused){
    if(ui.scheduleTravel&&rpg.game.state.schedule.status!=='running')releaseSchedulePath();
+   if(stepRelay(state,relayRoute,dt)){
+    ui.dirty=true;
+    if(state.relayDispatch.tick===relayRoute.total){log('西巡 01：余白已回所，中继巡检回执归档。');persist();}
+    else if(state.relayDispatch.tick%20<=2)saveSoon();
+   }
    movePlayer(dt);queueTick(dt);driveSchedule();
    if(rpg.tick(state,dt)){renderInventories();if(!ui.windows.log.classList.contains('hidden'))renderLog();saveSoon();}
    driveSchedule();services.tick(dt);scheduleUI.tick(dt);fieldUI.tick(dt);
@@ -2558,6 +2620,7 @@ function tick(now){
    if(field.isDungeon&&ui.charTab==='health'&&!ui.windows.character.classList.contains('hidden'))renderCharacter();
    if(!ui.windows.map.classList.contains('hidden')){
     if(field.active)renderMap();
+    else if(tiledWorld&&!ui.indoor)paintRelayMap?.();
     else if(tiledWorld&&isDormStudy(ui.indoor)){const c=ui.windows.map.querySelector('canvas');if(c)drawDormFloorplan(c,ui.indoor,state.player);}
    }
    if(!$('#toast').classList.contains('show'))$('#status').textContent=rpg.activityText();
@@ -2603,6 +2666,7 @@ async function boot(){
     patrolTrace=[[rx,rz],...path];
    }
   }
+  if(westRelaySite)relayRoute=makeRelayRoute(tiledWorld,findPath);
   const westStand=tiledWorld.manifest.authoredObjects.find(o=>o.id===WEST_STAND_AID.standSourceId&&o.layerId===23&&o.asset?.gid===14959&&o.visible);
   const [ax,az]=worldFromPixel(...WEST_STAND_AID.approachPx),mount=worldFromPixel(...WEST_STAND_AID.footPx);
   if(westStand&&tiledNavClass(nav,ax,az)===0&&tiledNavClass(nav,...mount)===2)aidCacheSite={x:ax,z:az};
