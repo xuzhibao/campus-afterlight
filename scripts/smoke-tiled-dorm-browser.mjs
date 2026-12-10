@@ -60,12 +60,12 @@ const state=p=>p.evaluate(()=>({
  returnPoint:EMBER.ui.outdoorReturnPos,props:(EMBER.ui.indoor?.props??[]).map(i=>i.id),name:document.querySelector('#location').innerText,
 }));
 const eps=(a,b,e=.18)=>Math.hypot(a[0]-b[0],a[1]-b[1])<e;
-async function target(p,prop){
- const hit=await p.evaluate(name=>{const t=EMBER.ui.indoor.props.find(v=>v.id===name),s=EMBER.project([t.x,4.5,t.z]);
-  return [s.x,s.y,document.elementFromPoint(s.x,s.y)?.id];},prop);
- assert.equal(hit[2],'world','Physical prop ray crosses active world');
- await p.mouse.click(hit[0],hit[1]);
- await p.waitForFunction(id=>{const t=EMBER.ui.indoor.props.find(r=>r.id===id);return Math.hypot(EMBER.state.player.x-t.x,EMBER.state.player.z-t.z)<.25;},prop,{timeout:45000});
+async function walkBesideCloset(p){
+ await button(p,'[data-angle="north"]');await p.locator('#world').focus();
+ await p.keyboard.down('a');
+ try{await p.waitForFunction(()=>{const G=EMBER,pr=G.ui.indoor.props.find(x=>x.id==='study-wardrobe');
+  return Math.hypot(G.state.player.x-pr.x,G.state.player.z-pr.z)<2.40;},null,{timeout:35000});}
+ finally{await p.keyboard.up('a');}
 }
 let ctx;
 try{
@@ -99,7 +99,7 @@ try{
  await p.keyboard.press('b');assert.equal(await p.locator('[data-win="buildings"] [data-enter-b]').count(),0);
  const cross=await p.evaluate(()=>EMBER.enterBuildingInterior('dining-01'));assert.equal(cross.ok,false);
  await p.keyboard.press('Escape');await p.locator('#world').focus();
- await target(p,'study-wardrobe');await near(p,'search');
+ await walkBesideCloset(p);await near(p,'search');
  await shot(p,'02-dorm-study-search');const before=await disk(p);
  await p.keyboard.press('e');await p.locator('#dorm-study-card[data-phase=searched]').waitFor({state:'visible'});
  const after=await disk(p);assert.deepEqual(after.study,earned);
@@ -107,7 +107,14 @@ try{
  assert.ok(eps(after.player,threshold.outer));assert.ok(eps(after.rpg,threshold.outer));
  assert.equal(after.old,'legacy-original-unmodified');assert.equal(after.aid,null);assert.equal(after.grid,null);
  await p.keyboard.press('e');assert.deepEqual((await disk(p)).bag,after.bag);
- await target(p,'indoor-exit');await near(p,'exit');await p.keyboard.press('e');
+ await p.locator('#world').focus();await p.keyboard.press('m');
+ await p.locator('#map-exit-btn[data-dorm-walk]').waitFor({state:'visible'});
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'map-exit-btn');
+ await shot(p,'02b-dorm-floorplan');const departure=await state(p);
+ await p.keyboard.press('Space');await near(p,'exit');
+ await p.waitForFunction(()=>EMBER.ui.path.length===0,null,{timeout:35000});
+ const arrived=await state(p);assert.equal(arrived.inside,'dorm-08');assert.ok(arrived.meters>departure.meters+1);
+ await p.keyboard.press('e');
  await p.waitForFunction(()=>!EMBER.ui.indoor);
  const outside=await state(p);assert.ok(eps(outside.outer,threshold.outer));assert.match(outside.name,/宿舍.?08|08.?宿舍/);
  await shot(p,'03-return-same-approach');
@@ -115,7 +122,7 @@ try{
  assert.deepEqual((await disk(p)).study,earned);assert.ok(eps((await state(p)).outer,threshold.outer));
  await p.locator('#world').focus();await p.keyboard.press('e');
  await p.locator('#dorm-study-card[data-phase=searched]').waitFor({state:'visible'});
- await target(p,'study-wardrobe');await p.keyboard.press('e');assert.deepEqual((await disk(p)).bag,after.bag);
+ await walkBesideCloset(p);await p.keyboard.press('e');assert.deepEqual((await disk(p)).bag,after.bag);
  result.dorm={threshold,inside,before,after,outside,reopened:await disk(p)};await ctx.close();ctx=null;
  console.log('dorm enters/searches/exits/reloads');
 
@@ -125,7 +132,9 @@ try{
  await p.keyboard.press('b');assert.equal(await p.locator('[data-win="buildings"] [data-enter-b="dorm-08"]').count(),0);
  assert.equal((await p.evaluate(()=>EMBER.enterBuildingInterior('dorm-08'))).ok,false);
  await p.keyboard.press('Escape');await p.locator('#world').focus();
- await p.keyboard.press('e');await p.waitForFunction(()=>!EMBER.ui.indoor);
+ await p.keyboard.press('m');await p.locator('#map-exit-btn').waitFor({state:'visible'});
+ assert.equal(await p.locator('#map-exit-btn').getAttribute('data-dorm-walk'),null);
+ await button(p,'#map-exit-btn');await p.waitForFunction(()=>!EMBER.ui.indoor);
  const food=await state(p);assert.ok(eps(food.outer,dining));assert.match(food.name,/食堂/);
  result.canteen=food;assert.deepEqual(errors,[]);const used=[...new Set(chunks)];assert.equal(used.length,1);result.entry=used[0];
  await writeFile(resolve(dir,'dorm-browser-smoke.json'),JSON.stringify(result,null,2)+'\n');console.log(used[0]);

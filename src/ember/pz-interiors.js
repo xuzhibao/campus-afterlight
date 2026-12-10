@@ -557,8 +557,9 @@ export function buildExpandedCampusModel(baseModel) {
 // High-Detail Cutaway Suites (6 Complete MIT/CC0 Indoor Scenes)
 // ============================================================================
 function buildInteriorBatches(building, floor, roomMode = 'living') {
-  const byColor = new Map();
-  const B = (x, y, z, w, h, d, rgb) => {
+  const byColor = new Map(), furnitureFootprints = [];
+  const B = (x, y, z, w, h, d, rgb, solid) => {
+    if (solid) furnitureFootprints.push({id:solid,x,z,w,d});
     const key = rgb.join(',');
     let list = byColor.get(key);
     if (!list) {
@@ -939,7 +940,7 @@ function buildInteriorBatches(building, floor, roomMode = 'living') {
     B(sx + 6.08, baseY + 0.45, sz, 0.32, 0.08, 12.3, wallCap);
 
     const dkX = sx - 7.9, dkZ = sz - 3.2;
-    B(dkX, baseY + 0.74, dkZ, 1.55, 0.10, 3.1, lightWood);
+    B(dkX, baseY + 0.74, dkZ, 1.55, 0.10, 3.1, lightWood, 'desk');
     for (const dx of [-0.66, 0.66]) {
       for (const dz of [-1.4, 1.4]) B(dkX + dx, baseY + 0.36, dkZ + dz, 0.12, 0.72, 0.12, medWood);
     }
@@ -950,10 +951,10 @@ function buildInteriorBatches(building, floor, roomMode = 'living') {
       B(sx - 8.65, baseY + syOff + 0.16, sz + 0.18, 0.38, 0.22, 0.46, [68, 118, 82]);
       B(sx - 8.65, baseY + syOff + 0.14, sz + 0.88, 0.38, 0.18, 0.42, [142, 86, 58]);
     }
-    B(sx - 5.4, baseY + 1.28, sz + 2.2, 1.55, 2.48, 1.35, [48, 22, 18]);
+    B(sx - 5.4, baseY + 1.28, sz + 2.2, 1.55, 2.48, 1.35, [48, 22, 18], 'wardrobe');
 
     const dtX = sx + 1.6, dtZ = sz - 3.2;
-    B(dtX, baseY + 0.76, dtZ, 2.1, 0.12, 3.1, darkWood);
+    B(dtX, baseY + 0.76, dtZ, 2.1, 0.12, 3.1, darkWood, 'dining-table');
     for (const dx of [-0.88, 0.88]) {
       for (const dz of [-1.38, 1.38]) B(dtX + dx, baseY + 0.38, dtZ + dz, 0.14, 0.74, 0.14, darkWood);
     }
@@ -962,7 +963,7 @@ function buildInteriorBatches(building, floor, roomMode = 'living') {
     addChair(dtX + 1.42, dtZ - 0.75, 'w');
 
     const frX = sx + 4.7, frZ = sz - 4.9;
-    B(frX, baseY + 1.18, frZ, 1.38, 2.28, 1.28, [118, 154, 126]);
+    B(frX, baseY + 1.18, frZ, 1.38, 2.28, 1.28, [118, 154, 126], 'fridge');
     B(frX, baseY + 1.68, frZ + 0.65, 1.30, 0.04, 0.04, [72, 96, 78]);
     B(frX - 0.48, baseY + 1.94, frZ + 0.67, 0.06, 0.28, 0.06, [212, 218, 214]);
     B(frX - 0.48, baseY + 1.20, frZ + 0.67, 0.06, 0.46, 0.06, [212, 218, 214]);
@@ -973,14 +974,14 @@ function buildInteriorBatches(building, floor, roomMode = 'living') {
 
     const ktX = sx + 4.8, ktZ = sz + 1.2;
     B(ktX, baseY + 0.46, ktZ, 1.38, 0.88, 2.8, [118, 76, 46]);
-    B(ktX, baseY + 0.92, ktZ, 1.46, 0.08, 2.9, [166, 116, 72]);
+    B(ktX, baseY + 0.92, ktZ, 1.46, 0.08, 2.9, [166, 116, 72], 'kitchen-counter');
     B(ktX, baseY + 0.95, ktZ - 0.35, 0.96, 0.06, 1.08, [162, 170, 172]);
     B(ktX, baseY + 0.97, ktZ - 0.35, 0.72, 0.06, 0.84, [94, 102, 104]);
     B(ktX + 0.36, baseY + 1.14, ktZ - 0.35, 0.18, 0.32, 0.18, [214, 220, 222]);
 
     // Stove, Cylindrical Trash Can, Rattan Sofa, and CRT TV with Rabbit-Ear Antennas are rendered via curved Three.js meshes
     const tvX = sx - 0.9, tvZ = sz + 4.6;
-    B(tvX, baseY + 0.28, tvZ, 2.25, 0.48, 1.08, medWood);
+    B(tvX, baseY + 0.28, tvZ, 2.25, 0.48, 1.08, medWood, 'tv-stand');
 
     // Connected North-West Sky-Blue Ceramic Tile Bathroom Suite (accessible directly via hallway at sx - 2.0, sz - 6.0!)
     const nbX = sx - 2.0, nbZ = sz - 8.4;
@@ -1012,8 +1013,13 @@ function buildInteriorBatches(building, floor, roomMode = 'living') {
   // Convert grouped boxes into renderer groups
   const extraGroups = [];
   const furn = getExistingAssetTemplates().furniture;
-  const addCurvedMesh = (tpl, tx, ty, tz, yaw = 0, sc = 1) => {
+  const addCurvedMesh = (tpl, tx, ty, tz, yaw = 0, sc = 1, solid) => {
     const st = stampTemplate(tpl, tx, ty, tz, yaw, sc);
+    if (solid) {
+      let w=Infinity,e=-Infinity,n=Infinity,s=-Infinity;
+      for(let i=0;i<st.pos.length;i+=3){const x=st.pos[i],z=st.pos[i+2];w=Math.min(w,x);e=Math.max(e,x);n=Math.min(n,z);s=Math.max(s,z);}
+      furnitureFootprints.push({id:solid,x:(w+e)/2,z:(n+s)/2,w:e-w,d:s-n});
+    }
     extraGroups.push({
       name: 'pz_curved_furniture',
       color: st.color,
@@ -1033,10 +1039,10 @@ function buildInteriorBatches(building, floor, roomMode = 'living') {
       [sx + 2.68, sz - 2.68, sx + 2.68, sz + 2.68],
     ];
   } else if (roomMode === 'living') {
-    addCurvedMesh(furn.sofa, sx + 0.9, baseY, sz + 2.4, 0, 1.0);
+    addCurvedMesh(furn.sofa, sx + 0.9, baseY, sz + 2.4, 0, 1.0, 'sofa');
     addCurvedMesh(furn.crtTv, sx - 0.9, baseY, sz + 4.6, 0, 1.0);
-    addCurvedMesh(furn.trashCan, sx + 3.2, baseY, sz + 4.4, 0, 1.0);
-    addCurvedMesh(furn.stove, sx + 4.5, baseY, sz + 3.4, 0, 1.0);
+    addCurvedMesh(furn.trashCan, sx + 3.2, baseY, sz + 4.4, 0, 1.0, 'bin');
+    addCurvedMesh(furn.stove, sx + 4.5, baseY, sz + 3.4, 0, 1.0, 'stove');
     // Connected North Bathroom curved fixtures
     addCurvedMesh(furn.bathtub, sx - 3.45, baseY, sz - 8.4, 0, 0.88);
     addCurvedMesh(furn.toilet, sx - 1.85, baseY, sz - 9.8, 0, 1.0);
@@ -1119,6 +1125,7 @@ function buildInteriorBatches(building, floor, roomMode = 'living') {
     roomMode,
     center,
     wallSegments,
+    furnitureFootprints,
   };
 }
 
@@ -1203,6 +1210,7 @@ export function createIndoorScene(building, floor = 1, _makeBox, _barricadedPlan
     props: interior.props,
     zombies: interior.zombies,
     wallSegments: interior.wallSegments || [],
+    furnitureFootprints: interior.furnitureFootprints,
     obstacles: [],
   };
 }

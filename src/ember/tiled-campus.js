@@ -4,6 +4,7 @@ import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from './tiled-look-landmarks
 import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from './tiled-look-annex-zinc.js';
 import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIGHTS,TILED_DISTRIBUTION_REPLACES_SPRITES} from './tiled-look-distribution.js';
 import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_CABINET_GROUND} from './tiled-look-distribution-cabinet.js';
+import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
 import {TILED_STAND_AID_PARTS} from './tiled-look-stand-aid.js';
 const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...TILED_EAST_CABINET_REPLACES_SPRITES]);
@@ -309,8 +310,9 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const gridReceiver=[...worldFromPixel(a,b),...worldFromPixel(c,d)];
   const tiledLook={gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
-  return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:combineMeshes(groups),
-    center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,0),
+  const paving=makeDormCourtPaving(worldFromPixel,art.ground);
+  return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:[...combineMeshes(groups),paving],
+    center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,paving.idx.length/3),
     sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length,standAidParts:TILED_STAND_AID_PARTS.length,dormThresholdParts:TILED_DORM_THRESHOLD_PARTS.length};
 }
 

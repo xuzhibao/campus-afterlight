@@ -2580,3 +2580,21 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 #edge-prompt svg { width:16px; height:16px; flex:0 0 16px; pointer-events:none; color:#e3c48b; }
 #dorm-study-card .qt-desc { margin-bottom:0; }
 [data-dorm-building] button { min-width:58px; }
+
+/* An existing location plate, only while standing on the 08 approach. */
+#location.dorm-approach {left:180px; padding:4px 11px; gap:0; line-height:16px;}
+#location.dorm-approach strong {font-size:12px;letter-spacing:.5px;}
+#location .dorm-approach-line {display:flex;align-items:center;gap:4px;min-height:24px;color:var(--brass);font-size:11px;white-space:nowrap;}
+.dorm-approach-line svg {width:16px;height:16px;flex:none;image-rendering:pixelated;}
+#dorm-look-up {pointer-events:auto;height:24px;border:0;border-bottom:1px solid var(--brass);padding:0 3px;background:transparent;color:inherit;font:inherit;cursor:pointer;}
+#dorm-look-up:hover,#dorm-look-up:focus-visible {background:#514b35;color:#fff0bc;outline:1px solid var(--brass);}
+#dorm-look-up:active {background:#292b21;}
+@media(max-width:1000px){#location.dorm-approach{display:flex;left:84px;top:184px;}}
+@media(min-width:1001px) and (max-width:1100px){
+ #location.dorm-approach{left:154px;}
+}
+@media(max-width:640px){
+ #hud:has(#location.dorm-approach) #brand{visibility:hidden;}
+ #location.dorm-approach{left:12px;top:16px;}
+ #hud:has(#location.dorm-approach) #tutorial-hud{left:145px;right:12px;width:auto;transform:none;}
+}

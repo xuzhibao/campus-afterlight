@@ -12,6 +12,9 @@ import {containedMapPoint} from './tiled-tactical-map.js';
 import {GRID_TASK_MARKS} from './tiled-grid-task-marks.js';
 import {FIELD_NOTE_MARKS} from './tiled-field-note-marks.js';
 import {DORM_DOOR_MARKS} from './tiled-dorm-marks.js';
+import {EAVE_ROUTE_MARK,DORM_APPROACH_COPY,dormApproachInSightline} from './tiled-dorm-wayfinding.js';
+import {pitchToSeeDormTread,fitDormFloor,canStandOnDormFloor,dormFloorRoute,approachDormProp} from './tiled-dorm-route.js';
+import {drawDormFloorplan} from './tiled-dorm-floorplan.js';
 import {DORM_STUDY,isDormStudy,dormStudySearched,searchDormStudy} from './tiled-dorm-study.js';
 import {AID_CACHE_MARKS} from './tiled-aid-cache-marks.js';
 import {WEST_STAND_AID,aidCacheIssued,aidCacheVisit,takeAidCache} from './tiled-aid-cache.js';
@@ -344,8 +347,9 @@ function startJob(job){
  }
  if(job.kind==='move'&&field?.active){const result=field.moveTo(job.x,job.z);if(!result.ok)throw Error(result.message);ui.path=field.path();job.startDistance=pathLength(ui.path);job.duration=1;ui.dirty=true;return;}
  if(job.kind==='move'&&tiledWorld&&isDormStudy(ui.indoor)){
-  if(!isFreeIndoor(job.x,job.z))throw Error(TXT.noPath);
-  ui.path=[[job.x,job.z]];job.startDistance=pathLength(ui.path);job.duration=1;ui.dirty=true;return;
+  const route=dormFloorRoute(ui.indoor,[state.player.x,state.player.z],[job.x,job.z]);
+  if(!route)throw Error(TXT.noPath);
+  ui.path=route;job.startDistance=pathLength(ui.path);job.duration=1;ui.dirty=true;return;
  }
  if(job.kind==='move'){let path=findPath(state.player.x,state.player.z,job.x,job.z);if(!path&&(isFree(job.x,job.z)||(ui.seamlessBuildingId||ui.indoor)))path=[[job.x,job.z]];if(!path)throw Error(TXT.noPath);ui.path=path;job.startDistance=pathLength(path);job.duration=1;ui.dirty=true;}
 }
@@ -783,6 +787,7 @@ function renderTvWindow(){
 }
 function isFreeIndoor(x,z){
  const ind=ui.indoor;if(!ind)return true;
+ if(ind.walkBounds)return canStandOnDormFloor(ind,x,z);
  if(Math.abs(x-ind.centerX)>ind.width/2-0.6||Math.abs(z-ind.centerZ)>ind.depth/2-0.6)return false;
  for(const o of ind.obstacles){
   if(Math.abs(x-o.x)<o.w/2+0.38&&Math.abs(z-o.z)<o.d/2+0.38)return false;
@@ -808,13 +813,15 @@ function enterBuildingInterior(buildingId='dorm-08',floor=1,roomMode='living'){
  const pz=ensurePzState(state,LAYOUT.buildings);
  const targetFloor=Math.max(1,Math.min(b.floors||6,Number(floor)||1));
  if(!ui.indoor){
+  if(tiledWorld&&b.id===DORM_STUDY.buildingId)ui.dormReturnView={yaw:rig.yaw,pitch:rig.pitch,height:rig.height,
+   target:[...rig.target],follow:rig.follow,lastDimetric:rig.lastDimetric,mode:$('#views .active')?.dataset.view};
   ui.outdoorReturnPos={x:state.player.x,z:state.player.z};
   ui.outdoorZombies=pz.zombies;
  }
  const planks=pz.barricades?.[b.id]?.planks||0;
  const scene=createIndoorScene({...b,name:buildingName(b)},targetFloor,makeBox,planks,model,roomMode);
  if(tiledWorld&&isDormStudy(scene)){
-  scene.maxFloors=1;
+  fitDormFloor(scene);scene.maxFloors=1;
   scene.zombies=[];
   scene.props=scene.props.filter(prop=>prop.kind==='exit'||prop.id===DORM_STUDY.prop);
   const wardrobe=scene.props.find(prop=>prop.id===DORM_STUDY.prop);
@@ -853,6 +860,7 @@ function enterBuildingInterior(buildingId='dorm-08',floor=1,roomMode='living'){
   }
   ui.container='cabinet';
  }
+ $('#location').classList.remove('dorm-approach');
  $('#location').innerHTML=buildingName(b)+' · '+targetFloor+'F 室内剖面<br><span class="muted">'+(tiledWorld&&isDormStudy(scene)?'一楼书房 · 走近衣柜按 [E]':'室内探索 · 按 [E] 开关门或返回室外')+'</span>';
  $('#engine').textContent=renderer.name+' / INDOOR '+targetFloor+'F';
  $('#worldlabels').innerHTML='';delete $('#worldlabels').dataset.scene;
@@ -871,7 +879,11 @@ function exitBuildingInterior(){
  if(ui.outdoorReturnPos){state.player.x=ui.outdoorReturnPos.x;state.player.z=ui.outdoorReturnPos.z;}
  ui.indoor=null;ui.tvOpen=false;renderTvWindow();ui.outdoorZombies=null;ui.outdoorReturnPos=null;ui.path=[];ui.mark=null;
  renderer.setModel(model);
- setView('follow');
+ const entranceView=ui.dormReturnView;ui.dormReturnView=null;
+ if(entranceView){
+  const {mode,...camera}=entranceView;Object.assign(rig,camera);rig.update();syncCameraAngles();
+  $$('#views [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===mode));
+ }else setView('follow');
  if(tiledWorld){ui.lastDistrictName='';updateTiledDistrict();}
  else $('#location').innerHTML=TXT.district+'<br><span class="muted">南生活区避难营地 · 封锁第 '+pz.dayNumber+' 日'+'</span>';
  $('#engine').textContent=renderer.name+(tiledWorld?' / TILED R277':' / '+Math.round(renderer.model.triangles/1000)+'k TRI');
@@ -931,14 +943,33 @@ function walkToPortalAndEnter(portalId){
  say(msg);
  return{ok:true,walking:true,portal:pt,distance:d,message:msg};
 }
+function dormLookContext(){
+ const dorm=tiledWorld?.getBuilding(DORM_STUDY.buildingId),p=state.player;
+ if(!dorm||ui.indoor||field?.active||isWorldPaused()||!dormApproachInSightline(nav,dorm,p)||!$('#menu').classList.contains('hidden')||
+  rig.height>105||Math.hypot(rig.target[0]-p.x,rig.target[2]-p.z)>18||
+  Object.values(ui.windows).some(w=>!w.classList.contains('hidden')&&!w.classList.contains('minimized')))return null;
+ const [x,z]=worldFromPixel(...dorm.entryVisualPx),neighbor=tiledWorld.getBuilding('dorm-09');
+ return {pitch:pitchToSeeDormTread([x,3.23,z],neighbor,rig.yaw,rig.pitch)};
+}
+function liftDormView(){
+ const context=dormLookContext();if(!context?.pitch)return;
+ rig.pitch=context.pitch;rig.update();ui.dirty=true;
+ $('#world').focus({preventScroll:true});updateTiledDistrict();syncCameraAngles();
+}
 function updateTiledDistrict(){
- const p=state.player;
+ const p=state.player,look=dormLookContext();
  const nearBuilding=tiledWorld.buildings.find(b=>b.playableInterior&&Math.hypot(b.entrance[0]-p.x,b.entrance[2]-p.z)<11);
  const nearest=tiledWorld.tactical.reduce((winner,point)=>Math.hypot(point.x-p.x,point.z-p.z)<Math.hypot(winner.x-p.x,winner.z-p.z)?point:winner);
- const location=nearBuilding?buildingName(nearBuilding):nearest.name;
- if(ui.lastDistrictName!==location){
-  ui.lastDistrictName=location;
-  $('#location').innerHTML=esc(location)+'<br><span class="muted">校园 R277 · [M] 战术图 · [E] 交互</span>';
+ const location=look?'08号宿舍 · 南廊':nearBuilding?buildingName(nearBuilding):nearest.name;
+ const key=location+(look?(look.pitch?'|below':'|clear'):'');
+ if(ui.lastDistrictName!==key){
+  ui.lastDistrictName=key;
+  const plaque=$('#location');plaque.classList.toggle('dorm-approach',!!look);
+  plaque.innerHTML=look?'<strong>'+esc(location)+'</strong><span class="dorm-approach-line">'+EAVE_ROUTE_MARK+(look.pitch
+   ?'<button type="button" id="dorm-look-up">'+DORM_APPROACH_COPY.look+'</button>'
+   :'<span>'+esc(DORM_APPROACH_COPY.landmark.split(' · ').pop())+'</span>')+'</span>'
+   :esc(location)+'<br><span class="muted">校园 R277 · [M] 战术图 · [E] 交互</span>';
+  const lift=plaque.querySelector('#dorm-look-up');if(lift)lift.onclick=liftDormView;
  }
 }
 function setDormPrompt(el,phase,text,action){
@@ -1324,12 +1355,19 @@ function walkToDormDoor(building){
  else notify('已到08号宿舍门口，按 [E] 进入。');
  setView('follow');$('#world').focus({preventScroll:true});
 }
+function walkDormInterior(prop,win){
+ if(!prop||!isDormStudy(ui.indoor)||isWorldPaused())return;
+ const route=approachDormProp(ui.indoor,state.player,prop,prop.kind==='exit'?DORM_STUDY.exitReach:DORM_STUDY.reach);
+ if(!route){notify(TXT.noPath);return;}
+ if(win)hideWindow(win);
+ stopActions();ui.path=route;ui.mark=null;ui.dirty=true;$('#world').focus({preventScroll:true});
+}
 function renderBuildings(){
  if(field?.active){ui.windows.buildings.querySelector('.body').innerHTML='<div class="sheet"><p class="muted">当前身处校外危险区。按 [V] 查看战地设施，安全返校后可加固校园楼宇或入室搜刮。</p></div>';return;}
  const pz=ensurePzState(state,LAYOUT.buildings),body=ui.windows.buildings.querySelector('.body');
  const liveZeds=pz.zombies.filter(z=>z.hp>0).length,dormInside=tiledWorld&&isDormStudy(ui.indoor);
  const ordered=tiledWorld?[...LAYOUT.buildings].sort((a,b)=>Number(b.playableInterior)-Number(a.playableInterior)):LAYOUT.buildings;
- const indBanner=ui.indoor?`<div class="statrow" style="margin:6px 8px;border-color:var(--accent);background:rgba(58,46,24,0.65)"><div class="grow"><b>当前身处：${esc(ui.indoor.buildingName)} · ${ui.indoor.floor}/${ui.indoor.maxFloors}F 室内剖面</b><small>左键地面行走，右键床铺/衣柜/水池/冷库交互，或切换楼层</small></div><div style="display:flex;gap:4px">${ui.indoor.floor<ui.indoor.maxFloors?`<button data-ind-floor="${ui.indoor.floor+1}">上楼 ▲</button>`:''}${ui.indoor.floor>1?`<button data-ind-floor="${ui.indoor.floor-1}">下楼 ▼</button>`:''}<button data-ind-exit="1">${dormInside?'走向出口':'出门 [E]'}</button></div></div>`:'';
+ const indBanner=ui.indoor?`<div class="statrow" style="margin:6px 8px;border-color:var(--accent);background:rgba(58,46,24,0.65)"><div class="grow"><b>当前身处：${esc(ui.indoor.buildingName)} · ${ui.indoor.floor}/${ui.indoor.maxFloors}F 室内剖面</b><small>左键地面行走，右键床铺/衣柜/水池/冷库交互，或切换楼层</small></div><div style="display:flex;gap:4px">${ui.indoor.floor<ui.indoor.maxFloors?`<button data-ind-floor="${ui.indoor.floor+1}">上楼 ▲</button>`:''}${ui.indoor.floor>1?`<button data-ind-floor="${ui.indoor.floor-1}">下楼 ▼</button>`:''}<button data-ind-exit="1" ${dormInside?'data-dorm-walk':''}>${dormInside?'走向出口':'出门 [E]'}</button></div></div>`:'';
  const atlasRows=(location.search.includes('debug=1')||state.options?.qaTools)?('<div class="sectionlabel" style="margin:8px 12px 6px">开发者全校场景跳转</div>'+ALL_SCENES_ATLAS.map(sc=>`<div class="buildingrow"><span><b>${esc(sc.name)}</b><small>${esc(sc.desc)}</small></span><button data-switch-scene="${sc.id}" style="border-color:var(--accent);color:#fff">跳转</button></div>`).join('')+'<div class="sectionlabel" style="margin:12px 12px 6px">南生活区楼宇防线</div>'):'<div class="sectionlabel" style="margin:10px 12px 6px">南生活区楼宇防线与室内入口</div>';
  body.innerHTML='<div class="weightline"><span>南生活区楼宇防线与营地设施</span><b>游荡尸群 '+liveZeds+' · 已清剿 '+pz.kills+'</b></div><div class="sheet" style="padding:0">'+indBanner+atlasRows+ordered.map(b=>{
   const info=pz.barricades[b.id]||{planks:0,maxPlanks:4,scavengedFloors:0,maxFloors:b.floors};
@@ -1347,7 +1385,7 @@ function renderBuildings(){
   if(e.target.dataset.indExit){
    if(dormInside){
     const exit=ui.indoor.props.find(p=>p.kind==='exit');
-    if(exit){hideWindow(ui.windows.buildings);ui.path=[[exit.x,exit.z]];ui.dirty=true;$('#world').focus({preventScroll:true});}
+    walkDormInterior(exit,ui.windows.buildings);
    }else exitBuildingInterior();
    return;
   }
@@ -1635,6 +1673,12 @@ function renderFieldMap(){
 }
 function renderIndoorMap(){
  const body=ui.windows.map.querySelector('.body'),ind=ui.indoor;
+ if(tiledWorld&&isDormStudy(ind)){
+  body.innerHTML='<div class="weightline"><span>08号宿舍 · 一楼疏散图</span><b>南廊</b></div><canvas class="mapcanvas" aria-label="书房、木衣柜和南门的位置"></canvas><footer><button type="button" id="map-exit-btn" data-dorm-walk>走向出口</button><span class="hint">到门口按 [E] 推门</span></footer>';
+  const c=body.querySelector('canvas');c.width=c.clientWidth;c.height=c.clientHeight;drawDormFloorplan(c,ind,state.player);
+  body.querySelector('#map-exit-btn').onclick=()=>walkDormInterior(ind.props.find(p=>p.kind==='exit'),ui.windows.map);
+  return;
+ }
  body.innerHTML=`<div class="weightline"><span>${esc(ind.buildingName)} · ${ind.floor}/${ind.maxFloors}F 室内建筑平面蓝图</span><b>INDOOR BLUEPRINT</b></div><canvas class="mapcanvas"></canvas><footer><button id="map-up-btn" ${ind.floor>=ind.maxFloors?'disabled':''}>上楼 ▲</button><button id="map-down-btn" ${ind.floor<=1?'disabled':''}>下楼 ▼</button><button id="map-exit-btn">返回校园街道 [E]</button><span class="hint">点击平面图可定位镜头</span></footer>`;
  body.querySelector('#map-up-btn').onclick=()=>enterBuildingInterior(ind.buildingId,ind.floor+1);
  body.querySelector('#map-down-btn').onclick=()=>enterBuildingInterior(ind.buildingId,ind.floor-1);
@@ -2234,7 +2278,7 @@ function pickWorld(x,y){
  for(const box of boxes){let t0=0,t1=Infinity;for(let k=0;k<3;k++){if(Math.abs(direction[k])<1e-6){if(origin[k]<box.min[k]||origin[k]>box.max[k]){t1=-1;break;}}else{const a=(box.min[k]-origin[k])/direction[k],b=(box.max[k]-origin[k])/direction[k];t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}}if(t1>=t0&&t0<bestT){bestT=t0;best=box;}}
  return best||{kind:'ground',pos:ground};
 }
-function worldMenu(e){const hit=pickWorld(e.clientX,e.clientY);if(field?.active&&['enemy','prop','loot','terminal','story','exit'].includes(hit.kind)){fieldWorldMenu(e,hit);return;}if(hit.kind==='service'){const p=hit.obj;showMenu(e.clientX,e.clientY,p.name,[{name:'校园事务',run:()=>openService(p.id)},{name:'靠近并交谈',run:()=>requestService(p.id,game=>game.talk(game.getNpcStatus(p.id).name),'交谈')},{name:TXT.mark,run:()=>{ui.mark=[p.x,3.3,p.z];ui.dirty=true;}}]);}else if(hit.kind==='container'){const c=hit.obj,search=rpg.containerQuote(c.id,'search',{allowApproach:true}),unlock=rpg.containerQuote(c.id,'unlock',{allowApproach:true});showMenu(e.clientX,e.clientY,c.name,[{name:TXT.open,reason:accessible(c)?'':TXT.tooFar,run:()=>{ui.container=c.id;show('bag');show('nearby');renderInventories()}},{name:TXT.approach,run:()=>moveTo(c.x,c.z,c.name,c.id)},{name:accessible(c)?'搜刮物品':'靠近并搜刮',reason:search.ok?'':search.reason,run:()=>requestContainer(c.id,'search')},{name:accessible(c)?TXT.lockpick:'靠近并撬锁',reason:unlock.ok?'':unlock.reason,run:()=>requestContainer(c.id,'unlock')},{name:TXT.inspect,run:()=>infoDialog(c.name,(c.locked?'已上锁':c.searched===false?'尚未搜刮':c.items.length+' 组物品 / '+formatWeight(weight(c.items)))+' / '+TXT.distance+' '+distance(c).toFixed(1)+' m')},{name:TXT.mark,run:()=>{ui.mark=[c.x,3.3,c.z];ui.dirty=true;rpgChanged(rpg.markContainer(c.id));}}])}else if(hit.kind==='zed'){const z=hit.obj;showMenu(e.clientX,e.clientY,z.name+' (HP '+Math.ceil(z.hp)+'/'+z.maxHp+')',[{name:distance(z)<=4.2?'挥舞武器劈砍 [空格]':'冲上去迎击',run:()=>{if(distance(z)<=4.2)campusMeleeSwing();else moveTo(z.x,z.z,z.name);}},{name:'举枪远程射击 [R] (余弹 '+(state.pz?.ammo??16)+')',run:()=>campusFireWeapon()},{name:'大声呼喊引开 [H]',run:()=>campusShoutLure()},{name:'观察感染体特征',run:()=>infoDialog(z.name,'生命体征 '+Math.ceil(z.hp)+'/'+z.maxHp+' · 状态：'+(z.state==='chase'?'正在追咬你！':z.state==='alert'?'循声警觉':'漫无目的游荡')+'。可按 [R] 远程射击或走近按 [空格] 劈砍。')}]);}else if(hit.kind==='corpse'){const z=hit.obj;showMenu(e.clientX,e.clientY,z.name+' (倒地尸骸)',[{name:z.looted?'已翻找过遗物':'搜刮尸骸遗物 (弹药/废料)',run:()=>campusCorpseAction(z.id,'loot')},{name:'火化焚烧尸骸 (消除尸臭与假死)',run:()=>campusCorpseAction(z.id,'burn')}]);}else if(hit.kind==='vehicle'){const v=hit.obj;showMenu(e.clientX,e.clientY,v.name+' (车况 '+Math.round(v.hp)+'% · 油量 '+Math.round(v.fuel)+'%)',[{name:state.pz?.drivingVehicleId===v.id?'熄火下车':'进入驾驶载具 (200%移速/撞击尸群)',run:()=>campusVehicleAction(v.id,'toggle_drive')},{name:'检修引擎与电瓶 (耗2废料)',run:()=>campusVehicleAction(v.id,'repair')},{name:v.siren?'关闭车载警笛':'拉响车载防空警笛 (72m引尸)',run:()=>campusVehicleAction(v.id,'siren')}]);}else if(hit.kind==='crop'){const cr=hit.obj;showMenu(e.clientX,e.clientY,cr.name+' (生长 '+cr.growth+'%)',[{name:cr.growth>=100?'收获成熟作物与草药':'浇水施肥催熟',run:()=>campusTendCrop(cr.id)}]);}else if(hit.kind==='airdrop'){const dr=hit.obj;showMenu(e.clientX,e.clientY,dr.name,[{name:'开启空投补给箱',run:()=>campusLootAirdrop(dr.id)},{name:'前往空投点',run:()=>moveTo(dr.x,dr.z,dr.name)},{name:'查看空投信号',run:()=>infoDialog(dr.name,'军方伞降的高级应急补给箱，内含战地急救包、高能口粮、饮用水与通用电池。')}]);}else if(hit.kind==='agent'){const ag=hit.obj;showMenu(e.clientX,e.clientY,ag.name+' ('+ag.faction+')',[{name:ag.diplomacy==='following'?'保持随行护卫':'招募为随行护卫 (结盟)',run:()=>campusSetAgentDiplomacy(ag.id,'following')},{name:'物资互换 (2废料换2绷带)',run:()=>campusSetAgentDiplomacy(ag.id,'trade')},{name:'无线电询问动向',run:()=>say(ag.name+'：「正在'+ag.intent+'，附近尸群密集，注意隐蔽脚步声！」')},{name:'切换为敌对交火状态',run:()=>campusSetAgentDiplomacy(ag.id,'hostile')},{name:'查看特遣员装备与战绩',run:()=>infoDialog(ag.name+' · '+ag.faction,'主手武装：'+ag.weapon+' · 累计击毙感染体：'+ag.kills+' · 搜刮物资：'+ag.lootCount+' 件。可招募其随行护卫或在安全距离互换物资。')}]);}else if(hit.kind==='portal'){const pt=hit.obj;showMenu(e.clientX,e.clientY,pt.name,[{name:'🚶 走向该地图边界/门廊并交互进入',run:()=>walkToPortalAndEnter(pt.id)},{name:'⚡ 立即穿过边界进入目标场景',run:()=>switchScene(pt.targetScene)}]);}else if(hit.kind==='indoor_prop'){const pr=hit.obj;showMenu(e.clientX,e.clientY,pr.name,[{name:'立即交互 / 使用',run:()=>interactIndoorProp(pr.id)},{name:'走近至设施旁',run:()=>{ui.path=[[pr.x,pr.z]];ui.dirty=true;}},{name:'查看设施详情',run:()=>infoDialog(pr.name,pr.desc)}]);}else if(hit.kind==='building'&&tiledWorld&&hit.obj.id===DORM_STUDY.buildingId){const b=hit.obj;showMenu(e.clientX,e.clientY,buildingName(b),[{name:'前往门口',run:()=>walkToDormDoor(b)},{name:'查看 / 聚焦镜头',run:()=>focusBuilding(b)}]);}else if(hit.kind==='building'){const b=hit.obj,pz=ensurePzState(state,LAYOUT.buildings),info=pz.barricades[b.id]||{planks:0,maxPlanks:4,scavengedFloors:0};showMenu(e.clientX,e.clientY,buildingName(b)+' (防板 '+info.planks+'/4 · 搜楼 '+info.scavengedFloors+'/'+b.floors+'F)',[{name:'🚪 推门进入 3D 室内场景 (1F-'+b.floors+'F)',run:()=>enterBuildingInterior(b.id,1)},{name:'快速搜刮楼层物资',run:()=>campusScavengeFloor(b.id)},{name:'钉上防暴木板/钢板 (耗2废料)',run:()=>enqueueActivity('barricade','bar:'+b.id,'钉装防暴木板',()=>campusBarricadeBuilding(b.id))},{name:TXT.walk+' / 建筑入口',run:()=>moveTo(b.entrance[0],b.entrance[2],buildingName(b))},{name:TXT.focus+' / 聚焦镜头',run:()=>focusBuilding(b)},{name:TXT.inspect,run:()=>infoDialog(buildingName(b),b.floors+' '+TXT.floor+' · 已钉防暴板 '+info.planks+'/4 层 · 已搜刮 '+info.scavengedFloors+'/'+b.floors+' 层 / '+TXT.buildingInfo)},{name:TXT.mark,run:()=>{ui.mark=b.entrance;ui.dirty=true;say(TXT.mark+' / '+buildingName(b))}}])}else showMenu(e.clientX,e.clientY,TXT.ground,[{name:TXT.move,run:()=>moveTo(hit.pos[0],hit.pos[2])},{name:TXT.mark,run:()=>{ui.mark=hit.pos;ui.dirty=true;say(TXT.mark)}}])}
+function worldMenu(e){const hit=pickWorld(e.clientX,e.clientY);if(field?.active&&['enemy','prop','loot','terminal','story','exit'].includes(hit.kind)){fieldWorldMenu(e,hit);return;}if(hit.kind==='service'){const p=hit.obj;showMenu(e.clientX,e.clientY,p.name,[{name:'校园事务',run:()=>openService(p.id)},{name:'靠近并交谈',run:()=>requestService(p.id,game=>game.talk(game.getNpcStatus(p.id).name),'交谈')},{name:TXT.mark,run:()=>{ui.mark=[p.x,3.3,p.z];ui.dirty=true;}}]);}else if(hit.kind==='container'){const c=hit.obj,search=rpg.containerQuote(c.id,'search',{allowApproach:true}),unlock=rpg.containerQuote(c.id,'unlock',{allowApproach:true});showMenu(e.clientX,e.clientY,c.name,[{name:TXT.open,reason:accessible(c)?'':TXT.tooFar,run:()=>{ui.container=c.id;show('bag');show('nearby');renderInventories()}},{name:TXT.approach,run:()=>moveTo(c.x,c.z,c.name,c.id)},{name:accessible(c)?'搜刮物品':'靠近并搜刮',reason:search.ok?'':search.reason,run:()=>requestContainer(c.id,'search')},{name:accessible(c)?TXT.lockpick:'靠近并撬锁',reason:unlock.ok?'':unlock.reason,run:()=>requestContainer(c.id,'unlock')},{name:TXT.inspect,run:()=>infoDialog(c.name,(c.locked?'已上锁':c.searched===false?'尚未搜刮':c.items.length+' 组物品 / '+formatWeight(weight(c.items)))+' / '+TXT.distance+' '+distance(c).toFixed(1)+' m')},{name:TXT.mark,run:()=>{ui.mark=[c.x,3.3,c.z];ui.dirty=true;rpgChanged(rpg.markContainer(c.id));}}])}else if(hit.kind==='zed'){const z=hit.obj;showMenu(e.clientX,e.clientY,z.name+' (HP '+Math.ceil(z.hp)+'/'+z.maxHp+')',[{name:distance(z)<=4.2?'挥舞武器劈砍 [空格]':'冲上去迎击',run:()=>{if(distance(z)<=4.2)campusMeleeSwing();else moveTo(z.x,z.z,z.name);}},{name:'举枪远程射击 [R] (余弹 '+(state.pz?.ammo??16)+')',run:()=>campusFireWeapon()},{name:'大声呼喊引开 [H]',run:()=>campusShoutLure()},{name:'观察感染体特征',run:()=>infoDialog(z.name,'生命体征 '+Math.ceil(z.hp)+'/'+z.maxHp+' · 状态：'+(z.state==='chase'?'正在追咬你！':z.state==='alert'?'循声警觉':'漫无目的游荡')+'。可按 [R] 远程射击或走近按 [空格] 劈砍。')}]);}else if(hit.kind==='corpse'){const z=hit.obj;showMenu(e.clientX,e.clientY,z.name+' (倒地尸骸)',[{name:z.looted?'已翻找过遗物':'搜刮尸骸遗物 (弹药/废料)',run:()=>campusCorpseAction(z.id,'loot')},{name:'火化焚烧尸骸 (消除尸臭与假死)',run:()=>campusCorpseAction(z.id,'burn')}]);}else if(hit.kind==='vehicle'){const v=hit.obj;showMenu(e.clientX,e.clientY,v.name+' (车况 '+Math.round(v.hp)+'% · 油量 '+Math.round(v.fuel)+'%)',[{name:state.pz?.drivingVehicleId===v.id?'熄火下车':'进入驾驶载具 (200%移速/撞击尸群)',run:()=>campusVehicleAction(v.id,'toggle_drive')},{name:'检修引擎与电瓶 (耗2废料)',run:()=>campusVehicleAction(v.id,'repair')},{name:v.siren?'关闭车载警笛':'拉响车载防空警笛 (72m引尸)',run:()=>campusVehicleAction(v.id,'siren')}]);}else if(hit.kind==='crop'){const cr=hit.obj;showMenu(e.clientX,e.clientY,cr.name+' (生长 '+cr.growth+'%)',[{name:cr.growth>=100?'收获成熟作物与草药':'浇水施肥催熟',run:()=>campusTendCrop(cr.id)}]);}else if(hit.kind==='airdrop'){const dr=hit.obj;showMenu(e.clientX,e.clientY,dr.name,[{name:'开启空投补给箱',run:()=>campusLootAirdrop(dr.id)},{name:'前往空投点',run:()=>moveTo(dr.x,dr.z,dr.name)},{name:'查看空投信号',run:()=>infoDialog(dr.name,'军方伞降的高级应急补给箱，内含战地急救包、高能口粮、饮用水与通用电池。')}]);}else if(hit.kind==='agent'){const ag=hit.obj;showMenu(e.clientX,e.clientY,ag.name+' ('+ag.faction+')',[{name:ag.diplomacy==='following'?'保持随行护卫':'招募为随行护卫 (结盟)',run:()=>campusSetAgentDiplomacy(ag.id,'following')},{name:'物资互换 (2废料换2绷带)',run:()=>campusSetAgentDiplomacy(ag.id,'trade')},{name:'无线电询问动向',run:()=>say(ag.name+'：「正在'+ag.intent+'，附近尸群密集，注意隐蔽脚步声！」')},{name:'切换为敌对交火状态',run:()=>campusSetAgentDiplomacy(ag.id,'hostile')},{name:'查看特遣员装备与战绩',run:()=>infoDialog(ag.name+' · '+ag.faction,'主手武装：'+ag.weapon+' · 累计击毙感染体：'+ag.kills+' · 搜刮物资：'+ag.lootCount+' 件。可招募其随行护卫或在安全距离互换物资。')}]);}else if(hit.kind==='portal'){const pt=hit.obj;showMenu(e.clientX,e.clientY,pt.name,[{name:'🚶 走向该地图边界/门廊并交互进入',run:()=>walkToPortalAndEnter(pt.id)},{name:'⚡ 立即穿过边界进入目标场景',run:()=>switchScene(pt.targetScene)}]);}else if(hit.kind==='indoor_prop'){const pr=hit.obj;showMenu(e.clientX,e.clientY,pr.name,[{name:'立即交互 / 使用',run:()=>interactIndoorProp(pr.id)},{name:'走近至设施旁',run:()=>{if(tiledWorld&&isDormStudy(ui.indoor))walkDormInterior(pr);else{ui.path=[[pr.x,pr.z]];ui.dirty=true;}}},{name:'查看设施详情',run:()=>infoDialog(pr.name,pr.desc)}]);}else if(hit.kind==='building'&&tiledWorld&&hit.obj.id===DORM_STUDY.buildingId){const b=hit.obj;showMenu(e.clientX,e.clientY,buildingName(b),[{name:'前往门口',run:()=>walkToDormDoor(b)},{name:'查看 / 聚焦镜头',run:()=>focusBuilding(b)}]);}else if(hit.kind==='building'){const b=hit.obj,pz=ensurePzState(state,LAYOUT.buildings),info=pz.barricades[b.id]||{planks:0,maxPlanks:4,scavengedFloors:0};showMenu(e.clientX,e.clientY,buildingName(b)+' (防板 '+info.planks+'/4 · 搜楼 '+info.scavengedFloors+'/'+b.floors+'F)',[{name:'🚪 推门进入 3D 室内场景 (1F-'+b.floors+'F)',run:()=>enterBuildingInterior(b.id,1)},{name:'快速搜刮楼层物资',run:()=>campusScavengeFloor(b.id)},{name:'钉上防暴木板/钢板 (耗2废料)',run:()=>enqueueActivity('barricade','bar:'+b.id,'钉装防暴木板',()=>campusBarricadeBuilding(b.id))},{name:TXT.walk+' / 建筑入口',run:()=>moveTo(b.entrance[0],b.entrance[2],buildingName(b))},{name:TXT.focus+' / 聚焦镜头',run:()=>focusBuilding(b)},{name:TXT.inspect,run:()=>infoDialog(buildingName(b),b.floors+' '+TXT.floor+' · 已钉防暴板 '+info.planks+'/4 层 · 已搜刮 '+info.scavengedFloors+'/'+b.floors+' 层 / '+TXT.buildingInfo)},{name:TXT.mark,run:()=>{ui.mark=b.entrance;ui.dirty=true;say(TXT.mark+' / '+buildingName(b))}}])}else showMenu(e.clientX,e.clientY,TXT.ground,[{name:TXT.move,run:()=>moveTo(hit.pos[0],hit.pos[2])},{name:TXT.mark,run:()=>{ui.mark=hit.pos;ui.dirty=true;say(TXT.mark)}}])}
 function setupWorld(){
  const c=$('#world');let drag=null,suppress=false;
  c.onpointerdown=e=>{
@@ -2300,6 +2344,10 @@ function setupWorld(){
    }else if(hit.kind==='service'){openService(hit.obj.id);requestService(hit.obj.id,game=>game.talk(game.getNpcStatus(hit.obj.id).name),'交谈');}
    else if(hit.kind==='container'){const o=hit.obj;if(accessible(o)){ui.container=o.id;show('bag');show('nearby');renderInventories();}else moveTo(o.x,o.z,o.name,o.id);}
    else if(hit.kind==='portal'){const pt=hit.obj;showMenu(e.clientX,e.clientY,pt.name,[{name:'🚶 走向该地图边界/门廊并交互进入',run:()=>walkToPortalAndEnter(pt.id)},{name:'⚡ 立即穿过边界进入目标场景',run:()=>switchScene(pt.targetScene)}]);}
+   else if(hit.kind==='indoor_prop'&&tiledWorld&&isDormStudy(ui.indoor)){
+    const reach=hit.obj.kind==='exit'?DORM_STUDY.exitReach:DORM_STUDY.reach;
+    if(distance(hit.obj)<=reach)interactIndoorProp(hit.obj.id);else walkDormInterior(hit.obj);
+   }
    else if(hit.kind==='indoor_prop'){if(distance(hit.obj)<=3.8)interactIndoorProp(hit.obj.id);else moveTo(hit.obj.x,hit.obj.z,hit.obj.name);}
    else if(hit.kind==='building'){const b=hit.obj;moveTo(b.entrance[0],b.entrance[2],buildingName(b));}
    else{
@@ -2323,7 +2371,7 @@ function keyDown(e){
   const previous=document.activeElement,map=ui.windows.map;
   toggle(shortcuts[e.code]);
   if(e.code==='KeyM'&&!map.classList.contains('hidden')){
-   const first=map.querySelector('[data-tactical-point]');
+   const first=map.querySelector('[data-tactical-point],[data-dorm-walk]');
    if(first){
     ui.tacticalMapOpener=previous!==document.body?previous:$('#world');
     first.focus({preventScroll:true});
@@ -2331,7 +2379,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('[data-tactical-point]')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('[data-tactical-point],[data-dorm-walk],#dorm-look-up')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }
@@ -2506,7 +2554,10 @@ function tick(now){
    updateHUD();renderHotbar();updateQueue();
    if($('#start-screen')?.classList.contains('hidden'))renderQuestTracker();
    if(field.isDungeon&&ui.charTab==='health'&&!ui.windows.character.classList.contains('hidden'))renderCharacter();
-   if(field.active&&!ui.windows.map.classList.contains('hidden'))renderMap();
+   if(!ui.windows.map.classList.contains('hidden')){
+    if(field.active)renderMap();
+    else if(tiledWorld&&isDormStudy(ui.indoor)){const c=ui.windows.map.querySelector('canvas');if(c)drawDormFloorplan(c,ui.indoor,state.player);}
+   }
    if(!$('#toast').classList.contains('show'))$('#status').textContent=rpg.activityText();
    lastStats=now;
   }
