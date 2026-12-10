@@ -1,4 +1,6 @@
 import {createWorldData} from "../world-data.js";
+import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches} from './tiled-light.js';
+import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from './tiled-look-landmarks.js';
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
 export const TILED_ID='ember-campus-r277';
@@ -162,7 +164,7 @@ const white=[1,1,1];
 const uvFull=[0,0,0,1,1,1,1,0];
 const regionUV=([x,y,w,h],W,H)=>[(x+.5)/W,(y+.5)/H,(x+.5)/W,(y+h-.5)/H,
   (x+w-.5)/W,(y+h-.5)/H,(x+w-.5)/W,(y+.5)/H];
-function polygon({pos,uv,asset,view='all',textureMode=2,billboard,normal,castShadow=false}){
+function polygon({pos,uv,asset,view='all',textureMode=2,billboard,normal,castShadow=false,material=0}){
   const vertices=pos.length/3;
   const a=pos.slice(0,3),b=pos.slice(3,6).map((v,i)=>v-a[i]),c=pos.slice(6,9).map((v,i)=>v-a[i]);
   const cross=[b[1]*c[2]-b[2]*c[1],b[2]*c[0]-b[0]*c[2],b[0]*c[1]-b[1]*c[0]];
@@ -170,19 +172,20 @@ function polygon({pos,uv,asset,view='all',textureMode=2,billboard,normal,castSha
   return {pos:new Float32Array(pos),normal:new Float32Array(Array.from({length:vertices},()=>n).flat()),
     uv:new Float32Array(uv),billboard:billboard&&new Float32Array(billboard),
     idx:new Uint32Array(vertices===3?[0,1,2]:[0,1,2,0,2,3]),color:white,name:'r277-authored',
-    tiledAsset:asset,tiledView:view,tiledTextureMode:textureMode,tiledCastShadow:castShadow};
+    tiledAsset:asset,tiledView:view,tiledTextureMode:textureMode,tiledCastShadow:castShadow,tiledMaterial:material};
 }
 function ground(world,asset,view,mode,y=3){
   const [x0,z0,x1,z1]=world.bounds;
-  return polygon({pos:[x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0],uv:uvFull,asset,view,textureMode:mode});
+  return polygon({pos:[x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0],uv:uvFull,asset,view,textureMode:mode,material:mode===2?R277_MATERIAL.ground:0});
 }
 function volumeFaces(b,asset,atlas){
   const [x0,z0,x1,z1]=b.bounds,y=3,r=y+b.h,zMid=(z0+z1)/2,ridge=Math.max(0,b.ridgeWorld??0);
   const f=(tag,pos,triangle=false)=>{
     const region=b.atlasRegions?.[tag]?.rect;
+    if(TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag))return null;
     if(!region)return null;
     const uv=regionUV(region,...atlas);
-    return polygon({pos,uv:triangle?[uv[2],uv[3],uv[4],uv[5],(uv[0]+uv[6])/2,uv[1]]:uv,asset,view:'angled',castShadow:true});
+    return polygon({pos,uv:triangle?[uv[2],uv[3],uv[4],uv[5],(uv[0]+uv[6])/2,uv[1]]:uv,asset,view:'angled',castShadow:true,material:tag==='roof'?R277_MATERIAL.metal:R277_MATERIAL.stone});
   };
   const faces=[
     f('s',[x0,r,z1,x0,y,z1,x1,y,z1,x1,r,z1]),
@@ -207,13 +210,33 @@ function scenery(item,image){
   const [x,z]=worldFromPixel(footX,footZ),y=3.065;
   return polygon({pos:[x,y+vertical,z,x,y,z,x,y,z,x,y+vertical,z],
     uv:regionUV(item.crop,image.width,image.height),asset:item.file,view:'angled',
-    billboard:[l,l,r,r],normal:[0,.58,.82]});
+    billboard:[l,l,r,r],normal:[0,.58,.82],material:item.role==='canopy'?R277_MATERIAL.leaf:R277_MATERIAL.wood});
+}
+function mergeLookParts(makeBox){
+ const bins=new Map();
+ for(const part of TILED_LOOK_PARTS){
+  const [x0,z0]=worldFromPixel(...part.boxPx.slice(0,2)),[x1,z1]=worldFromPixel(...part.boxPx.slice(2));
+  const [bottom,top]=part.y,material=R277_MATERIAL[part.response]??R277_MATERIAL.stone;
+  const color=linearColor(part.color),key=material+':'+part.color.join(',');
+  if(!bins.has(key))bins.set(key,{material,color,parts:[]});
+  bins.get(key).parts.push(makeBox((x0+x1)/2,(bottom+top)/2,(z0+z1)/2,x1-x0,top-bottom,z1-z0,color));
+ }
+ return [...bins.values()].map(({material,color,parts})=>{
+  const vCount=parts.reduce((a,g)=>a+g.pos.length/3,0),p=new Float32Array(vCount*3),
+    n=new Float32Array(vCount*3),idx=new Uint32Array(parts.reduce((a,g)=>a+g.idx.length,0));
+  let v=0,i=0;
+  for(const g of parts){
+   p.set(g.pos,v*3);n.set(g.normal,v*3);for(const j of g.idx)idx[i++]=j+v;
+   v+=g.pos.length/3;
+  }
+  return {pos:p,normal:n,idx,color,name:'r277-rebuilt-depth',tiledView:'angled',tiledMaterial:material};
+ });
 }
 function combineMeshes(groups){
   const bins=new Map(),result=[];
   for(const g of groups){
     if(!g.tiledAsset){result.push(g);continue;}
-    const key=[g.tiledAsset,g.tiledView,g.tiledTextureMode,!!g.billboard,g.tiledCastShadow].join('|');
+    const key=[g.tiledAsset,g.tiledView,g.tiledTextureMode,!!g.billboard,g.tiledCastShadow,g.tiledMaterial].join('|');
     if(!bins.has(key))bins.set(key,[]);
     bins.get(key).push(g);
   }
@@ -240,7 +263,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   if(art.originalProps&&assets[art.originalProps])groups.push(ground(world,art.originalProps,'angled',2,3.045));
   for(const b of world.buildings){
     const faces=volumeFaces(b,options.buildingAtlas,options.atlasSize??[320,928]);
-    if(b.playableInterior&&b.entryVisualPx){
+    if(b.playableInterior&&b.entryVisualPx&&!TILED_LOOK_REPLACED_FACES[b.id]?.includes('s')){
       const [x]=worldFromPixel(...b.entryVisualPx),door=makeBox(x,4.27,b.z+b.d/2+.025,2.7,2.54,.15,[.16,.21,.19]);
       door.tiledView='angled';groups.push(door);
     }
@@ -252,10 +275,13 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   for(const item of (options.sprites??[])){
     const bitmap=assets[item.file];if(bitmap)groups.push(scenery(item,bitmap));
   }
+  groups.push(...mergeLookParts(makeBox));
   const [x0,z0,x1,z1]=world.bounds;
-  return {kind:TILED_ID,tiled:world,tiledAssets:assets,rawMeshes:[],groups:combineMeshes(groups),
+  const tiledLook={contact:makeTiledContactField(world,options.sprites??[],worldFromPixel),
+    details:reliefPatches(options.look,assets,worldFromPixel)};
+  return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:combineMeshes(groups),
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,0),
-    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length};
+    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:TILED_LOOK_PARTS.length};
 }
 
 export async function loadTiledCampus(baseUrl,makeBox){
@@ -266,10 +292,11 @@ export async function loadTiledCampus(baseUrl,makeBox){
   ]);
   const world=prepareTiledWorld(manifest,buildings,bindings);
   const art=manifest.art,buildingAtlas='art/building-materials.png';
+  const look=art.look?await fetchJSON(base+art.look):null;
   const pages=spriteAtlas.pages.map(x=>typeof x==='string'?x:x.file);
-  const names=[art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,...pages].filter(Boolean);
+  const names=[art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,...pages,...(look?.patches??[]).map(p=>p.file)].filter(Boolean);
   const assets=Object.fromEntries(await Promise.all(names.map(async file=>[file,await loadImage(base+file)])));
-  return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites}),
+  return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites,look}),
     mapImage:assets[art.northReference]};
 }
 

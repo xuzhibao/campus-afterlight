@@ -35,6 +35,8 @@ try{
   assert.equal(report.initial.cells,10560);
   assert.equal(report.initial.volumes,33);
   assert.equal(report.initial.sprites,668);
+  assert.ok(report.initial.worldAssets.some(file=>file.includes('ground-material-cafeteria')));
+  assert.ok(report.initial.worldAssets.some(file=>file.includes('ground-material-east')));
   assert.equal(report.initial.legacy,sentinel);
   assert.equal(JSON.parse(report.initial.fieldSave).mapId,'ember-campus-r277');
   delete report.initial.fieldSave;
@@ -99,6 +101,7 @@ try{
   });
   assert.deepEqual(report.return.pos,approach);
   assert.equal(report.return.native,true);
+  assert.match(await page.locator('#location').innerText(),/^南区食堂/);
   assert.equal(report.return.legacy,sentinel);
   assert.deepEqual(report.errors,[]);
   assert.ok(!report.response.some(([p])=>p.endsWith('.glb')));

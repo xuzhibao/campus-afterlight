@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "id": "r277-local-native-ground-materials",
+  "revision": "R277",
+  "source": {
+    "r277ZipSha256": "f624b3d348a411b5c869bc5e82a04a7708cbc2ab09ad45066f3afd5169e3a5bb",
+    "albedoSha256": "cc90832015c2d9b4f1449132f558a7e6e23472ac71e4911922179327eef806c2",
+    "northReferenceSha256": "5a047d0f11820743cdf871b48357d2b536c4e3ac6313c0e4ac1ad5b3c2b806a7",
+    "geometryFootprintMaskSha256": "b6aeb83518c466d85c8d6a03bb8ba3e8acd773cd615a160089d3e3ef5a675ada"
+  },
+  "mapsizePx": [
+    2816,
+    3840
+  ],
+  "axis": "X east, Z south, same native coordinates as R277 manifest; 0.2 runtime units per native texel",
+  "encoding": {
+    "format": "RGBA8, byte channels, non-sRGB, no alpha premultiply",
+    "R": "local micro-height, midpoint 128; world = (R/255 - .5) * maxReliefWorld; shading only",
+    "G": "existing mortar/joint and stone-foot contact weight; not alpha or displacement",
+    "B": "local surface roughness",
+    "A": "registered native coverage; zero disables effect"
+  },
+  "use": "Only on already-existing free-angle ground shader. Preserve base albedo; no vertices, pathing, saved progress or north exact target changes. Ground lighting only with one consistent campus light.",
+  "patches": [
+    {
+      "id": "cafeteria-ground",
+      "file": "art/look/ground-material-cafeteria.png",
+      "boundsPx": [
+        320,
+        3617,
+        710,
+        3739
+      ],
+      "width": 390,
+      "height": 122,
+      "x0": 320,
+      "z0": 3617,
+      "x1": 710,
+      "z1": 3739,
+      "widthPx": 390,
+      "heightPx": 122,
+      "maxReliefWorld": 0.22,
+      "texelWorld": 0.2,
+      "uvOrigin": "top-left; UV(0,0) = x0,z0 corner; no conversion of z orientation when using raw row-major pixel arrays",
+      "sha256": "8c9e5f78bb6335d42ef01b5884d4dc0c9947e2043b01d461d76f9a8d513a9c28",
+      "bytes": 57183,
+      "sourceLayers": [
+        {
+          "id": 459,
+          "name": "R209 · 食堂两侧外场旧砖与门厅扇形铺面"
+        },
+        {
+          "id": 461,
+          "name": "R209 · 西南两侧砾石草岸"
+        },
+        {
+          "id": 642,
+          "name": "R253 · 食堂与旧球场南缘返青草场"
+        },
+        {
+          "id": 643,
+          "name": "R253 · 两片草场低矮灰砾片与湿草"
+        },
+        {
+          "id": 657,
+          "name": "R257 · 食堂旧后勤外院风化底面"
+        },
+        {
+          "id": 658,
+          "name": "R257 · 三段旧齐平陶石整备区"
+        },
+        {
+          "id": 659,
+          "name": "R257 · 后勤小院旧边草和风化余料"
+        }
+      ],
+      "sourceMethod": "exact already-existing oblique world albedo → local deterministic luma derivatives/light-independent material roughness; no hardscape or color replacement",
+      "alphaActivePixels": 26630,
+      "outsideA": 0,
+      "protectedSourcePixelCount": 5475,
+      "mapNavClassesAtCoverage": {
+        "0": 25393,
+        "1": 26,
+        "2": 1211
+      },
+      "selectionProof": {
+        "file": "ground-material-cafeteria-selection.png",
+        "sha256": "b88d89e9adb1ce8b1af5e3cbd1d65b3d56b2d38f10fa7f8742487d63450adbef"
+      },
+      "dominantBands": "食堂南门原扇形石坪、原混凝土台阶边、磨损砂石周边"
+    },
+    {
+      "id": "east-exhibition-ground",
+      "file": "art/look/ground-material-east.png",
+      "boundsPx": [
+        1954,
+        1610,
+        2699,
+        2214
+      ],
+      "width": 745,
+      "height": 604,
+      "x0": 1954,
+      "z0": 1610,
+      "x1": 2699,
+      "z1": 2214,
+      "widthPx": 745,
+      "heightPx": 604,
+      "maxReliefWorld": 0.19,
+      "texelWorld": 0.2,
+      "uvOrigin": "top-left; UV(0,0) = x0,z0 corner; no conversion of z orientation when using raw row-major pixel arrays",
+      "sha256": "bb144f48593327e91dc68455532c9798f4ad9ee78fa4ef067f677f66c0e7ca0e",
+      "bytes": 122255,
+      "sourceLayers": [
+        {
+          "id": 730,
+          "name": "R271 · 东展楼西侧 · 原草湾旧地基色"
+        },
+        {
+          "id": 731,
+          "name": "R271 · 北侧 · 风化暖赭旧试验地"
+        },
+        {
+          "id": 732,
+          "name": "R271 · 南侧 · 冷灰石灰点板旧圃"
+        },
+        {
+          "id": 733,
+          "name": "R271 · 试验地旧浅砂和断口"
+        },
+        {
+          "id": 734,
+          "name": "R271 · 两片旧料外自然草缘"
+        },
+        {
+          "id": 735,
+          "name": "R271 · 土基 · 齐地旧粉砾残片"
+        },
+        {
+          "id": 717,
+          "name": "R268 · 南墙投影内 · 旧沉土基面"
+        },
+        {
+          "id": 718,
+          "name": "R268 · 楼脚 · 阴影内浅砾薄层"
+        }
+      ],
+      "sourceMethod": "exact already-existing oblique world albedo → local deterministic luma derivatives/light-independent material roughness; no hardscape or color replacement",
+      "alphaActivePixels": 51074,
+      "outsideA": 0,
+      "protectedSourcePixelCount": 321831,
+      "mapNavClassesAtCoverage": {
+        "0": 49824,
+        "1": 712,
+        "2": 538
+      },
+      "selectionProof": {
+        "file": "ground-material-east-selection.png",
+        "sha256": "785f4528f11111f67cf8469f481a4737bc528639c0be89bf9b0b6b17c55076ff"
+      },
+      "dominantBands": "东展楼西脚旧试验地／南面沉土薄砾与原青灰收脚"
+    }
+  ]
+}

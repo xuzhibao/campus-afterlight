@@ -798,8 +798,9 @@ function exitBuildingInterior(){
  ui.indoor=null;ui.tvOpen=false;renderTvWindow();ui.outdoorZombies=null;ui.outdoorReturnPos=null;ui.path=[];ui.mark=null;
  renderer.setModel(model);
  setView('follow');
- $('#location').innerHTML=TXT.district+'<br><span class="muted">南生活区避难营地 · 封锁第 '+pz.dayNumber+' 日'+'</span>';
- $('#engine').textContent=renderer.name+' / '+Math.round(renderer.model.triangles/1000)+'k TRI';
+ if(tiledWorld){ui.lastDistrictName='';updateTiledDistrict();}
+ else $('#location').innerHTML=TXT.district+'<br><span class="muted">南生活区避难营地 · 封锁第 '+pz.dayNumber+' 日'+'</span>';
+ $('#engine').textContent=renderer.name+(tiledWorld?' / TILED R277':' / '+Math.round(renderer.model.triangles/1000)+'k TRI');
  $('#worldlabels').innerHTML='';delete $('#worldlabels').dataset.scene;
  if(ui.windows.buildings&&!ui.windows.buildings.classList.contains('hidden'))renderBuildings();
  if(ui.windows.map&&!ui.windows.map.classList.contains('hidden'))renderMap();
@@ -856,6 +857,16 @@ function walkToPortalAndEnter(portalId){
  say(msg);
  return{ok:true,walking:true,portal:pt,distance:d,message:msg};
 }
+function updateTiledDistrict(){
+ const p=state.player;
+ const nearBuilding=tiledWorld.buildings.find(b=>b.playableInterior&&Math.hypot(b.entrance[0]-p.x,b.entrance[2]-p.z)<11);
+ const nearest=tiledWorld.tactical.reduce((winner,point)=>Math.hypot(point.x-p.x,point.z-p.z)<Math.hypot(winner.x-p.x,winner.z-p.z)?point:winner);
+ const location=nearBuilding?buildingName(nearBuilding):nearest.name;
+ if(ui.lastDistrictName!==location){
+  ui.lastDistrictName=location;
+  $('#location').innerHTML=esc(location)+'<br><span class="muted">校园 R277 · [M] 战术图 · [E] 交互</span>';
+ }
+}
 function checkActiveEdgePortal(){
  const promptEl=$('#edge-prompt');if(!promptEl)return;
  if(ui.pendingPortal&&!ui.indoor&&!field?.active){
@@ -900,12 +911,7 @@ function checkActiveEdgePortal(){
  }
  if(tiledWorld){
   const p=state.player;
-  const nearest=tiledWorld.tactical.reduce((winner,point)=>Math.hypot(point.x-p.x,point.z-p.z)<Math.hypot(winner.x-p.x,winner.z-p.z)?point:winner);
-  const label=nearest.name;
-  if(ui.lastDistrictName!==label){
-   ui.lastDistrictName=label;
-   $('#location').innerHTML=esc(label)+'<br><span class="muted">校园 R277 · [M] 战术图 · [E] 交互</span>';
-  }
+  updateTiledDistrict();
   const b=tiledWorld.buildings.find(x=>x.playableInterior&&Math.hypot(x.entrance[0]-p.x,x.entrance[2]-p.z)<3.2);
   if(b){
    promptEl.classList.remove('hidden');
