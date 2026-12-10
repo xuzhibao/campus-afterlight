@@ -8,6 +8,7 @@ import {makeDormSouthFacade} from '../src/ember/tiled-look-dorm-window.js';
 import {makeDorm08NorthFacade} from '../src/ember/tiled-look-dorm08-north.js';
 import {makeDormEndwalls} from '../src/ember/tiled-look-dorm-endwalls.js';
 import {makeDorm09CourtFacades} from '../src/ember/tiled-look-dorm09-court.js';
+import {makeDorm09Endwalls} from '../src/ember/tiled-look-dorm09-ends.js';
 import {makeDorm08Roof} from '../src/ember/tiled-look-dorm08-roof.js';
 import {makeDorm09Roof} from '../src/ember/tiled-look-dorm09-roof.js';
 
@@ -18,7 +19,7 @@ const w=prepareTiledWorld(book,buildings,read('game-bindings.json'));
 const atlas='art/building-materials.png',size=buildings.materialAtlas.size;
 const model=buildTiledModel(w,{[atlas]:{width:size[0],height:size[1]}},makeBox,{buildingAtlas:atlas,atlasSize:size});
 
-test('only the six rebuilt courtyard walls and two pairs of roof slopes lose their generic atlas material',()=>{
+test('only the eight rebuilt courtyard walls and two pairs of roof slopes lose their generic atlas material',()=>{
  const counters=new Map();
  const numSlotsX=size[0]/64;
  for(const g of model.groups.filter(m=>m.tiledAsset===atlas)){
@@ -33,7 +34,7 @@ test('only the six rebuilt courtyard walls and two pairs of roof slopes lose the
   const gabled=b.ridgeWorld>0&&b.roofShape==='gable-ridge-x';
   for(const [tag,entry] of Object.entries(b.atlasRegions)){
    const [x,y]=entry.rect,key=(y/32)*numSlotsX+x/64;
-   const retired=b.id==='dorm-08'&&['n','s','e','w','roof'].includes(tag)||b.id==='dorm-09'&&['s','n','roof'].includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag);
+   const retired=b.id==='dorm-08'&&['n','s','e','w','roof'].includes(tag)||b.id==='dorm-09'&&['s','n','e','w','roof'].includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag);
    const expected=retired?0:gabled&&tag==='roof'?12:gabled&&['e','w'].includes(tag)?9:6;
    expectedCounts.set(key,(expectedCounts.get(key)??0)+expected);
    labels.set(key,[...(labels.get(key)??[]),b.id+' '+tag]);
@@ -43,7 +44,7 @@ test('only the six rebuilt courtyard walls and two pairs of roof slopes lose the
 });
 test('material batching preserves every source triangle, UV, normal and position of the courtyard including the accepted 08 south',()=>{
  const native=book.art.northReference;
- const sections=[...makeDormSouthFacade(worldFromPixel,native),...makeDorm08NorthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native),...makeDorm08Roof(worldFromPixel,native),...makeDorm09Roof(worldFromPixel,native)];
+ const sections=[...makeDormSouthFacade(worldFromPixel,native),...makeDorm08NorthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native),...makeDorm09Endwalls(worldFromPixel,native),...makeDorm08Roof(worldFromPixel,native),...makeDorm09Roof(worldFromPixel,native)];
  const courtyard=model.groups.filter(g=>g.name.startsWith('r277-dorm-courtyard-material-'));
  assert.equal(new Set(courtyard.map(g=>g.tiledMaterial)).size,courtyard.length);
  for(const g of courtyard){
@@ -103,11 +104,11 @@ test('the assembled 08 still has a recessed north gallery when its last atlas fa
   assert.ok(Math.abs(actual-surface)<.0002,`08 north x=${nativeX}, y=${worldY}: ${actual} vs ${surface}`);
  }
 });
-test('08 north, both end walls and both 09 courtyard walls close at human and upper-storey heights under their original rooflines',()=>{
+test('08 north, both its end walls and the four 09 walls close at human and upper-storey heights under their original rooflines',()=>{
  const court=model.groups.filter(g=>g.name.startsWith('r277-dorm-courtyard-material-'));
  const native=book.art.northReference;
- const wallShells=[...makeDormSouthFacade(worldFromPixel,native),...makeDorm08NorthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native)];
- for(const [id,faces] of [['dorm-08',['n','e','w']],['dorm-09',['n','s']]]){
+ const wallShells=[...makeDormSouthFacade(worldFromPixel,native),...makeDorm08NorthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native),...makeDorm09Endwalls(worldFromPixel,native)];
+ for(const [id,faces] of [['dorm-08',['n','e','w']],['dorm-09',['n','s','e','w']]]){
   const b=w.getBuilding(id),[x0,z0,x1,z1]=b.bounds;
   for(const tag of faces){
    const end=tag==='e'||tag==='w',axis=end?0:2,forward=tag==='s'||tag==='e'?1:-1,face={s:z1,n:z0,e:x1,w:x0}[tag];
@@ -123,5 +124,14 @@ test('08 north, both end walls and both 09 courtyard walls close at human and up
     assert.equal(firstWallDepth(wallShells,axis,forward,at,rim+.18,face),-Infinity,'no floating wall over the original roofline');
    }
   }
+ }
+});
+test('the full 09 shell keeps its east staircase and west attic outlet open down to the intended closed surfaces',()=>{
+ const [west,north,east]=w.getBuilding('dorm-09').bounds;
+ const solid=model.groups.filter(g=>g.tiledView==='angled'&&!g.billboard);
+ for(const [face,direction,u,y,depth] of [[east,1,6.63,5.32,-.46],[east,1,8.66,5.48,.252],
+  [west,-1,8.35,21.47,-.465],[west,-1,9.395,21.32,.105],[west,-1,3.26,3.14,0]]){
+  const d=firstWallDepth(solid,0,direction,north+u,y,face);
+  assert.ok(Math.abs(d-depth)<.0002,`09 end wall u=${u}, y=${y}: ${d} vs ${depth}`);
  }
 });
