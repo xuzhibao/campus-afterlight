@@ -67,6 +67,33 @@ async function walkBesideCloset(p){
   return Math.hypot(G.state.player.x-pr.x,G.state.player.z-pr.z)<2.40;},null,{timeout:35000});}
  finally{await p.keyboard.up('a');}
 }
+async function lookUpInCompactLandscape(p){
+ // Register the test camera to the door; this checks the chrome hit region
+ // independently of individual screen-space orbit deltas and the QA toolbar.
+ await p.setViewportSize({width:854,height:480});
+ await p.evaluate(()=>{
+  const {state,rig}=EMBER;
+  Object.assign(rig,{target:[state.player.x,4,state.player.z],follow:false,yaw:Math.PI/4,pitch:Math.PI/9,height:38});
+  rig.update();EMBER.refresh();
+ });
+ const key='#dorm-look-up';
+ await p.locator(key).waitFor({state:'visible',timeout:20000});
+ const pose=()=>p.evaluate(()=>({pos:[EMBER.state.player.x,EMBER.state.player.z],yaw:EMBER.rig.yaw,height:EMBER.rig.height,pitch:EMBER.rig.pitch}));
+ const before=await pose();
+ const targets=await p.locator(key).evaluate(btn=>{
+  const r=btn.getBoundingClientRect();
+  return [[.5,.5],[.2,.25],[.8,.25],[.2,.75],[.8,.75]].map(([x,y])=>{
+   const t=document.elementFromPoint(r.left+x*r.width,r.top+y*r.height);
+   return t===btn||btn.contains(t);
+  });
+ });
+ assert.deepEqual(targets,[true,true,true,true,true]);
+ await button(p,key);await p.locator(key).waitFor({state:'detached',timeout:15000});
+ const after=await pose();assert.deepEqual(after.pos,before.pos);
+ assert.equal(after.yaw,before.yaw);assert.equal(after.height,before.height);assert.ok(after.pitch>before.pitch);
+ await p.setViewportSize(settings.viewport);
+ return {width:854,height:480,hit:targets,before,after};
+}
 let ctx;
 try{
  ctx=await browser.newContext(settings);let p=await visit(ctx,root);
@@ -90,6 +117,7 @@ try{
  await button(p,'[data-angle="north"]');await p.locator('#world').focus();await p.keyboard.down('w');
  try{await p.waitForFunction(()=>EMBER.state.player.z<437.05,null,{timeout:25000});}finally{await p.keyboard.up('w');}
  await near(p,'enter');const threshold=await state(p);
+ result.compactSouthArcade=await lookUpInCompactLandscape(p);
  await button(p,'[data-angle="dimetric"]');await near(p,'enter');await p.locator('#world').focus();
  await shot(p,'01-dorm-08-south-door');await p.keyboard.press('e');
  await p.locator('#dorm-study-card[data-phase=available]').waitFor({state:'visible'});

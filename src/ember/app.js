@@ -835,6 +835,7 @@ function enterBuildingInterior(buildingId='dorm-08',floor=1,roomMode='living'){
  state.player.x=scene.spawn.x;
  state.player.z=scene.spawn.z;
  ui.path=[];ui.mark=null;
+ $('#world-hover').classList.add('hidden');
  renderer.setModel(scene.model);
  rig.follow=false;
  rig.target=[...scene.model.center];
@@ -878,6 +879,7 @@ function exitBuildingInterior(){
  if(ui.outdoorZombies)pz.zombies=ui.outdoorZombies;
  if(ui.outdoorReturnPos){state.player.x=ui.outdoorReturnPos.x;state.player.z=ui.outdoorReturnPos.z;}
  ui.indoor=null;ui.tvOpen=false;renderTvWindow();ui.outdoorZombies=null;ui.outdoorReturnPos=null;ui.path=[];ui.mark=null;
+ $('#world-hover').classList.add('hidden');
  renderer.setModel(model);
  const entranceView=ui.dormReturnView;ui.dormReturnView=null;
  if(entranceView){

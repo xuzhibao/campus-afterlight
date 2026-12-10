@@ -6,6 +6,7 @@ import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIG
 import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_CABINET_GROUND} from './tiled-look-distribution-cabinet.js';
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
+import {makeDormSouthFacade} from './tiled-look-dorm-window.js';
 import {TILED_STAND_AID_PARTS} from './tiled-look-stand-aid.js';
 const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...TILED_EAST_CABINET_REPLACES_SPRITES]);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
@@ -196,7 +197,9 @@ function volumeFaces(b,asset,atlas){
   const [x0,z0,x1,z1]=b.bounds,y=3,r=y+b.h,zMid=(z0+z1)/2,ridge=Math.max(0,b.ridgeWorld??0);
   const f=(tag,pos,triangle=false)=>{
     const region=b.atlasRegions?.[tag]?.rect;
-    if(TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag))return null;
+    // The dorm's southern wall is perforated. A second opaque atlas quad
+    // here would fill each window reveal and hide the inset glass.
+    if((b.id==='dorm-08'&&tag==='s')||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag))return null;
     if(!region)return null;
     const uv=regionUV(region,...atlas);
     return polygon({pos,uv:triangle?[uv[2],uv[3],uv[4],uv[5],(uv[0]+uv[6])/2,uv[1]]:uv,asset,view:'angled',castShadow:true,material:tag==='roof'?R277_MATERIAL.metal:R277_MATERIAL.stone});
@@ -311,8 +314,12 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const tiledLook={gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
-  return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:[...combineMeshes(groups),paving],
-    center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,paving.idx.length/3),
+  // Keep these groups distinct: the shell has its own window UVs and
+  // surface normals, while the north reference remains one untouched plane.
+  const dormSouth=makeDormSouthFacade(worldFromPixel,northAsset);
+  const modelGroups=[...combineMeshes(groups),paving,...dormSouth];
+  return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:modelGroups,
+    center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:modelGroups.reduce((n,g)=>n+g.idx.length/3,0),
     sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length,standAidParts:TILED_STAND_AID_PARTS.length,dormThresholdParts:TILED_DORM_THRESHOLD_PARTS.length};
 }
 

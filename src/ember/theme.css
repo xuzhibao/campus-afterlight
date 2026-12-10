@@ -2589,12 +2589,12 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 #dorm-look-up {pointer-events:auto;height:24px;border:0;border-bottom:1px solid var(--brass);padding:0 3px;background:transparent;color:inherit;font:inherit;cursor:pointer;}
 #dorm-look-up:hover,#dorm-look-up:focus-visible {background:#514b35;color:#fff0bc;outline:1px solid var(--brass);}
 #dorm-look-up:active {background:#292b21;}
-@media(max-width:1000px){#location.dorm-approach{display:flex;left:84px;top:184px;}}
 @media(min-width:1001px) and (max-width:1100px){
- #location.dorm-approach{left:154px;}
+ #location.dorm-approach{left:150px;padding-inline:9px;}
 }
-@media(max-width:640px){
+/* The location plate borrows the upper-left masthead only at this doorway. */
+@media(max-width:1000px){
  #hud:has(#location.dorm-approach) #brand{visibility:hidden;}
- #location.dorm-approach{left:12px;top:16px;}
- #hud:has(#location.dorm-approach) #tutorial-hud{left:145px;right:12px;width:auto;transform:none;}
+ #location.dorm-approach{display:flex;left:12px;top:16px;}
+ #hud:has(#location.dorm-approach) #tutorial-hud{left:max(145px,calc(50% - 230px));width:min(460px,calc(100% - 157px));transform:none;}
 }
