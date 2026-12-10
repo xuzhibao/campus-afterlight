@@ -21,6 +21,7 @@ import {WEST_STAND_AID,aidCacheIssued,aidCacheVisit,takeAidCache} from './tiled-
 import {makeRelayRoute,dispatchRelay,relayObservation,makeRelayClock,reconcileRelaySave} from './tiled-relay-dispatch.js';
 import './tiled-relay-dispatch.css';
 import {WEST_RELAY_NOTE,fieldNoteRecorded,fieldNoteVisit,recordFieldNote} from './tiled-field-note.js';
+import {canInspectGridLamp,lampHeadBounds,lampSightPan} from './tiled-grid-inspect.js';
 import {EAST_DISTRIBUTION,EAST_GRID_RECEIPT,eastGridWorkOrder,gridRestored,distributionVisit,restoreDistribution} from './tiled-grid-service.js';
 import {loadCampusModel} from './model-loader.js';
 import {loadGroundMaterial} from './ground-material.js';
@@ -1939,10 +1940,27 @@ function renderFieldNoteCard(card){
  row.querySelector('[data-field-note-goal]').hidden=done||near;
  row.querySelector('[data-field-note-map]').hidden=!done;
 }
+function inspectGridLamp(){
+ if(!canInspectGridLamp(currentGridVisit())||isWorldPaused())return;
+ const canvas=rig.canvas,box=canvas.getBoundingClientRect();
+ const panels=[];
+ for(const el of $$('#brand,#location,#toolrail,#clock,#views,#camera-angles,#compass,#moodlerail,#quest-tracker,#tutorial-hud,#causal-hud,#bottomhud,#footer,#queue,#edge-prompt,#toast,#menu,.win:not(.hidden)')){
+  const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+  if(r.width&&r.height&&style.visibility==='visible'&&Number(style.opacity)>0)
+   panels.push({left:r.left-box.left,right:r.right-box.left,top:r.top-box.top,bottom:r.bottom-box.top});
+ }
+ const head=lampHeadBounds(p=>rig.project(p),worldFromPixel);
+ const pan=lampSightPan(head,canvas.clientWidth,canvas.clientHeight,panels);
+ if(pan&&(pan.dx||pan.dy)){
+  rig.pan(pan.dx,pan.dy);ui.dirty=true;
+  $$('#views [data-view]').forEach(b=>b.classList.remove('active'));
+ }
+ canvas.focus({preventScroll:true});
+}
 function renderGridGoal(el,visit){
  let card=el.querySelector('#grid-task');
  if(!card){
-  el.innerHTML='<section id="grid-task"><div class="qt-head"><span>当前主线目标</span><b data-grid-status aria-live="polite"></b></div><div class="qt-title grid-task-title"><span data-grid-mark></span><span data-grid-title></span></div><div class="qt-desc" data-grid-desc></div><div class="qt-actions"><button type="button" data-grid-goal>步行前往</button><button type="button" data-grid-radio>电台任务 [T]</button></div><div id="field-note" hidden><span data-field-note-icon></span><span class="field-note-copy"><small>顺路可选</small><b data-field-note-status aria-live="polite"></b></span><button type="button" data-field-note-goal>前往</button><button type="button" data-field-note-map>战术图 [M]</button></div><div id="aid-stop" hidden><span data-aid-icon></span><span class="field-note-copy"><small>顺路补给</small><b data-aid-status aria-live="polite"></b></span><button type="button" data-aid-goal>前往</button></div></section>';
+  el.innerHTML='<section id="grid-task"><div class="qt-head"><span>当前主线目标</span><b data-grid-status aria-live="polite"></b></div><div class="qt-title grid-task-title"><span data-grid-mark></span><span data-grid-title></span></div><div class="qt-desc" data-grid-desc></div><div class="qt-actions"><button type="button" data-grid-goal>步行前往</button><button type="button" data-grid-lamp hidden>查看路灯</button><button type="button" data-grid-radio>电台任务 [T]</button></div><div id="field-note" hidden><span data-field-note-icon></span><span class="field-note-copy"><small>顺路可选</small><b data-field-note-status aria-live="polite"></b></span><button type="button" data-field-note-goal>前往</button><button type="button" data-field-note-map>战术图 [M]</button></div><div id="aid-stop" hidden><span data-aid-icon></span><span class="field-note-copy"><small>顺路补给</small><b data-aid-status aria-live="polite"></b></span><button type="button" data-aid-goal>前往</button></div></section>';
   card=el.querySelector('#grid-task');
   card.querySelector('[data-grid-goal]').onclick=()=>{
    const now=currentGridVisit();
@@ -1950,6 +1968,7 @@ function renderGridGoal(el,visit){
    moveTo(distributionSite.x,distributionSite.z,EAST_DISTRIBUTION.name);
    setView('follow');$('#world').focus({preventScroll:true});
   };
+  card.querySelector('[data-grid-lamp]').onclick=inspectGridLamp;
   card.querySelector('[data-grid-radio]').onclick=()=>show('services');
   card.querySelector('[data-field-note-goal]').onclick=()=>{
    const now=currentFieldNote();
@@ -1974,6 +1993,7 @@ function renderGridGoal(el,visit){
   card.querySelector('[data-grid-goal]').hidden=restored||near;
   card.querySelector('[data-grid-radio]').hidden=!restored;
  }
+ card.querySelector('[data-grid-lamp]').hidden=!canInspectGridLamp(visit);
  const line=card.querySelector('[data-grid-desc]');
  if(line.textContent!==order.detail)line.textContent=order.detail;
  const action=card.querySelector('[data-grid-goal]');
@@ -2400,7 +2420,7 @@ function setupWorld(){
    else if(hit.kind==='building'){const b=hit.obj;moveTo(b.entrance[0],b.entrance[2],buildingName(b));}
    else{
     state.player.yaw=Math.atan2(hit.pos[0]-state.player.x,hit.pos[2]-state.player.z);
-    moveTo(hit.pos[0],hit.pos[2]);
+    moveTo(hit.pos[0],hit.pos[2],tiledWorld&&!field?.active&&!ui.indoor?'选定路点':undefined);
    }
   }
   drag=null;
@@ -2427,7 +2447,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],#dorm-look-up')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }

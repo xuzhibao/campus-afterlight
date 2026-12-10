@@ -7,6 +7,7 @@ import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
 import {makeDormSouthFacade} from './tiled-look-dorm-window.js';
+import {makeDorm08NorthFacade} from './tiled-look-dorm08-north.js';
 import {makeDormEndwalls,DORM_END_REPLACES} from './tiled-look-dorm-endwalls.js';
 import {makeDorm09CourtFacades} from './tiled-look-dorm09-court.js';
 import {makeDorm08Roof} from './tiled-look-dorm08-roof.js';
@@ -15,7 +16,7 @@ import {TILED_STAND_AID_PARTS} from './tiled-look-stand-aid.js';
 const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...TILED_EAST_CABINET_REPLACES_SPRITES]);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
 const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
-const replacedDormFaces={'dorm-08':['s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','roof']};
+const replacedDormFaces={'dorm-08':['n','s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','roof']};
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
 export const TILED_ID='ember-campus-r277';
@@ -349,12 +350,15 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   if(art.unraisedArchitecture&&assets[art.unraisedArchitecture])groups.push(ground(world,art.unraisedArchitecture,'angled',2,3.025));
   if(art.originalProps&&assets[art.originalProps])groups.push(ground(world,art.originalProps,'angled',2,3.045));
   for(const b of world.buildings){
-    const faces=volumeFaces(b,options.buildingAtlas,options.atlasSize??[320,928]);
     if(b.playableInterior&&b.id!=='dorm-08'&&b.entryVisualPx&&!TILED_LOOK_REPLACED_FACES[b.id]?.includes('s')){
       const [x]=worldFromPixel(...b.entryVisualPx),door=makeBox(x,4.27,b.z+b.d/2+.025,2.7,2.54,.15,[.16,.21,.19]);
       door.tiledView='angled';groups.push(door);
     }
-    if(faces.length&&assets[options.buildingAtlas]){groups.push(...faces);continue;}
+    // The final rebuilt wall leaves 08 with zero old atlas faces. Its new
+    // courtyard shell already closes the building, including the window bays.
+    if(assets[options.buildingAtlas]&&Object.values(b.atlasRegions??{}).some(region=>region.rect)){
+      groups.push(...volumeFaces(b,options.buildingAtlas,options.atlasSize??[320,928]));continue;
+    }
     const c=(b.wall??[41,46,42]).map(v=>v/255);
     const body=makeBox(b.x,3+b.h/2,b.z,b.w,b.h,b.d,c);
     body.tiledView='angled';groups.push(body);
@@ -379,6 +383,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   // equal materials once; the original north plan stays a separate pass.
   const courtyard=combineMeshes([
     ...makeDormSouthFacade(worldFromPixel,northAsset),
+    ...makeDorm08NorthFacade(worldFromPixel,northAsset),
     ...makeDormEndwalls(worldFromPixel,northAsset),
     ...makeDorm09CourtFacades(worldFromPixel,northAsset),
     ...makeDorm08Roof(worldFromPixel,northAsset),
