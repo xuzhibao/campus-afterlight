@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {CameraRig,V3,M4} from './camera-rig.js';
+import {GROUND_HEIGHT_BAND,GROUND_UP,groundSurfaceName,groundTexel,groundTriangle} from './ground-material.js';
 
 /* Renderer adapter v6.0:
    1. 16-slot 256x16 RGBA8 Texture Atlas extracted from caizhi.zip with 1:1 mapping for all 25 GLB material groups.
@@ -98,6 +99,11 @@ in vec4 S;
 in vec3 P;
 uniform sampler2D uShadow;
 uniform sampler2D uAtlas;
+uniform sampler2D uTerrain;
+uniform vec4 uTerrainBounds;
+uniform vec2 uTerrainHeight;
+uniform float uTerrainUp;
+uniform bool uTerrainSurface;
 uniform bool uShadows;
 uniform float uLightness;
 uniform vec3 uPlayerPos;
@@ -245,6 +251,13 @@ void main(){
  }
  float hemi=.64+.16*max(bumpedN.y,0.);
  vec3 baseCol=C*texTint*groundAO;
+ if(uTerrainSurface&&n.y>uTerrainUp&&P.y>=uTerrainHeight.x&&P.y<uTerrainHeight.y){
+  vec2 terrainUV=(P.xz-uTerrainBounds.xy)/(uTerrainBounds.zw-uTerrainBounds.xy);
+  if(all(greaterThanEqual(terrainUV,vec2(0.)))&&all(lessThan(terrainUV,vec2(1.)))){
+   vec4 mat=texture(uTerrain,terrainUV);
+   baseCol=mix(baseCol,pow(mat.rgb,vec3(2.2)),mat.a);
+  }
+ }
  vec3 c=baseCol*(hemi+nd*.68*(1.-shadow*.72))*uLightness;
  if(!isPitchBlack)c+=vec3(normEdge*0.035+spec*(1.-shadow*.8)*0.12);
 
@@ -289,7 +302,7 @@ precision highp float;out vec4 outColor;void main(){outColor=vec4(1.);}`;
 
 class OfflineRenderer{
   constructor(canvas,model,rig){
-    this.name='Offline WebGL 2';this.canvas=canvas;this.rig=rig;this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:true});if(!this.gl)throw Error('WebGL 2 unavailable. Enable browser hardware acceleration.');const gl=this.gl;this.program=this.programFor(VS,FS);this.depthProgram=this.programFor(DVS,DFS);this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.shadows=true;this.lightness=1;this.dirtyShadow=true;this.dynamic=null;
+    this.name='Offline WebGL 2';this.canvas=canvas;this.rig=rig;this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:true});if(!this.gl)throw Error('WebGL 2 unavailable. Enable browser hardware acceleration.');const gl=this.gl;this.program=this.programFor(VS,FS);this.depthProgram=this.programFor(DVS,DFS);this.outdoorModel=model;this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.shadows=true;this.lightness=1;this.dirtyShadow=true;this.dynamic=null;
     this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];const dbg=gl.getExtension('WEBGL_debug_renderer_info');const rStr=String(gl.getParameter(dbg?dbg.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');this.isSwiftShader=/SwiftShader|llvmpipe|Software/i.test(rStr);
     this.shadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     this.atlas=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,16,0,gl.RGBA,gl.UNSIGNED_BYTE,decodeCaizhiAtlas());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
@@ -301,6 +314,11 @@ class OfflineRenderer{
       light:gl.getUniformLocation(this.program,'uLight'),
       shadow:gl.getUniformLocation(this.program,'uShadow'),
       atlas:gl.getUniformLocation(this.program,'uAtlas'),
+      terrain:gl.getUniformLocation(this.program,'uTerrain'),
+      terrainBounds:gl.getUniformLocation(this.program,'uTerrainBounds'),
+      terrainHeight:gl.getUniformLocation(this.program,'uTerrainHeight'),
+      terrainUp:gl.getUniformLocation(this.program,'uTerrainUp'),
+      terrainSurface:gl.getUniformLocation(this.program,'uTerrainSurface'),
       shadows:gl.getUniformLocation(this.program,'uShadows'),
       lightness:gl.getUniformLocation(this.program,'uLightness'),
       playerPos:gl.getUniformLocation(this.program,'uPlayerPos'),
@@ -313,6 +331,19 @@ class OfflineRenderer{
       color:gl.getUniformLocation(this.program,'uColor'),
     };
   }
+  setGroundMaterial(terrain){
+    const gl=this.gl;
+    if(this.terrainTexture)gl.deleteTexture(this.terrainTexture);
+    this.terrain=terrain;
+    this.terrainTexture=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D,this.terrainTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,terrain.width,terrain.height,0,gl.RGBA,gl.UNSIGNED_BYTE,terrain.rgba);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  }
   programFor(v,f){const g=this.gl,p=g.createProgram();for(const [t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
   buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0],[g.normal,1],[g.color,2]].forEach(([a,i])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
   setModel(model){if(this.model===model)return;const gl=this.gl;for(const g of this.groups){gl.deleteVertexArray(g.gpu.vao);g.gpu.buffers.forEach(b=>gl.deleteBuffer(b));}this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.dirtyShadow=true;}
@@ -322,6 +353,13 @@ class OfflineRenderer{
     gl.viewport(0,0,w,h);const ln=this.lightness??1;gl.clearColor(.06*ln,.09*ln,.08*ln,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const p=this.program;gl.useProgram(p);gl.uniformMatrix4fv(u.vp,false,this.rig.vp);gl.uniformMatrix4fv(u.light,false,this.lightVP);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.uniform1i(u.shadow,0);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(u.atlas,1);
+    const outdoorTerrain=this.terrain&&this.model===this.outdoorModel;
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.terrainTexture??this.atlas);gl.uniform1i(u.terrain,2);
+    if(outdoorTerrain){
+      gl.uniform4fv(u.terrainBounds,this.terrain.bounds);
+      gl.uniform2fv(u.terrainHeight,GROUND_HEIGHT_BAND);
+      gl.uniform1f(u.terrainUp,GROUND_UP);
+    }
     gl.uniform1i(u.shadows,this.shadows);gl.uniform1f(u.lightness,ln);
     gl.uniform3fv(u.playerPos,this.playerPos);
     gl.uniform2fv(u.facing,this.facing);
@@ -337,6 +375,7 @@ class OfflineRenderer{
       const hasVC=!!(g.color&&g.color.length===g.pos.length);
       gl.uniform1i(u.vertexColor,hasVC);
       gl.uniform1i(u.matSlot,g.matSlot??-1);
+      gl.uniform1i(u.terrainSurface,outdoorTerrain&&groundSurfaceName(g.name)?1:0);
       if(!hasVC)gl.uniform3fv(u.color,g.color);
       gl.bindVertexArray(g.gpu.vao);
       gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0);
@@ -344,6 +383,7 @@ class OfflineRenderer{
     if(this.dynamic){
       gl.uniform1i(u.vertexColor,true);
       gl.uniform1i(u.matSlot,-2);
+      gl.uniform1i(u.terrainSurface,0);
       gl.bindVertexArray(this.dynamic.vao);
       gl.drawElements(gl.TRIANGLES,this.dynamic.count,gl.UNSIGNED_INT,0);
     }
@@ -367,29 +407,85 @@ export function configureThreeCamera(camera,basis,rig,aspect){
   camera.updateProjectionMatrix();
 }
 
+// Keep the optional Three renderer bound to the same world sample and native
+// depth/lighting, without placing a second surface above the source terrain.
+export function bindThreeGroundMaterial(material,texture,terrain){
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uTerrain={value:texture};
+    shader.uniforms.uTerrainBounds={value:new THREE.Vector4(...terrain.bounds)};
+    shader.uniforms.uTerrainHeight={value:new THREE.Vector2(...GROUND_HEIGHT_BAND)};
+    shader.uniforms.uTerrainUp={value:GROUND_UP};
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec3 vTerrainPosition;\nvarying float vTerrainUp;')
+      .replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvTerrainPosition=(modelMatrix*vec4(transformed,1.0)).xyz;\nvTerrainUp=normalize(mat3(modelMatrix)*normal).y;');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec3 vTerrainPosition;
+        varying float vTerrainUp;
+        uniform sampler2D uTerrain;
+        uniform vec4 uTerrainBounds;
+        uniform vec2 uTerrainHeight;
+        uniform float uTerrainUp;`)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        if(vTerrainUp>uTerrainUp&&vTerrainPosition.y>=uTerrainHeight.x&&vTerrainPosition.y<uTerrainHeight.y){
+          vec2 terrainUV=(vTerrainPosition.xz-uTerrainBounds.xy)/(uTerrainBounds.zw-uTerrainBounds.xy);
+          if(all(greaterThanEqual(terrainUV,vec2(0.)))&&all(lessThan(terrainUV,vec2(1.)))){
+            vec4 terrainColor=texture2D(uTerrain,terrainUV);
+            diffuseColor.rgb=mix(diffuseColor.rgb,pow(terrainColor.rgb,vec3(2.2)),terrainColor.a);
+          }
+        }`);
+  };
+  material.customProgramCacheKey=()=> 'ember-r277-ground-material';
+  material.needsUpdate=true;
+}
+
 class ThreeRenderer{
-  constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.cameraBasis=new T.Matrix4();this.hemi=new T.HemisphereLight(0xe8e8d6,0x686d58,1.75);this.scene.add(this.hemi);this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.atlasData=decodeCaizhiAtlas();this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1;this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];}
-  setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const hasVC=!!(g.color&&g.color.length===g.pos.length);if(hasVC)geom.setAttribute('color',new T.BufferAttribute(g.color,3));const mesh=new T.Mesh(geom,new T.MeshStandardMaterial({color:hasVC?0xffffff:new T.Color().fromArray(g.color),vertexColors:hasVC,roughness:.88,side:T.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
+  constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.cameraBasis=new T.Matrix4();this.hemi=new T.HemisphereLight(0xe8e8d6,0x686d58,1.75);this.scene.add(this.hemi);this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.atlasData=decodeCaizhiAtlas();this.outdoorModel=model;this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1;this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];}
+  setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const hasVC=!!(g.color&&g.color.length===g.pos.length);if(hasVC)geom.setAttribute('color',new T.BufferAttribute(g.color,3));const mesh=new T.Mesh(geom,new T.MeshStandardMaterial({color:hasVC?0xffffff:new T.Color().fromArray(g.color),vertexColors:hasVC,roughness:.88,side:T.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.groundSurface=model===this.outdoorModel&&groundSurfaceName(g.name);if(this.terrain&&mesh.userData.groundSurface)bindThreeGroundMaterial(mesh.material,this.terrainTexture,this.terrain);this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
+  setGroundMaterial(terrain){
+    this.terrainTexture?.dispose();
+    this.terrain=terrain;
+    this.terrainTexture=new THREE.DataTexture(terrain.rgba,terrain.width,terrain.height);
+    this.terrainTexture.minFilter=THREE.NearestFilter;
+    this.terrainTexture.magFilter=THREE.NearestFilter;
+    this.terrainTexture.needsUpdate=true;
+    for(const mesh of this.staticGroup.children){
+      if(mesh.userData.groundSurface)bindThreeGroundMaterial(mesh.material,this.terrainTexture,terrain);
+    }
+  }
   setDynamic(parts){const T=THREE;if(this.dynamic){this.scene.remove(this.dynamic);this.dynamic.geometry.dispose();this.dynamic.material.dispose()}const d=mergeParts(parts),g=new T.BufferGeometry();for(const [k,a]of[['position',d.pos],['normal',d.normal],['color',d.color]])g.setAttribute(k,new T.BufferAttribute(a,3));g.setIndex(new T.BufferAttribute(d.idx,1));this.dynamic=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.9}));this.dynamic.castShadow=true;this.scene.add(this.dynamic)}
   render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;configureThreeCamera(this.camera,this.cameraBasis,r,w/h);const ln=this.lightness??1;if(this.hemi)this.hemi.intensity=1.75*Math.max(0.16,ln);this.sun.intensity=2*Math.max(0.08,ln);this.scene.background.setRGB(0.16*ln,0.20*ln,0.18*ln);this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
 }
 function preferThree(){return Promise.resolve(false)}
 
 class SoftwareRenderer{
-  constructor(canvas,model,rig){this.name='Canvas 3D / compatibility';this.model=model;this.canvas=canvas;this.rig=rig;this.ctx=canvas.getContext('2d',{alpha:false});this.groups=model.groups;this.shadows=true;this.lightness=1;this.dynamic=[];this.key='';this.error=0;this.staticPaints=0;this.faceCount=0;this.lightVP=lightMatrix(model);this.shadowSize=768;this.shadow=new Float32Array(this.shadowSize*this.shadowSize).fill(Infinity);this.atlasData=decodeCaizhiAtlas();this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true)}
+  constructor(canvas,model,rig){this.name='Canvas 3D / compatibility';this.outdoorModel=model;this.model=model;this.canvas=canvas;this.rig=rig;this.ctx=canvas.getContext('2d',{alpha:false});this.groups=model.groups;this.shadows=true;this.lightness=1;this.dynamic=[];this.key='';this.error=0;this.staticPaints=0;this.faceCount=0;this.lightVP=lightMatrix(model);this.shadowSize=768;this.shadow=new Float32Array(this.shadowSize*this.shadowSize).fill(Infinity);this.atlasData=decodeCaizhiAtlas();this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true)}
   setModel(model){if(this.model===model)return;this.model=model;this.groups=model.groups;this.lightVP=lightMatrix(model);this.key='';this.shadow.fill(Infinity);this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true);}
+  setGroundMaterial(terrain){this.terrain=terrain;this.key=''}
   setDynamic(parts){this.dynamic=parts}
-  raster(groups,m,w,h,zbuf,pixels,depthOnly=false){let faces=0;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){const p=g.pos,n=g.normal,ix=g.idx,col=g.color;for(let k=0;k<ix.length;k+=3){const a=ix[k]*3,b=ix[k+1]*3,c=ix[k+2]*3,nx=n[a],ny=n[a+1],nz=n[a+2];if(nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const x=p[o],y=p[o+1],z=p[o+2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
+  raster(groups,m,w,h,zbuf,pixels,depthOnly=false){let faces=0;const localTerrain=!depthOnly&&groups===this.groups&&this.model===this.outdoorModel?this.terrain:null;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){const p=g.pos,n=g.normal,ix=g.idx,col=g.color;for(let k=0;k<ix.length;k+=3){const a=ix[k]*3,b=ix[k+1]*3,c=ix[k+2]*3,nx=n[a],ny=n[a+1],nz=n[a+2];if(nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const x=p[o],y=p[o+1],z=p[o+2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
   const x0=Math.max(0,Math.ceil(Math.min(...X)-.5)),x1=Math.min(w-1,Math.floor(Math.max(...X)-.5)),y0=Math.max(0,Math.ceil(Math.min(...Y)-.5)),y1=Math.min(h-1,Math.floor(Math.max(...Y)-.5));if(x0>x1||y0>y1)continue;const area=(X[1]-X[0])*(Y[2]-Y[0])-(Y[1]-Y[0])*(X[2]-X[0]);if(Math.abs(area)<.05)continue;faces++;
   const ax=(Y[1]-Y[2])/area,ay=(X[2]-X[1])/area,bx=(Y[2]-Y[0])/area,by=(X[0]-X[2])/area;let wa=((X[1]-(x0+.5))*(Y[2]-(y0+.5))-(Y[1]-(y0+.5))*(X[2]-(x0+.5)))/area,wb=((X[2]-(x0+.5))*(Y[0]-(y0+.5))-(Y[2]-(y0+.5))*(X[0]-(x0+.5)))/area;
   const baseCol=col.length===p.length?[col[a],col[a+1],col[a+2]]:col;
+  const material=groundTriangle(localTerrain,g.name,p,n,a,b,c)?localTerrain:null;
   let coneMult=1.0;
   if(!depthOnly&&this.visionActive){
     const vx=p[a]-px,vz=p[a+2]-pz,vd=Math.hypot(vx,vz);
     if(vd>5.2){const al=(vx*fx+vz*fz)/(vd*(Math.hypot(fx,fz)||1));if(al<-0.1)coneMult=0.68;}
   }
-  const light=(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness*coneMult,pack=f=>{const rgb=baseCol.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly?0:pack(1),shade=depthOnly?0:pack(.71);
-  for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;zbuf[i]=z;if(depthOnly)continue;let color=lit;if(this.shadows){const sx=(a0*S[0]+b0*S[1]+cc*S[2])|0,sy=(a0*T[0]+b0*T[1]+cc*T[2])|0;if(sx>=0&&sx<ss&&sy>=0&&sy<ss&&a0*D[0]+b0*D[1]+cc*D[2]-.0017>sd[sy*ss+sx])color=shade}pixels[i]=color}}
+  const light=(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness*coneMult,pack=(f,src=baseCol)=>{const rgb=src.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly?0:pack(1),shade=depthOnly?0:pack(.71);
+  for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;zbuf[i]=z;if(depthOnly)continue;let shadowed=false;if(this.shadows){const sx=(a0*S[0]+b0*S[1]+cc*S[2])|0,sy=(a0*T[0]+b0*T[1]+cc*T[2])|0;if(sx>=0&&sx<ss&&sy>=0&&sy<ss&&a0*D[0]+b0*D[1]+cc*D[2]-.0017>sd[sy*ss+sx])shadowed=true}let color=shadowed?shade:lit;
+    if(material){
+      const xw=a0*p[a]+b0*p[b]+cc*p[c],zw=a0*p[a+2]+b0*p[b+2]+cc*p[c+2];
+      const q=groundTexel(material,xw,zw);
+      if(q>=0&&material.rgba[q+3]){
+        const alpha=material.rgba[q+3]/255;
+        const blended=baseCol.map((v,j)=>v*(1-alpha)+Math.pow(material.rgba[q+j]/255,2.2)*alpha);
+        color=pack(shadowed?.71:1,blended);
+      }
+    }
+    pixels[i]=color}}
   }}if(!depthOnly)this.faceCount=faces}
   render(){const c=this.canvas,w=c.clientWidth,h=Math.max(1,c.clientHeight);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update();this.key=''}const key=[w,h,...this.rig.target,this.rig.yaw,this.rig.pitch,this.rig.height,this.lightness,this.shadows].join('|');if(key!==this.key){this.baseDepth=new Float32Array(w*h).fill(Infinity);this.baseImage=new ImageData(w,h);this.basePixels=new Uint32Array(this.baseImage.data.buffer);this.basePixels.fill(0xff2e3329);this.raster(this.groups,this.rig.vp,w,h,this.baseDepth,this.basePixels);this.key=key;this.staticPaints++}const pixels=new Uint32Array(this.basePixels),depth=new Float32Array(this.baseDepth);this.raster(this.dynamic,this.rig.vp,w,h,depth,pixels);this.ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),w,h),0,0)}
 }

@@ -1,0 +1,57 @@
+{
+  "format": "ember-local-ground-material/v1",
+  "mapRevision": "R277",
+  "sourceZipSha256": "f624b3d348a411b5c869bc5e82a04a7708cbc2ab09ad45066f3afd5169e3a5bb",
+  "sourceTmxSha256": "7c5231ac9fffeea63a659d0caa6406c4ead80c8ba0baf41b1cde24c79210b623",
+  "sourceLayerId": 459,
+  "sourceObjectId": 1182,
+  "sourceGid": 15614,
+  "sourceTsx": "tiles/r209_southwest_canteen_medical_courts.tsx",
+  "sourceTsxSha256": "3f3e3ae7d468e47518edad03556ae7ea499b48a1aa66dd1ffd635328ee74458b",
+  "sourcePng": "tiles/r209_southwest_canteen_medical_courts.png",
+  "sourcePngSha256": "4c215d3f7feac69d222827d99fded1a028d62d459345a5eba6efdf109f0a3b34",
+  "cropPx": [
+    405,
+    3648,
+    642,
+    3696
+  ],
+  "worldXZ": [
+    -172.25,
+    475.25,
+    -124.85,
+    487.25
+  ],
+  "footprintFit": {
+    "scope": "South campus registered footprint rectangles only",
+    "mapXFromWorldX": [
+      5,
+      1266.25
+    ],
+    "mapYFromWorldZ": [
+      4,
+      1747
+    ],
+    "fitIDs": [
+      "dorm-01",
+      "dorm-02",
+      "dorm-09"
+    ],
+    "holdoutCorners": 28,
+    "maxResidualPx": 0
+  },
+  "sample": "top-left origin; half-open; nearest native texel; clear alpha keeps original surface",
+  "opaqueTexels": 10460,
+  "clearTexels": 916,
+  "omittedOverlapTexels": 66,
+  "pngSha256": "43ffbe6a8801008974ff4c265f4963a12a561e85f4724594715b096f911d5e19",
+  "renderedSubstrate": {
+    "sourceGlb": "ember-campus-rebuilt.glb",
+    "sha256": "dfd9a63eb8b33bb4ec839b43c45563768319d31e03324f0d7d4db44e37e6eaed",
+    "sourceMesh": "South_Paving_Lighting_and_Furniture",
+    "pavingY": 3.1,
+    "seamY": 3.1275,
+    "trackingGroundY": 3.25,
+    "runtimeProjection": "existing outdoor geometry, color only"
+  }
+}

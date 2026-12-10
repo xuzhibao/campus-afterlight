@@ -8,6 +8,7 @@ import ICONS from './icons.json';
 import {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree} from './renderer.js';
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
 import {loadCampusModel} from './model-loader.js';
+import {loadGroundMaterial} from './ground-material.js';
 import {CampusRpgBridge} from './rpg-bridge.js';
 import {CampusServicesUI} from './services-ui.js';
 import {CampusScheduleUI} from './schedule-ui.js';
@@ -2060,9 +2061,10 @@ function tick(now){
  }
 }
 async function inflate(b64,format){const a=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));return await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream(format))).arrayBuffer()}
-async function boot(){shell();if(loadFailure)throw Error(loadFailure);rpg=new CampusRpgBridge(state,DEFS);if(document.hidden)suspendCampus();const canvas=$('#world');rig=new CameraRig(canvas);$('#loadtext').textContent='\u52a0\u8f7d\u6821\u56ed\u6a21\u578b...';model=buildExpandedCampusModel(parseModel(await loadCampusModel(value=>{const progress=$('#loading progress');if(progress){progress.max=1;progress.value=value;}})),makeBox);nav={...LAYOUT.navigation,grid:new Uint8Array(await inflate(LAYOUT.navigation.data,'deflate'))};
+async function boot(){shell();if(loadFailure)throw Error(loadFailure);rpg=new CampusRpgBridge(state,DEFS);if(document.hidden)suspendCampus();const terrainRequest=loadGroundMaterial(import.meta.env?.BASE_URL || '/').catch(error=>{console.warn('[Ember ground material]',error);return null});const canvas=$('#world');rig=new CameraRig(canvas);$('#loadtext').textContent='\u52a0\u8f7d\u6821\u56ed\u6a21\u578b...';model=buildExpandedCampusModel(parseModel(await loadCampusModel(value=>{const progress=$('#loading progress');if(progress){progress.max=1;progress.value=value;}})),makeBox);nav={...LAYOUT.navigation,grid:new Uint8Array(await inflate(LAYOUT.navigation.data,'deflate'))};
  // Probe only on an expendable canvas; a 2D context cannot replace an existing WebGL context.
  const probe=document.createElement('canvas');let canGL=false;try{canGL=!!probe.getContext('webgl2')}catch{}if(canGL){$('#loadtext').textContent='\u521d\u59cb\u5316\u6e32\u67d3\u5f15\u64ce...';const three=await preferThree();try{renderer=three?new ThreeRenderer(canvas,model,rig):new OfflineRenderer(canvas,model,rig)}catch(e){console.warn('GPU renderer unavailable',e);const fresh=canvas.cloneNode();canvas.replaceWith(fresh);rig.canvas=fresh;renderer=new SoftwareRenderer(fresh,model,rig)}}else renderer=new SoftwareRenderer(canvas,model,rig);
+ const groundMaterial=await terrainRequest;if(groundMaterial)renderer.setGroundMaterial(groundMaterial);
  const metaResponse=await fetch((import.meta.env?.BASE_URL || "/")+'assets/campus-meta.json');if(!metaResponse.ok)throw Error('副本投影元数据加载失败（HTTP '+metaResponse.status+'）。');
  const arena=createDungeonArena(model,nav,await metaResponse.json()),sp=arena.servicePoint,cell=nearestFree(sp.x,sp.z);if(!cell)throw Error('运动场服务点无法映射，未准备或扣票。');
  Object.assign(SERVICE_POINTS.stadium,isFree(sp.x,sp.z)?sp:{x:nav.origin[0]+(cell[0]+.5)*nav.cell,z:nav.origin[1]+(cell[1]+.5)*nav.cell});rpg.setLocationsReady();
