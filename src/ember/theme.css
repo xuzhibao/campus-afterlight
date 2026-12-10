@@ -2568,3 +2568,11 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 #field-note-label[data-phase="recorded"] { color:#e3c48b; }
 #field-note button { padding:3px 6px; font-size:10px; min-height:24px; white-space:nowrap; }
 #field-note-label { pointer-events:none; color:#fff0d0; }
+
+#aid-stop { display:flex; gap:6px; align-items:center; border-top:1px solid #414a3b; padding-top:7px; margin-top:8px; }
+#aid-stop[hidden], #aid-stop button[hidden], #aid-site-label.hidden { display:none; }
+[data-aid-icon], [data-aid-icon] svg { flex:none; width:16px; height:16px; color:var(--muted); }
+#aid-stop[data-phase="issued"] b, #aid-stop[data-phase="issued"] svg,
+#aid-site-label[data-phase="issued"] { color:#d7dfc6; }
+#aid-stop button { padding:3px 6px; font-size:10px; min-height:24px; white-space:nowrap; }
+#aid-site-label { pointer-events:none; color:#fff0d0; }
