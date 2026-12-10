@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {buildTiledModel,prepareTiledWorld,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {makeBox,mapLayerVisible} from '../src/ember/renderer.js';
 import {TILED_LOOK_REPLACED_FACES} from '../src/ember/tiled-look-landmarks.js';
+import {makeDormPair} from '../src/ember/tiled-look-dorm-pair.js';
 import {makeDorm07Street} from '../src/ember/tiled-look-dorm07-street.js';
 import {makeDormSouthFacade} from '../src/ember/tiled-look-dorm-window.js';
 import {makeDorm08NorthFacade} from '../src/ember/tiled-look-dorm08-north.js';
@@ -21,7 +22,7 @@ const w=prepareTiledWorld(book,buildings,read('game-bindings.json'));
 const atlas='art/building-materials.png',size=buildings.materialAtlas.size;
 const model=buildTiledModel(w,{[atlas]:{width:size[0],height:size[1]}},makeBox,{buildingAtlas:atlas,atlasSize:size});
 
-test('only the twelve rebuilt dorm walls and three pairs of roof slopes lose their generic atlas material',()=>{
+test('only the twenty rebuilt dorm walls and five pairs of roof slopes lose their generic atlas material',()=>{
  const counters=new Map();
  const numSlotsX=size[0]/64;
  for(const g of model.groups.filter(m=>m.tiledAsset===atlas)){
@@ -36,7 +37,7 @@ test('only the twelve rebuilt dorm walls and three pairs of roof slopes lose the
   const gabled=b.ridgeWorld>0&&b.roofShape==='gable-ridge-x';
   for(const [tag,entry] of Object.entries(b.atlasRegions)){
    const [x,y]=entry.rect,key=(y/32)*numSlotsX+x/64;
-   const retired=b.id==='dorm-07'&&['s','n','e','w','roof'].includes(tag)||b.id==='dorm-08'&&['n','s','e','w','roof'].includes(tag)||b.id==='dorm-09'&&['s','n','e','w','roof'].includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag);
+   const retired=['dorm-05','dorm-06','dorm-07','dorm-08','dorm-09'].includes(b.id)&&['s','n','e','w','roof'].includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag);
    const expected=retired?0:gabled&&tag==='roof'?12:gabled&&['e','w'].includes(tag)?9:6;
    expectedCounts.set(key,(expectedCounts.get(key)??0)+expected);
    labels.set(key,[...(labels.get(key)??[]),b.id+' '+tag]);
@@ -46,7 +47,7 @@ test('only the twelve rebuilt dorm walls and three pairs of roof slopes lose the
 });
 test('material batching preserves every source triangle, UV, normal and position of the courtyard including the accepted 08 south',()=>{
  const native=book.art.northReference;
- const sections=[...makeDorm07Street(worldFromPixel,native),...makeDormSouthFacade(worldFromPixel,native),...makeDorm08NorthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native),...makeDorm09Endwalls(worldFromPixel,native),...makeDorm08Roof(worldFromPixel,native),...makeDorm09Roof(worldFromPixel,native),...makeDorm07StreetPlates(worldFromPixel,native)];
+ const sections=[...makeDormPair(worldFromPixel,native),...makeDorm07Street(worldFromPixel,native),...makeDormSouthFacade(worldFromPixel,native),...makeDorm08NorthFacade(worldFromPixel,native),...makeDormEndwalls(worldFromPixel,native),...makeDorm09CourtFacades(worldFromPixel,native),...makeDorm09Endwalls(worldFromPixel,native),...makeDorm08Roof(worldFromPixel,native),...makeDorm09Roof(worldFromPixel,native),...makeDorm07StreetPlates(worldFromPixel,native)];
  const courtyard=model.groups.filter(g=>g.name.startsWith('r277-dorm-courtyard-material-'));
  assert.equal(new Set(courtyard.map(g=>g.tiledMaterial)).size,courtyard.length);
  for(const g of courtyard){
@@ -54,7 +55,12 @@ test('material batching preserves every source triangle, UV, normal and position
   assert.ok(sources.length>0);assert.equal(g.tiledAsset,native);assert.equal(g.tiledView,'angled');assert.equal(g.tiledTextureMode,2);
   let vertices=0,at=0;
   for(const s of sources){
-   for(const [field,stride] of [['pos',3],['normal',3],['uv',2]])assert.deepEqual(g[field].subarray(vertices*stride,vertices*stride+s[field].length),s[field]);
+   for(const [field,stride] of [['pos',3],['normal',3],['uv',2]]){
+    const a=g[field].subarray(vertices*stride,vertices*stride+s[field].length),b=s[field];
+    assert.equal(a.constructor,b.constructor);
+    const bytes=v=>Buffer.from(v.buffer,v.byteOffset,v.byteLength);
+    assert.ok(bytes(a).equals(bytes(b)),`native material ${g.tiledMaterial} ${field} at vertex ${vertices}`);
+   }
    for(const index of s.idx)assert.equal(g.idx[at++],index+vertices);
    vertices+=s.pos.length/3;
   }

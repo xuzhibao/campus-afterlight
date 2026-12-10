@@ -1,4 +1,5 @@
 import {createWorldData} from "../world-data.js";
+import {makeSouthVerge,SOUTH_VERGE_ART} from './tiled-look-south-verge.js';
 import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches,landmarkWeatherCode,facadeWeather} from './tiled-light.js';
 import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from './tiled-look-landmarks.js';
 import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from './tiled-look-annex-zinc.js';
@@ -6,6 +7,7 @@ import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIG
 import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_CABINET_GROUND} from './tiled-look-distribution-cabinet.js';
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
+import {makeDormPair,DORM_PAIR_REPLACES} from './tiled-look-dorm-pair.js';
 import {makeDorm07Street,DORM07_STREET} from './tiled-look-dorm07-street.js';
 import {makeDormSouthFacade} from './tiled-look-dorm-window.js';
 import {makeDorm08NorthFacade} from './tiled-look-dorm08-north.js';
@@ -23,7 +25,7 @@ const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...
 const r53RoofPlanMark=({sourceLayerId,id})=>sourceLayerId===110&&(id===775||id===776);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
 const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
-const replacedDormFaces={'dorm-07':DORM07_STREET.replace,'dorm-08':['n','s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','e','w','roof']};
+const replacedDormFaces={'dorm-05':DORM_PAIR_REPLACES,'dorm-06':DORM_PAIR_REPLACES,'dorm-07':DORM07_STREET.replace,'dorm-08':['n','s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','e','w','roof']};
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
 export const TILED_ID='ember-campus-r277';
@@ -59,12 +61,14 @@ function registerDormFootprints(nav,buildings){
     clips.push({id:b.id,box,turn:[x1+.08,z1+.08]});
    }
  }
- const longDorm=buildings.find(b=>b.id==='dorm-07'&&b.tmxObjectId===363);
- if(longDorm){
-  // One continuous footprint: using the whole face (not 29 adjacent clip
-  // boxes) lets a pre-update survivor slide along it without artificial seams.
-  const box=longDorm.bounds,[w,n,e,s]=box,pad=.08;
-  clips.push({id:longDorm.id,box,fullFootprint:true,
+ // Closed native shells keep the narrow walkable fractions at the 05/06
+ // southern corners and the long 07 facade from admitting feet through brick.
+ const closedDorms=new Map([['dorm-05',361],['dorm-06',362],['dorm-07',363]]);
+ for(const dorm of buildings.filter(b=>closedDorms.has(b.id)&&b.tmxObjectId===closedDorms.get(b.id))){
+  // One continuous footprint lets a pre-update survivor slide along its
+  // outermost face without artificial seams between adjacent cell clips.
+  const box=dorm.bounds,[w,n,e,s]=box,pad=.08;
+  clips.push({id:dorm.id,box,fullFootprint:true,
    turns:[[w-pad,n-pad],[w-pad,s+pad],[e+pad,s+pad],[e+pad,n-pad]]});
  }
  return clips;
@@ -404,6 +408,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   // The courtyard's independent shells share one native colour sheet. Join
   // equal materials once; the original north plan stays a separate pass.
   const courtyard=combineMeshes([
+    ...makeDormPair(worldFromPixel,northAsset),
     ...makeDorm07Street(worldFromPixel,northAsset),
     ...makeDormSouthFacade(worldFromPixel,northAsset),
     ...makeDorm08NorthFacade(worldFromPixel,northAsset),
@@ -414,7 +419,8 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     ...makeDorm09Roof(worldFromPixel,northAsset),
     ...makeDorm07StreetPlates(worldFromPixel,northAsset),
   ]).map(g=>({...g,name:'r277-dorm-courtyard-material-'+g.tiledMaterial}));
-  const modelGroups=[...combineMeshes(groups),paving,...courtyard];
+  const verge=assets[SOUTH_VERGE_ART]?makeSouthVerge(world.bounds):[];
+  const modelGroups=[...combineMeshes(groups),paving,...courtyard,...verge];
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:modelGroups,
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:modelGroups.reduce((n,g)=>n+g.idx.length/3,0),
     sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length,standAidParts:TILED_STAND_AID_PARTS.length,dormThresholdParts:TILED_DORM_THRESHOLD_PARTS.length};
@@ -431,7 +437,7 @@ export async function loadTiledCampus(baseUrl,makeBox){
   const look=art.look?await fetchJSON(base+art.look):null;
   if(look&&art.facadeWeather)look.weather=await fetchJSON(base+art.facadeWeather);
   const pages=spriteAtlas.pages.map(x=>typeof x==='string'?x:x.file);
-  const names=[art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
+  const names=[SOUTH_VERGE_ART,art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
   const assets=Object.fromEntries(await Promise.all(names.map(async file=>[file,await loadImage(base+file)])));
   return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites,look}),
     mapImage:assets[art.northReference]};
@@ -442,7 +448,7 @@ export function createTiledArena(campus,world){
   // tiled textures and mesh vertices back its scene; the outdoor state remains
   // a different save namespace from legacy GLB campaigns.
   const rally=world.point(354),offX=rally.x,offZ=rally.z;
-  const groups=campus.groups.map(g=>{
+  const groups=campus.groups.filter(g=>g.tiledAsset!==SOUTH_VERGE_ART).map(g=>{
     const pos=new Float32Array(g.pos);
     for(let i=0;i<pos.length;i+=3){pos[i]-=offX;pos[i+2]-=offZ;}
     return {...g,pos};
