@@ -1,0 +1,680 @@
+{
+  "schemaVersion": 1,
+  "id": "r277-local-wall-weathering",
+  "sourceR277ZipSha256": "f624b3d348a411b5c869bc5e82a04a7708cbc2ab09ad45066f3afd5169e3a5bb",
+  "sourceTmxSha256": "7c5231ac9fffeea63a659d0caa6406c4ead80c8ba0baf41b1cde24c79210b623",
+  "atlas": {
+    "file": "art/look/r277-weathering.png",
+    "sizePx": [
+      96,
+      128
+    ],
+    "tileSizePx": 32,
+    "columns": 3,
+    "rows": 4,
+    "sha256": "b9fc08b690583fcdb5680770ffe8ae522f78462ebdefc4276afbbfaf0aebd44b",
+    "bytes": 4004
+  },
+  "encoding": {
+    "colorSpace": "raw/linear-data, no sRGB decoding or premultiply; min/mag nearest; avoid mip blending across cells",
+    "RGB": "128 is identity factor, white pixel NOT a modified albedo. colorOut=mix(colorBase,colorBase*rgbBytes/128,A/255*strength).",
+    "A": "strength/coverage, 0 exact off. Tile sample with 0.5px intra-cell inset and apply to already existing selected material UV only."
+  },
+  "worldUV": {
+    "u": "horizontal along actual material face, optional stable bay/part phase",
+    "v": "v=0 top/high side, v=1 foot/low side. Rain masks start under sills; moss starts from foot. Do not use a full wall repeat for foot masks, glazing cells or selected repair plates.",
+    "physicalScope": "dining-01 and east-exhibition true walls and roof details only, no sky/no full-screen and no coverage over ordinary doors/ground. Existing declared geometry depth/opaque glass unchanged."
+  },
+  "tiles": [
+    {
+      "id": "stone-runoff",
+      "slot": [
+        0,
+        0
+      ],
+      "atlasCropPx": [
+        0,
+        0,
+        32,
+        32
+      ],
+      "material": "stone",
+      "placement": "facades localized",
+      "roles": [
+        "window-sill-below",
+        "rear-sill-drip-stone",
+        "rear-stone-weather-vertical"
+      ],
+      "purpose": "directly beneath window sill or eave; top starts runoff",
+      "worldRepeatSuggested": [
+        4.800000000000001,
+        5.6000000000000005
+      ],
+      "defaultStrength": 0.92,
+      "swatchRef": "cafstone",
+      "activeNative32": 360,
+      "rgbaSha256": "e3d8add01b18f694d4bc6785638ba1e1817048f82dd48038c7df246e519b5f0e"
+    },
+    {
+      "id": "glass-fogged",
+      "slot": [
+        1,
+        0
+      ],
+      "atlasCropPx": [
+        32,
+        0,
+        32,
+        32
+      ],
+      "material": "glass",
+      "placement": "per-pane local",
+      "roles": [
+        "inset-opaque-glass",
+        "rear-inset-opaque-glass",
+        "stepped-skylight-cap"
+      ],
+      "purpose": "across individual existing pane, never across its frame",
+      "worldRepeatSuggested": [
+        4.2,
+        3.2
+      ],
+      "defaultStrength": 0.72,
+      "swatchRef": "eastglass",
+      "activeNative32": 484,
+      "rgbaSha256": "655a06c7f0b3ba7358f875ff1a20db5936cdd45a4c26377c8a97fb2f007523af"
+    },
+    {
+      "id": "metal-oxidized",
+      "slot": [
+        2,
+        0
+      ],
+      "atlasCropPx": [
+        64,
+        0,
+        32,
+        32
+      ],
+      "material": "metal",
+      "placement": "role box local",
+      "roles": [
+        "projecting-eave",
+        "canteen-entry-canopy",
+        "jamb-frame",
+        "canteen-downpipe",
+        "permanent-downpipe"
+      ],
+      "purpose": "gray-green old zinc localized within actual sheet",
+      "worldRepeatSuggested": [
+        5.0,
+        3.6
+      ],
+      "defaultStrength": 0.85,
+      "swatchRef": "cafzinc",
+      "activeNative32": 492,
+      "rgbaSha256": "8ee384e846dee17e49719de17765500af8cbbf9b0480cc7d6b92014fe0e37326"
+    },
+    {
+      "id": "stone-spall",
+      "slot": [
+        0,
+        1
+      ],
+      "atlasCropPx": [
+        0,
+        32,
+        32,
+        32
+      ],
+      "material": "stone",
+      "placement": "world masonry selective",
+      "roles": [
+        "wall",
+        "masonry-pier",
+        "end-pier",
+        "rear-patched-infill"
+      ],
+      "purpose": "isolated chipped plaster; avoid glazing/doors",
+      "worldRepeatSuggested": [
+        5.6000000000000005,
+        5.0
+      ],
+      "defaultStrength": 0.73,
+      "swatchRef": "cafstone",
+      "activeNative32": 224,
+      "rgbaSha256": "52d4721f692529d3c8b8a2547f4f169682f1309e2e9ed3184c01604abd91dc12"
+    },
+    {
+      "id": "glass-part-covered",
+      "slot": [
+        1,
+        1
+      ],
+      "atlasCropPx": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "material": "glass",
+      "placement": "per-pane local",
+      "roles": [
+        "selected-inset-opaque-glass",
+        "selected-rear-inset-opaque-glass"
+      ],
+      "purpose": "dull existing repaired panes only, otherwise choose glass-fogged",
+      "worldRepeatSuggested": [
+        4.2,
+        3.2
+      ],
+      "defaultStrength": 0.71,
+      "swatchRef": "eastglass",
+      "activeNative32": 716,
+      "rgbaSha256": "b17f6c8cea45f5f1886ed8c2e6cf0c2de24aa6e777ca7a1511067337f3ee40a1"
+    },
+    {
+      "id": "metal-patch-tin",
+      "slot": [
+        2,
+        1
+      ],
+      "atlasCropPx": [
+        64,
+        32,
+        32,
+        32
+      ],
+      "material": "metal",
+      "placement": "specific repair slab local",
+      "roles": [
+        "patch-plate",
+        "canteen-asymmetric-repair-seam",
+        "roof-repair-coffer",
+        "rear-patched-infill",
+        "selected-closed-skylight-cell"
+      ],
+      "purpose": "existing panel repair has differently oxidized tin and seam",
+      "worldRepeatSuggested": [
+        3.8000000000000003,
+        3.4000000000000004
+      ],
+      "defaultStrength": 0.9,
+      "swatchRef": "cafzinc",
+      "activeNative32": 672,
+      "rgbaSha256": "b095b39137f8e24271cd0b07e2ead7be6a55e0ed1afa2d82ce8ef2857ce351a8"
+    },
+    {
+      "id": "stone-foot",
+      "slot": [
+        0,
+        2
+      ],
+      "atlasCropPx": [
+        0,
+        64,
+        32,
+        32
+      ],
+      "material": "stone",
+      "placement": "plinth band normalized v",
+      "roles": [
+        "base-plinth",
+        "plinth-cap-shadow",
+        "canteen-support-foot",
+        "rear-pipe-foot-stone",
+        "rear-base-plinth"
+      ],
+      "purpose": "v=1 at ground; strict already-built plinth and pipe foot, no added soil",
+      "worldRepeatSuggested": [
+        7.2,
+        2.4000000000000004
+      ],
+      "defaultStrength": 0.87,
+      "swatchRef": "eastfoot",
+      "activeNative32": 408,
+      "rgbaSha256": "23e33e5023718f49e567f60677385f72295167294dc491c8d8545aa8d64c1b67"
+    },
+    {
+      "id": "glass-canteen-amber",
+      "slot": [
+        1,
+        2
+      ],
+      "atlasCropPx": [
+        32,
+        64,
+        32,
+        32
+      ],
+      "material": "glass",
+      "placement": "per-pane local",
+      "roles": [
+        "canteen-closed-skylight-cell"
+      ],
+      "purpose": "warm canopy skylight in R272 already closed",
+      "worldRepeatSuggested": [
+        4.4,
+        4.800000000000001
+      ],
+      "defaultStrength": 0.75,
+      "swatchRef": "cafamber",
+      "activeNative32": 484,
+      "rgbaSha256": "91ff7e3636291d53cfc79ea44fb504bcac7816c3b3475aeca5b3c5809fa9ba68"
+    },
+    {
+      "id": "metal-drip-edge",
+      "slot": [
+        2,
+        2
+      ],
+      "atlasCropPx": [
+        64,
+        64,
+        32,
+        32
+      ],
+      "material": "metal",
+      "placement": "role box local",
+      "roles": [
+        "recessed-drip-lip",
+        "canteen-entry-drip",
+        "rear-drip-edge"
+      ],
+      "purpose": "only drip lip underside edge, not arbitrary horizontal floor",
+      "worldRepeatSuggested": [
+        4.0,
+        2.8000000000000003
+      ],
+      "defaultStrength": 0.93,
+      "swatchRef": "eastzinc",
+      "activeNative32": 204,
+      "rgbaSha256": "08d4ac580dd139044e72ae590171661d6a621d28aba7aa01fd827f2d263ad888"
+    },
+    {
+      "id": "stone-east-runoff",
+      "slot": [
+        0,
+        3
+      ],
+      "atlasCropPx": [
+        0,
+        96,
+        32,
+        32
+      ],
+      "material": "stone",
+      "placement": "vertical facade UV",
+      "roles": [
+        "rear-sill-drip-stone",
+        "rear-stone-weather-vertical",
+        "east-sill-below"
+      ],
+      "purpose": "east hall old actual rain rows; align under sill",
+      "worldRepeatSuggested": [
+        5.2,
+        5.800000000000001
+      ],
+      "defaultStrength": 0.92,
+      "swatchRef": "eaststone",
+      "activeNative32": 392,
+      "rgbaSha256": "132a712a1cd683995027a03f11fc7145043b5d3a2f3b8c04749ca44083fc07d1"
+    },
+    {
+      "id": "glass-canteen-cloud",
+      "slot": [
+        1,
+        3
+      ],
+      "atlasCropPx": [
+        32,
+        96,
+        32,
+        32
+      ],
+      "material": "glass",
+      "placement": "per-pane local",
+      "roles": [
+        "canteen-selected-glass",
+        "selected-canteen-closed-skylight-cell"
+      ],
+      "purpose": "closed misted canteen glass, use covered on selected source motifs only",
+      "worldRepeatSuggested": [
+        4.0,
+        4.2
+      ],
+      "defaultStrength": 0.66,
+      "swatchRef": "cafglass",
+      "activeNative32": 716,
+      "rgbaSha256": "3c069ae6c29736f01fa877755eed5bbc7a90707ad8d292cfebf6a37c8b45159a"
+    },
+    {
+      "id": "metal-east-repair",
+      "slot": [
+        2,
+        3
+      ],
+      "atlasCropPx": [
+        64,
+        96,
+        32,
+        32
+      ],
+      "material": "metal",
+      "placement": "role box local",
+      "roles": [
+        "rear-closed-louver",
+        "east-patch-plate",
+        "roof-repair-coffer",
+        "east-repair-cap"
+      ],
+      "purpose": "old eave/cassette replacement zinc laid along actual geometry",
+      "worldRepeatSuggested": [
+        5.0,
+        4.0
+      ],
+      "defaultStrength": 0.9,
+      "swatchRef": "eastzinc",
+      "activeNative32": 672,
+      "rgbaSha256": "ea5d07d785c0f2e1c070cffedc2f4d9a9123f0a6e17b3237c3e2fe9bad1f0d42"
+    }
+  ],
+  "sourceProvenance": {
+    "cafstone": {
+      "source": [
+        {
+          "layer": 457,
+          "name": "R208 · 正面门厅旧砌面",
+          "object": 1180,
+          "gid": 15612,
+          "atlas": "tiles/r208_southwest_canteen.png",
+          "atlasSha256": "9a7d14b584b9fcc3298f57386ecae48dc79b431b9b76e32138c9d6d564950429"
+        }
+      ],
+      "worldPxBounds": [
+        409,
+        3578,
+        648,
+        3630
+      ],
+      "paletteMid": [
+        113.0,
+        116.0,
+        109.0
+      ],
+      "sourceAlphaSites": 4855
+    },
+    "cafzinc": {
+      "source": [
+        {
+          "layer": 455,
+          "name": "R208 · 食堂主屋面铜绿与两代换板",
+          "object": 1178,
+          "gid": 15610,
+          "atlas": "tiles/r208_southwest_canteen.png",
+          "atlasSha256": "9a7d14b584b9fcc3298f57386ecae48dc79b431b9b76e32138c9d6d564950429"
+        },
+        {
+          "layer": 456,
+          "name": "R208 · 后勤侧翼旧灰绿屋面",
+          "object": 1179,
+          "gid": 15611,
+          "atlas": "tiles/r208_southwest_canteen.png",
+          "atlasSha256": "9a7d14b584b9fcc3298f57386ecae48dc79b431b9b76e32138c9d6d564950429"
+        }
+      ],
+      "worldPxBounds": [
+        350,
+        3313,
+        450,
+        3410
+      ],
+      "paletteMid": [
+        95.0,
+        99.0,
+        84.0
+      ],
+      "sourceAlphaSites": 8803
+    },
+    "cafamber": {
+      "source": [
+        {
+          "layer": 303,
+          "name": "R150 · 南食堂西采光带烟灰换片",
+          "object": 1026,
+          "gid": 15458,
+          "atlas": "tiles/r150_canteen_skylight_glass.png",
+          "atlasSha256": "4c535e7567debb36146392611019669e5f4f9a09bffec166a39ad1b3bfff590e"
+        },
+        {
+          "layer": 736,
+          "name": "R272 · 南食堂 · 西列烟茶旧玻璃",
+          "object": 1459,
+          "gid": 15892,
+          "atlas": "tiles/r272_canteen_twin_lanterns.png",
+          "atlasSha256": "8e8458c6eca65c93b90e16b2bf85a843dcbc9fe1a200076850d579a43865d412"
+        },
+        {
+          "layer": 738,
+          "name": "R272 · 南食堂 · 西列老铜封板",
+          "object": 1461,
+          "gid": 15894,
+          "atlas": "tiles/r272_canteen_twin_lanterns.png",
+          "atlasSha256": "8e8458c6eca65c93b90e16b2bf85a843dcbc9fe1a200076850d579a43865d412"
+        }
+      ],
+      "worldPxBounds": [
+        470,
+        3354,
+        494,
+        3401
+      ],
+      "paletteMid": [
+        148.0,
+        118.0,
+        81.0
+      ],
+      "sourceAlphaSites": 910
+    },
+    "cafglass": {
+      "source": [
+        {
+          "layer": 304,
+          "name": "R150 · 南食堂东采光带旧琥珀片",
+          "object": 1027,
+          "gid": 15459,
+          "atlas": "tiles/r150_canteen_skylight_glass.png",
+          "atlasSha256": "4c535e7567debb36146392611019669e5f4f9a09bffec166a39ad1b3bfff590e"
+        },
+        {
+          "layer": 737,
+          "name": "R272 · 南食堂 · 东列雾青旧玻璃",
+          "object": 1460,
+          "gid": 15893,
+          "atlas": "tiles/r272_canteen_twin_lanterns.png",
+          "atlasSha256": "8e8458c6eca65c93b90e16b2bf85a843dcbc9fe1a200076850d579a43865d412"
+        },
+        {
+          "layer": 739,
+          "name": "R272 · 南食堂 · 东列哑锌小封片",
+          "object": 1462,
+          "gid": 15895,
+          "atlas": "tiles/r272_canteen_twin_lanterns.png",
+          "atlasSha256": "8e8458c6eca65c93b90e16b2bf85a843dcbc9fe1a200076850d579a43865d412"
+        }
+      ],
+      "worldPxBounds": [
+        570,
+        3414,
+        594,
+        3470
+      ],
+      "paletteMid": [
+        109.0,
+        127.0,
+        120.0
+      ],
+      "sourceAlphaSites": 991
+    },
+    "eaststone": {
+      "source": [
+        {
+          "layer": 60,
+          "name": "R28 · 东侧长楼南外墙雨痕",
+          "object": 640,
+          "gid": 15100,
+          "atlas": "tiles/r28_south_louvers.png",
+          "atlasSha256": "bfbd3b9f0938c80689715c486ccba6a676ff934da28fee68252fbcfd41bd83ca"
+        },
+        {
+          "layer": 60,
+          "name": "R28 · 东侧长楼南外墙雨痕",
+          "object": 641,
+          "gid": 15101,
+          "atlas": "tiles/r28_south_louvers.png",
+          "atlasSha256": "bfbd3b9f0938c80689715c486ccba6a676ff934da28fee68252fbcfd41bd83ca"
+        },
+        {
+          "layer": 60,
+          "name": "R28 · 东侧长楼南外墙雨痕",
+          "object": 642,
+          "gid": 15100,
+          "atlas": "tiles/r28_south_louvers.png",
+          "atlasSha256": "bfbd3b9f0938c80689715c486ccba6a676ff934da28fee68252fbcfd41bd83ca"
+        },
+        {
+          "layer": 715,
+          "name": "R268 · 南墙低段 · 暖灰与青灰护脚",
+          "object": 1438,
+          "gid": 15871,
+          "atlas": "tiles/r268_long_building_south_eaves_and_original_footing.png",
+          "atlasSha256": "a49f0aeefb330c0bc738f4bcd7eb6758cef1abe9cf90c8314a071398bcda8357"
+        },
+        {
+          "layer": 716,
+          "name": "R268 · 旧檐内沿 · 原封闭金属带",
+          "object": 1439,
+          "gid": 15872,
+          "atlas": "tiles/r268_long_building_south_eaves_and_original_footing.png",
+          "atlasSha256": "a49f0aeefb330c0bc738f4bcd7eb6758cef1abe9cf90c8314a071398bcda8357"
+        }
+      ],
+      "worldPxBounds": [
+        2197,
+        2050,
+        2590,
+        2144
+      ],
+      "paletteMid": [
+        101.0,
+        115.0,
+        107.0
+      ],
+      "sourceAlphaSites": 8668
+    },
+    "eastglass": {
+      "source": [
+        {
+          "layer": 637,
+          "name": "R252 · 原采光带烟蓝旧玻璃与铜色换片",
+          "object": 1360,
+          "gid": 15792,
+          "atlas": "tiles/r252_east_gallery_link_roof.png",
+          "atlasSha256": "01125cfca53e4843bb146788f325fadfdbc954b76a06023a84fab5602b21daeb"
+        }
+      ],
+      "worldPxBounds": [
+        2564,
+        1490,
+        2634,
+        1723
+      ],
+      "paletteMid": [
+        64.0,
+        90.0,
+        94.0
+      ],
+      "sourceAlphaSites": 9878
+    },
+    "eastzinc": {
+      "source": [
+        {
+          "layer": 636,
+          "name": "R252 · 东展廊连接顶两侧叠边锌板",
+          "object": 1359,
+          "gid": 15791,
+          "atlas": "tiles/r252_east_gallery_link_roof.png",
+          "atlasSha256": "01125cfca53e4843bb146788f325fadfdbc954b76a06023a84fab5602b21daeb"
+        },
+        {
+          "layer": 638,
+          "name": "R252 · 连接顶东肩低矮封板与压筋",
+          "object": 1361,
+          "gid": 15793,
+          "atlas": "tiles/r252_east_gallery_link_roof.png",
+          "atlasSha256": "01125cfca53e4843bb146788f325fadfdbc954b76a06023a84fab5602b21daeb"
+        }
+      ],
+      "worldPxBounds": [
+        2633,
+        1480,
+        2705,
+        1664
+      ],
+      "paletteMid": [
+        101.0,
+        109.0,
+        99.0
+      ],
+      "sourceAlphaSites": 10069
+    },
+    "eastfoot": {
+      "source": [
+        {
+          "layer": 715,
+          "name": "R268 · 南墙低段 · 暖灰与青灰护脚",
+          "object": 1438,
+          "gid": 15871,
+          "atlas": "tiles/r268_long_building_south_eaves_and_original_footing.png",
+          "atlasSha256": "a49f0aeefb330c0bc738f4bcd7eb6758cef1abe9cf90c8314a071398bcda8357"
+        },
+        {
+          "layer": 717,
+          "name": "R268 · 南墙投影内 · 旧沉土基面",
+          "object": 1440,
+          "gid": 15873,
+          "atlas": "tiles/r268_long_building_south_eaves_and_original_footing.png",
+          "atlasSha256": "a49f0aeefb330c0bc738f4bcd7eb6758cef1abe9cf90c8314a071398bcda8357"
+        },
+        {
+          "layer": 718,
+          "name": "R268 · 楼脚 · 阴影内浅砾薄层",
+          "object": 1441,
+          "gid": 15874,
+          "atlas": "tiles/r268_long_building_south_eaves_and_original_footing.png",
+          "atlasSha256": "a49f0aeefb330c0bc738f4bcd7eb6758cef1abe9cf90c8314a071398bcda8357"
+        }
+      ],
+      "worldPxBounds": [
+        2155,
+        2116,
+        2635,
+        2162
+      ],
+      "paletteMid": [
+        101.0,
+        106.0,
+        79.0
+      ],
+      "sourceAlphaSites": 10627
+    }
+  },
+  "file": "art/look/r277-weathering.png",
+  "tileSize": 32,
+  "rows": 4,
+  "order": [
+    "masonry",
+    "glass",
+    "metal"
+  ]
+}

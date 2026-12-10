@@ -1,5 +1,5 @@
 import {createWorldData} from "../world-data.js";
-import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches} from './tiled-light.js';
+import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches,landmarkWeatherCode,facadeWeather} from './tiled-light.js';
 import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from './tiled-look-landmarks.js';
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
@@ -217,19 +217,28 @@ function mergeLookParts(makeBox){
  for(const part of TILED_LOOK_PARTS){
   const [x0,z0]=worldFromPixel(...part.boxPx.slice(0,2)),[x1,z1]=worldFromPixel(...part.boxPx.slice(2));
   const [bottom,top]=part.y,material=R277_MATERIAL[part.response]??R277_MATERIAL.stone;
-  const color=linearColor(part.color),key=material+':'+part.color.join(',');
-  if(!bins.has(key))bins.set(key,{material,color,parts:[]});
-  bins.get(key).parts.push(makeBox((x0+x1)/2,(bottom+top)/2,(z0+z1)/2,x1-x0,top-bottom,z1-z0,color));
+  const color=linearColor(part.color);
+  if(!bins.has(material))bins.set(material,[]);
+  const mesh=makeBox((x0+x1)/2,(bottom+top)/2,(z0+z1)/2,x1-x0,top-bottom,z1-z0,color);
+  bins.get(material).push({mesh,weather:landmarkWeatherCode(part),bounds:[x0,z0,x1,z1,bottom,top]});
  }
- return [...bins.values()].map(({material,color,parts})=>{
-  const vCount=parts.reduce((a,g)=>a+g.pos.length/3,0),p=new Float32Array(vCount*3),
-    n=new Float32Array(vCount*3),idx=new Uint32Array(parts.reduce((a,g)=>a+g.idx.length,0));
+ return [...bins].map(([material,parts])=>{
+  const vCount=parts.reduce((a,g)=>a+g.mesh.pos.length/3,0),p=new Float32Array(vCount*3),
+    n=new Float32Array(vCount*3),color=new Float32Array(vCount*3),weather=new Float32Array(vCount*4),idx=new Uint32Array(parts.reduce((a,g)=>a+g.mesh.idx.length,0));
   let v=0,i=0;
-  for(const g of parts){
+  const norm=x=>Math.min(1,Math.max(0,x));
+  for(const {mesh:g,weather:profile,bounds:[x0,z0,x1,z1,bottom,top]} of parts){
    p.set(g.pos,v*3);n.set(g.normal,v*3);for(const j of g.idx)idx[i++]=j+v;
+   for(let j=0;j<g.pos.length/3;j++){
+    color.set(g.color,(v+j)*3);
+    weather[(v+j)*4]=profile;
+    weather[(v+j)*4+1]=norm((top-g.pos[j*3+1])/(top-bottom));
+    weather[(v+j)*4+2]=norm((g.pos[j*3]-x0)/(x1-x0));
+    weather[(v+j)*4+3]=norm((g.pos[j*3+2]-z0)/(z1-z0));
+   }
    v+=g.pos.length/3;
   }
-  return {pos:p,normal:n,idx,color,name:'r277-rebuilt-depth',tiledView:'angled',tiledMaterial:material};
+  return {pos:p,normal:n,weather,idx,color,name:'r277-rebuilt-depth',tiledView:'angled',tiledMaterial:material};
  });
 }
 function combineMeshes(groups){
@@ -278,7 +287,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   groups.push(...mergeLookParts(makeBox));
   const [x0,z0,x1,z1]=world.bounds;
   const tiledLook={contact:makeTiledContactField(world,options.sprites??[],worldFromPixel),
-    details:reliefPatches(options.look,assets,worldFromPixel)};
+    details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:combineMeshes(groups),
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,0),
     sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:TILED_LOOK_PARTS.length};
@@ -293,8 +302,9 @@ export async function loadTiledCampus(baseUrl,makeBox){
   const world=prepareTiledWorld(manifest,buildings,bindings);
   const art=manifest.art,buildingAtlas='art/building-materials.png';
   const look=art.look?await fetchJSON(base+art.look):null;
+  if(look&&art.facadeWeather)look.weather=await fetchJSON(base+art.facadeWeather);
   const pages=spriteAtlas.pages.map(x=>typeof x==='string'?x:x.file);
-  const names=[art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,...pages,...(look?.patches??[]).map(p=>p.file)].filter(Boolean);
+  const names=[art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
   const assets=Object.fromEntries(await Promise.all(names.map(async file=>[file,await loadImage(base+file)])));
   return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites,look}),
     mapImage:assets[art.northReference]};

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {R277_SUN,makeTiledContactField,linearColor,reliefPatches} from '../src/ember/tiled-light.js';
+import {R277_SUN,makeTiledContactField,linearColor,reliefPatches,landmarkWeatherCode,facadeWeather} from '../src/ember/tiled-light.js';
 import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from '../src/ember/tiled-look-landmarks.js';
 import {prepareTiledWorld,buildTiledModel,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {makeBox,mapLayerVisible} from '../src/ember/renderer.js';
@@ -44,19 +44,49 @@ test('regional relief data preserves exact R277 albedo and verified limits',()=>
 test('recessed facades are real geometry batched by wall materials, never baked into the north raster',()=>{
   const geometry=buildTiledModel(world,{},makeBox);
   const parts=geometry.groups.filter(g=>g.name==='r277-rebuilt-depth');
-  assert.ok(geometry.lookPartCount>1100);
-  assert.ok(parts.length<=48);
+  assert.ok(geometry.lookPartCount>2200);
+  assert.ok(parts.length<=5);
+  assert.ok(parts.every(p=>p.color.length===p.pos.length&&p.weather.length===p.pos.length*4/3));
   assert.ok(parts.every(p=>p.tiledView==='angled'&&!mapLayerVisible(p,{pitch:Math.PI/2})&&p.tiledMaterial>=2));
   for(const [id,faces] of Object.entries(TILED_LOOK_REPLACED_FACES)){
     assert.ok(world.getBuilding(id));
-    assert.ok(faces.every(f=>f==='s'||f==='e'));
+    assert.ok(faces.every(f=>['s','e','n','w'].includes(f)));
     const [x0,z0,x1,z1]=world.getBuilding(id).footprintPx;
     for(const face of faces){
       assert.ok(TILED_LOOK_PARTS.some(p=>{
-        if(p.role!=='inset-opaque-glass')return false;
+        if(!['inset-opaque-glass','sealed-facade-rear','sealed-exposed-return','masonry-pier','rear-closed-louver','closed-seam-wall'].includes(p.role))return false;
         const [a,b,c,d]=p.boxPx,X=(a+c)/2,Z=(b+d)/2;
-        return face==='s'?X>x0&&X<x1&&Z<z1-2&&Z>z1-7:Z>z0&&Z<z1&&X<x1-2&&X>x1-7;
+        const dist={s:z1-Z,e:x1-X,n:Z-z0,w:X-x0}[face];
+        const span=face==='n'||face==='s'?X>x0&&X<x1:Z>z0&&Z<z1;
+        return span&&dist>=0&&dist<8;
       }),id+' '+face);
     }
   }
+});
+
+test('new rear forms cover both lens directions without adding entrances or changing the author map',()=>{
+ const faces=TILED_LOOK_REPLACED_FACES;
+ assert.deepEqual(faces['dining-01'],['s','e','n','w']);
+ assert.equal(Object.values(faces).flat().length,19);
+ assert.ok(TILED_LOOK_PARTS.some(p=>p.role==='rear-closed-louver'));
+ assert.equal(bind.entries.filter(b=>b.id==='dining-01').length,1);
+ assert.equal(createHash('sha256').update(read('game-bindings.json')).digest('hex'),
+   '1d89008233c36b22c5a2654dc8c0cb355813d381dc6d220cd9f3cbf06ac9d2f7');
+});
+test('weather atlas remains opt-in, world geometry anchored, nearest-profile stable, and local on disk',()=>{
+ const meta=parse(manifest.art.facadeWeather),png=read(meta.file);
+ assert.equal(png.readUInt32BE(16),96);
+ assert.equal(png.readUInt32BE(20),128);
+ const images={[meta.file]:{width:96,height:128}};
+ assert.equal(facadeWeather({weather:meta},images).tileSize,32);
+ assert.throws(()=>facadeWeather({weather:{...meta,rows:1}},images));
+ assert.equal(facadeWeather({},{}),null);
+ assert.equal(landmarkWeatherCode({id:'dining-01.s.door',response:'metal',role:'closed-door-opaque'}),0);
+ const marks=TILED_LOOK_PARTS.filter(x=>x.role==='rear-sill-drip-stone');
+ assert.ok(marks.length>8);
+ assert.deepEqual([...new Set(marks.map(landmarkWeatherCode))].sort((a,b)=>a-b),[20,32]);
+ assert.equal(landmarkWeatherCode({id:'east.north.wall',response:'stone',role:'wall'}),5);
+ const glass=new Set(TILED_LOOK_PARTS.filter(x=>x.role==='inset-opaque-glass').map(landmarkWeatherCode));
+ assert.deepEqual([...glass].sort((a,b)=>a-b),[2,6,10,14]);
+ assert.equal(createHash('sha256').update(png).digest('hex'),meta.atlas.sha256);
 });

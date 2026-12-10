@@ -88,6 +88,7 @@ layout(location=1) in vec3 aNormal;
 layout(location=2) in vec3 aColor;
 layout(location=3) in vec2 aTexCoord;
 layout(location=4) in float aFootOffset;
+layout(location=5) in vec4 aWeather;
 uniform vec2 uFootRight;
 uniform mat4 uVP;
 uniform mat4 uLight;
@@ -98,8 +99,12 @@ out vec3 C;
 out vec4 S;
 out vec3 P;
 out vec2 vTexCoord;
+flat out int vWeatherCode;
+out vec3 vWeatherLocal;
 void main(){
  vTexCoord=aTexCoord;
+ vWeatherCode=int(aWeather.x);
+ vWeatherLocal=aWeather.yzw;
  P=aPos+vec3(uFootRight.x*aFootOffset,0.,uFootRight.y*aFootOffset);
  N=aNormal;
  C=uVertexColor?aColor:uColor;
@@ -114,6 +119,8 @@ in vec3 C;
 in vec4 S;
 in vec3 P;
 in vec2 vTexCoord;
+flat in int vWeatherCode;
+in vec3 vWeatherLocal;
 uniform sampler2D uMapImage;
 uniform int uMapImageMode;
 uniform int uR277Material;
@@ -125,6 +132,8 @@ uniform sampler2D uR277ReliefB;
 uniform vec4 uR277ReliefBoxA;
 uniform vec4 uR277ReliefBoxB;
 uniform vec2 uR277ReliefHeight;
+uniform sampler2D uR277FacadeWeather;
+uniform int uR277WeatherSize;
 uniform sampler2D uShadow;
 uniform sampler2D uAtlas;
 uniform sampler2D uTerrain;
@@ -207,7 +216,8 @@ void main(){
  float heightVal=0.5;
  float specPower=isDynamicActor?0.24:0.0;
 
- if(!isPitchBlack&&!isDynamicActor){
+ bool hasWeather=uR277Material>0&&uR277WeatherSize>0&&vWeatherCode>0;
+ if(!isPitchBlack&&!isDynamicActor&&!hasWeather){
   if(isGrass){
    vec4 at=sampleAtlas(0,P.xz*0.85);
    float g1=vnoise(P.xz*3.8);
@@ -331,6 +341,30 @@ void main(){
   }
   float rough=uR277Material==3?.24:uR277Material==4?.43:uR277Material==5?.73:.86;
   rough=mix(rough,.48,groundDetail.w*.38);
+  if(hasWeather){
+   // One registered profile per solid part, not a camera- or screen-space print.
+   // Atlas RGB is pigment contrast; alpha marks actual chip/patina/clouding.
+   int profile=1+(vWeatherCode-1)%4, variant=((vWeatherCode-1)/4)%4;
+   int index=profile==2?1:profile==3?2:0;
+   // Keep marks upright on vertical architecture, even when camera spins.
+   bool localU=an.y<.65&&(vWeatherCode>16||index==1);
+   bool localV=an.y<.65&&(profile==4||index==1);
+   float vertical=localV?vWeatherLocal.x:an.y>.65?uv.y*.165:uv.y*.22;
+   vec2 grainUV=vec2(localU?(an.x>an.z?vWeatherLocal.z:vWeatherLocal.y):uv.x*.185,vertical);
+   vec2 uvRate=fwidth(grainUV)*float(uR277WeatherSize);
+   float readable=1.-smoothstep(.85,2.5,max(uvRate.x,uvRate.y));
+   float v=localV?clamp(grainUV.y,0.,.99999):fract(grainUV.y);
+   float u=localU?clamp(grainUV.x,0.,.99999):fract(grainUV.x);
+   ivec2 pixel=ivec2(vec2(u,v)*float(uR277WeatherSize));
+   vec4 marks=texelFetch(uR277FacadeWeather,pixel+ivec2(index,variant)*uR277WeatherSize,0);
+   float baseWear=(1.-smoothstep(3.16,4.6,P.y))*(1.-an.y);
+   float strength=(profile==4?.50:index==1?.49:.42)*marks.a*readable;
+   // Multipliers around 1.0 are composed in linear light; no blanket hue veil.
+   baseCol*=mix(vec3(1.),marks.rgb*(255./128.),strength);
+   baseCol*=mix(vec3(1.),vec3(.92,.94,.90),baseWear*.61);
+   if(index==1)rough=mix(rough,.63,marks.a*readable*.55);
+   else if(index==2)rough=mix(rough,.73,marks.a*readable*.31);
+  }
   float shine=pow(max(dot(bumpedN,hVec),0.),mix(42.,12.,rough))*(1.-rough)*nd*receiver;
   float socket=(1.-contact*.32)*(1.-groundDetail.z*.13);
   c=(baseCol*(sky+daylight*receiver)*socket+vec3(.15,.14,.11)*shine)*uLightness;
@@ -403,6 +437,8 @@ class OfflineRenderer{
       r277ReliefBoxA:gl.getUniformLocation(this.program,'uR277ReliefBoxA'),
       r277ReliefBoxB:gl.getUniformLocation(this.program,'uR277ReliefBoxB'),
       r277ReliefHeight:gl.getUniformLocation(this.program,'uR277ReliefHeight'),
+      r277FacadeWeather:gl.getUniformLocation(this.program,'uR277FacadeWeather'),
+      r277WeatherSize:gl.getUniformLocation(this.program,'uR277WeatherSize'),
       light:gl.getUniformLocation(this.program,'uLight'),
       shadow:gl.getUniformLocation(this.program,'uShadow'),
       atlas:gl.getUniformLocation(this.program,'uAtlas'),
@@ -463,7 +499,7 @@ class OfflineRenderer{
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   }
   programFor(v,f){const g=this.gl,p=g.createProgram();for(const [t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
-  buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0,3],[g.normal,1,3],[g.color,2,3],[g.uv,3,2],[g.billboard,4,1]].forEach(([a,i,n])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
+  buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0,3],[g.normal,1,3],[g.color,2,3],[g.uv,3,2],[g.billboard,4,1],[g.weather,5,4]].forEach(([a,i,n])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
   setModel(model){if(this.model===model)return;const gl=this.gl;for(const g of this.groups){gl.deleteVertexArray(g.gpu.vao);g.gpu.buffers.forEach(b=>gl.deleteBuffer(b));}this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.r277ShadowKey='';this.dirtyShadow=true;}
   setDynamic(parts){const gl=this.gl;if(this.dynamic){gl.deleteVertexArray(this.dynamic.vao);this.dynamic.buffers.forEach(b=>gl.deleteBuffer(b))}this.dynamic=this.buffer(mergeParts(parts))}
   render(){const gl=this.gl,c=this.canvas,u=this.u,ratio=Math.min(devicePixelRatio||1,1.25)*(this.resScale||0.75),w=Math.max(320,Math.round(c.clientWidth*ratio)),h=Math.max(240,Math.round(c.clientHeight*ratio));if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update()}
@@ -506,6 +542,9 @@ class OfflineRenderer{
     if(detailA)gl.uniform4fv(u.r277ReliefBoxA,detailA.bounds);
     if(detailB)gl.uniform4fv(u.r277ReliefBoxB,detailB.bounds);
     gl.uniform2f(u.r277ReliefHeight,detailA?.height??0,detailB?.height??0);
+    const weather=angled?look?.weather:null;
+    gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,weather?this.mapTextureFor(weather.image,gl.TEXTURE7):this.atlas);
+    gl.uniform1i(u.r277FacadeWeather,7);gl.uniform1i(u.r277WeatherSize,weather?.tileSize??0);
     gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(u.mapImage,3);
     gl.uniform2f(u.footRight,this.rig.right[0],this.rig.right[2]);
     for(const g of this.groups){

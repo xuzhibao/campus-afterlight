@@ -43,3 +43,41 @@ export function reliefPatches(meta,images,worldFromPixel){
   return {image,bounds:[...worldFromPixel(a,b),...worldFromPixel(c,d)],height:p.maxReliefWorld};
  });
 }
+
+// Positive profiles are opt-in on solid landmark geometry. Exact north
+// art, doors, silhouettes, terrain and gameplay objects never inherit it.
+export function landmarkWeather(part){
+ if(part.role==='inset-opaque-glass')return 2;
+ if(part.response==='metal'&&/(?:drip-lip|downpipe|closed-louver|rear-shelter|projecting-eave)/.test(part.role))return 3;
+ if(part.response!=='stone')return 0;
+ if(/^(?:rear-(?:sill-drip-stone|pipe-foot-stone|patched-infill)|base-plinth|plinth-cap-shadow|window-sill)$/.test(part.role))return 4;
+ return /^(?:wall|masonry-pier|end-pier)$/.test(part.role)?1:0;
+}
+export function landmarkWeatherCode(part){
+ const profile=landmarkWeather(part);
+ if(!profile)return 0;
+ let variant=0;
+ for(const c of part.id)variant=(Math.imul(variant,31)+c.charCodeAt(0))>>>0;
+ variant%=4;
+ const dining=part.id.startsWith('dining-01');
+ if(profile===1)variant=1; // never repeat foot/run-off patterns over a full wall
+ if(profile===2&&!dining)variant%=2;
+ if(profile===3){
+  if(/(?:drip-lip|downpipe)/.test(part.role))variant=2;
+  else if(variant===2)variant=0;
+ }
+ if(part.role==='rear-sill-drip-stone')variant=dining?0:3;
+ if(part.role==='rear-patched-infill')variant=1;
+ if(part.role==='rear-pipe-foot-stone'||part.role==='base-plinth')variant=2;
+ const local=/^rear-(?:sill-drip-stone|pipe-foot-stone|patched-infill)$/.test(part.role);
+ return profile+variant*4+(local?16:0);
+}
+export function facadeWeather(meta,images){
+ const recipe=meta?.weather;
+ if(!recipe)return null;
+ const image=images[recipe.file];
+ if(!Number.isInteger(recipe.tileSize)||recipe.tileSize<8||recipe.tileSize>64||
+    recipe.rows!==4||!image||image.width!==recipe.tileSize*3||image.height!==recipe.tileSize*recipe.rows||
+    recipe.order?.join(',')!=='masonry,glass,metal')throw Error('R277 立面风化材质格式不一致');
+ return {image,tileSize:recipe.tileSize};
+}
