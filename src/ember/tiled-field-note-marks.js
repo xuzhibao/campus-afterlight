@@ -1,0 +1,6 @@
+// Original 16 px patrol-ledger embossing for the existing optional west relay task.
+// Native task text owns meaning and keyboard focus. These shapes are decorative.
+export const FIELD_NOTE_MARKS = Object.freeze({
+  idle: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M6 1h4v1h-4zM4 2h8v1h-8zM3 3h2v1h-2zM11 3h2v1h-2zM3 4h1v1h-1zM12 4h1v1h-1zM3 5h1v1h-1zM5 5h4v1h-4zM12 5h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM3 7h1v1h-1zM5 7h5v1h-5zM12 7h1v1h-1zM3 8h1v1h-1zM12 8h1v1h-1zM3 9h1v1h-1zM5 9h4v1h-4zM12 9h1v1h-1zM3 10h1v1h-1zM12 10h1v1h-1zM3 11h1v1h-1zM12 11h1v1h-1zM3 12h10v1h-10z"/></svg>',
+  complete: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path fill="currentColor" d="M6 1h4v1h-4zM4 2h8v1h-8zM3 3h2v1h-2zM11 3h2v1h-2zM3 4h1v1h-1zM12 4h1v1h-1zM3 5h1v1h-1zM5 5h2v1h-2zM12 5h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM3 7h1v1h-1zM13 7h2v1h-2zM3 8h1v1h-1zM12 8h3v1h-3zM3 9h1v1h-1zM8 9h2v1h-2zM11 9h3v1h-3zM3 10h1v1h-1zM8 10h5v1h-5zM3 11h1v1h-1zM9 11h3v1h-3zM3 12h8v1h-8z"/></svg>',
+});

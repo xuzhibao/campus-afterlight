@@ -2556,3 +2556,15 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 #grid-site-label { color:#fff0cf; pointer-events:none; }
 #grid-site-label[data-phase="restored"] { color:var(--brass); }
 #grid-site-label.hidden { display:none; }
+
+
+#field-note { display:flex; gap:6px; align-items:center; border-top:1px solid #414a3b; padding-top:7px; margin-top:8px; }
+#field-note[hidden], #field-note button[hidden], #field-note-label.hidden { display:none; }
+[data-field-note-icon], [data-field-note-icon] svg { flex:none; width:16px; height:16px; color:#a9b59f; }
+.field-note-copy { flex:1; display:grid; gap:1px; min-width:0; }
+.field-note-copy small { font-size:9px; color:#b3bda8; }
+.field-note-copy b { font-size:11px; color:#e6deca; }
+#field-note[data-phase="recorded"] b, #field-note[data-phase="recorded"] svg,
+#field-note-label[data-phase="recorded"] { color:#e3c48b; }
+#field-note button { padding:3px 6px; font-size:10px; min-height:24px; white-space:nowrap; }
+#field-note-label { pointer-events:none; color:#fff0d0; }

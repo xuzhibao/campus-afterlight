@@ -3,7 +3,8 @@ import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches,landmarkWe
 import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from './tiled-look-landmarks.js';
 import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from './tiled-look-annex-zinc.js';
 import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIGHTS,TILED_DISTRIBUTION_REPLACES_SPRITES} from './tiled-look-distribution.js';
-const replacedStationSprites=new Set(TILED_DISTRIBUTION_REPLACES_SPRITES);
+import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_CABINET_GROUND} from './tiled-look-distribution-cabinet.js';
+const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...TILED_EAST_CABINET_REPLACES_SPRITES]);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
 const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
@@ -289,7 +290,12 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   for(const item of (options.sprites??[])){
     const bitmap=assets[item.file];if(bitmap&&!replacedStationSprites.has(item.id))groups.push(scenery(item,bitmap));
   }
-  groups.push(...mergeLookParts(makeBox,[...sceneDetail,...TILED_DISTRIBUTION_PARTS]));
+  const pad=TILED_EAST_CABINET_GROUND;
+  if(assets[pad.file]){
+   const [a,b,c,d]=pad.boundsPx,[x0,z0]=worldFromPixel(a,b),[x1,z1]=worldFromPixel(c,d),y=pad.heightWorld;
+   groups.push(polygon({pos:[x0,y,z0,x0,y,z1,x1,y,z1,x1,y,z0],uv:uvFull,asset:pad.file,view:'angled',textureMode:2,material:R277_MATERIAL.ground}));
+  }
+  groups.push(...mergeLookParts(makeBox,[...sceneDetail,...TILED_DISTRIBUTION_PARTS,...TILED_EAST_CABINET_PARTS]));
   groups.push(...mergeLookParts(makeBox,TILED_DISTRIBUTION_LIGHTS,'east-distribution'));
   const [x0,z0,x1,z1]=world.bounds;
   const [a,b,c,d]=TILED_DISTRIBUTION_POWER.receiver.pavingBoundsPx;
@@ -298,7 +304,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:combineMeshes(groups),
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:groups.reduce((n,g)=>n+g.idx.length/3,0),
-    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length};
+    sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length};
 }
 
 export async function loadTiledCampus(baseUrl,makeBox){
@@ -312,7 +318,7 @@ export async function loadTiledCampus(baseUrl,makeBox){
   const look=art.look?await fetchJSON(base+art.look):null;
   if(look&&art.facadeWeather)look.weather=await fetchJSON(base+art.facadeWeather);
   const pages=spriteAtlas.pages.map(x=>typeof x==='string'?x:x.file);
-  const names=[art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
+  const names=[art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
   const assets=Object.fromEntries(await Promise.all(names.map(async file=>[file,await loadImage(base+file)])));
   return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites,look}),
     mapImage:assets[art.northReference]};
