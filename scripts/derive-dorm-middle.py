@@ -80,6 +80,29 @@ for k, (dx, pcx) in enumerate([(0, 1800.5), (505, 2305.5)]):
         rows.append([yt,yb,bays])
     assert len(brick) >= 13 and len(pigment) >= 2
     data.append(dict(rows=rows,pigments=pigment,brick=brick))
+# No.03's unpainted elevations get glazing from *its own* closed south panes.
+# Keep a deep-blue corridor set, legible highlights on the stair landings and
+# the dull higher fanlights for the baths. The two ochre source panes belong on
+# the south elevation only. Rectangles start/end at texel centres: no mortar
+# or neighbouring pigment can leak in with the runtime's nearest sampling.
+donors = {
+    'hall': [(2,5),(3,6),(0,10),(2,15),(3,9),(1,3)],
+    'stair': [(3,2),(3,13),(0,1),(2,6),(1,9),(3,15)],
+    'bath': [(5,10),(5,5),(5,2),(5,15)],
+}
+glazing = {}
+for kind, addresses in donors.items():
+    glazing[kind] = []
+    for row, col in addresses:
+        yt, yb, bays = data[0]['rows'][row]
+        _, l, r = next(b for b in bays if b[0] == col)
+        x0, y0, x1, y1 = l + 2, math.ceil(yt), r - 2, math.floor(yb) - 1
+        pixels = [im.getpixel((x,y)) for x in range(x0,x1+1) for y in range(y0,y1+1)]
+        assert [row,col] not in data[0]['pigments'] and not any(map(ochre, pixels))
+        assert len(set(pixels)) >= 10 and max(.2126*r + .7152*g + .0722*b for r,g,b in pixels) < 115
+        glazing[kind].append([x0+.5,y0+.5,x1+.5,y1+.5])
+data[0]['returnGlass'] = glazing
+
 content = ('// Pinned R277 source measurements. Regenerate with scripts/derive-dorm-middle.py.\n'
            + 'export const DORM_MIDDLE_SOURCE = '+json.dumps(data,separators=(',',':'))+';\n')
 out = repo / 'src/ember/tiled-dorm-middle-registration.js'

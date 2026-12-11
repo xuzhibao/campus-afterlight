@@ -42,6 +42,15 @@ function asset(k){
    }
   }
  }
+ // On the unpublished returns, keep each bay in its own family of salvaged
+ // glass. A landing shares its colour range with the next landing, not with
+ // the warm curtain in the south third-floor room.
+ if(source.returnGlass)for(const [side,offset] of [['n',0],['w',1],['e',2]]){
+  for(const o of openings[side]){
+   const chips=source.returnGlass[o.kind];
+   o.glassRect=chips[(2*o.row+o.col+Math.floor(o.col/3)+offset)%chips.length];
+  }
+ }
  const shades=k?shadeAnchors.map(([id,row,col,color,reach])=>{
   const {a,b,lo,hi}=openings.s.find(o=>o.row===row&&o.col===col);
   return {id,row,col,color,reach,a,b,lo,hi};

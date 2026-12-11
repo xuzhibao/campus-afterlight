@@ -121,7 +121,7 @@ export function makeDormShells(world,northAsset,dorms,roofs,name){
     const {a,b,lo,hi,kind}=o,depth=side==='s'?(d.southBayDepth??(k?-.49:-.42)):kind==='stair'?-.50:kind==='bath'?-.31:-.39,f=depth+.104;
     jamb(2,a,lo,hi,0,f,right,brick);jamb(2,b,lo,hi,0,f,left,stone);shelf(2,a,b,lo,lo,0,f,up,sill);shelf(2,a,b,hi,hi,0,f,down,shade);
     const uv=o.src?((([l,t,r,h])=>{const m=(t+h)/2;const u=(x,y)=>[x+sk(y)-sk(m),y];return[u(l+.31,h-.37),u(r-.29,h-.37),u(r-.29,t+.34),u(l+.31,t+.34)]})(o.src)):
-     sampled(1633.4+dx,3529.15,1643.1+dx,3533.68);
+     o.glassRect?rectify(...o.glassRect):sampled(1633.4+dx,3529.15,1643.1+dx,3533.68);
     quad(3,a,b,lo,hi,depth,uv);
     quad(4,a,a+.085,lo,hi,f,flat(dark));quad(4,b-.085,b,lo,hi,f,flat(metal));
     quad(4,a+.085,b-.085,lo,lo+.092,f,flat(dark));quad(4,a+.085,b-.085,hi-.095,hi,f,flat(metal));
