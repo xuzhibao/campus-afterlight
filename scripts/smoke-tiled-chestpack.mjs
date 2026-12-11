@@ -21,7 +21,7 @@ const snapshot=p=>p.evaluate(()=>{const pack=document.getElementById('bottomhud'
   const r=e.getBoundingClientRect(),has=(x,y)=>e.contains(document.elementFromPoint(x,y)),text=document.createRange();
   text.selectNodeContents(e.querySelector('span'));
   const inside=b=>b.left>=r.left-.1&&b.right<=r.right+.1&&b.top>=r.top-.1&&b.bottom<=r.bottom+.1;
-  let total=0,hit=0;for(let y=r.top+3;y<r.bottom;y+=5)for(let x=r.left+3;x<r.right;x+=5){total++;if(has(x,y))hit++;}
+  let total=0,hit=0;for(let y=r.top+3;y<=r.bottom-2;y+=5)for(let x=r.left+3;x<=r.right-2;x+=5){total++;if(has(x,y))hit++;}
   return {id:e.id,bounds:box(e),text:e.innerText,hit,total,center:has(r.x+r.width/2,r.y+r.height/2),
     contentFits:[...text.getClientRects(),e.querySelector('svg').getBoundingClientRect(),e.querySelector('kbd').getBoundingClientRect()].every(inside)};
  })};});

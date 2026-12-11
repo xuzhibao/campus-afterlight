@@ -824,8 +824,8 @@ img {
 /* Tactical Rig Combat & Stance Switches (#pzactions) */
 #pzactions {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.22fr) minmax(0,1.5fr) minmax(0,1fr);
+  gap: 4px;
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px dashed rgba(200, 184, 138, 0.22);
@@ -833,23 +833,26 @@ img {
 
 #pzactions button {
   height: 30px;
-  padding: 0 6px;
+  padding: 0 2px;
   font-size: 11.5px;
   font-weight: 700;
+  letter-spacing: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 3px;
   background: linear-gradient(180deg, #283027 0%, #181e18 100%);
   border: 1px solid #4a5443;
   color: #e6e0ce;
 }
 
+#pzactions button > span, #pzactions button > kbd { white-space: nowrap; }
+#pzactions button > svg { flex: none; }
 #pzactions button kbd {
   font: 700 9px/1 var(--mono);
   color: var(--brass);
   background: #101411;
-  padding: 1.5px 3.5px;
+  padding: 1.5px 2px;
   border: 1px solid rgba(212, 180, 117, 0.35);
 }
 
