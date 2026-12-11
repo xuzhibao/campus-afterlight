@@ -52,7 +52,7 @@ try{
   await p.locator('#bottomhud').screenshot({path:resolve(out,width+'-chestpack.png')});
   await p.evaluate(()=>{window.chestpackInput={world:0,buttons:[]};
    document.getElementById('world').addEventListener('pointerdown',()=>window.chestpackInput.world++);
-   document.getElementById('pzactions').addEventListener('click',e=>{window.chestpackInput.buttons.push([e.target.closest('button').id,e.detail,e.isTrusted]);});
+   document.getElementById('pzactions').addEventListener('click',e=>{window.chestpackInput.buttons.push([e.target.closest('button').id,e.detail,e.isTrusted]);},true);
   });
   for(const b of r.layout.buttons){const [x,y,w,h]=b.bounds;await p.mouse.click(x+w/2,y+h/2);}
   assert.deepEqual(await p.evaluate(()=>window.chestpackInput.buttons),ids.map(k=>[k,1,true]));
