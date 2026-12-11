@@ -8,6 +8,7 @@ import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
 import {makeDormPair,DORM_PAIR_REPLACES} from './tiled-look-dorm-pair.js';
+import {makeDormMiddle,DORM_MIDDLE_REPLACES} from './tiled-look-dorm-middle.js';
 import {makeDorm07Street,DORM07_STREET} from './tiled-look-dorm07-street.js';
 import {makeDormSouthFacade} from './tiled-look-dorm-window.js';
 import {makeDorm08NorthFacade} from './tiled-look-dorm08-north.js';
@@ -25,7 +26,7 @@ const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...
 const r53RoofPlanMark=({sourceLayerId,id})=>sourceLayerId===110&&(id===775||id===776);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
 const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
-const replacedDormFaces={'dorm-05':DORM_PAIR_REPLACES,'dorm-06':DORM_PAIR_REPLACES,'dorm-07':DORM07_STREET.replace,'dorm-08':['n','s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','e','w','roof']};
+const replacedDormFaces={'dorm-03':DORM_MIDDLE_REPLACES,'dorm-04':DORM_MIDDLE_REPLACES,'dorm-05':DORM_PAIR_REPLACES,'dorm-06':DORM_PAIR_REPLACES,'dorm-07':DORM07_STREET.replace,'dorm-08':['n','s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','e','w','roof']};
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
 export const TILED_ID='ember-campus-r277';
@@ -408,6 +409,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   // The courtyard's independent shells share one native colour sheet. Join
   // equal materials once; the original north plan stays a separate pass.
   const courtyard=combineMeshes([
+    ...makeDormMiddle(worldFromPixel,northAsset),
     ...makeDormPair(worldFromPixel,northAsset),
     ...makeDorm07Street(worldFromPixel,northAsset),
     ...makeDormSouthFacade(worldFromPixel,northAsset),

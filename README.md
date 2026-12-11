@@ -10,13 +10,15 @@
 
 室外运行代码在 `src/ember/`，地图在 `public/ember-campus/tiled-r277/`。见[地图与坐标](docs/tiled-r277-world.md)、[宿舍双坡屋顶](docs/tiled-r277-dorm-roofs.md)、[08 北院阅览窗与楼梯间](docs/tiled-r277-dorm08-north-art.md)、[09 号东侧楼梯窗与西侧圆风口](docs/tiled-r277-dorm09-ends.md)及[东站检修步道](docs/tiled-r277-grid-service.md)。`npm test` 执行回归，`npm run build` 生成发行构建。旧 GLB 校园保留在 `?campus=legacy`，使用独立档案。早期源码包移植见[P0 记录](docs/p0-archive-refactor.md)。
 
+再向北走到 03、04。03 屋面的大罩落在压筋钢板上，转到端墙能看见八角风罩。04 的斜撑下面透空，沿南墙斜看，五片遮阳板从各自的窗外挑出。两栋共 194 扇朝南的窗沿用原 Tiled 位置，宿舍门保持关闭。见[03/04 的现场与原图](docs/tiled-r277-dorm03-04.md)。
+
 重伤后，救援队会把幸存者带回西侧指挥所。旧的个人行动停止，余白仍在执行已接下的巡检。第三次重伤或硬核阵亡会留下角色记录；返回标题可再读记录，选择接班才换人。小屏横向游玩时，补给工单和行动队列分开，方向和物资交互仍由角色在现场完成。
 
-将救援版本包放在已有仓库根目录，另开游玩目录即可保留手头分支：
+将中段宿舍街版本包放在已有仓库根目录，另开游玩目录即可保留手头分支：
 ```sh
-git fetch --no-tags "./EmberCampus_R277_Camp_Recovery_Core.bundle" refs/heads/dot/campus-camera-presets
-git worktree add --detach ../campus-r277-camp-recovery FETCH_HEAD
-cd ../campus-r277-camp-recovery
+git fetch --no-tags "./EmberCampus_R277_Camp_Recovery_Dorm_03_04.bundle" refs/heads/dot/campus-camera-presets
+git worktree add --detach ../campus-r277-dorm-03-04 FETCH_HEAD
+cd ../campus-r277-dorm-03-04
 npm ci
 npm run dev
 ```

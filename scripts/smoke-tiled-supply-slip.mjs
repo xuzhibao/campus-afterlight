@@ -14,8 +14,8 @@ const browser=await (lib.chromium??lib.default.chromium).launch({
  executablePath:process.env.CHROMIUM_PATH,headless:true,args:process.env.EMBER_SWIFTSHADER?
  ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]
 });
-const key='ember-campus-r277-v1',aid='[data-aid-goal]';
-const report={viewport:[width,height],states:{},activations:[],errors:[]},responses=new Set();
+const key='ember-campus-r277-v1',aid='[data-aid-goal]',routeOnly=process.env.EMBER_SUPPLY_ROUTE_ONLY==='1';
+const report={viewport:[width,height],mode:routeOnly?'receipt':'full',states:{},activations:[],errors:[]},responses=new Set();
 const save=()=>writeFile(resolve(dir,'run.json'),JSON.stringify(report,null,2)+'\n');
 let ctx;
 
@@ -80,28 +80,47 @@ try {
   await p.locator(selector).scrollIntoViewIfNeeded();await click(p,selector);
  }
  await p.locator('#aid-stop[data-phase=ready]').waitFor({state:'visible',timeout:30000});
+ if(process.env.EMBER_SWIFTSHADER){
+  await p.locator('#world').focus();await p.keyboard.press('o');
+  await p.locator('#opt-resscale').selectOption('0.5');
+  await p.keyboard.press('Escape');
+  report.drawScale=.5;
+ }
  report.start=await disk(p);assert.equal(report.start.medkit,1);assert.equal(report.start.aid,null);
  await snapshot(p,'idle');
  await p.locator('#world').focus();await p.keyboard.press('e');await label(p,'搜刮.*储物柜');
  await snapshot(p,'searching',true);
- await click(p,'#pauseq');
- for(const [key,n] of [['2',1],['4',2]]){
-  await p.keyboard.press(key);await pending(p,n);await click(p,'#pauseq');
-  await snapshot(p,'pending-'+n,true);
- }
- await click(p,'#collapseq');await snapshot(p,'folded',true,true);
- assert.equal(await p.locator('#collapseq').evaluate(el=>el===document.activeElement),true);
- await p.keyboard.press('Space');
- await snapshot(p,'unfolded-by-space',true);
- for(const method of ['mouse','Space','Enter']){
-  if(method==='mouse')await click(p,aid);
-  else{
-   await p.locator('[data-field-note-goal]').focus();await p.keyboard.press('Tab');
-   assert.equal(await active(p),true,'Tab reached the actual aid button');await p.keyboard.press(method);
+ if(routeOnly){
+  await click(p,aid);await label(p,'西看台备用补给');
+  report.activations.push({method:'mouse',order:await p.locator('#qname').textContent()});await save();
+ }else{
+  await click(p,'#pauseq');
+  for(const [key,n] of [['2',1],['4',2]]){
+   await p.keyboard.press(key);await pending(p,n);await click(p,'#pauseq');
+   await snapshot(p,'pending-'+n,true);
   }
-  await label(p,'西看台备用补给');
-  report.activations.push({method,order:await p.locator('#qname').textContent()});await save();
-  if(method!=='Enter')await click(p,'#stopq');
+  await click(p,'#collapseq');await snapshot(p,'folded',true,true);
+  assert.equal(await p.locator('#collapseq').evaluate(el=>el===document.activeElement),true);
+  await p.keyboard.press('Space');
+  await snapshot(p,'unfolded-by-space',true);
+  for(const method of ['mouse','Space','Enter']){
+   if(method==='mouse')await click(p,aid);
+   else{
+    await p.locator(aid).waitFor({state:'visible',timeout:30000});
+    await p.locator('[data-grid-goal]').focus();
+    let tabs=0;
+    while(tabs<4&&!await active(p)){await p.keyboard.press('Tab');tabs++;}
+    report.lastFocus=await p.evaluate(()=>({id:document.activeElement.id,attributes:document.activeElement.getAttributeNames()}));
+    assert.equal(await active(p),true,'Tab reached the actual aid button');await p.keyboard.press(method);
+   }
+   await label(p,'西看台备用补给');
+   report.activations.push({method,order:await p.locator('#qname').textContent()});await save();
+   if(method!=='Enter'){
+    await p.waitForFunction(()=>document.querySelector('#qdetail').textContent.includes('距离'),null,{timeout:30000});
+    await p.keyboard.press('Escape');
+    await p.locator('#queue').waitFor({state:'hidden',timeout:30000});
+   }
+  }
  }
  await p.locator('#aid-stop[data-phase=near]').waitFor({state:'visible',timeout:240000});
  await p.locator('#queue').waitFor({state:'hidden',timeout:30000});
@@ -116,7 +135,7 @@ try {
  assert.ok(report.claimed.metres>45&&report.claimed.metres<49);
  await p.keyboard.press('e');assert.equal((await disk(p)).medkit,2);
  report.inputs=await p.evaluate(()=>window.supplySlipInputAudit);
- assert.deepEqual(report.inputs,{initialKeys:[],aidClicks:[{detail:1,trusted:true},{detail:0,trusted:true},{detail:0,trusted:true}],worldPointers:0});
+ assert.deepEqual(report.inputs,{initialKeys:[],aidClicks:(routeOnly?[1]:[1,0,0]).map(detail=>({detail,trusted:true})),worldPointers:0});
  assert.deepEqual(report.errors,[]);
  report.entries=[...responses].filter(path=>/\/assets\/main-[^/]+\.js$/.test(path));
  assert.equal(report.entries.length,1);assert.ok(![...responses].some(path=>path.includes('ember-campus-rebuilt.glb')));
