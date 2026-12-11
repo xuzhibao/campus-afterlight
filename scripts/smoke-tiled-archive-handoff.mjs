@@ -44,6 +44,8 @@ try{
  assert.deepEqual(await snapshot(old,'other window held beyond a delayed save'),signed);
  await newest.bringToFront();await newest.keyboard.press('Escape');await newest.locator('[data-aid-goal]').click();await phase(newest,'aid-stop','near',true);
  await sign(newest);await phase(newest,'aid-stop','issued');const issued=await save(newest,'one kit issued');assert.equal(issued.slip,'recorded');assert.equal(issued.kits,birth.kits+1);
+ await old.bringToFront();await old.locator('#archive-reread').click();await boot(old);
+ assert.ok(await old.locator('#btn-continue').isVisible());assert.deepEqual(await snapshot(old,'re-read returns to title without taking the archive'),issued);
  await old.close({runBeforeUnload:true});await newest.bringToFront();assert.deepEqual(await snapshot(newest,'older page closes'),issued);
  await newest.reload({waitUntil:'domcontentloaded'});await boot(newest);await newest.locator('#btn-continue').click();await live(newest);await phase(newest,'aid-stop','issued');
  const reopened=await snapshot(newest,'reopened aid site before another action');

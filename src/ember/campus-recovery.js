@@ -1,7 +1,7 @@
 // A rescue moves the survivor, never the campus fixtures or independent field orders.
 export const LEGACY_RECOVERY_CAMP=Object.freeze({x:61,z:375,name:'南生活区避难营地'});
 
-// Boot writes a first snapshot before the player has chosen to start a run.
+// The title reflects a saved run or one already begun in this page.
 export function campusRunTitle(storedRaw){
  let active=storedRaw!==null;
  return {get active(){return active;},begin(){active=true;}};
