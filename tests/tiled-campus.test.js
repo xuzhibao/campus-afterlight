@@ -61,7 +61,7 @@ test('Tiled indoor bindings reach a verified walk cell, never an old projected d
 test('native plan, oblique art and atlas stay separate with exact build assets',()=>{
   const png=file(manifest.art.northReference);
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[2816,3840]);
-  assert.equal(sha(manifest.art.ground),'cc90832015c2d9b4f1449132f558a7e6e23472ac71e4911922179327eef806c2');
+  assert.equal(sha(manifest.art.ground),'0e7d34b4ab12a2d22ed57412026d8e06b4b2e35e4328e8944e51029eb2301e2b');
   assert.equal(sha('art/building-materials.png'),buildings.materialAtlas.sha256);
   for(const p of sprites.pages)assert.equal(sha(p.file),p.sha256);
   assert.equal(sprites.sprites.length,668);

@@ -8,6 +8,7 @@ import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from './tiled-look-ann
 import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIGHTS,TILED_DISTRIBUTION_REPLACES_SPRITES} from './tiled-look-distribution.js';
 import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_CABINET_GROUND} from './tiled-look-distribution-cabinet.js';
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
+import {makeDormGrass} from './tiled-look-dorm-grass.js';
 import {CROSSCOURT_ART,makeDormCrosscourts} from './tiled-look-dorm-crosscourts.js';
 import {DORM_PROMENADE_ART,makeDormPromenade} from './tiled-look-dorm-promenade.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
@@ -439,7 +440,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     ...makeDorm07StreetPlates(worldFromPixel,northAsset),
   ]).map(g=>({...g,name:'r277-dorm-courtyard-material-'+g.tiledMaterial}));
   const verge=assets[SOUTH_VERGE_ART]?makeSouthVerge(world.bounds):[];
-  const modelGroups=[...combineMeshes(groups),paving,...courtyard,...verge];
+  const modelGroups=[...combineMeshes(groups),paving,makeDormGrass(worldFromPixel),...courtyard,...verge];
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:modelGroups,
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:modelGroups.reduce((n,g)=>n+g.idx.length/3,0),
     sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length,standAidParts:TILED_STAND_AID_PARTS.length,dormThresholdParts:TILED_DORM_THRESHOLD_PARTS.length};
