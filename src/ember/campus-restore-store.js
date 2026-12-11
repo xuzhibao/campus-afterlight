@@ -109,6 +109,8 @@ function newEpoch(now, previous) {
   return epoch;
 }
 
+export const newCampusEpoch=previous=>newEpoch(Date.now(),previous);
+
 export function commitCampusRestore(options = {}) {
   const {storage, prepared, currentState, expectedEpoch, now} = options || {};
   if (!isObject(prepared)) return fail('not-committed', '准备票据无效：缺少准备结果。');

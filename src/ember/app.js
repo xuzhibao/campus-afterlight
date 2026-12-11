@@ -1,4 +1,5 @@
 import {CAMPUS_SAVE_KEY,IS_TILED_CAMPUS,LEGACY_CAMPUS_SAVE_KEY,legacySaveAvailable,exportCampusSession,exportLegacyCharacter,CAMPUS_IMPORT_LIMITS,parseCampusImport} from './persistence.js';
+import {ARCHIVE_HANDOFF,takeTiledArchive} from './tiled-archive-handoff.js';
 import {prepareCampusRestore} from './campus-restore-state.js';
 import {commitCampusRestore,readCampusEpoch} from './campus-restore-store.js';
 import SOURCE_MANIFEST from './source-manifest.json';
@@ -51,7 +52,7 @@ import {SURVIVOR_CLASSES,applySurvivorClass,getDifficultyMods,getConsumableEffec
 'use strict';
 let LAYOUT=LEGACY_LAYOUT,MAP_EDGE_PORTALS=LEGACY_PORTALS,OUTDOOR_LANDMARKS=LEGACY_LANDMARKS,tiledWorld=null,tiledMapImage=null,distributionSite=null,westRelaySite=null,aidCacheSite=null,patrolTrace=null;
 const TXT={title:'\u4f59\u70ec\u6821\u56ed',district:'\u5357\u751f\u6d3b\u533a',bag:'\u968f\u8eab\u80cc\u5305',nearby:'\u9644\u8fd1\u5bb9\u5668',character:'\u4eba\u7269',map:'\u6821\u56ed\u5730\u56fe',buildings:'\u5efa\u7b51\u7d22\u5f15',log:'\u884c\u52a8\u65e5\u5fd7',settings:'\u8bbe\u7f6e',health:'\u5065\u5eb7',equipment:'\u88c5\u5907',attributes:'\u5c5e\u6027',skills:'\u6280\u80fd',close:'\u5173\u95ed',minimize:'\u6700\u5c0f\u5316',quantity:'\u6570\u91cf',weight:'\u8d1f\u91cd',name:'\u7269\u54c1',category:'\u5206\u7c7b',condition:'\u72b6\u6001',transfer:'\u8f6c\u79fb',transferSelected:'\u8f6c\u79fb\u6240\u9009',takeAll:'\u62ff\u53d6\u5168\u90e8',selected:'\u5df2\u9009',search:'\u641c\u7d22\u7269\u54c1...',empty:'\u6ca1\u6709\u7b26\u5408\u6761\u4ef6\u7684\u7269\u54c1',used:'\u4f7f\u7528',equip:'\u88c5\u5907',unequip:'\u5378\u4e0b\u88c5\u5907',equipped:'\u5df2\u88c5\u5907',split:'\u62c6\u5206\u5806\u53e0',drop:'\u4e22\u5f03\u5230\u5730\u9762',inspect:'\u67e5\u770b\u8be6\u60c5',cancel:'\u53d6\u6d88',confirm:'\u786e\u5b9a',pause:'\u6682\u505c',resume:'\u7ee7\u7eed',stop:'\u505c\u6b62',action:'\u884c\u52a8\u961f\u5217',open:'\u6253\u5f00\u5bb9\u5668',approach:'\u9760\u8fd1\u5e76\u6253\u5f00',focus:'\u67e5\u770b',walk:'\u524d\u5f80',distance:'\u8ddd\u79bb',dining:'\u5357\u533a\u98df\u5802',dorm:'\u5bbf\u820d',floor:'\u5c42',full:'\u5168\u6821',south:'\u751f\u6d3b\u533a',follow:'\u8ddf\u968f',move:'\u6b65\u884c\u524d\u5f80',completed:'\u5df2\u5b8c\u6210',interrupted:'\u5df2\u4e2d\u65ad',tooFar:'\u8ddd\u79bb\u8fc7\u8fdc\uff0c\u8bf7\u5148\u9760\u8fd1\u5bb9\u5668',fullBag:'\u76ee\u6807\u5bb9\u5668\u5269\u4f59\u8d1f\u91cd\u4e0d\u8db3',missing:'\u7269\u54c1\u6570\u91cf\u5df2\u53d8\u5316',equippedError:'\u8bf7\u5148\u5378\u4e0b\u5df2\u88c5\u5907\u7684\u7269\u54c1',noPath:'\u627e\u4e0d\u5230\u53ef\u901a\u884c\u8def\u7ebf',defaultHint:'I \u80cc\u5305 / C \u4eba\u7269 / B \u5efa\u7b51 / \u53f3\u952e\u4ea4\u4e92',save:'\u672c\u5730\u5b58\u6863',saved:'\u5df2\u4fdd\u5b58\u5230\u6b64\u6d4f\u89c8\u5668',notSaved:'\u6d4f\u89c8\u5668\u7981\u6b62\u672c\u5730\u5b58\u6863\uff0c\u5f53\u524d\u4f1a\u8bdd\u4ecd\u53ef\u6e38\u73a9',reset:'\u91cd\u7f6e\u53c2\u8003\u5b58\u6863',restoreLayout:'\u91cd\u7f6e\u7a97\u53e3\u5e03\u5c40',normal:'\u826f\u597d',buildingInfo:'一楼门窗已被木板封死，可在建筑入口集结或搜寻外围物资箱',survivor:'\u6821\u56ed\u5e78\u5b58\u8005',supply:'\u503c\u5b88\u70b9\u50a8\u7269\u67dc',medical:'\u533b\u7597\u8865\u7ed9\u7bb1',workshop:'\u7ef4\u4fee\u5de5\u5177\u67dc',ground:'\u5730\u9762\u7269\u54c1',mark:'\u6807\u8bb0\u4f4d\u7f6e',toolMissing:'\u7f3a\u5c11\u64ac\u9501\u5de5\u5177',lockpick:'\u64ac\u9501',tools:'\u5de5\u5177',food:'\u98df\u54c1',medicine:'\u533b\u7597',material:'\u6750\u6599',clothing:'\u8863\u7269',knowledge:'\u8d44\u6599'};
-TXT.services='营地电台';TXT.schedule='巡逻计划';TXT.expedition='废墟出征';TXT.craft='手工与改装';TXT.pzskills='专长';TXT.defaultHint='左键移动/挥砍 · 按住右键瞄准 · [Space]翻滚/推搡 · [E]交互 · [I]背包 · [T]电台任务';TXT.reset='重置求生档案';TXT.tooFar='够不着该储物箱，请走近至 3 米内再翻找。';
+TXT.notSaved='本机值守簿写入失败。';TXT.services='营地电台';TXT.schedule='巡逻计划';TXT.expedition='废墟出征';TXT.craft='手工与改装';TXT.pzskills='专长';TXT.defaultHint='左键移动/挥砍 · 按住右键瞄准 · [Space]翻滚/推搡 · [E]交互 · [I]背包 · [T]电台任务';TXT.reset='重置求生档案';TXT.tooFar='够不着该储物箱，请走近至 3 米内再翻找。';
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEFS=getItemDefs();
 
@@ -59,7 +60,7 @@ const uid=()=>Math.random().toString(36).slice(2,10);const stack=(type,qty=1,dur
 function initialState(){const next={version:3,player:{x:61,z:375,yaw:0,health:86,stamina:94,food:67,water:72,infection:0,xp:12,meters:0},bag:[stack('water',2),stack('food',2),stack('bandage',4),stack('knife',1,86,true),stack('coat',1,76,true),stack('battery',2),stack('scrap',6),stack('book'),stack('bag',1,91,true)],containers:[{id:'supply',name:TXT.supply,x:60,z:377,capacity:160,searched:false,items:[stack('water',8),stack('food',6),stack('bandage',5),stack('wrench',1,72),stack('coat',1,81),...Array.from({length:26},(_,i)=>stack(['scrap','battery','knife','book'][i%4],i%4<2?2+i%5:1,45+i*2))]},{id:'medical',name:TXT.medical,x:60,z:388,capacity:30,searched:false,items:[stack('bandage',12),stack('medkit',3),stack('water',4)]},{id:'workshop',name:TXT.workshop,x:-102,z:465,capacity:100,searched:false,items:[stack('wrench',2,94),stack('scrap',18),stack('battery',9)]}],logs:[],options:{labels:true,sound:true,volume:0.7,shadows:true,resScale:0.75,uiScale:1,reduceMotion:false,timeScale:1,qaTools:false},layouts:{}};return tiledWorld?seedTiledPosition(next,tiledWorld):next;}
 let state,loadFailure=null,campusRaw=null,pageCampusEpoch='',campusReadError=null;
 try{campusRaw=localStorage.getItem(CAMPUS_SAVE_KEY);}catch(e){campusReadError=e;}
-const currentCampusRun=campusRunTitle(campusRaw);
+let currentCampusRun=campusRunTitle(campusRaw),playOwner=!IS_TILED_CAMPUS,resumeHandoff=false,fieldRestorePending=false;
 try{
  if(campusReadError)throw campusReadError;
  if(campusRaw===null)state=initialState();else{
@@ -70,6 +71,11 @@ try{
  }
 }catch(e){state=initialState();loadFailure='无法读取现有校园存档，已停止写入并保留原数据：'+e.message;}
 if(!loadFailure){try{pageCampusEpoch=readCampusEpoch(state);}catch(e){loadFailure='校园存档的 epoch 字段无效，已停止写入并保留原数据：'+e.message;}}
+// A tab that claimed a newer on-disk snapshot reloads once to mount its exact world and scene.
+if(IS_TILED_CAMPUS&&history.state?.tiledArchiveHandoff){
+ const {tiledArchiveHandoff,...rest}=history.state;history.replaceState(rest,'');
+ resumeHandoff=playOwner=tiledArchiveHandoff===pageCampusEpoch&&!loadFailure;
+}
 const eventBus=new GameEventBus();
 const activityRunner=new ActivityRunner(eventBus);
 eventBus.on('NoiseEvent',evt=>{if(state?.pz)emitNoiseRipple(state,evt.x,evt.z,evt.radius,evt.label||'翻找声');});
@@ -78,15 +84,41 @@ let rpg,services,scheduleUI,field,fieldUI,dungeonLedger,scheduleStamp='';
 let relayRoute=null,paintRelayMap=null;
 const stepRelay=makeRelayClock();
 let model,rig,renderer,nav,ready=false,lastTick=performance.now(),lastPaint=0,lastStats=0,lastFieldSave=0,saveTimer,toastTimer,restoreTransition=null;
+function holdTransferredArchive(){
+ if(loadFailure===ARCHIVE_HANDOFF)return false;
+ loadFailure=ARCHIVE_HANDOFF;ready=false;playOwner=false;$('#dialog')?.classList.add('hidden');$('#start-screen')?.classList.add('hidden');clearTimeout(saveTimer);saveTimer=null;
+ ui.keys.clear();ui.path=[];ui.queue.paused=true;
+ const menu=$('#pause-menu');
+ menu.innerHTML='<div class="start-card" style="width:min(420px,90vw)"><div class="start-kicker">值守交接</div><h2 class="start-title" style="font-size:22px">值守簿已移交</h2><p>'+ARCHIVE_HANDOFF+'</p><div class="pause-btns"><button class="primary" id="archive-reread">重读值守簿</button></div></div>';
+ menu.classList.remove('hidden');$('#archive-reread').onclick=()=>location.reload();$('#archive-reread').focus();notify(ARCHIVE_HANDOFF);
+ return false;
+}
+function takePlay(fresh=null){
+ try{
+  const grant=takeTiledArchive(localStorage,CAMPUS_SAVE_KEY,campusRaw,{fresh});
+  if(grant.reload){
+   history.replaceState({...history.state,tiledArchiveHandoff:grant.epoch},'');
+   location.reload();return false;
+  }
+  pageCampusEpoch=state.campusEpoch=grant.epoch;campusRaw=grant.raw;playOwner=true;
+  return true;
+ }catch(error){notify(error.message,true);return false;}
+}
+function authorStillHoldsArchive(){
+ if(!playOwner)return false;
+ if(!IS_TILED_CAMPUS)return true;
+ try{return readCampusEpoch(JSON.parse(localStorage.getItem(CAMPUS_SAVE_KEY)))===pageCampusEpoch||holdTransferredArchive();}
+ catch{return false;}
+}
 function writeCampusState(next,{requireUnissuedAid=false,requireUnsearchedDorm=false,resetFixtures=false,issueRelay=false}={}){
- if(!rpg||loadFailure||!ready||restoreTransition)return false;
+ if(!playOwner||!rpg||loadFailure||!ready||restoreTransition)return false;
  try{
   if(pageCampusEpoch)next.campusEpoch=pageCampusEpoch;
   const raw=localStorage.getItem(CAMPUS_SAVE_KEY),current=raw===null?null:JSON.parse(raw);
   if(raw!==null&&current?.version!==3||current?.rpg&&current.rpg.pendingDungeon?.token!==rpg.game.state.pendingDungeon?.token){loadFailure='校园副本凭证与本页角色不一致，已停止写入；可能已在其他页面变化，请重新载入或先导出存档。';ready=false;return false;}
   let diskEpoch='';
   try{diskEpoch=readCampusEpoch(current);}catch(error){loadFailure='磁盘校园存档的 epoch 字段无效，已停止写入与模拟；请重新载入或先导出存档。';ready=false;return false;}
-  if(diskEpoch!==pageCampusEpoch){loadFailure='校园存档已在其他页面更新（epoch 不一致），已停止写入与模拟；请重新载入或先导出存档。';ready=false;return false;}
+  if(diskEpoch!==pageCampusEpoch){if(IS_TILED_CAMPUS)return holdTransferredArchive();loadFailure='校园存档已在其他页面更新（epoch 不一致），已停止写入与模拟；请重新载入或先导出存档。';ready=false;return false;}
   if(IS_TILED_CAMPUS&&aidCacheIssued(current)&&(requireUnissuedAid||(!resetFixtures&&!aidCacheIssued(next)))){
    loadFailure='看台补给已在另一页登记。请重新载入当前校园档案。';ready=false;return false;
   }
@@ -99,13 +131,19 @@ function writeCampusState(next,{requireUnissuedAid=false,requireUnsearchedDorm=f
    rpg:next.rpg?.worldPlayer?{...next.rpg,worldPlayer:{...next.rpg.worldPlayer,...ui.outdoorReturnPos}}:next.rpg,
    pz:{...next.pz,zombies:ui.outdoorZombies??next.pz?.zombies}
   }:next;
-  localStorage.setItem(CAMPUS_SAVE_KEY,JSON.stringify(disk));return true;
+  const serialized=JSON.stringify(disk);localStorage.setItem(CAMPUS_SAVE_KEY,serialized);campusRaw=serialized;return true;
  }catch{return false;}
 }
-function persist(options){if(!rpg||loadFailure||!ready||restoreTransition)return false;try{rpg.saveInto(state);return writeCampusState(state,options)}catch{return false}}function saveSoon(){if(saveTimer||restoreTransition)return;saveTimer=setTimeout(()=>{saveTimer=null;persist();},2500)}
+function persist(options){if(!rpg||loadFailure||!ready||restoreTransition||!authorStillHoldsArchive())return false;try{rpg.saveInto(state);return writeCampusState(state,options)}catch{return false}}function saveSoon(){if(!playOwner||saveTimer||restoreTransition)return;saveTimer=setTimeout(()=>{saveTimer=null;persist();},2500)}
 function handleStorageEvent(event){
  if(restoreTransition||event.storageArea&&event.storageArea!==localStorage||!rpg||loadFailure)return;
  if(event.key!==CAMPUS_SAVE_KEY&&event.key!==null)return;
+ if(IS_TILED_CAMPUS){
+  if(playOwner){authorStillHoldsArchive();return;}
+  const latest=localStorage.getItem(CAMPUS_SAVE_KEY),hasSave=latest!==null;
+  if(hasSave!==currentCampusRun.active){currentCampusRun=campusRunTitle(latest);if($('#start-screen')&&!$('#start-screen').classList.contains('hidden'))showStartScreen();}
+  return;
+ }
  if(event.key===null||event.newValue===null){loadFailure='校园存档已在其他页面被清除，已停止写入与模拟；请重新载入。';ready=false;ui.keys.clear();ui.path=[];notify(loadFailure,true);return;}
  try{
   const next=event.newValue===null?null:JSON.parse(event.newValue);
@@ -1534,6 +1572,7 @@ function restoreResultDialog(title,lines,actions){
  wrap.append(heading,body,bar);d.append(wrap);d.classList.remove('hidden');
 }
 function restoreBlockReason(){
+ if(!playOwner)return '进入校园后可恢复值守簿。';
  if(restoreTransition)return '已有恢复转换在进行，页面保持冻结。';
  if(!ready||loadFailure)return loadFailure||'页面尚未就绪，不能确认恢复。';
  if(document.hidden)return '页面在后台，未提交恢复；请回到页面后重试。';
@@ -2134,7 +2173,7 @@ function showPauseMenu(){
  $('#pm-resume').onclick=()=>el.classList.add('hidden');
  $('#pm-settings').onclick=()=>{el.classList.add('hidden');show('settings');};
  $('#pm-tut').onclick=()=>{el.classList.add('hidden');const pz=ensurePzState(state,LAYOUT.buildings);pz.tut={active:true,step:1,done:[false,false,false]};renderTutorialHud();};
- $('#pm-save').onclick=()=>{const ok=persist();say(ok?TXT.saved:TXT.notSaved,!ok);};
+ $('#pm-save').onclick=()=>{const ok=persist();say(ok?TXT.saved:loadFailure||TXT.notSaved,!ok);};
  $('#pm-title').onclick=()=>{el.classList.add('hidden');showStartScreen();};
 }
 function showStartScreen(){
@@ -2151,10 +2190,14 @@ function showStartScreen(){
   const old=el.querySelector('#btn-legacy-campus');
   if(old)old.onclick=()=>{const url=new URL(location.href);url.searchParams.set('campus','legacy');url.searchParams.delete('autostart');location.assign(url);};
   const cont=el.querySelector('#btn-continue');
-  if(cont)cont.onclick=()=>{if(loadFailure){say(loadFailure,true);return;}el.classList.add('hidden');setView('follow');applyUiPrefs();renderInventories();renderHotbar();updateHUD();renderTutorialHud();renderQuestTracker();ui.dirty=true;if(state.pz?.fallenSurvivor)showFallenReport();};
+  if(cont)cont.onclick=()=>{if(loadFailure){say(loadFailure,true);return;}
+   if(tiledWorld&&!playOwner&&!takePlay())return;
+   if(fieldRestorePending){const restored=field.restore();if(!restored.ok){loadFailure=restored.message;notify(loadFailure,true);return;}fieldRestorePending=false;}
+   el.classList.add('hidden');setView('follow');applyUiPrefs();renderInventories();renderHotbar();updateHUD();renderTutorialHud();renderQuestTracker();ui.dirty=true;if(state.pz?.fallenSurvivor)showFallenReport();};
   const launchFresh=()=>{
-   try{localStorage.removeItem(CAMPUS_SAVE_KEY);}catch{}
-   campusRaw=null;
+   if(loadFailure)return notify(loadFailure,true);
+   if(tiledWorld){if(localStorage.getItem(CAMPUS_SAVE_KEY)!==campusRaw){location.reload();return;}playOwner=false;clearTimeout(saveTimer);saveTimer=null;}
+   if(!tiledWorld){try{localStorage.removeItem(CAMPUS_SAVE_KEY);}catch{}campusRaw=null;pageCampusEpoch='';}
    state=initialState();
    state.options.difficulty=diff;
    if(rpg){rpg.attach(state,{fresh:true});}
@@ -2168,6 +2211,7 @@ function showStartScreen(){
    pz.tut={active:true,step:1,done:[false,false,false]};
    activityRunner.cancel();activityRunner.backlog.clear();
    ui.path=[];ui.keys.clear();ui.queue.jobs=[];ui.queue.current=null;ui.queue.paused=false;
+   if(tiledWorld){state.rpg=rpg.game.exportSave(Date.now());if(!takePlay(state))return;fieldRestorePending=false;}
    currentCampusRun.begin();el.classList.add('hidden');setView('follow');
    applyUiPrefs();renderInventories();renderHotbar();updateHUD();renderTutorialHud();renderQuestTracker();
    persist();ui.dirty=true;
@@ -2251,18 +2295,18 @@ function fieldSceneChanged({resuming=false}={}){
  renderInventories();services?.render();fieldUI?.render();if(ui.windows.map&&!ui.windows.map.classList.contains('hidden'))renderMap();saveSoon();ui.dirty=true;
 }
 function resetCampus(){
- if(loadFailure||restoreTransition)return false;
+ if(loadFailure||restoreTransition||!authorStillHoldsArchive())return false;
  const next=initialState(),result=rpg.reset(next);if(!result.ok){say(result.message,true);return false;}
  state=next;stopActions();ui.container='supply';ui.selected={bag:new Set(),nearby:new Set()};ui.mark=null;
  persist({resetFixtures:true});renderInventories();services.render();scheduleUI.render(true);setView('south');ui.dirty=true;say('已备份并重置校园存档；迁移前角色仍独立保留。');return true;
 }
 function suspendCampus(){
- if(restoreTransition)return;
+ if(restoreTransition||!authorStillHoldsArchive())return;
  if(!rpg||rpg.suspendedSave)return;ui.keys.clear();if(ui.queue.current||ui.queue.jobs.length)ui.queue.paused=true;
  rpg.suspend();persist();
 }
 function handleVisibility(){
- if(restoreTransition)return;
+ if(restoreTransition||!authorStillHoldsArchive())return;
  if(document.hidden){suspendCampus();return;}
  try{if(rpg?.resume()){lastTick=performance.now();if(rig?.follow){rig.target=[state.player.x,4,state.player.z];rig.update();}if(ready)rpgChanged();persist();if(ui.queue.paused){ui.queue.paused=false;updateQueue();}}}
  catch(error){loadFailure='场景恢复失败，已停止写入：'+error.message;ready=false;if(field)field.suspended=true;say(loadFailure,true);}
@@ -2832,6 +2876,10 @@ async function boot(){
   nav={...LAYOUT.navigation,grid:new Uint8Array(await inflate(LAYOUT.navigation.data,'deflate'))};
  }
  rpg=new CampusRpgBridge(state,DEFS);
+ if(tiledWorld&&location.search.includes('autostart=1')&&!playOwner){
+  if(campusRaw===null){state.rpg=rpg.game.exportSave(Date.now());if(!takePlay(state))return;}
+  else if(!takePlay())return;
+ }
  if(document.hidden)suspendCampus();
  // Probe only on an expendable canvas; a 2D context cannot replace an existing WebGL context.
  const probe=document.createElement('canvas');let canGL=false;try{canGL=!!probe.getContext('webgl2')}catch{}if(canGL){$('#loadtext').textContent='\u521d\u59cb\u5316\u6e32\u67d3\u5f15\u64ce...';const three=await preferThree();try{renderer=three?new ThreeRenderer(canvas,model,rig):new OfflineRenderer(canvas,model,rig)}catch(e){console.warn('GPU renderer unavailable',e);const fresh=canvas.cloneNode();canvas.replaceWith(fresh);rig.canvas=fresh;renderer=new SoftwareRenderer(fresh,model,rig)}}else renderer=new SoftwareRenderer(canvas,model,rig);
@@ -2848,8 +2896,8 @@ async function boot(){
  rpg.setLocationsReady();
  if(rpg.game.state.roomId==='stadium'&&rpg.game.state.activity&&distance(SERVICE_POINTS.stadium)>4.5){rpg.toggleActivityPause();rpg.note='运动场服务已映射到包内实际模型；原训练/排程进度保留，请抵达后继续。';}
  renderer.shadows=state.options.shadows;
- dungeonLedger=new CampusDungeonLedger(rpg,{storage:localStorage,writeCampus:writeCampusState,canWrite:()=>ready&&!loadFailure&&!restoreTransition,arena,notify:say,onSettled:()=>field.finishDungeon(),onPhase:phase=>{if(fieldUI&&['ready','upgrade','won','dead'].includes(phase)){fieldUI.tab='dungeon';show('expedition');}}});
- field=new CampusFieldSession(rpg,{sceneChanged:fieldSceneChanged,notify:say,dungeon:dungeonLedger,canAct:()=>ready&&!loadFailure&&!restoreTransition,onStoryOpen:()=>{ui.keys.clear();ui.path=[];ui.queue.current=null;ui.queue.jobs=[];ui.queue.paused=false;if(fieldUI){fieldUI.tab='investigate';show('expedition');}ui.dirty=true;saveSoon();}});const restored=field.restore();if(!restored.ok)throw Error(restored.message);setupWindows();setupWorld();setView(field.active?'follow':'south');$('#world').dataset.zone=field.zone;$('#engine').textContent=renderer.name+(tiledWorld?' / TILED R277':' / '+Math.round(renderer.model.triangles/1000)+'k TRI');renderer.setDynamic(dynamicParts());renderer.gridRestored=gridRestored(state);renderer.render();updateLabels();renderGridSiteLabel();renderFieldNoteSite();renderAidSite();ready=true;if(!persist())say(loadFailure||TXT.notSaved,true);$('#loading').classList.add('hidden');lastTick=performance.now();ui.dirty=false;requestAnimationFrame(tick);ensurePzState(state,LAYOUT.buildings);
+ dungeonLedger=new CampusDungeonLedger(rpg,{storage:localStorage,writeCampus:writeCampusState,canWrite:()=>playOwner&&ready&&!loadFailure&&!restoreTransition,arena,notify:say,onSettled:()=>field.finishDungeon(),onPhase:phase=>{if(fieldUI&&['ready','upgrade','won','dead'].includes(phase)){fieldUI.tab='dungeon';show('expedition');}}});
+ field=new CampusFieldSession(rpg,{sceneChanged:fieldSceneChanged,notify:say,dungeon:dungeonLedger,canAct:()=>playOwner&&ready&&!loadFailure&&!restoreTransition,onStoryOpen:()=>{ui.keys.clear();ui.path=[];ui.queue.current=null;ui.queue.jobs=[];ui.queue.paused=false;if(fieldUI){fieldUI.tab='investigate';show('expedition');}ui.dirty=true;saveSoon();}});fieldRestorePending=!playOwner&&!!(state.activeDungeon||state.activeField);if(playOwner){const restored=field.restore();if(!restored.ok)throw Error(restored.message);}setupWindows();setupWorld();setView(field.active?'follow':'south');$('#world').dataset.zone=field.zone;$('#engine').textContent=renderer.name+(tiledWorld?' / TILED R277':' / '+Math.round(renderer.model.triangles/1000)+'k TRI');renderer.setDynamic(dynamicParts());renderer.gridRestored=gridRestored(state);renderer.render();updateLabels();renderGridSiteLabel();renderFieldNoteSite();renderAidSite();ready=true;if(playOwner&&!persist())say(loadFailure||TXT.notSaved,true);$('#loading').classList.add('hidden');lastTick=performance.now();ui.dirty=false;requestAnimationFrame(tick);ensurePzState(state,LAYOUT.buildings);
  const _mcpApi=createMcpBridge({getState:()=>state,getRpg:()=>rpg,getLayout:()=>LAYOUT,moveTo,toggleStance:togglePzStance,toggleFlashlight:togglePzFlashlight,shout:campusShoutLure,swing:campusMeleeSwing,fireWeapon:campusFireWeapon,interactVehicle:campusVehicleAction,tendCrop:campusTendCrop,handleCorpse:campusCorpseAction,bandage:campusBandagePart,clinicalTreat:campusClinicalTreat,craftRecipe:campusCraftRecipe,triggerEvent:campusTriggerEvent,lootAirdrop:campusLootAirdrop,setAgentDiplomacy:campusSetAgentDiplomacy,barricade:campusBarricadeBuilding,scavengeFloor:campusScavengeFloor,enterBuilding:enterBuildingInterior,exitBuilding:exitBuildingInterior,interactIndoor:interactIndoorProp,switchScene,walkToPortal:walkToPortalAndEnter,switchModelLod,shoveOrStomp:campusShoveOrStomp,campusDodgeRoll,toggleDoor:campusToggleDoor});
- const _emberApi={get pz(){return state.pz;},spawnFloater,showPauseMenu,audio:pzAudio,mcp:_mcpApi,scenes:ALL_SCENES_ATLAS,portals:MAP_EDGE_PORTALS,walkToPortalAndEnter,switchScene,switchModelLod,enterBuildingInterior,exitBuildingInterior,interactIndoorProp,landmarks:OUTDOOR_LANDMARKS,togglePzStance,togglePzFlashlight,campusShoutLure,campusMeleeSwing,campusShoveOrStomp,campusDodgeRoll,campusToggleDoor,campusContextInteract,campusFireWeapon,campusVehicleAction,campusTendCrop,campusCorpseAction,campusBandagePart,campusClinicalTreat,campusCraftRecipe,campusTriggerEvent,campusLootAirdrop,campusSetAgentDiplomacy,campusBarricadeBuilding,campusScavengeFloor,source:tiledWorld?.manifest??SOURCE_MANIFEST,tiledWorld,nav,get state(){return state},ui,model,rig,renderer,layout:LAYOUT,owner,weight,transferError,queueTransfers,stopActions,moveTo,findPath,isFree,show,setView,focusBuilding,renderInventories,refresh:()=>{ui.dirty=true},initialState,rpg,services,scheduleUI,field,fieldUI,dungeonLedger,startSchedule,pauseSchedule,servicePoints:SERVICE_POINTS,reset:resetCampus,project:p=>rig.project(p),get ready(){return ready}};log(field.active?'电台重连成功：当前身处校外危险区，按 [V] 打开战地指挥，[G] 切换自主迎敌。':'电台重连成功：当前位于'+(tiledWorld?tiledWorld.start.name:'南生活区避难营地')+'，按 [I] 整理行囊，[T] 联络营地伙伴，[V] 开拔出征。');if(rpg.note)say(rpg.note);if(field.isDungeon&&field.simulation.state.phase!=='playing'){fieldUI.tab='dungeon';show('expedition');}driveSchedule();updateQueue();if(location.search.includes('debug=1')||state.options?.qaTools){window.CAMPUS_MCP=_mcpApi;window.EMBER=_emberApi;$$('.qa-only').forEach(x=>x.classList.remove('qa-hidden'));}applyUiPrefs();if(!location.search.includes('autostart=1'))showStartScreen();else if(state.pz.fallenSurvivor)showFallenReport();else{renderTutorialHud();renderQuestTracker();}}
+ const _emberApi={get pz(){return state.pz;},spawnFloater,showPauseMenu,audio:pzAudio,mcp:_mcpApi,scenes:ALL_SCENES_ATLAS,portals:MAP_EDGE_PORTALS,walkToPortalAndEnter,switchScene,switchModelLod,enterBuildingInterior,exitBuildingInterior,interactIndoorProp,landmarks:OUTDOOR_LANDMARKS,togglePzStance,togglePzFlashlight,campusShoutLure,campusMeleeSwing,campusShoveOrStomp,campusDodgeRoll,campusToggleDoor,campusContextInteract,campusFireWeapon,campusVehicleAction,campusTendCrop,campusCorpseAction,campusBandagePart,campusClinicalTreat,campusCraftRecipe,campusTriggerEvent,campusLootAirdrop,campusSetAgentDiplomacy,campusBarricadeBuilding,campusScavengeFloor,source:tiledWorld?.manifest??SOURCE_MANIFEST,tiledWorld,nav,get state(){return state},ui,model,rig,renderer,layout:LAYOUT,owner,weight,transferError,queueTransfers,stopActions,moveTo,findPath,isFree,show,setView,focusBuilding,renderInventories,refresh:()=>{ui.dirty=true},initialState,rpg,services,scheduleUI,field,fieldUI,dungeonLedger,startSchedule,pauseSchedule,servicePoints:SERVICE_POINTS,reset:resetCampus,project:p=>rig.project(p),get ready(){return ready}};log(field.active?'电台重连成功：当前身处校外危险区，按 [V] 打开战地指挥，[G] 切换自主迎敌。':'电台重连成功：当前位于'+(tiledWorld?tiledWorld.start.name:'南生活区避难营地')+'，按 [I] 整理行囊，[T] 联络营地伙伴，[V] 开拔出征。');if(rpg.note)say(rpg.note);if(field.isDungeon&&field.simulation.state.phase!=='playing'){fieldUI.tab='dungeon';show('expedition');}driveSchedule();updateQueue();if(location.search.includes('debug=1')||state.options?.qaTools){window.CAMPUS_MCP=_mcpApi;window.EMBER=_emberApi;$$('.qa-only').forEach(x=>x.classList.remove('qa-hidden'));}applyUiPrefs();if(resumeHandoff){showStartScreen();$('#btn-continue')?.click();}else if(!location.search.includes('autostart=1'))showStartScreen();else if(state.pz.fallenSurvivor)showFallenReport();else{renderTutorialHud();renderQuestTracker();}}
 boot().catch(e=>{loadFailure ||= e.message;console.error(e);$('#loadtext').textContent='\u521d\u59cb\u5316\u5931\u8d25: '+e.message;$('#loading progress')?.remove()});
