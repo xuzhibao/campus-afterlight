@@ -34,13 +34,23 @@ try{
     hero:[EMBER.state.player.x,EMBER.state.player.z,EMBER.state.player.meters],
     target:EMBER.rig.target.slice(),follow:EMBER.rig.follow,path:EMBER.ui.path.length,
     focus:document.activeElement?.dataset.tacticalPoint??document.activeElement?.id,
-    scene:EMBER.renderer.model.kind
+    scene:EMBER.renderer.model.kind,
+    pressed:[...document.querySelectorAll('#views [aria-pressed=true]')].map(e=>e.dataset.view),
+    lit:[...document.querySelectorAll('#views button.active')].map(e=>e.dataset.view)
    }));
+   const assertView=(s,mode)=>{
+    assert.equal(s.follow,mode==='follow');
+    assert.deepEqual(s.pressed,mode?[mode]:[]);
+    assert.deepEqual(s.lit,s.pressed);
+   };
+   await p.getByRole('button',{name:'跟随',exact:true}).click();
    await p.locator('#world').focus();
    const original=await state();
+   assertView(original,'follow');
    await p.keyboard.press('m');
    await p.locator(scope+' .tactical-map-dock').waitFor({state:'visible'});
    assert.equal((await state()).focus,'351');
+   assertView(await state(),'follow');
    const pins=await p.evaluate(()=>EMBER.tiledWorld.tactical.map(q=>({id:q.id,name:q.name,world:[q.x,q.z]})));
    assert.deepEqual(pins.map(q=>q.id),[351,352,353,354,355,356]);
    for(const pin of pins){
@@ -55,7 +65,7 @@ try{
     await p.mouse.click(hit.x,hit.y);
     const s=await state();
     assert.ok(near(s.target[0],pin.world[0])&&near(s.target[2],pin.world[1]),pin.name);
-    assert.deepEqual(s.hero,original.hero);assert.equal(s.path,original.path);assert.equal(s.follow,false);
+    assert.deepEqual(s.hero,original.hero);assert.equal(s.path,original.path);assertView(s,null);
     pass.mouse.push([pin.id,hit.x,hit.y]);
    }
    // Image and interactive hit area have the same physically centered rectangle.
@@ -64,17 +74,25 @@ try{
    const bleed=(box.width-2816*ratio)/2;
    const bleedY=(box.height-3840*ratio)/2;
    assert.ok(bleed>16||bleedY>16);
-   const targetBefore=(await state()).target;
+   await p.keyboard.press('Escape');
+   await p.getByRole('button',{name:'跟随',exact:true}).click();
+   await p.locator('#world').focus();await p.keyboard.press('m');
+   const targetBefore=(await state()).target;assertView(await state(),'follow');
    await p.mouse.click(Math.round(box.x+(bleed>16?5:box.width/2)),Math.round(box.y+(bleed>16?box.height/2:5)));
    assert.deepEqual((await state()).target,targetBefore);
+   assertView(await state(),'follow');
    const ix=Math.round(box.x+bleed+2816*ratio*.54),iy=Math.round(box.y+bleedY+3840*ratio*.57);
    await p.mouse.click(ix,iy);
    const s=await state();
    assert.ok(near(s.target[0],-253.25+(ix-box.x-bleed)/ratio*.2));
    assert.ok(near(s.target[2],-263.2+(iy-box.y-bleedY)/ratio*.2));
    assert.deepEqual(s.hero,original.hero);assert.equal(s.path,original.path);
+   assertView(s,null);
    pass.inset={gutterInert:true,positionMapped:true};
    await p.keyboard.press('Escape');assert.equal((await state()).focus,'world');
+   await p.getByRole('button',{name:'跟随',exact:true}).focus();
+   await p.keyboard.press('Enter');assertView(await state(),'follow');
+   await p.locator('#world').focus();
    await p.keyboard.press('m');
    for(const [index,pin] of pins.entries()){
     if(index)await p.keyboard.press('Tab');
@@ -83,6 +101,7 @@ try{
     const s=await state();
     assert.ok(near(s.target[0],pin.world[0])&&near(s.target[2],pin.world[1]));
     assert.deepEqual(s.hero,original.hero);assert.equal(s.path,original.path);
+    assert.equal(s.focus,String(pin.id));assertView(s,null);
     pass.keyboard.push([pin.id,index%2?'Enter':'Space']);
    }
    await p.screenshot({path:resolve(out,`map-${width}x${height}.png`),timeout:120000});

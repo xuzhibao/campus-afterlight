@@ -1878,7 +1878,10 @@ function renderTiledMap(){
   const cx=p.pixel[0]/W*w,cz=p.pixel[1]/H*h;
   g.fillStyle='#e8c585';g.fillRect(cx-3,cz-3,6,6);g.strokeRect(cx-3,cz-3,6,6);
  }
- const look=(a,b)=>{endInspection();rig.target=[a,4,b];rig.height=135;rig.follow=false;rig.update();ui.dirty=true;};
+ const look=(a,b)=>{
+  endInspection();rig.target=[a,4,b];rig.height=135;rig.follow=false;rig.update();
+  syncViewButtons('');ui.dirty=true;
+ };
  canvas.onclick=e=>{
   const point=containedMapPoint(canvas.getBoundingClientRect(),W,H,e.clientX,e.clientY);
   if(point)look(...worldFromPixel(...point));
