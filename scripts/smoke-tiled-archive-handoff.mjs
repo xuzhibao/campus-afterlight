@@ -46,8 +46,11 @@ try{
  await sign(newest);await phase(newest,'aid-stop','issued');const issued=await save(newest,'one kit issued');assert.equal(issued.slip,'recorded');assert.equal(issued.kits,birth.kits+1);
  await old.close({runBeforeUnload:true});await newest.bringToFront();assert.deepEqual(await snapshot(newest,'older page closes'),issued);
  await newest.reload({waitUntil:'domcontentloaded'});await boot(newest);await newest.locator('#btn-continue').click();await live(newest);await phase(newest,'aid-stop','issued');
- await sign(newest);const final=await save(newest,'continue and inspect the emptied cache');
- assert.deepEqual({...final,epoch:issued.epoch},issued);assert.notEqual(final.epoch,issued.epoch);assert.deepEqual(errors,[]);
+ const reopened=await snapshot(newest,'reopened aid site before another action');
+ assert.deepEqual({...reopened,epoch:issued.epoch},issued);assert.notEqual(reopened.epoch,issued.epoch);
+ await sign(newest);const final=await save(newest,'inspect the emptied cache during live play');
+ // Enemies may hit a moving or unpaused survivor. The cache cannot pay twice.
+ assert.deepEqual({...final,hp:reopened.hp},reopened);assert.deepEqual(errors,[]);
 }finally{
  await mkdir(dirname(out),{recursive:true});await writeFile(out,JSON.stringify({steps,errors},null,2)+'\n');await ctx.close();await browser.close();
 }
