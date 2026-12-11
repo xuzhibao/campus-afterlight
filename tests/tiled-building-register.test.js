@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {prepareTiledWorld,tiledDoorReachable} from '../src/ember/tiled-campus.js';
 import {tiledBuildingOrders} from '../src/ember/tiled-building-orders.js';
 import {CameraRig} from '../src/ember/camera-rig.js';
-import {tiledRegisterSites,tiledRegisterEntry,frameTiledBuilding} from '../src/ember/tiled-building-register.js';
+import {tiledRegisterSites,tiledRegisterFolio,tiledRegisterEntry,frameTiledBuilding} from '../src/ember/tiled-building-register.js';
 
 const read=id=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+id+'.json',import.meta.url)));
 const world=prepareTiledWorld(read('r277-world'),read('buildings'),read('game-bindings'));
@@ -75,4 +75,20 @@ test('looking at a building preserves the active bearing and fits the entire sit
    }
   }
  }
+});
+
+test('the printed index describes the named register rows, not the raw roof count',()=>{
+ const state={mapId:'ember-campus-r277',get pz(){throw Error('register accessed the live simulation');}};
+ const head=tiledRegisterFolio(sites,state);
+ assert.deepEqual(head,{places:16,open:2,receipts:[]});
+ assert.deepEqual(tiledRegisterFolio(sites.filter(s=>s.b.id==='dorm-07'),state),{places:1,open:0,receipts:[]});
+});
+test('only the local, map-bound action records can fill the duty notes',()=>{
+ const state={mapId:'ember-campus-r277',pz:{zombies:[{hp:1}],kills:42},fieldNote:{site:'west-relay-255',state:'recorded'},aidCache:{site:'west-stand-aid',state:'ready'},gridService:{site:'wrong',state:'restored'}};
+ const ids=()=>tiledRegisterFolio(sites,state).receipts.map(([id])=>id);
+ assert.deepEqual(ids(),['relay']);
+ state.aidCache.state='issued';state.dormStudy={site:'dorm-08-study',state:'searched'};state.gridService.site='east-distribution';
+ assert.deepEqual(ids(),['relay','stand','study','feeder']);
+ state.pz.zombies.push({hp:99});state.pz.kills=120;state.player={x:-77,z:10};assert.deepEqual(ids(),['relay','stand','study','feeder']);
+ state.mapId='other-campus';assert.deepEqual(ids(),[]);
 });
