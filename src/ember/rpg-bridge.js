@@ -1,3 +1,4 @@
+import {recoverRoleLedger} from './campus-recovery.js';
 // Gameplay data only: the archive owns all DOM, input, windows and rendering.
 import {MudGame} from '../mud-engine.js';
 import {ITEMS,SKILLS,ACTIVITIES,ROOMS} from '../mud-data.js';
@@ -44,7 +45,7 @@ export class CampusRpgBridge {
     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(world));
    }
   }
-  this.game=new MudGame({save:save||legacy,now:Date.now(),scheduleGuard:(t,context)=>this.scheduleTargetReason(t,context)});
+  this.game=new MudGame({save:recoverRoleLedger(save,world.pz)||legacy,now:Date.now(),scheduleGuard:(t,context)=>this.scheduleTargetReason(t,context)});
   this.storageMounted=new Set();this.elapsed=0;this.revision=0;this.stamp='';this.suspendedSave=null;this.note='';
   if(!save&&!legacy){
    this.capture(world);this.game.state.hp=Math.max(1,world.player.health);this.game.state.energy=world.player.stamina;this.game.state.xp=Math.floor(world.player.xp||0);

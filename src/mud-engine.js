@@ -61,6 +61,10 @@ export class MudGame {
     s.roomId = roomById[save.roomId] ? save.roomId : s.roomId;
     s.name = typeof save.name === 'string' ? save.name.slice(0, 24) : s.name;
     s.level = integer(save.level, 1, 1, 50); s.maxHp = 100 + (s.level - 1) * 6;
+    if (validObject(save.campusCasualty)) {
+      s.campusCasualty = {loss: integer(save.campusCasualty.loss, 0, 0, s.maxHp - 60), fallen: save.campusCasualty.fallen === true};
+      s.maxHp -= s.campusCasualty.loss;
+    }
     s.xpNext = 40 + (s.level - 1) * 22; s.xp = integer(save.xp, 0, 0, s.xpNext - 1);
     for (const skill of SKILLS) {
       const stored = save.skills?.[skill.id];
@@ -69,7 +73,7 @@ export class MudGame {
       s.skills[skill.id] = { level, xp: integer(stored.xp, 0, 0, level * 40 - 1), xpNext: level * 40 };
     }
     s.maxEnergy = 100 + (s.skills.survival.level - 1) * 4;
-    s.hp = numeric(save.hp, s.maxHp, 1, s.maxHp); s.energy = numeric(save.energy, s.maxEnergy, 0, s.maxEnergy);
+    s.hp = s.campusCasualty?.fallen ? 0 : numeric(save.hp, s.maxHp, 1, s.maxHp); s.energy = numeric(save.energy, s.maxEnergy, 0, s.maxEnergy);
     s.credits = integer(save.credits, 35);
     if (validObject(save.inventory)) s.inventory = Object.fromEntries(Object.keys(ITEMS).map(id => [id, integer(save.inventory[id], 0)]).filter(([, n]) => n > 0));
     for (const slot of ['weapon', 'armor']) {
@@ -122,6 +126,7 @@ export class MudGame {
       s.lastOfflineReport=clone(s.offline);this.log(`离线结算（最多 8 小时）：${s.offline.summary}。`, 'system');
     }
     this._time = now; s.savedAt = now; this._processRescue();
+    if(s.campusCasualty?.fallen)s.hp=0;
   }
 
   _loadExtensions(save, now) {
