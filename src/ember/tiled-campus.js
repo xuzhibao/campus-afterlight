@@ -8,6 +8,7 @@ import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from './tiled-look-ann
 import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIGHTS,TILED_DISTRIBUTION_REPLACES_SPRITES} from './tiled-look-distribution.js';
 import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_CABINET_GROUND} from './tiled-look-distribution-cabinet.js';
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
+import {makeDormVergeKerbs} from './tiled-look-dorm-verges.js';
 import {makeDormGrass} from './tiled-look-dorm-grass.js';
 import {CROSSCOURT_ART,makeDormCrosscourts} from './tiled-look-dorm-crosscourts.js';
 import {DORM_PROMENADE_ART,makeDormPromenade} from './tiled-look-dorm-promenade.js';
@@ -420,6 +421,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
   if(assets[DORM_PROMENADE_ART])groups.push(makeDormPromenade(worldFromPixel));
   if(assets[CROSSCOURT_ART])groups.push(makeDormCrosscourts(worldFromPixel));
+  groups.push(makeDormVergeKerbs(worldFromPixel,art.ground));
   // The courtyard's independent shells share one native colour sheet. Join
   // equal materials once; the original north plan stays a separate pass.
   const dormShells=[

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recompose only the two raised R277 dorms' outdoor ground and register rooted grass on it."""
+"""Recompose native exterior ground for six raised R277 dorms and register their verges."""
 import argparse, base64, hashlib, json, random, zlib
 from collections import deque
 from functools import lru_cache
@@ -144,6 +144,104 @@ payload = '// Source-registered 04/06 exterior shoulders. Rebuild with scripts/d
 payload+= 'export const SHOULDER_PLATES='+json.dumps(registrations,separators=(',',':'))+';\n'
 payload+= 'export const GRASS_CLUMPS='+json.dumps(clumps,separators=(',',':'))+';\n'
 f=repo/'src/ember/tiled-dorm-grass-registration.js'
+# The other four dorms have different neighbours, roof skins, steps and standalone furniture.
+# Audit every visible object's actual paint, not its often campus-spanning transparent page.
+def clipped_object(obj, box):
+    left,top,right,bottom=box
+    x,y,w,h=[round(float(obj.get(k))) for k in ('x','y','width','height')]
+    if x>=right or y<=top or x+w<=left or y-h>=bottom:return None
+    im=tile(int(obj.get('gid')))
+    if im.size!=(w,h): im=im.resize((w,h),Image.Resampling.NEAREST)
+    paste=Image.new('RGBA',(right-left,bottom-top))
+    paste.alpha_composite(im,(x-left,y-h-top))
+    return paste
+
+# Independently surfaced roofs, downpipe and equipment already belong to the raised models.
+# Of the touching non-roof paint only two objects in the 05 area ink the actual ground.
+roof_ink={
+ 1:{1170:26248,1172:258,1173:2530,384:964,385:1346},
+ 2:{1170:26910,1172:246,1173:1808,386:1060,387:1310,1008:292,1009:312},
+ 3:{1171:23618,1172:246,1173:2907,388:1044,389:1046},
+ 5:{1138:25745,1140:240,560:900,563:2523,958:244,959:15}}
+ground_ink={1:{},2:{},3:{},5:{1175:14,1142:3}}
+verges=[]; curb_rows=[]; meadow_rows=[]
+for dorm,oid in [(1,357),(2,358),(3,359),(5,361)]:
+    w,north,e,south=next(b['footprintPx'] for b in buildings if b['tmxObjectId']==oid)
+    box=(round(w)-48,north-90,round(e)+48,south+20);l,t,r,b=box
+    sx,sy=(2390 if dorm==2 else 1885),north-64
+    shell=component(np.asarray(plane(2,box))[:,:,3]==255,sx-l,sy-t)
+    yy,xx=np.indices(shell.shape);xx=xx+l+.5;yy=yy+t+.5
+    outdoors=shell&(yy<south)&((yy<north)|(xx<w)|(xx>=e))
+    assert int(shell.sum())==({3:64168}.get(dorm,64485)) and int(outdoors.sum())==28280
+    sub=plane(1,box);sub.alpha_composite(plane(8,box))
+    hit={}
+    for group in m.findall('objectgroup'):
+        if group.get('visible')=='0':continue
+        objs=group.findall('object')
+        if group.get('draworder','topdown')=='topdown':objs=sorted(objs,key=lambda o:float(o.get('y')))
+        for obj in objs:
+            if not obj.get('gid') or obj.get('visible')=='0':continue
+            overlay=clipped_object(obj,box)
+            if overlay is None:continue
+            k=int(obj.get('id'));pa=np.asarray(overlay)[:,:,3]>0
+            ct=int(np.count_nonzero(pa&outdoors))
+            if ct:
+                hit[k]=ct
+                if k in ground_ink[dorm]:sub.alpha_composite(overlay)
+    assert hit==roof_ink[dorm]|ground_ink[dorm],(dorm,hit)
+    native=np.array(sub.convert('RGB'));current=np.array(ground.crop(box))
+    delta=outdoors&np.any(current!=native,axis=2)
+    print(f'{dorm:02d} native island {shell.sum()}   outdoor {outdoors.sum()}   replaced {delta.sum()}')
+    if opt.check:assert not delta.any(),dorm
+    else:
+        current[outdoors]=native[outdoors]
+        ground.paste(Image.fromarray(current),(l,t))
+    verges.append({'dorm':dorm,'object':oid,'seed':[sx,sy],'island':int(shell.sum()),'exterior':int(outdoors.sum()),
+                   'maskSha':sha(np.packbits(outdoors,bitorder='little').tobytes()),'rgbSha':sha(native[outdoors].tobytes()),
+                   'groundInk':ground_ink[dorm]})
+    # The band is a real strip of small pale paving stones in native terrain, all cast
+    # against the same row of lawn. Read the vertical mortar addresses from layer 1,
+    # and retire individual kerbstones where their noses abut a bench, grate or hard apron.
+    z_south=north-(25 if dorm==5 else 29); iy=z_south-t
+    src=native.astype('int16');red,green,blue=src.transpose(2,0,1)
+    turf=(green>red+9)&(green>blue+10)
+    neutral=(red>94)&(abs(red-green)<10)&(abs(red-blue)<15)
+    joints=np.flatnonzero(np.all(src[iy-2]==[108,111,108],axis=1))
+    kerbs=[];rng=random.Random(88517+dorm)
+    for a,c in zip(joints,joints[1:]):
+        if c-a!=10 or not (w-8<=a+l<c+l<=e+7):continue
+        # Source light/dark break four pixels behind the grassward face, plus an old bevel
+        # on the last row. Both sides must stay within the Tiled pavement and native silhouette.
+        s=iy-4
+        if not outdoors[s:iy+1,a+1:c].all() or not neutral[s:iy+1,a+1:c].all():continue
+        if not turf[iy+1:iy+3,a+1:c].all():continue
+        ramp=(src[s+1,a+2:c,0]-src[s,a+2:c,0]).mean()
+        if ramp<5:continue
+        level=rng.randrange(48,105);fall=rng.randrange(0,22); nick=rng.randrange(5)
+        kerbs.append([int(l+a),z_south,level,fall,nick])
+    assert len(kerbs)>=20,(dorm,len(kerbs));curb_rows.append(kerbs)
+    # Low plantains at the two north rows; narrow brown-tipped fescue at the western benches.
+    # The source's flat metal grate, ochre seat boards, bare door steps and stone joints are
+    # all kept clear. Nearest native turf determines the local albedo, not a campus-wide swatch.
+    roots=[]
+    for _ in range(14):
+        bx=rng.uniform(w+10,e-10);bz=rng.uniform(z_south+6,north-6)
+        for j in range(rng.randrange(4,12)):
+            x=round(bx+rng.gauss(0,7));z=round(bz+rng.gauss(0,2.8));u,v=x-l,z-t
+            if not(w+4<x<e-5 and z_south+3<z<north-3):continue
+            if not outdoors[v,u] or not turf[v-3:v+4,u-3:u+4].all():continue
+            if any((x-X)**2+(z-Z)**2<8 for X,Z,*_ in roots):continue
+            swatch=src[v-2:v+3,u-2:u+3].mean(axis=(0,1))
+            roots.append([x,z,rng.randrange(256),rng.randint(11,21) if dorm<3 else rng.randint(18,35),*[int(round(i)) for i in swatch]])
+    assert len(roots)>=21,(dorm,len(roots));meadow_rows.append(roots)
+fh=repo/'src/ember/tiled-dorm-verge-registration.js'
+reg='// Native exterior masks, mortar edges and rooted turf. See scripts/derive-dorm-grass-shoulders.py.\n'
+for key,item in [('DORM_VERGE_SOURCES',verges),('DORM_CURBS',curb_rows),('DORM_VERGE_ROOTS',meadow_rows)]:
+    reg+='export const '+key+'='+json.dumps(item,separators=(',',':'))+';\n'
+if opt.check:assert fh.read_text()==reg
+else:fh.write_text(reg)
+print('four native curb rows',list(map(len,curb_rows)),'four planted banks',list(map(len,meadow_rows)))
+
 # These local roughness maps still sample their original albedo. Check the actual
 # decoded donor regions before stamping the updated full-campus albedo fingerprint.
 look_file=art/world['art']['look']

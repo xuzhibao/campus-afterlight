@@ -30,7 +30,7 @@ test('grass tips are raised folded surfaces rooted in measured turf, well clear 
     assert.ok(x>2113&&x<2509);assert.ok(z>(i?3447:3263)&&z<(i?3471:3291));
     assert.ok(cm>=17&&cm<=33&&seed>=0&&seed<=255&&g>r+9&&g>b+10);assert.equal(closedCourt(x,z),false);
   }
-  const grass=makeDormGrass(worldFromPixel);assert.equal(grass.tiledMaterial,6);assert.equal(grass.billboard,undefined);
+  const grass=makeDormGrass(worldFromPixel,false);assert.equal(grass.tiledMaterial,6);assert.equal(grass.billboard,undefined);
   assert.equal(grass.tiledStructure,undefined);assert.ok(grass.tiledCastShadow);
   assert.ok(mapLayerVisible(grass,{pitch:Math.PI/6}));assert.ok(!mapLayerVisible(grass,{pitch:Math.PI/2}));
   assert.equal(grass.pos.length,grass.normal.length);assert.equal(grass.pos.length,grass.color.length);
