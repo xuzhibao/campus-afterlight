@@ -1,3 +1,4 @@
+import {localSurvivorRange} from './survivor-cover.js';
 import * as THREE from 'three';
 import {CameraRig,V3,M4} from './camera-rig.js';
 import {R277_SUN} from './tiled-light.js';
@@ -420,6 +421,16 @@ layout(location=0) in vec3 aPos;uniform mat4 uVP;void main(){gl_Position=uVP*vec
 const DFS=`#version 300 es
 precision highp float;out vec4 outColor;void main(){outColor=vec4(1.);}`;
 
+// Screen-door flecks in the survivor's shoulder-light pigment. Solid samples
+// remain interspersed with the actual roofing colour; the roof never fades.
+const TRACE_FS=`#version 300 es
+precision highp float;
+out vec4 outColor;
+void main(){
+  float grain=mod(floor(gl_FragCoord.x)+2.*floor(gl_FragCoord.y),4.);
+  outColor=vec4(.76,.85,.72,grain<1.?.28:.65);
+}`;
+
 export function mapLayerVisible(group,rig){
   const top=Math.abs(rig.pitch-Math.PI/2)<1e-7;
   return !group.tiledView||group.tiledView==='all'||group.tiledView===(top?'north':'angled');
@@ -427,7 +438,7 @@ export function mapLayerVisible(group,rig){
 
 class OfflineRenderer{
   constructor(canvas,model,rig){
-    this.name='Offline WebGL 2';this.canvas=canvas;this.rig=rig;this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:true});if(!this.gl)throw Error('WebGL 2 unavailable. Enable browser hardware acceleration.');const gl=this.gl;this.program=this.programFor(VS,FS);this.depthProgram=this.programFor(DVS,DFS);this.outdoorModel=model;this.tiledTextures=new WeakMap();this.contactTextures=new WeakMap();this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.shadows=true;this.lightness=1;this.dirtyShadow=true;this.dynamic=null;
+    this.name='Offline WebGL 2';this.canvas=canvas;this.rig=rig;this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false,stencil:!!model.tiledLook,preserveDrawingBuffer:true});if(!this.gl)throw Error('WebGL 2 unavailable. Enable browser hardware acceleration.');const gl=this.gl;this.program=this.programFor(VS,FS);this.depthProgram=this.programFor(DVS,DFS);this.traceProgram=model.tiledLook?this.programFor(DVS,TRACE_FS):null;this.outdoorModel=model;this.tiledTextures=new WeakMap();this.contactTextures=new WeakMap();this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.shadows=true;this.lightness=1;this.dirtyShadow=true;this.dynamic=null;
     this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];const dbg=gl.getExtension('WEBGL_debug_renderer_info');const rStr=String(gl.getParameter(dbg?dbg.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');this.isSwiftShader=/SwiftShader|llvmpipe|Software/i.test(rStr);
     this.shadow=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,2048,2048,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     this.atlas=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,16,0,gl.RGBA,gl.UNSIGNED_BYTE,decodeCaizhiAtlas());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
@@ -435,6 +446,7 @@ class OfflineRenderer{
     this.resScale=this.isSwiftShader?0.65:0.75;
     this.u={
       dVP:gl.getUniformLocation(this.depthProgram,'uVP'),
+      traceVP:this.traceProgram?gl.getUniformLocation(this.traceProgram,'uVP'):null,
       vp:gl.getUniformLocation(this.program,'uVP'),
       mapImage:gl.getUniformLocation(this.program,'uMapImage'),
       mapImageMode:gl.getUniformLocation(this.program,'uMapImageMode'),
@@ -515,10 +527,11 @@ class OfflineRenderer{
   programFor(v,f){const g=this.gl,p=g.createProgram();for(const [t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
   buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0,3],[g.normal,1,3],[g.color,2,3],[g.uv,3,2],[g.billboard,4,1],[g.weather,5,4]].forEach(([a,i,n])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
   setModel(model){if(this.model===model)return;const gl=this.gl;for(const g of this.groups){gl.deleteVertexArray(g.gpu.vao);g.gpu.buffers.forEach(b=>gl.deleteBuffer(b));}this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.r277ShadowKey='';this.dirtyShadow=true;}
-  setDynamic(parts){const gl=this.gl;if(this.dynamic){gl.deleteVertexArray(this.dynamic.vao);this.dynamic.buffers.forEach(b=>gl.deleteBuffer(b))}this.dynamic=this.buffer(mergeParts(parts))}
+  setDynamic(parts){const gl=this.gl;if(this.dynamic){gl.deleteVertexArray(this.dynamic.vao);this.dynamic.buffers.forEach(b=>gl.deleteBuffer(b))}this.dynamic=this.buffer(mergeParts(parts));this.localSurvivor=localSurvivorRange(parts)}
   render(){const gl=this.gl,c=this.canvas,u=this.u,ratio=Math.min(devicePixelRatio||1,1.25)*(this.resScale||0.75),w=Math.max(320,Math.round(c.clientWidth*ratio)),h=Math.max(240,Math.round(c.clientHeight*ratio));if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update()}
     const look=this.model===this.outdoorModel?this.model.tiledLook:null;
     const angled=Math.abs(this.rig.pitch-Math.PI/2)>=1e-7;
+    const trace=look&&angled&&this.rig.height<480&&this.localSurvivor;
     if(look&&angled&&this.shadows){
       const shadowFrame=r277ShadowFrame(this.rig);
       if(shadowFrame.key!==this.r277ShadowKey){
@@ -526,7 +539,11 @@ class OfflineRenderer{
       }
     }
     if(this.dirtyShadow&&this.shadows&&(!look||angled)){gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo);gl.viewport(0,0,2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(this.depthProgram);gl.uniformMatrix4fv(u.dVP,false,this.lightVP);for(const g of this.groups){if(g.tiledSignal||(g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north')continue;gl.bindVertexArray(g.gpu.vao);gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0)}gl.bindFramebuffer(gl.FRAMEBUFFER,null);this.dirtyShadow=false}
-    gl.viewport(0,0,w,h);const ln=this.lightness??1;gl.clearColor(.06*ln,.09*ln,.08*ln,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const p=this.program;gl.useProgram(p);gl.uniformMatrix4fv(u.vp,false,this.rig.vp);gl.uniformMatrix4fv(u.light,false,this.lightVP);
+    if(trace){
+      gl.enable(gl.STENCIL_TEST);gl.stencilMask(1);
+      gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
+    }
+    gl.viewport(0,0,w,h);const ln=this.lightness??1;gl.clearColor(.06*ln,.09*ln,.08*ln,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|(trace?gl.STENCIL_BUFFER_BIT:0));const p=this.program;gl.useProgram(p);gl.uniformMatrix4fv(u.vp,false,this.rig.vp);gl.uniformMatrix4fv(u.light,false,this.lightVP);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shadow);gl.uniform1i(u.shadow,0);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(u.atlas,1);
     const outdoorTerrain=this.terrain&&this.model===this.outdoorModel;
@@ -577,9 +594,19 @@ class OfflineRenderer{
       gl.uniform1i(u.terrainSurface,outdoorTerrain&&groundSurfaceName(g.name)?1:0);
       if(!hasVC)gl.uniform3fv(u.color,g.color);
       gl.bindVertexArray(g.gpu.vao);
-      gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0);
+      if(trace&&g.tiledCoverRuns){
+        for(const [first,count,mark] of g.tiledCoverRuns){
+          gl.stencilFunc(gl.ALWAYS,mark,1);
+          gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,first*4);
+        }
+      }else{
+        if(trace)gl.stencilFunc(gl.ALWAYS,g.tiledStructure?1:0,1);
+        gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0);
+      }
     }
     if(this.dynamic){
+      // All genuinely visible actors, including the survivor, clear the mark.
+      if(trace)gl.stencilFunc(gl.ALWAYS,0,1);
       gl.uniform1i(u.mapImageMode,0);
       gl.uniform1i(u.r277Material,0);
       gl.uniform1i(u.circuitLight,0);
@@ -588,6 +615,14 @@ class OfflineRenderer{
       gl.uniform1i(u.terrainSurface,0);
       gl.bindVertexArray(this.dynamic.vao);
       gl.drawElements(gl.TRIANGLES,this.dynamic.count,gl.UNSIGNED_INT,0);
+      if(trace){
+        gl.useProgram(this.traceProgram);gl.uniformMatrix4fv(u.traceVP,false,this.rig.vp);
+        gl.depthFunc(gl.GREATER);gl.depthMask(false);
+        gl.stencilFunc(gl.EQUAL,1,1);gl.stencilOp(gl.KEEP,gl.KEEP,gl.ZERO);
+        gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+        gl.drawElements(gl.TRIANGLES,trace.count,gl.UNSIGNED_INT,trace.first*4);
+        gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true);gl.depthFunc(gl.LESS);
+      }
     }
     gl.bindVertexArray(null);this.error=gl.getError();
   }

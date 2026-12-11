@@ -1,3 +1,4 @@
+import {structureTags} from './survivor-cover.js';
 import {createWorldData} from "../world-data.js";
 import {makeSouthVerge,SOUTH_VERGE_ART} from './tiled-look-south-verge.js';
 import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches,landmarkWeatherCode,facadeWeather} from './tiled-light.js';
@@ -8,6 +9,7 @@ import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
 import {makeDormPair,DORM_PAIR_REPLACES} from './tiled-look-dorm-pair.js';
+import {makeDormFirst,DORM_FIRST_REPLACES} from './tiled-look-dorm-first.js';
 import {makeDormMiddle,DORM_MIDDLE_REPLACES} from './tiled-look-dorm-middle.js';
 import {makeDorm07Street,DORM07_STREET} from './tiled-look-dorm07-street.js';
 import {makeDormSouthFacade} from './tiled-look-dorm-window.js';
@@ -26,7 +28,8 @@ const replacedStationSprites=new Set([...TILED_DISTRIBUTION_REPLACES_SPRITES,...
 const r53RoofPlanMark=({sourceLayerId,id})=>sourceLayerId===110&&(id===775||id===776);
 const replacedAnnexParts=new Set(TILED_ANNEX_ZINC_REPLACES);
 const sceneDetail=[...TILED_LOOK_PARTS.filter(p=>!replacedAnnexParts.has(p.id)),...TILED_ANNEX_ZINC_PARTS];
-const replacedDormFaces={'dorm-03':DORM_MIDDLE_REPLACES,'dorm-04':DORM_MIDDLE_REPLACES,'dorm-05':DORM_PAIR_REPLACES,'dorm-06':DORM_PAIR_REPLACES,'dorm-07':DORM07_STREET.replace,'dorm-08':['n','s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','e','w','roof']};
+const structuralDetails=new Set([...sceneDetail,...TILED_DORM_THRESHOLD_PARTS]);
+const replacedDormFaces={'dorm-01':DORM_FIRST_REPLACES,'dorm-02':DORM_FIRST_REPLACES,'dorm-03':DORM_MIDDLE_REPLACES,'dorm-04':DORM_MIDDLE_REPLACES,'dorm-05':DORM_PAIR_REPLACES,'dorm-06':DORM_PAIR_REPLACES,'dorm-07':DORM07_STREET.replace,'dorm-08':['n','s',...DORM_END_REPLACES,'roof'],'dorm-09':['s','n','e','w','roof']};
 // R277 is the ground truth for the default outdoors. Tiled pixels and gameplay
 // metres are related by one similarity-free, axis-aligned scale for all 88×120 cells.
 export const TILED_ID='ember-campus-r277';
@@ -268,7 +271,7 @@ const white=[1,1,1];
 const uvFull=[0,0,0,1,1,1,1,0];
 const regionUV=([x,y,w,h],W,H)=>[(x+.5)/W,(y+.5)/H,(x+.5)/W,(y+h-.5)/H,
   (x+w-.5)/W,(y+h-.5)/H,(x+w-.5)/W,(y+.5)/H];
-function polygon({pos,uv,asset,view='all',textureMode=2,billboard,normal,castShadow=false,material=0}){
+function polygon({pos,uv,asset,view='all',textureMode=2,billboard,normal,castShadow=false,material=0,structure=false}){
   const vertices=pos.length/3;
   const a=pos.slice(0,3),b=pos.slice(3,6).map((v,i)=>v-a[i]),c=pos.slice(6,9).map((v,i)=>v-a[i]);
   const cross=[b[1]*c[2]-b[2]*c[1],b[2]*c[0]-b[0]*c[2],b[0]*c[1]-b[1]*c[0]];
@@ -276,7 +279,7 @@ function polygon({pos,uv,asset,view='all',textureMode=2,billboard,normal,castSha
   return {pos:new Float32Array(pos),normal:new Float32Array(Array.from({length:vertices},()=>n).flat()),
     uv:new Float32Array(uv),billboard:billboard&&new Float32Array(billboard),
     idx:new Uint32Array(vertices===3?[0,1,2]:[0,1,2,0,2,3]),color:white,name:'r277-authored',
-    tiledAsset:asset,tiledView:view,tiledTextureMode:textureMode,tiledCastShadow:castShadow,tiledMaterial:material};
+    tiledAsset:asset,tiledView:view,tiledTextureMode:textureMode,tiledCastShadow:castShadow,tiledMaterial:material,tiledStructure:structure};
 }
 function ground(world,asset,view,mode,y=3){
   const [x0,z0,x1,z1]=world.bounds;
@@ -291,7 +294,7 @@ function volumeFaces(b,asset,atlas){
     if(replacedDormFaces[b.id]?.includes(tag)||TILED_LOOK_REPLACED_FACES[b.id]?.includes(tag))return null;
     if(!region)return null;
     const uv=regionUV(region,...atlas);
-    return polygon({pos,uv:triangle?[uv[2],uv[3],uv[4],uv[5],(uv[0]+uv[6])/2,uv[1]]:uv,asset,view:'angled',castShadow:true,material:tag==='roof'?R277_MATERIAL.metal:R277_MATERIAL.stone});
+    return polygon({pos,uv:triangle?[uv[2],uv[3],uv[4],uv[5],(uv[0]+uv[6])/2,uv[1]]:uv,asset,view:'angled',castShadow:true,structure:true,material:tag==='roof'?R277_MATERIAL.metal:R277_MATERIAL.stone});
   };
   const faces=[
     f('s',[x0,r,z1,x0,y,z1,x1,y,z1,x1,r,z1]),
@@ -326,7 +329,7 @@ function mergeLookParts(makeBox,parts=sceneDetail,tiledSignal){
   const color=linearColor(part.color);
   if(!bins.has(material))bins.set(material,[]);
   const mesh=makeBox((x0+x1)/2,(bottom+top)/2,(z0+z1)/2,x1-x0,top-bottom,z1-z0,color);
-  bins.get(material).push({mesh,weather:landmarkWeatherCode(part),bounds:[x0,z0,x1,z1,bottom,top]});
+  bins.get(material).push({mesh,structure:structuralDetails.has(part),weather:landmarkWeatherCode(part),bounds:[x0,z0,x1,z1,bottom,top]});
  }
  return [...bins].map(([material,parts])=>{
   const vCount=parts.reduce((a,g)=>a+g.mesh.pos.length/3,0),p=new Float32Array(vCount*3),
@@ -344,7 +347,8 @@ function mergeLookParts(makeBox,parts=sceneDetail,tiledSignal){
    }
    v+=g.pos.length/3;
   }
-  return {pos:p,normal:n,weather,idx,color,name:tiledSignal?'r277-circuit-light':'r277-rebuilt-depth',tiledView:'angled',tiledMaterial:material,tiledSignal};
+  return {pos:p,normal:n,weather,idx,color,name:tiledSignal?'r277-circuit-light':'r277-rebuilt-depth',tiledView:'angled',tiledMaterial:material,tiledSignal,
+    ...structureTags(parts,g=>g.mesh.idx.length,g=>g.structure)};
  });
 }
 function combineMeshes(groups){
@@ -367,7 +371,7 @@ function combineMeshes(groups){
       for(const loc of item.idx)idx[i++]=loc+v;
       v+=item.pos.length/3;
     }
-    result.push({...g,pos:p,normal:n,uv,billboard,idx});
+    result.push({...g,pos:p,normal:n,uv,billboard,idx,...structureTags(list,item=>item.idx.length,item=>item.tiledStructure)});
   }
   return result;
 }
@@ -379,7 +383,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   for(const b of world.buildings){
     if(b.playableInterior&&b.id!=='dorm-08'&&b.entryVisualPx&&!TILED_LOOK_REPLACED_FACES[b.id]?.includes('s')){
       const [x]=worldFromPixel(...b.entryVisualPx),door=makeBox(x,4.27,b.z+b.d/2+.025,2.7,2.54,.15,[.16,.21,.19]);
-      door.tiledView='angled';groups.push(door);
+      door.tiledView='angled';door.tiledStructure=true;groups.push(door);
     }
     // Each rebuilt dorm closes its own complete shell, including recessed
     // openings: do not put the generic fallback box inside that shell.
@@ -388,7 +392,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     }
     const c=(b.wall??[41,46,42]).map(v=>v/255);
     const body=makeBox(b.x,3+b.h/2,b.z,b.w,b.h,b.d,c);
-    body.tiledView='angled';groups.push(body);
+    body.tiledView='angled';body.tiledStructure=true;groups.push(body);
   }
   for(const item of (options.sprites??[])){
     const bitmap=assets[item.file];if(bitmap&&!replacedStationSprites.has(item.id)&&!r53RoofPlanMark(item))groups.push(scenery(item,bitmap));
@@ -408,7 +412,8 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
   // The courtyard's independent shells share one native colour sheet. Join
   // equal materials once; the original north plan stays a separate pass.
-  const courtyard=combineMeshes([
+  const dormShells=[
+    ...makeDormFirst(worldFromPixel,northAsset),
     ...makeDormMiddle(worldFromPixel,northAsset),
     ...makeDormPair(worldFromPixel,northAsset),
     ...makeDorm07Street(worldFromPixel,northAsset),
@@ -419,6 +424,9 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     ...makeDorm09Endwalls(worldFromPixel,northAsset),
     ...makeDorm08Roof(worldFromPixel,northAsset),
     ...makeDorm09Roof(worldFromPixel,northAsset),
+  ];
+  const courtyard=combineMeshes([
+    ...dormShells.map(g=>({...g,tiledStructure:true})),
     ...makeDorm07StreetPlates(worldFromPixel,northAsset),
   ]).map(g=>({...g,name:'r277-dorm-courtyard-material-'+g.tiledMaterial}));
   const verge=assets[SOUTH_VERGE_ART]?makeSouthVerge(world.bounds):[];
