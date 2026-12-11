@@ -1,0 +1,17 @@
+/* A folded survey slip clipped to the existing enamel place plate. */
+#location:has(.patrol-reading) {padding:6px 11px;gap:3px;}
+#location .patrol-place {font-size:13px;line-height:16px;white-space:nowrap;}
+#location .patrol-reading {display:flex;align-items:center;gap:5px;color:var(--brass);font:600 11px/14px var(--sans, sans-serif);white-space:nowrap;}
+.patrol-reading svg {flex:none;color:#aaaf91;}
+.patrol-reading kbd {font:700 10px/12px var(--mono);color:var(--text);padding:0 2px;border-bottom:1px solid #78765f;}
+.patrol-order {padding-left:6px;border-left:1px solid #71745d;}
+/* In a compact field view the foot address occupies the masthead's slot.
+   It remains a reading surface: no pointer or keyboard stop. */
+@media (min-width:720px) and (max-width:1000px) and (orientation:landscape) {
+ .tiled-campus #hud:has(#location .patrol-reading) #brand {visibility:hidden;}
+ .tiled-campus #location:has(.patrol-reading) {display:flex;left:12px;top:16px;padding:5px 7px;}
+ .tiled-campus #location .patrol-place {font-size:12px;letter-spacing:0;}
+ .tiled-campus #location .patrol-reading {gap:3px;font-size:10px;}
+ .tiled-campus .patrol-reading:has(.patrol-order) svg {display:none;}
+ .tiled-campus .patrol-order {padding-left:3px;}
+}

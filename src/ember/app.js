@@ -10,6 +10,8 @@ import {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRe
 import {LEGACY_RECOVERY_CAMP,campusRunTitle,clearCasualtyOrders,resolveCampusKnockout} from './campus-recovery.js';
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
 import {tiledFootPlace} from './tiled-place-name.js';
+import {patrolAction,patrolStrip} from './tiled-patrol-strip.js';
+import './tiled-patrol-strip.css';
 import {TACTICAL_POINT_ICONS} from './tiled-tactical-icons.js';
 import {containedMapPoint} from './tiled-tactical-map.js';
 import {resolveGroundPick} from './world-ground-pick.js';
@@ -1022,17 +1024,18 @@ function liftDormView(){
  rig.pitch=context.pitch;rig.update();ui.dirty=true;
  $('#world').focus({preventScroll:true});updateTiledDistrict();syncCameraAngles();
 }
-function updateTiledDistrict(){
+function updateTiledDistrict(door=tiledWorld.buildings.find(b=>tiledDoorReachable(nav,b,state.player))){
  const p=state.player,porch=dormApproachInSightline(nav,tiledWorld.getBuilding('dorm-08'),p);
  const location=tiledFootPlace(tiledWorld,p,porch),look=porch?dormLookContext():null;
- const key=location+(look?(look.pitch?'|below':'|clear'):'');
+ const action=(!look&&rpg&&!isWorldPaused())?patrolAction(currentGridVisit(),currentFieldNote(),currentAidVisit(),door):'';
+ const key=location+(look?(look.pitch?'|below':'|clear'):'|'+action);
  if(ui.lastDistrictName!==key){
   ui.lastDistrictName=key;
   const plaque=$('#location');plaque.classList.toggle('dorm-approach',!!look);
   plaque.innerHTML=look?'<strong>'+esc(location)+'</strong><span class="dorm-approach-line">'+EAVE_ROUTE_MARK+(look.pitch
    ?'<button type="button" id="dorm-look-up">'+DORM_APPROACH_COPY.look+'</button>'
    :'<span>'+esc(DORM_APPROACH_COPY.landmark.split(' · ').pop())+'</span>')+'</span>'
-   :esc(location)+'<br><span class="muted">校园 R277 · [M] 战术图 · [E] 交互</span>';
+   :patrolStrip(esc(location),action);
   const lift=plaque.querySelector('#dorm-look-up');if(lift)lift.onclick=liftDormView;
  }
 }
@@ -1096,8 +1099,8 @@ function checkActiveEdgePortal(){
  }
  if(tiledWorld){
   const p=state.player;
-  updateTiledDistrict();
-  const b=tiledWorld.buildings.find(x=>tiledDoorReachable(nav,x,p));
+  const b=tiledWorld.buildings.find(x=>tiledDoorReachable(nav,x,p))??null;
+  updateTiledDistrict(b);
   if(b){
    if(b.id===DORM_STUDY.buildingId){
     if(isWorldPaused()){promptEl.classList.add('hidden');return;}
@@ -1837,7 +1840,7 @@ function renderMap(){
 
 function renderTiledMap(){
  const body=ui.windows.map.querySelector('.body'),previous=document.activeElement?.dataset.tacticalPoint;
- body.innerHTML='<div class="weightline tactical-map-head"><span>校园战术图 · R277</span><b>N ↑</b></div><div class="tactical-map-stage"><canvas class="mapcanvas" aria-label="校园俯视图"></canvas></div><div class="tactical-map-dock"><div class="tactical-map-caption">只定位镜头</div><div class="tiled-districts" role="group" aria-label="镜头定位"></div></div>';
+ body.innerHTML='<div class="weightline tactical-map-head"><span>值守室 · 校园战术图</span><b>N ↑</b></div><div class="tactical-map-stage"><canvas class="mapcanvas" aria-label="校园俯视图"></canvas></div><div class="tactical-map-dock"><div class="tactical-map-caption">只定位镜头</div><div class="tiled-districts" role="group" aria-label="镜头定位"></div></div>';
  const canvas=body.querySelector('canvas'),g=canvas.getContext('2d'),dock=body.querySelector('.tiled-districts');
  canvas.width=352;canvas.height=480;
  const w=canvas.width,h=canvas.height,W=tiledMapImage.width,H=tiledMapImage.height;
@@ -2868,7 +2871,7 @@ async function boot(){
   }
   document.body.classList.add('tiled-campus');
   TXT.district=tiledWorld.start.name;
-  $('#location').innerHTML=esc(tiledWorld.start.name)+'<br><span class="muted">校园 R277 · [M] 战术图 · [E] 交互</span>';
+  $('#location').innerHTML=patrolStrip(esc(tiledWorld.start.name));
   $('#views [data-view="south"]').textContent='指挥所';
  }else{
   $('#loadtext').textContent='载入旧版校园模型…';
