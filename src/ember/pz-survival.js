@@ -1383,6 +1383,7 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
   }
 
   // 5. Campus Zombies AI (Continuous Shambling, Vision Cone Detection, Knockdown Pinning, Door Banging & Chase)
+  let contact = false;
   let nearbyThreats = 0;
   const now = performance.now() / 1000;
   for (let zi = 0; zi < pz.zombies.length; zi++) {
@@ -1544,6 +1545,7 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
       const stats = rpg.game.getCombatStats();
       const liningBonus = pz.weaponMods?.armorLining ? 0.25 : 0;
       const actualDmg = Math.max(3, Math.round(rawDmg * diff.dmgMult * (1 - Math.min(0.75, (stats.damageReduction || 0) + liningBonus))));
+      if(core.hp>0) contact=true;
       core.hp = Math.max(0, core.hp - actualDmg);
       p.health = Math.round((core.hp / core.maxHp) * 100);
       pz.lastDamageAt = now;
@@ -1646,6 +1648,7 @@ export function tickPzCampus(state, rpg, dt, isMoving, isFreeFn) {
     }
     ag.moving = Math.hypot(ag.x - ox, ag.z - oz) > 0.002;
   }
+  return contact;
 }
 
 

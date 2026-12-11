@@ -1,0 +1,13 @@
+#remote-injury-return {
+  display:inline-flex; align-items:center; gap:7px; min-height:26px; margin-left:auto;
+  padding:2px 6px; border:1px solid #b58362; border-left:3px solid #ef9875;
+  background:#402a20; color:#ffe7c7; font:700 12px/1.2 var(--font); white-space:nowrap; cursor:pointer;
+}
+#remote-injury-return[hidden] {display:none}
+#remote-injury-return:hover {background:#604032}
+#remote-injury-return:active {background:#30231c}
+#remote-injury-return:focus-visible {outline:2px solid #ffde90;outline-offset:-2px}
+#remote-injury-return kbd {padding:0 3px;border:1px solid #d4ad83;font:700 11px/15px var(--mono)}
+#survivor:has(#remote-injury-return:not([hidden])) > .ecg-box,
+#survivor:has(#remote-injury-return:not([hidden])) > #carry {display:none}
+#remote-injury-call {position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

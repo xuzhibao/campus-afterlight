@@ -9,6 +9,8 @@ import ICONS from './icons.json';
 import {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree} from './renderer.js';
 import {LEGACY_RECOVERY_CAMP,campusRunTitle,clearCasualtyOrders,resolveCampusKnockout} from './campus-recovery.js';
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
+import {buildingWatch,returnKey} from './tiled-inspection-watch.js';
+import './tiled-inspection-watch.css';
 import {tiledFootPlace} from './tiled-place-name.js';
 import {patrolAction,patrolStrip} from './tiled-patrol-strip.js';
 import './tiled-patrol-strip.css';
@@ -85,6 +87,8 @@ const ui={container:'supply',causalOpen:false,activityBacklog:new Map(),selected
 let rpg,services,scheduleUI,field,fieldUI,dungeonLedger,scheduleStamp='';
 let relayRoute=null,paintRelayMap=null;
 const stepRelay=makeRelayClock();
+const inspection=buildingWatch();
+let injuryKey,injuryCall;
 let model,rig,renderer,nav,ready=false,lastTick=performance.now(),lastPaint=0,lastStats=0,lastFieldSave=0,saveTimer,toastTimer,restoreTransition=null;
 function holdTransferredArchive(){
  if(loadFailure===ARCHIVE_HANDOFF)return false;
@@ -170,6 +174,10 @@ function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="w
  const tool=[['bag','bag','I'],['character','person','C'],['craft','wrench','K'],['services','services','T'],['schedule','schedule','Y'],['expedition','expedition','V'],['map','map','M'],['buildings','building','B'],['log','book','J'],['settings','settings','O']];$('#toolrail').innerHTML=tool.map(([id,icon,key])=>`<button title="${TXT[id]} [${key}]" aria-label="${TXT[id]}" data-tool="${id}">${img(icon)}<span class="key">${key}</span></button>`).join('');$('#toolrail').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)toggle(b.dataset.tool)};
  $('#views').onclick=e=>{if(e.target.dataset.view)setView(e.target.dataset.view)};
  $('#camera-angles').onclick=e=>{const button=e.target.closest('button');if(button?.id==='camera-quarter-turn')setCameraAngle('quarter-turn');else if(button?.dataset.angle)setCameraAngle(button.dataset.angle)};const qSel=$('#quick-scene-sel');if(qSel)qSel.onchange=e=>{if(e.target.value)switchScene(e.target.value);};renderHotbar();$('#hotbar').onclick=e=>{const b=e.target.closest('[data-use]');if(b)quickUse(b.dataset.use)};
+ if(IS_TILED_CAMPUS){
+  $('#survivor').insertAdjacentHTML('beforeend','<button type="button" id="remote-injury-return" hidden aria-keyshortcuts="U">受伤 · 回到身边 <kbd>U</kbd></button><span id="remote-injury-call" role="status" aria-live="polite"></span>');
+  injuryKey=$('#remote-injury-return');injuryCall=$('#remote-injury-call');injuryKey.onclick=returnFromInjury;
+ }
  $('#wound-notice').onclick=openWoundChart;
  $('#pz-stance-btn').onclick=()=>togglePzStance();
  $('#pz-flash-btn').onclick=()=>togglePzFlashlight();
@@ -895,7 +903,7 @@ function enterBuildingInterior(buildingId='dorm-08',floor=1,roomMode='living'){
   }
  }
  if(tiledWorld)stopActions();
- ui.indoor=scene;
+ endInspection();ui.indoor=scene;
  pz.zombies=scene.zombies;
  state.player.x=scene.spawn.x;
  state.player.z=scene.spawn.z;
@@ -1862,7 +1870,7 @@ function renderTiledMap(){
   const cx=p.pixel[0]/W*w,cz=p.pixel[1]/H*h;
   g.fillStyle='#e8c585';g.fillRect(cx-3,cz-3,6,6);g.strokeRect(cx-3,cz-3,6,6);
  }
- const look=(a,b)=>{rig.target=[a,4,b];rig.height=135;rig.follow=false;rig.update();ui.dirty=true;};
+ const look=(a,b)=>{endInspection();rig.target=[a,4,b];rig.height=135;rig.follow=false;rig.update();ui.dirty=true;};
  canvas.onclick=e=>{
   const point=containedMapPoint(canvas.getBoundingClientRect(),W,H,e.clientX,e.clientY);
   if(point)look(...worldFromPixel(...point));
@@ -2385,7 +2393,8 @@ function movePlayer(dt){
    if(veh)veh.yaw=p.yaw;
   }
  }
- tickPzCampus(state,rpg,dt,moved,ui.indoor?isFreeIndoor:isFree);
+ const contact=tickPzCampus(state,rpg,dt,moved,ui.indoor?isFreeIndoor:isFree);
+ updateInspectionInjury(contact);
  ui.dirty=true;
  if(moved&&rig.follow){rig.target=[p.x,4,p.z];rig.update();}
  if(moved)saveSoon();
@@ -2398,7 +2407,24 @@ function syncViewButtons(mode){
   button.setAttribute('aria-pressed',String(selected));
  }
 }
+function updateInspectionInjury(contact=false){
+ if(!injuryKey)return false;
+ const show=inspection.update(rig,state.player,!!(tiledWorld&&!ui.indoor&&!field?.active&&!state.pz?.knockoutPending&&!state.pz?.fallenSurvivor),contact);
+ if(injuryKey.hidden===show){
+  injuryKey.hidden=!show;
+  injuryCall.textContent=show?'幸存者受伤。按 U 回到身边。':'';
+ }
+ return show;
+}
+function endInspection(){inspection.end();if(injuryKey&&!injuryKey.hidden){injuryKey.hidden=true;injuryCall.textContent='';}}
+function returnFromInjury(){
+ if(!ready||restoreTransition||isWorldPaused()||!updateInspectionInjury())return false;
+ const book=ui.windows.buildings;
+ if(book&&!book.classList.contains('hidden'))hideWindow(book);
+ setView('follow');$('#world').focus({preventScroll:true});return true;
+}
 function setView(mode){
+ endInspection();
  if(tiledWorld&&!field?.active&&!ui.indoor){
   const [x0,z0,x1,z1]=tiledWorld.bounds,r=rig.canvas.clientWidth/Math.max(1,rig.canvas.clientHeight);
   const p=mode==='south'?tiledWorld.start:state.player;
@@ -2436,7 +2462,7 @@ function setCameraAngle(id){
 }
 function focusBuilding(b){
  if(tiledWorld){
-  frameTiledBuilding(rig,b);syncViewButtons('');
+  frameTiledBuilding(rig,b);inspection.begin(rig.target);updateInspectionInjury();syncViewButtons('');
   $('#status').textContent=buildingName(b)+' / '+(b.playableInterior?'到门口后按 [E] 进入。':'室外巡察 · 查看只移动镜头。');
  }else{
   rig.follow=false;rig.target=[b.x,9,b.z+5];rig.height=Math.max(90,b.w*.85,b.d*1.5);
@@ -2599,6 +2625,7 @@ function keyDown(e){
   return;
  }
  if(e.code==='Escape'){e.preventDefault();const pm=$('#pause-menu');if(pm&&!pm.classList.contains('hidden')){pm.classList.add('hidden');return;}if(!$('#dialog').classList.contains('hidden'))return $('#dialog').classList.add('hidden');if(!$('#menu').classList.contains('hidden'))return closeMenu();const top=Object.values(ui.windows).filter(w=>!w.classList.contains('hidden')).sort((a,b)=>(+b.style.zIndex||0)-(+a.style.zIndex||0))[0];if(top){hideWindow(top);return;}if(ui.queue.current||rpg.game.state.schedule.status==='running'){stopActions(TXT.interrupted);return;}showPauseMenu();return;}
+ if(returnKey(e)&&$('#menu').classList.contains('hidden')&&returnFromInjury()){e.preventDefault();return;}
  if(e.target?.closest?.('input,select,textarea')||!$('#dialog').classList.contains('hidden'))return;
  const shortcuts={KeyI:'bag',KeyC:'character',KeyK:'craft',KeyM:'map',KeyB:'buildings',KeyJ:'log',KeyO:'settings',KeyT:'services',KeyY:'schedule',KeyV:'expedition'};
  if(shortcuts[e.code]&&!e.repeat){
@@ -2619,7 +2646,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,[data-bandage-part],#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,[data-bandage-part],#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }
