@@ -125,10 +125,11 @@ function renderHotbar(){
   return `<button data-slot-idx="${i}" data-use="${type}" class="${row?(row.equipped?'equipped-slot':''):'empty-slot'}" title="${d.name} [${i+1}]"><em>${i+1}</em>${img(d.icon)}<i class="slot-cnt">${cnt}</i></button>`;
  }).join('');
 }
-function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="world" tabindex="0" aria-label="3D campus"></canvas><div id="hud"><div id="brand"><strong>${TXT.title}</strong><small>末日求生沙盒</small></div><div id="location">${TXT.district}<br><span class="muted">南生活区避难营地 · 封锁第 07 日</span></div><nav id="toolrail"></nav><div id="clock"><strong>16:42</strong><div>09 / 21 &nbsp; \u5b66\u671f\u7b2c 07 \u65e5</div><div>\u6674\u95f4\u591a\u4e91 &nbsp; 21 &#176;C</div></div><div id="camera-station"><div id="views" role="group" aria-label="观察范围"><select id="quick-scene-sel" class="qa-only qa-hidden" aria-label="12大场景切换" style="height:28px;font-size:11.5px;background:#141a15;color:#e8dec0;border:1px solid #5a6650;padding:0 6px;margin-right:4px"><option value="">🗺️ 12大场景直达...</option>${ALL_SCENES_ATLAS.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select><button type="button" data-view="full" aria-pressed="false">${TXT.full}</button><button type="button" data-view="south" aria-pressed="true" class="active">${TXT.south}</button><button type="button" data-view="follow" aria-pressed="false">${TXT.follow}</button></div><div id="camera-angles" role="group" aria-label="观察机位"><button type="button" data-angle="north" aria-pressed="false">${CAMERA_ANGLE_ICONS.north}<span>正北俯瞰</span></button><button type="button" data-angle="dimetric" aria-pressed="false">${CAMERA_ANGLE_ICONS.dimetric}<span>斜角巡察</span></button><button type="button" id="camera-quarter-turn" aria-label="斜角机位转向 90 度" title="斜角机位转向 90 度" disabled><span aria-hidden="true">↻</span> <span id="camera-bearing">90°</span></button></div><div id="tutorial-hud" class="hidden"></div></div><div id="compass">N &#8593;</div><div id="moodlerail" aria-label="PZ生存状态徽章栏"></div><div id="quest-tracker" class="hidden"></div><div id="causal-hud" class="causal-hud"></div><div id="start-screen" class="hidden"></div><div id="pause-menu" class="hidden"></div><div id="world-hover" class="hidden"></div><div id="worldlabels"></div><span id="grid-site-label" class="worldlabel hidden" aria-hidden="true"></span><span id="aid-site-label" class="worldlabel hidden" aria-hidden="true"></span><span id="field-note-label" class="worldlabel hidden" aria-hidden="true"></span><div id="combat-floaters"></div><div id="pz-tv-win" class="hidden" role="dialog" aria-label="瓦卢科技电视"></div><div id="edge-prompt" class="hidden" role="button" tabindex="0"></div><div id="playerlabel" class="worldlabel">${TXT.survivor}</div><div id="bottomhud"><div id="survivor"><b>${TXT.survivor}</b><span class="ecg-box" title="实时心率与应激波形"><svg viewBox="0 0 54 16" fill="none"><polyline id="ecg-line" points="0,9 10,9 14,3 18,14 22,6 26,11 30,9 54,9" stroke="#76b888" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span id="carry"></span></div><div id="vitals"><div><label>HP <span id="hptext"></span></label><div class="bar red"><i id="hpbar"></i></div></div><div><label>STA <span id="statext"></span></label><div class="bar"><i id="stabar"></i></div></div></div><div class="vitals-mini-grid" id="vitals-mini"></div><div id="hotbar"></div><div id="pzactions"><button id="pz-stance-btn" title="切换潜行/常速姿态 [X]">${SVG_HUD_ICONS.stance}<span>常速</span><kbd>X</kbd></button><button id="pz-flash-btn" title="开关战术手电筒光锥 [F]">${SVG_HUD_ICONS.flashlight}<span>手电</span><kbd>F</kbd></button><button id="pz-swing-btn" title="按住右键瞄准后左键挥砍，或点击直接挥砍">${SVG_HUD_ICONS.swing}<span>挥砍</span><kbd>左键</kbd></button><button id="pz-fire-btn" title="9mm手枪远程射击 [R]">${SVG_HUD_ICONS.firearm}<span id="pz-ammo-txt">射击 16</span><kbd>R</kbd></button><button id="pz-shout-btn" title="大声呼喊制造声波引开尸群 [H]">${SVG_HUD_ICONS.shout}<span>呼喊</span><kbd>H</kbd></button></div></div><div id="footer"><span id="status">${TXT.defaultHint}</span><span id="engine" class="qa-only qa-hidden"></span></div></div><div id="windows"></div><div id="queue" class="queue hidden"><div class="queuehead"><span>${TXT.action}</span><button id="collapseq" aria-label="collapse">&#8722;</button></div><div class="qbody"><strong id="qname"></strong><small id="qdetail"></small><div class="bar"><i id="qprogress"></i></div><small id="qnext"></small><div class="controls"><button id="pauseq">${TXT.pause}</button><button id="stopq">${TXT.stop}</button></div></div></div><div id="menu" class="hidden" role="menu"></div><div id="tooltip" class="hidden"></div><div id="toast" role="status"></div><div id="dialog" class="dialog-overlay hidden"></div><div id="loading"><b>${TXT.title}</b><progress></progress><small id="loadtext">\u8f7d\u5165\u6821\u56ed\u6a21\u578b...</small></div>`;
+function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="world" tabindex="0" aria-label="3D campus"></canvas><div id="hud"><div id="brand"><strong>${TXT.title}</strong><small>末日求生沙盒</small></div><div id="location">${TXT.district}<br><span class="muted">南生活区避难营地 · 封锁第 07 日</span></div><nav id="toolrail"></nav><div id="clock"><strong>16:42</strong><div>09 / 21 &nbsp; \u5b66\u671f\u7b2c 07 \u65e5</div><div>\u6674\u95f4\u591a\u4e91 &nbsp; 21 &#176;C</div></div><div id="camera-station"><div id="views" role="group" aria-label="观察范围"><select id="quick-scene-sel" class="qa-only qa-hidden" aria-label="12大场景切换" style="height:28px;font-size:11.5px;background:#141a15;color:#e8dec0;border:1px solid #5a6650;padding:0 6px;margin-right:4px"><option value="">🗺️ 12大场景直达...</option>${ALL_SCENES_ATLAS.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select><button type="button" data-view="full" aria-pressed="false">${TXT.full}</button><button type="button" data-view="south" aria-pressed="true" class="active">${TXT.south}</button><button type="button" data-view="follow" aria-pressed="false">${TXT.follow}</button></div><div id="camera-angles" role="group" aria-label="观察机位"><button type="button" data-angle="north" aria-pressed="false">${CAMERA_ANGLE_ICONS.north}<span>正北俯瞰</span></button><button type="button" data-angle="dimetric" aria-pressed="false">${CAMERA_ANGLE_ICONS.dimetric}<span>斜角巡察</span></button><button type="button" id="camera-quarter-turn" aria-label="斜角机位转向 90 度" title="斜角机位转向 90 度" disabled><span aria-hidden="true">↻</span> <span id="camera-bearing">90°</span></button></div><div id="tutorial-hud" class="hidden"></div></div><div id="compass">N &#8593;</div><div id="moodlerail" aria-label="PZ生存状态徽章栏"></div><div id="quest-tracker" class="hidden"></div><div id="causal-hud" class="causal-hud"></div><div id="start-screen" class="hidden"></div><div id="pause-menu" class="hidden"></div><div id="world-hover" class="hidden"></div><div id="worldlabels"></div><span id="grid-site-label" class="worldlabel hidden" aria-hidden="true"></span><span id="aid-site-label" class="worldlabel hidden" aria-hidden="true"></span><span id="field-note-label" class="worldlabel hidden" aria-hidden="true"></span><div id="combat-floaters"></div><div id="pz-tv-win" class="hidden" role="dialog" aria-label="瓦卢科技电视"></div><div id="edge-prompt" class="hidden" role="button" tabindex="0"></div><div id="playerlabel" class="worldlabel">${TXT.survivor}</div><div id="bottomhud"><div id="survivor"><b>${TXT.survivor}</b><span class="ecg-box" title="实时心率与应激波形"><svg viewBox="0 0 54 16" fill="none"><polyline id="ecg-line" points="0,9 10,9 14,3 18,14 22,6 26,11 30,9 54,9" stroke="#76b888" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span id="carry"></span></div><button type="button" id="wound-notice" hidden aria-controls="wound-chart"><strong>流血不止</strong><span class="wound-site"></span><span class="wound-action"><kbd>C</kbd> 查看伤处</span></button><div id="vitals"><div><label>HP <span id="hptext"></span></label><div class="bar red"><i id="hpbar"></i></div></div><div><label>STA <span id="statext"></span></label><div class="bar"><i id="stabar"></i></div></div></div><div class="vitals-mini-grid" id="vitals-mini"></div><div id="hotbar"></div><div id="pzactions"><button id="pz-stance-btn" title="切换潜行/常速姿态 [X]">${SVG_HUD_ICONS.stance}<span>常速</span><kbd>X</kbd></button><button id="pz-flash-btn" title="开关战术手电筒光锥 [F]">${SVG_HUD_ICONS.flashlight}<span>手电</span><kbd>F</kbd></button><button id="pz-swing-btn" title="按住右键瞄准后左键挥砍，或点击直接挥砍">${SVG_HUD_ICONS.swing}<span>挥砍</span><kbd>左键</kbd></button><button id="pz-fire-btn" title="9mm手枪远程射击 [R]">${SVG_HUD_ICONS.firearm}<span id="pz-ammo-txt">射击 16</span><kbd>R</kbd></button><button id="pz-shout-btn" title="大声呼喊制造声波引开尸群 [H]">${SVG_HUD_ICONS.shout}<span>呼喊</span><kbd>H</kbd></button></div></div><div id="footer"><span id="status">${TXT.defaultHint}</span><span id="engine" class="qa-only qa-hidden"></span></div></div><div id="windows"></div><div id="queue" class="queue hidden"><div class="queuehead"><span>${TXT.action}</span><button id="collapseq" aria-label="collapse">&#8722;</button></div><div class="qbody"><strong id="qname"></strong><small id="qdetail"></small><div class="bar"><i id="qprogress"></i></div><small id="qnext"></small><div class="controls"><button id="pauseq">${TXT.pause}</button><button id="stopq">${TXT.stop}</button></div></div></div><div id="menu" class="hidden" role="menu"></div><div id="tooltip" class="hidden"></div><div id="toast" role="status"></div><div id="dialog" class="dialog-overlay hidden"></div><div id="loading"><b>${TXT.title}</b><progress></progress><small id="loadtext">\u8f7d\u5165\u6821\u56ed\u6a21\u578b...</small></div>`;
  const tool=[['bag','bag','I'],['character','person','C'],['craft','wrench','K'],['services','services','T'],['schedule','schedule','Y'],['expedition','expedition','V'],['map','map','M'],['buildings','building','B'],['log','book','J'],['settings','settings','O']];$('#toolrail').innerHTML=tool.map(([id,icon,key])=>`<button title="${TXT[id]} [${key}]" aria-label="${TXT[id]}" data-tool="${id}">${img(icon)}<span class="key">${key}</span></button>`).join('');$('#toolrail').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)toggle(b.dataset.tool)};
  $('#views').onclick=e=>{if(e.target.dataset.view)setView(e.target.dataset.view)};
  $('#camera-angles').onclick=e=>{const button=e.target.closest('button');if(button?.id==='camera-quarter-turn')setCameraAngle('quarter-turn');else if(button?.dataset.angle)setCameraAngle(button.dataset.angle)};const qSel=$('#quick-scene-sel');if(qSel)qSel.onchange=e=>{if(e.target.value)switchScene(e.target.value);};renderHotbar();$('#hotbar').onclick=e=>{const b=e.target.closest('[data-use]');if(b)quickUse(b.dataset.use)};
+ $('#wound-notice').onclick=openWoundChart;
  $('#pz-stance-btn').onclick=()=>togglePzStance();
  $('#pz-flash-btn').onclick=()=>togglePzFlashlight();
  $('#pz-swing-btn').onclick=()=>campusMeleeSwing();
@@ -164,7 +165,7 @@ function clampWindows(){
 }
 function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimized');focusWindow(el);clampWindows();syncToolRail();if(id==='character')renderCharacter();if(id==='craft')renderCraft();if(id==='buildings')renderBuildings();if(id==='log')renderLog();if(id==='settings')renderSettings();if(id==='map')renderMap();if(id==='services')services.render();if(id==='schedule')scheduleUI.render(true);if(id==='expedition')fieldUI.render()}
 function toggle(id){if(!ready)return;if(id==='bag'){const open=ui.windows.bag.classList.contains('hidden');for(const n of ['bag','nearby']){if(open)show(n);else ui.windows[n].classList.add('hidden')}syncToolRail();renderInventories();return}if(ui.windows[id].classList.contains('hidden'))show(id);else hideWindow(ui.windows[id])}
-function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby,Math.max(78,innerWidth-390),260,356,340);win('character',TXT.character,Math.max(650,innerWidth-448),182,428,488);win('craft',TXT.craft,520,126,460,520);win('buildings',TXT.buildings,Math.max(620,innerWidth-364),165,332,484);win('map',TXT.map,175,115,620,520);win('log',TXT.log,100,200,430,335);win('settings',TXT.settings,180,160,420,442);win('services',TXT.services,Math.max(78,innerWidth-600),118,540,540);win('schedule',TXT.schedule,Math.max(78,innerWidth-450),130,420,500);win('expedition',TXT.expedition,Math.max(78,innerWidth-600),125,540,540);
+function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby,Math.max(78,innerWidth-390),260,356,340);win('character',TXT.character,Math.max(650,innerWidth-448),182,428,488);win('craft',TXT.craft,520,126,460,520);win('buildings',TXT.buildings,Math.max(620,innerWidth-364),165,332,484);win('map',TXT.map,175,115,620,520);win('log',TXT.log,100,200,430,335);ui.windows.character.id='wound-chart';win('settings',TXT.settings,180,160,420,442);win('services',TXT.services,Math.max(78,innerWidth-600),118,540,540);win('schedule',TXT.schedule,Math.max(78,innerWidth-450),130,420,500);win('expedition',TXT.expedition,Math.max(78,innerWidth-600),125,540,540);
  fieldUI=new CampusFieldUI(field,{element:ui.windows.expedition.querySelector('.body'),esc,changed:rpgChanged,dungeon:dungeonLedger,confirm:infoDialog,request:requestService,investigate:requestStory,icon:img,move:p=>{moveTo(p.x,p.z,p.name);return{ok:true,message:'正在前往现场目标；抵达后R交互或F拆除。'};}});
  scheduleUI=new CampusScheduleUI(rpg,{element:ui.windows.schedule.querySelector('.body'),esc,start:startSchedule,pause:pauseSchedule,changed:rpgChanged});
  services=new CampusServicesUI(rpg,{element:ui.windows.services.querySelector('.body'),esc,icon:id=>img(DEFS[id]?.icon||'scrap'),request:requestService,changed:rpgChanged,getWorldState:()=>state,onDeliverNpcQuest:()=>deliverNpcQuestSupply(state,()=>{const row=state.bag.find(i=>(i.type==='water'||i.type==='food')&&!i.equipped&&i.qty>=1);if(!row)return{ok:false,message:'背包中缺少可交付的饮用水或食物。'};row.qty-=1;if(row.qty<=0)state.bag.splice(state.bag.indexOf(row),1);rpg.capture();rpg.refresh();return{ok:true};},()=>{state.bag.push(stack('medkit',1),stack('scrap',3));rpg.capture();rpg.refresh();})});
@@ -1305,8 +1306,22 @@ function campusScavengeFloor(buildingId){
  renderInventories();if(ui.windows.buildings&&!ui.windows.buildings.classList.contains('hidden'))renderBuildings();
  ui.dirty=true;saveSoon();return res;
 }
+function openWoundChart(){
+ const notice=$('#wound-notice'),win=ui.windows.character;
+ if(notice.hidden)return;
+ ui.charTab='health';show('character');
+ const rect=win.getBoundingClientRect();
+ if(rect.bottom>innerHeight-8)win.style.top=Math.max(0,innerHeight-rect.height-8)+'px';
+ const action=win.querySelector('[data-bandage-part="'+notice.dataset.part+'"]');
+ action.scrollIntoView({block:'nearest'});action.focus({preventScroll:true});
+}
 function renderCharacter(){
  const el=ui.windows.character.querySelector('.body'),p=state.player,core=rpg.game.state;
+ const previousChart=ui.charTab==='health'&&el.querySelector('[data-tab="health"].active');
+ const chartScroll=previousChart?el.querySelector('.sheet').scrollTop:0;
+ const previousControl=previousChart&&el.contains(document.activeElement)?document.activeElement:null;
+ const chartFocus=previousControl?.matches('[data-bandage-part],[data-disinfect-part],[data-splint-part]')?
+  Object.entries(previousControl.dataset)[0]:null;
  el.innerHTML=`<div class="tabs">${['health','equipment','pzskills','attributes','skills'].map(t=>`<button data-tab="${t}" class="${t===ui.charTab?'active':''}">${TXT[t]}</button>`).join('')}</div><div class="sheet"></div>`;
  el.querySelector('.tabs').onclick=e=>{if(e.target.dataset.tab){ui.charTab=e.target.dataset.tab;renderCharacter();}};
  const sheet=el.querySelector('.sheet'),adapted=rpg.characterSheet(ui.charTab,esc);if(adapted!==null){sheet.innerHTML=adapted;return;}
@@ -1330,6 +1345,13 @@ function renderCharacter(){
   sheet.querySelectorAll('[data-disinfect-part]').forEach(btn=>{btn.onclick=()=>campusClinicalTreat(btn.dataset.disinfectPart,'disinfect');});
   sheet.querySelectorAll('[data-splint-part]').forEach(btn=>{btn.onclick=()=>campusClinicalTreat(btn.dataset.splintPart,'splint');});
   sheet.querySelectorAll('.anat-part[data-part]').forEach(g=>{g.onclick=()=>campusBandagePart(g.dataset.part);});
+  if(previousChart){
+   sheet.scrollTop=chartScroll;
+   if(chartFocus){
+    const [key,value]=chartFocus;
+    [...sheet.querySelectorAll('[data-bandage-part],[data-disinfect-part],[data-splint-part]')].find(button=>button.dataset[key]===value)?.focus({preventScroll:true});
+   }else if(previousControl?.id==='treat')sheet.querySelector('#treat').focus({preventScroll:true});
+  }
  }
  if(ui.charTab==='equipment'){
   sheet.innerHTML='<div class="sectionlabel">'+TXT.equipment+' / 耐久度</div>'+[['weapon','主手'],['body','防护'],['pack','背包']].map(([slot,label])=>{
@@ -2138,7 +2160,16 @@ function updateHUD(){
  const rail=$('#moodlerail');
  if(rail){
   const moodles=computeMoodles(state,cw,cap);
-  rail.innerHTML=moodles.map(m=>{
+  const notice=$('#wound-notice'),bleed=tiledWorld&&!field?.active?moodles.find(m=>m.id==='bleeding'):null;
+  notice.hidden=!bleed;
+  if(bleed){
+   notice.dataset.part=bleed.sites[0].id;
+   const label=bleed.sites.length===1?bleed.sites[0].short:bleed.sites.length+' 处伤口';
+   const site=notice.querySelector('.wound-site');
+   if(site.textContent!==label)site.textContent=label;
+   notice.title=bleed.desc;
+  }
+  rail.innerHTML=moodles.filter(m=>m!==bleed).map(m=>{
    const sev=m.severity||1;
    const pips=[4,3,2,1].map(k=>`<i class="${k<=sev?'on':''}"></i>`).join('');
    return `<div class="moodle-badge ${m.level}" title="${esc(m.title+'：'+m.desc)}"><span class="m-icon">${m.svg||m.icon}</span><div class="m-info"><b>${esc(m.title)}</b><small>${esc(m.short||m.desc)}</small></div><span class="moodle-pips">${pips}</span></div>`;
@@ -2479,7 +2510,8 @@ function keyDown(e){
  if(shortcuts[e.code]&&!e.repeat){
   e.preventDefault();
   const previous=document.activeElement,map=ui.windows.map;
-  toggle(shortcuts[e.code]);
+  if(e.code==='KeyC'&&!$('#wound-notice').hidden&&(ui.windows.character.classList.contains('hidden')||ui.charTab!=='health'))openWoundChart();
+  else toggle(shortcuts[e.code]);
   if(e.code==='KeyM'&&!map.classList.contains('hidden')){
    const first=map.querySelector('[data-tactical-point],[data-dorm-walk]');
    if(first){
@@ -2489,7 +2521,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,[data-bandage-part],#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }

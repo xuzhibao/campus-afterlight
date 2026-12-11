@@ -119,6 +119,21 @@ describe('Project Zomboid (PZ) × CDDA × Tarkov Core Survival & MCP v6.0 Mechan
     assert.ok(ids.includes('stance'));
   });
 
+  it('reports only currently bleeding wound sites, dropping each independently after a dressing', () => {
+    const state = makeMockState(), parts = state.pz.parts;
+    Object.assign(parts.rightArm, { wound:'scratch', bandaged:false });
+    Object.assign(parts.leftLeg, { wound:'laceration', bandaged:false });
+    Object.assign(parts.head, { wound:'scratch', bandaged:true });
+    const current = () => computeMoodles(state).find(m => m.id === 'bleeding');
+    assert.deepEqual(current().sites, [{id:'rightArm',short:'右臂'},{id:'leftLeg',short:'左腿'}]);
+    assert.equal(current().level, 'critical');
+    bandagePart(state,'rightArm',()=>({ok:true}));
+    assert.deepEqual(current().sites, [{id:'leftLeg',short:'左腿'}]);
+    assert.equal(current().level, 'danger');
+    bandagePart(state,'leftLeg',()=>({ok:true}));
+    assert.equal(current(), undefined);
+  });
+
   it('bandages, disinfects, and splints wounded body parts and levels up First Aid proficiency', () => {
     const state = makeMockState();
     const rpg = makeMockRpg(state);

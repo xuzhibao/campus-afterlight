@@ -664,6 +664,22 @@ img {
   gap: 8px;
 }
 
+/* A blood tag slips out of the survivor's chest rig only for an open wound. */
+#wound-notice {
+  display:flex; align-items:center; gap:8px; width:100%; min-height:26px;
+  margin:0 0 7px; padding:2px 7px; text-align:left; color:#f5d9bb;
+  border:1px solid #975e4e; border-left:3px solid #df8d71;
+  background:linear-gradient(90deg,#59382d,#372b25 72%); font:600 12px/1.25 var(--font);
+  cursor:pointer;
+}
+#wound-notice[hidden] { display:none; }
+#wound-notice .wound-site { color:#e5c2a8; }
+#wound-notice .wound-action { margin-left:auto; display:flex; align-items:center; gap:5px; white-space:nowrap; }
+#wound-notice kbd { padding:0 4px; color:#fff2d3; border:1px solid #cb9d75; font:700 11px/15px var(--mono); }
+#wound-notice:hover { background:#654133; }
+#wound-notice:focus-visible, #wound-chart [data-bandage-part]:focus-visible { outline:2px solid #f8d698; outline-offset:-2px; }
+#wound-notice:active { background:#352720; }
+
 /* Live ECG Heartbeat Monitor Box */
 .ecg-box {
   width: 54px;

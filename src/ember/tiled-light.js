@@ -1,3 +1,4 @@
+import {eastTreePlanting,eastTreeCrowns} from './tiled-look-east-tree-roots.js';
 // World-fixed late-afternoon daylight. The colour shell and the shadow
 // camera share this exact unit vector; a quarter turn moves only the view.
 const sun=[-.645,.754,.125],len=Math.hypot(...sun);
@@ -25,10 +26,18 @@ export function makeTiledContactField(world,parts=[],worldFromPixel){
   }
  };
  for(const b of world.buildings)write(...b.bounds,4.0,b.h>=8?.74:.56);
- for(const part of parts){
+ for(const part of parts.flatMap(eastTreeCrowns)){
   if(part.role!=='canopy'||part.pixelRect[2]>114||part.pixelRect[3]>132)continue;
-  const [x,z]=worldFromPixel(...part.footPx);
-  write(x-.1,z-.08,x+.1,z+.08,2.4,.33,.82);
+  const tree=eastTreePlanting(part);
+  if(tree){
+   // Short, earth-fixed contact where the visible trunk enters the verge.
+   // Replace the old bounding-box shadow; never stack both impressions.
+   const [x,z]=worldFromPixel(tree.x,tree.z);
+   write(x-.10,z-.10,x+.24,z+.06,1.98,.61,.84);
+  }else{
+   const [x,z]=worldFromPixel(...part.footPx);
+   write(x-.1,z-.08,x+.1,z+.08,2.4,.33,.82);
+  }
  }
  return {rgba,width,height,bounds:[x0,z0,x1,z1]};
 }

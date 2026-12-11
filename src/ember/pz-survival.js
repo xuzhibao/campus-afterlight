@@ -528,15 +528,17 @@ export function computeMoodles(state, carryWeight = 0, maxWeight = 25) {
   // 1. Bleeding check
   const bleedingParts = Object.entries(pz.parts || {}).filter(([, v]) => v.wound !== 'none' && !v.bandaged);
   if (bleedingParts.length > 0) {
+    const sites = BODY_PARTS.filter(part => bleedingParts.some(([id]) => id === part.id)).map(({ id, short }) => ({ id, short }));
     moodles.push({
+      sites,
       id: 'bleeding',
       level: bleedingParts.length >= 2 ? 'critical' : 'danger',
       severity: bleedingParts.length >= 2 ? 4 : 3,
       icon: '🩸',
       svg: SVG_MOODLE_ICONS.bleeding,
       title: '流血不止',
-      short: '动脉失血',
-      desc: `${bleedingParts.map(([k]) => BODY_PARTS.find(b => b.id === k)?.short || k).join('、')}正在失血！按 [C] 用洁净绷带包扎。`,
+      short: '伤口出血',
+      desc: `${sites.map(site => site.short).join('、')}正在失血！按 [C] 用洁净绷带包扎。`,
     });
   }
 
