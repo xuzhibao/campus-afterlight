@@ -1,4 +1,5 @@
-import {worldFromPixel} from './tiled-campus.js';
+import {worldFromPixel,pixelFromWorld} from './tiled-campus.js';
+import {isDormCrosscourtOccupiedPixel} from './tiled-dorm-crosscourt-mask.js';
 import {SOUTH_MATTE_PX} from './tiled-south-matte.js';
 
 const backdropMargins=SOUTH_MATTE_PX.map(([l,t,r,b])=>[...worldFromPixel(l,t),...worldFromPixel(r,b)]);
@@ -11,6 +12,10 @@ export function resolveGroundPick(entity, pos, bounds) {
     const [west, north, east, south] = bounds;
     if (pos[0] < west || pos[0] >= east || pos[2] < north || pos[2] >= south) return null;
     if (backdropMargins.some(([l,t,r,b])=>pos[0]>=l&&pos[0]<r&&pos[2]>=t&&pos[2]<b)) return null;
+    // The two stone strips are grounds for inspection. Only a ray on the
+    // surveyed occupied paving is inert; orders on the neighbouring turf stand.
+    const [px,py]=pixelFromWorld(pos[0],pos[2]);
+    if (isDormCrosscourtOccupiedPixel(px,py)) return null;
   }
   return {kind:'ground',pos};
 }

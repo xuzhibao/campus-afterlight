@@ -8,6 +8,7 @@ import {TILED_ANNEX_ZINC_PARTS,TILED_ANNEX_ZINC_REPLACES} from './tiled-look-ann
 import {TILED_DISTRIBUTION_POWER,TILED_DISTRIBUTION_PARTS,TILED_DISTRIBUTION_LIGHTS,TILED_DISTRIBUTION_REPLACES_SPRITES} from './tiled-look-distribution.js';
 import {TILED_EAST_CABINET_PARTS,TILED_EAST_CABINET_REPLACES_SPRITES,TILED_EAST_CABINET_GROUND} from './tiled-look-distribution-cabinet.js';
 import {makeDormCourtPaving} from './tiled-look-dorm-court.js';
+import {CROSSCOURT_ART,makeDormCrosscourts} from './tiled-look-dorm-crosscourts.js';
 import {DORM_PROMENADE_ART,makeDormPromenade} from './tiled-look-dorm-promenade.js';
 import {TILED_DORM_THRESHOLD_PARTS} from './tiled-look-dorm-threshold.js';
 import {makeDormPair,DORM_PAIR_REPLACES} from './tiled-look-dorm-pair.js';
@@ -417,6 +418,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
   if(assets[DORM_PROMENADE_ART])groups.push(makeDormPromenade(worldFromPixel));
+  if(assets[CROSSCOURT_ART])groups.push(makeDormCrosscourts(worldFromPixel));
   // The courtyard's independent shells share one native colour sheet. Join
   // equal materials once; the original north plan stays a separate pass.
   const dormShells=[
@@ -454,7 +456,7 @@ export async function loadTiledCampus(baseUrl,makeBox){
   const look=art.look?await fetchJSON(base+art.look):null;
   if(look&&art.facadeWeather)look.weather=await fetchJSON(base+art.facadeWeather);
   const pages=spriteAtlas.pages.map(x=>typeof x==='string'?x:x.file);
-  const names=[DORM_PROMENADE_ART,SOUTH_VERGE_ART,EAST_TWIN_ART,art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
+  const names=[CROSSCOURT_ART,DORM_PROMENADE_ART,SOUTH_VERGE_ART,EAST_TWIN_ART,art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
   const assets=Object.fromEntries(await Promise.all(names.map(async file=>[file,await loadImage(base+file)])));
   return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites,look}),
     mapImage:assets[art.northReference]};

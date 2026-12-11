@@ -4,25 +4,25 @@
 
 `npm ci` 安装依赖，`npm run dev` 启动游戏。默认入口载入 Tiled R277 全校，开局位于西侧指挥所。按 M 查看六个地标，按 B 查楼，滚轮缩放；「正北俯瞰」对照原画，「斜角巡察」可从四方查看场景。「步行前往」让角色沿校园道路出发，任务需要走到现场操作。
 
-离线游玩包：完成构建后执行 `python3 scripts/package-local-play.py --build dist --out ../EmberCampus-Play.zip`（Windows 可用 `py -3` 替换 `python3`）。整包解压，双击 `Play-Campus.cmd`。升级时先关旧版启动窗口，再从新目录启动；使用原浏览器打开 `http://127.0.0.1:17846/`，选「继续求生档案」。
+离线游玩包：完成构建后执行 `python3 scripts/package-local-play.py --build dist --out ../EmberCampus-Play.zip`（Windows 可用 `py -3` 替换 `python3`）。整包解压，双击 `Play-Campus.cmd`。升级时先在旧版保存并关闭该游戏的所有浏览器标签，再关闭旧版启动窗口，从新目录启动；使用原浏览器打开 `http://127.0.0.1:17846/`，选「继续求生档案」。
 
-东侧 07A、07B 是[同一栋长宿舍楼的两个门厅](docs/tiled-r277-dorm07-street.md)。沿东路顺着街面上两块「07B」铜牌南行，从街底向西折返；两边门厅均保持关闭。宿舍外的位置牌按角色脚下的楼号和方位更新，打开战术图查看别处不会改变所在地点。
+东侧 07A、07B 是[同一栋长宿舍楼的两个门厅](docs/tiled-r277-dorm07-street.md)。按 B 可在「室外巡察」找到同一条 07 号登记，只列外墙和步道；08 号一楼书房和食堂列在「开放楼门」，到门前可推门。沿东路顺着街面上两块「07B」铜牌南行，从街底向西折返；两边门厅均保持关闭。宿舍外的位置牌按角色脚下的楼号和方位更新，打开战术图查看别处不会改变所在地点。
 
 从 07B 向北看，05 是褐色砖墙和三台屋顶风机，06 是绿锌屋面和两只封盖水桶。回到街尾可以俯看旧砖排水沟、冷床和防风林。护岸外的地面不接收移动和标记；已下达的行军命令继续执行。见[南校界美术与验收](docs/tiled-r277-southern-rim.md)。
 
 室外运行代码在 `src/ember/`，地图在 `public/ember-campus/tiled-r277/`。见[地图与坐标](docs/tiled-r277-world.md)、[宿舍双坡屋顶](docs/tiled-r277-dorm-roofs.md)、[08 北院阅览窗与楼梯间](docs/tiled-r277-dorm08-north-art.md)、[09 号东侧楼梯窗与西侧圆风口](docs/tiled-r277-dorm09-ends.md)及[东站检修步道](docs/tiled-r277-grid-service.md)。`npm test` 执行回归，`npm run build` 生成发行构建。旧 GLB 校园保留在 `?campus=legacy`，使用独立档案。早期源码包移植见[P0 记录](docs/p0-archive-refactor.md)。
 
-东侧树街与 07A、07B 门前的铺石、门槛和原图坐标见[宿舍街地面](docs/tiled-r277-dorm-promenade.md)。
+东侧树街与 07A、07B 门前的铺石、门槛和原图坐标见[宿舍街地面](docs/tiled-r277-dorm-promenade.md)。在 02/04 与 04/06 之间，横向灰石带沿原图占用边界收口；点它不会改掉已下的行军命令。东侧两处巷口、旧草地与纵道仍按原路通行。
 
 再向北走到 03、04。03 屋面的大罩落在压筋钢板上，转到端墙能看见八角风罩。04 的斜撑下面透空，沿南墙斜看，五片遮阳板从各自的窗外挑出。两栋共 194 扇朝南的窗沿用原 Tiled 位置，宿舍门保持关闭。见[03/04 的现场与原图](docs/tiled-r277-dorm03-04.md)。
 
 重伤后，救援队会把幸存者带回西侧指挥所。旧的个人行动停止，余白仍在执行已接下的巡检。第三次重伤或硬核阵亡会留下角色记录；返回标题可再读记录，选择接班才换人。小屏横向游玩时，补给工单和行动队列分开，方向和物资交互仍由角色在现场完成。
 
-将「宿舍街地面」累计源码包放在已克隆的 campus-afterlight 仓库根目录，另开游玩目录即可保留手头分支：
+将「宿舍横巷与建筑簿」累计源码包放在已克隆的 campus-afterlight 仓库根目录，另开游玩目录即可保留手头分支：
 ```sh
-git fetch --no-tags "./EmberCampus_R277_Dorm_Street_Paving.bundle" refs/heads/dot/campus-camera-presets
-git worktree add --detach ../campus-r277-dorm-street FETCH_HEAD
-cd ../campus-r277-dorm-street
+git fetch --no-tags "./EmberCampus_R277_Dorm_Crosscourts.bundle" refs/heads/dot/campus-camera-presets
+git worktree add --detach ../campus-r277-dorm-crosscourts FETCH_HEAD
+cd ../campus-r277-dorm-crosscourts
 npm ci
 npm run dev
 ```

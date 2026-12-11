@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {prepareTiledWorld,tiledDoorReachable} from '../src/ember/tiled-campus.js';
+import {tiledBuildingOrders} from '../src/ember/tiled-building-orders.js';
+import {CameraRig} from '../src/ember/camera-rig.js';
+import {tiledRegisterSites,tiledRegisterEntry,frameTiledBuilding} from '../src/ember/tiled-building-register.js';
+
+const read=id=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+id+'.json',import.meta.url)));
+const world=prepareTiledWorld(read('r277-world'),read('buildings'),read('game-bindings'));
+const sites=tiledRegisterSites(world.buildings),site=id=>sites.find(s=>s.b.id===id);
+const keys=r=>r.orders.map(([key])=>key);
+const near=b=>({x:b.entrance[0],z:b.entrance[2]});
+
+test('33 source volumes form 16 named register locations; 07A and B share the one authored building',()=>{
+ assert.equal(world.buildings.length,33);
+ assert.equal(sites.length,16);
+ assert.deepEqual(sites.filter(s=>s.b.playableInterior).map(s=>s.b.id),['dorm-08','dining-01']);
+ assert.deepEqual(sites.filter(s=>s.b.id.startsWith('dorm-07')).map(s=>s.b.tmxObjectId),[363]);
+ const seven=tiledRegisterEntry(world.nav,site('dorm-07'),world.start);
+ assert.match(seven.note,/07A、07B 楼门关闭/);
+ for(const s of sites.filter(s=>!s.b.playableInterior)){
+  const p=near(s.b),row=tiledRegisterEntry(world.nav,s,p,{barricade:{planks:3,maxPlanks:4,scavengedFloors:2}});
+  assert.doesNotMatch(row.note,/搜|板|\d\s*[F层]|开放/);
+  assert.ok(keys(row).every(k=>['focus','outside'].includes(k)));
+  assert.ok(keys(row).includes('focus'));
+  assert.ok(keys(row).every(k=>tiledBuildingOrders(world.nav,s.b,p).some(([right])=>right===k)));
+  if(s.compound){
+   assert.deepEqual(keys(row),['focus']);
+   for(const b of world.buildings.filter(b=>b.clusterId===s.b.clusterId)){
+    assert.ok(b.bounds[0]>=s.frame.x-s.frame.w/2-1e-5&&b.bounds[2]<=s.frame.x+s.frame.w/2+1e-5);
+    assert.ok(b.bounds[1]>=s.frame.z-s.frame.d/2-1e-5&&b.bounds[3]<=s.frame.z+s.frame.d/2+1e-5);
+   }
+  }
+ }
+});
+
+test('B, E and the world menu agree at both bound doors; the food register uses real counters, the study its own receipt',()=>{
+ for(const id of ['dorm-08','dining-01']){
+  const s=site(id),b=s.b;
+  for(const p of [world.start,near(b),{x:b.x,z:b.bounds[1]-.5}]){
+   const row=tiledRegisterEntry(world.nav,s,p,{barricade:{planks:2,maxPlanks:4,scavengedFloors:1},searched:true});
+   assert.deepEqual(keys(row),tiledBuildingOrders(world.nav,b,p).map(([key])=>key).filter(k=>k!=='mark'));
+   assert.equal(keys(row).includes('enter'),tiledDoorReachable(world.nav,b,p));
+   if(id==='dining-01'){
+    assert.match(row.note,/门板 2\/4 · 已搜 1\/3 层/);
+    assert.equal(keys(row).includes('brace'),tiledDoorReachable(world.nav,b,p));
+   }else{
+    assert.match(row.note,/一楼书房.*衣柜已搜空/);
+    assert.doesNotMatch(row.note,/防暴板|已搜 \d|6F/);
+    assert.doesNotMatch(tiledRegisterEntry(world.nav,s,p).note,/搜空/);
+   }
+  }
+ }
+});
+test('indoors the campus register never moves the camera beyond the room or sends cross-campus orders',()=>{
+ for(const s of sites)assert.deepEqual(tiledRegisterEntry(world.nav,s,near(s.b),{inside:true}).orders,[]);
+});
+
+test('looking at a building preserves the active bearing and fits the entire site in all five play views',()=>{
+ for(const s of sites){
+  for(const [width,height] of [[854,480],[1366,768]]){
+   for(let angle=0;angle<5;angle++){
+    const rig=new CameraRig({clientWidth:width,clientHeight:height});
+    rig.setAnglePreset(angle===0?'north':'dimetric');
+    for(let q=1;q<angle;q++)rig.turnDimetric();
+    const orientation=[rig.yaw,rig.pitch,rig.anglePreset,rig.dimetricIndex];
+    const b=s.frame;
+    frameTiledBuilding(rig,b);
+    assert.deepEqual([rig.yaw,rig.pitch,rig.anglePreset,rig.dimetricIndex],orientation);
+    for(const x of [b.x-b.w/2,b.x+b.w/2])for(const z of [b.z-b.d/2,b.z+b.d/2])for(const y of [3.25,3.25+b.h]){
+     const p=rig.project([x,y,z]);
+     assert.ok(p.x>width*.05&&p.x<width*.95&&p.y>height*.05&&p.y<height*.95,s.b.id);
+    }
+   }
+  }
+ }
+});

@@ -2685,3 +2685,12 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .tiled-campus #queue .bar { margin:4px 0; height:5px; }
   .tiled-campus #queue .controls { margin-top:5px; }
 }
+
+/* Fold-out campus register: place above, available orders on a separate line. */
+.tiled-campus .register-row {display:block;padding:8px 12px;}
+.tiled-campus .register-row b {line-height:1.45;}
+.tiled-campus .register-row small {display:block;line-height:1.5;}
+.tiled-campus .register-controls {display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;}
+.tiled-campus .register-controls button {white-space:nowrap;}
+.tiled-campus .register-controls button:focus-visible {outline:2px solid var(--brass);outline-offset:1px;}
+.tiled-campus .register-heading {margin:10px 12px 6px;color:var(--brass);}
