@@ -26,3 +26,23 @@ test('physical porch and dining entrance keep their identities when camera and m
  assert.equal(place(1384,3494),'08号宿舍 · 南廊');assert.equal(place(528,3664),'南区食堂');
  const p=foot(1215.85,3676),names=['north','follow','full','dimetric'].map(mode=>tiledFootPlace(world,{...p,mode,target:world.point(353)}));assert.deepEqual(new Set(names),new Set(['09号宿舍 · 西侧']));
 });
+test('the three visible R45 east-walk numbers identify the actual feet beside their painted marks',()=>{
+ const ids=[733,734,735];
+ const marks=world.manifest.authoredObjects.filter(o=>ids.includes(o.id));
+ assert.deepEqual(marks.map(o=>[o.layerId,o.name,o.footOpaquePx]),[
+  [94,'02 区号',[2566.5,3251]],[94,'04 区号',[2566.5,3435]],[94,'06 区号',[2566.5,3623]],
+ ]);
+ for(const [i,mark] of marks.entries()){
+  const [u,v]=mark.footOpaquePx,label='宿舍东步道 · '+mark.name.replace(' ','');
+  assert.equal(place(...mark.footOpaquePx),label);
+  assert.equal(place(u-9,v-7),label);  // Across the painted numeral.
+  assert.equal(place(u,v+17),'南生活区'); // Outside the local plate.
+  assert.equal(place(...mark.footPx),['04','06','07'][i]+'号宿舍 · 东侧'); // Transparent crop bottom reaches the next dorm.
+  const p=foot(u,v);
+  assert.equal(tiledFootPlace(world,{...p,target:world.point(353),mode:'north'}),label);
+  assert.equal(tiledFootPlace(world,{...world.start,target:p,mode:'dimetric'}),world.start.name);
+ }
+ assert.equal(place(2632,3416),'南生活区'); // #736 standing directional sign, across the walk.
+ assert.equal(place(2565,3648),'南生活区'); // Separate #737 arrow to 07B.
+ assert.equal(place(2515,3788),'07号宿舍 · 南侧'); // #738 southern turn.
+});

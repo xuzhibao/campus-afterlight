@@ -1,8 +1,23 @@
+import {worldFromPixel} from './tiled-campus.js';
+
 // Player-facing place names only. These regions never grant movement or an interaction.
 // R210 yard (#1186–1189), R16 tower/platform (#548–553), and the #353
 // tactical approach occupy three contiguous patches, expressed in native tiles.
 // Half-open patch bounds leave the south residential road outside the station.
 const relayPatches=[[41,84,47,93],[45,89,51,93],[43,93,47,96]];
+const courtSigns=new WeakMap();
+function eastWalkSign(world,p){
+ let signs=courtSigns.get(world.manifest);
+ if(!signs){
+  // R45 painted the three district numbers on the walk. Their opaque feet
+  // lie on the paint; the nominal 64px Tiled pivots sit ten metres south.
+  signs=world.manifest.authoredObjects.filter(o=>o.layerId===94&&o.id>=733&&o.id<=735&&o.visible)
+   .map(o=>({foot:worldFromPixel(...o.footOpaquePx),label:'宿舍东步道 · '+o.name.replace(' ','')}));
+  courtSigns.set(world.manifest,signs);
+ }
+ const r=world.nav.cell/2;
+ return signs.find(({foot:[x,z]})=>(p.x-x)**2+(p.z-z)**2<r*r)?.label;
+}
 function besideDorm(world,p){
  const reach=1.5*world.nav.cell;
  let closest=null,best=reach*reach;
@@ -23,6 +38,8 @@ export function tiledFootPlace(world,p,atStudyPorch=false){
  if(dining?.playableInterior&&Math.hypot(dining.entrance[0]-p.x,dining.entrance[2]-p.z)<11)return '南区食堂';
  const dorm=besideDorm(world,p);
  if(dorm)return dorm;
+ const sign=eastWalkSign(world,p);
+ if(sign)return sign;
  const nearest=world.tactical.reduce((a,b)=>(b.x-p.x)**2+(b.z-p.z)**2<(a.x-p.x)**2+(a.z-p.z)**2?b:a);
  if(nearest.id!==353)return nearest.name;
  const {cell,origin}=world.nav,x=(p.x-origin[0])/cell,y=(p.z-origin[1])/cell;
