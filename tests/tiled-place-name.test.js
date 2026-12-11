@@ -20,7 +20,22 @@ test('R16 platform, R210 north working yard and #353 southern approach retain th
  assert.equal(place(1424,3073),'南生活区');assert.equal(place(1424,3264),'南生活区');
  assert.equal(place(1280,2880),'校园道路');
  for(const p of world.tactical)assert.equal(place(...p.pixel),p.name);
- assert.equal(place(386,2858),'西侧指挥所'); // Original west relay #255 stays in its own command district.
+});
+test('west patrol names follow the walking feet, not the camera, the tin behind the rail or the six public pins',()=>{
+ const command='西侧指挥所',relay='西侧旧中继',stand='田径场西看台';
+ assert.equal(place(336,2896),command); // #351 public register and spawn.
+ assert.equal(place(374.5,2858),relay); // #255 original painted feet.
+ assert.equal(place(386,2858),relay); // Signed approach.
+ assert.equal(place(399,2858),relay); assert.equal(place(401,2858),command);
+ assert.equal(place(438,2704),stand); assert.equal(place(423,2704),stand);
+ assert.equal(place(421,2704),command);
+ assert.equal(place(450,2705),command); // In range by radius alone; blocked terrace.
+ assert.equal(place(515,2703),command); // #474 original equipment box across the rail.
+ const survivor=foot(438,2704);
+ assert.equal(tiledFootPlace(world,{...survivor,target:world.point(353),mode:'north'}),stand);
+ assert.equal(tiledFootPlace(world,{...world.start,target:survivor,mode:'dimetric'}),command);
+ assert.equal(world.tactical.length,6);
+ for(const pin of world.tactical)assert.equal(place(...pin.pixel),pin.name);
 });
 test('physical porch and dining entrance keep their identities when camera and menu cues disappear',()=>{
  assert.equal(place(1384,3494),'08号宿舍 · 南廊');assert.equal(place(528,3664),'南区食堂');

@@ -1,10 +1,23 @@
-import {worldFromPixel} from './tiled-campus.js';
+import {tiledLineClear,worldFromPixel} from './tiled-campus.js';
+import {WEST_RELAY_NOTE} from './tiled-field-note.js';
+import {WEST_STAND_AID} from './tiled-aid-cache.js';
 
 // Player-facing place names only. These regions never grant movement or an interaction.
 // R210 yard (#1186–1189), R16 tower/platform (#548–553), and the #353
 // tactical approach occupy three contiguous patches, expressed in native tiles.
 // Half-open patch bounds leave the south residential road outside the station.
 const relayPatches=[[41,84,47,93],[45,89,51,93],[43,93,47,96]];
+// Within the command district, name only the public side of each field stop.
+// Use the existing walking approaches, never the marker art across the rail.
+const westStops=[
+ [WEST_RELAY_NOTE,WEST_RELAY_NOTE.name],
+ [WEST_STAND_AID,'田径场西看台'],
+].map(([site,label])=>({foot:worldFromPixel(...site.approachPx),reach:site.reach,label}));
+function westStopAt(nav,p){
+ for(const {foot,reach,label} of westStops){
+  if(Math.hypot(p.x-foot[0],p.z-foot[1])<=reach&&tiledLineClear(nav,[p.x,p.z],foot))return label;
+ }
+}
 const courtSigns=new WeakMap();
 function eastWalkSign(world,p){
  let signs=courtSigns.get(world.manifest);
@@ -41,6 +54,7 @@ export function tiledFootPlace(world,p,atStudyPorch=false){
  const sign=eastWalkSign(world,p);
  if(sign)return sign;
  const nearest=world.tactical.reduce((a,b)=>(b.x-p.x)**2+(b.z-p.z)**2<(a.x-p.x)**2+(a.z-p.z)**2?b:a);
+ if(nearest.id===351)return westStopAt(world.nav,p)??nearest.name;
  if(nearest.id!==353)return nearest.name;
  const {cell,origin}=world.nav,x=(p.x-origin[0])/cell,y=(p.z-origin[1])/cell;
  if(relayPatches.some(([l,n,r,s])=>x>=l&&x<r&&y>=n&&y<s))return nearest.name;
