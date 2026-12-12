@@ -1,3 +1,4 @@
+import {makeNorthTeaching,NORTH_TEACHING_IDS} from './tiled-look-north-teaching.js';
 import {makeWestCommand,WEST_DUTY_FLOOR} from './tiled-look-west-command.js';
 import {STAND_A_ID,STAND_A_ART,makeWestStandA,liftedStandAProp} from './tiled-look-stand-a.js';
 import {structureTags} from './survivor-cover.js';
@@ -390,7 +391,10 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const groups=[ground(world,art.ground,'angled',2),ground(world,northAsset,'north',1)];
   if(art.unraisedArchitecture&&assets[art.unraisedArchitecture])groups.push(ground(world,art.unraisedArchitecture,'angled',2,3.025));
   if(art.originalProps&&assets[art.originalProps])groups.push(ground(world,art.originalProps,'angled',2,3.045));
+  const northHall=assets[northAsset]&&NORTH_TEACHING_IDS.every(id=>world.buildings.some(b=>b.id===id));
+  if(northHall)groups.push(...makeNorthTeaching(worldFromPixel,northAsset,world.buildings).groups);
   for(const b of world.buildings){
+    if(northHall&&NORTH_TEACHING_IDS.includes(b.id))continue;
     if(b.id===STAND_A_ID&&assets[STAND_A_ART]){
       groups.push(...makeWestStandA(worldFromPixel).groups);continue;
     }
