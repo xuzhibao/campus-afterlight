@@ -26,6 +26,17 @@ export function triage(parts) {
  return {rows, report, urgent:open.length > 0};
 }
 
+// Eight pixels on either side of the radio; 124 px fits two real order keys.
+// Prefer the gap beside the chest rig, then the far side of a dragged journal.
+export function chartDock(x, pageWidth, viewport, chestRight) {
+ const start=Math.max(x+pageWidth,chestRight)+8;
+ const right=viewport-start-8;
+ const left=x-chestRight-16;
+ if(left<124 && right>=124) return {left:start,width:Math.min(296,right)};
+ const width=Math.min(296,Math.max(124,left));
+ return {left:x-8-width,width};
+}
+
 export function rescueSlip(pz, treatedPart, health, dressing) {
  const {rows}=triage(pz.parts);
  const treated=rows.find(r=>r.id===treatedPart);

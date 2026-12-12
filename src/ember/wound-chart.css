@@ -80,3 +80,36 @@
 #dialog[data-casualty=rescued] #dialogok:hover {background:#9d513c;}
 #dialog[data-casualty=rescued] #dialogok:active {background:#4a271f;}
 #dialog[data-casualty=rescued] button:focus-visible, #wound-chart [data-site]:focus {outline:2px solid #ffda94; outline-offset:-2px;}
+
+/* Clip the orders to the journal's free edge. Folding or closing the chart
+   releases the same controls back to their normal world positions. */
+#care-dock {display:contents;}
+@media (min-width:632px) {
+ .tiled-campus #wound-chart {max-width:calc(100vw - 280px);}
+ #windows:has(> #wound-chart:not(.hidden,.minimized) .chart-sheet):not(:has(> .win.focus:not(#wound-chart,.hidden,.minimized))) + #care-dock {
+  display:flex; flex-direction:column-reverse; gap:6px;
+  position:fixed; bottom:84px; z-index:225; pointer-events:none;
+  container:care / inline-size;
+ }
+}
+@container care (min-width:124px) {
+ #care-dock #toast, #care-dock #queue {
+  position:static; width:100%; max-width:none; transform:none;
+  padding:7px; margin:0; overflow-wrap:anywhere;
+  box-shadow:0 3px 8px #071511ad;
+ }
+ #care-dock #toast:not(.show) {display:none;}
+ #care-dock #toast {font:600 12px/1.45 var(--font); border-left:3px solid var(--brass);}
+ #care-dock #toast.error {border-left-color:#d4483b;}
+ #care-dock #queue {
+  pointer-events:auto; background:var(--noise-bg),linear-gradient(145deg,#263b35,#101e1e);
+ }
+ #care-dock #queue .controls button {height:30px; padding-inline:3px; white-space:nowrap;}
+ #care-dock #stopq {background:#713728; color:#ffe6bf; border-color:#d38a60;}
+ #care-dock #stopq:hover {background:#914732; border-color:#ffd495;}
+ #care-dock #stopq:active {background:#46231e;}
+ #care-dock #queue button:focus-visible {outline:2px solid #ffe6af; outline-offset:-2px;}
+}
+@container care (max-width:195px) {
+ #care-dock #toast::before {display:block; margin-bottom:2px;}
+}

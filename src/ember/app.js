@@ -4,7 +4,7 @@ import {prepareCampusRestore} from './campus-restore-state.js';
 import {commitCampusRestore,readCampusEpoch} from './campus-restore-store.js';
 import SOURCE_MANIFEST from './source-manifest.json';
 import './theme.css';
-import {chartMarkup,rescueSlip} from './wound-chart.js';
+import {chartMarkup,rescueSlip,chartDock} from './wound-chart.js';
 import './wound-chart.css';
 import LEGACY_LAYOUT from './campus-layout.json';
 import ICONS from './icons.json';
@@ -194,6 +194,9 @@ function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="w
  $('#views').onclick=e=>{if(e.target.dataset.view)setView(e.target.dataset.view)};
  $('#camera-angles').onclick=e=>{const button=e.target.closest('button');if(button?.id==='camera-quarter-turn')setCameraAngle('quarter-turn');else if(button?.dataset.angle)setCameraAngle(button.dataset.angle)};const qSel=$('#quick-scene-sel');if(qSel)qSel.onchange=e=>{if(e.target.value)switchScene(e.target.value);};renderHotbar();$('#hotbar').onclick=e=>{const b=e.target.closest('[data-use]');if(b)quickUse(b.dataset.use)};
  if(IS_TILED_CAMPUS){
+  // The same radio and order controls serve both the world and the open chart.
+  const dock=document.createElement('div');dock.id='care-dock';
+  $('#queue').before(dock);dock.append($('#queue'),$('#toast'));
   $('#survivor').insertAdjacentHTML('beforeend','<button type="button" id="remote-injury-return" hidden aria-keyshortcuts="U">受伤 · 回到身边 <kbd>U</kbd></button><span id="remote-injury-call" role="status" aria-live="polite"></span>');
   injuryKey=$('#remote-injury-return');injuryCall=$('#remote-injury-call');injuryKey.onclick=returnFromInjury;
  }
@@ -233,6 +236,11 @@ function clampFolio(el){
  const x=Math.max(0,Math.min(r.left,innerWidth-r.width-8)),y=Math.max(0,Math.min(r.top,innerHeight-r.height-8));
  if(x!==r.left)el.style.left=x+'px';
  if(y!==r.top)el.style.top=y+'px';
+ if(tiledWorld&&win==='character'){
+  const {left,width}=chartDock(x,r.width,innerWidth,$('#bottomhud').getBoundingClientRect().right);
+  const dock=$('#care-dock');
+  dock.style.left=left+'px';dock.style.width=width+'px';
+ }
 }
 function clampWindows(){
  Object.values(ui.windows).forEach(el=>{

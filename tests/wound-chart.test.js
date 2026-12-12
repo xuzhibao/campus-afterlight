@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
  createInitialPzState, computeMoodles, bandagePart, disinfectOrSplintPart
 } from '../src/ember/pz-survival.js';
-import {triage, chartMarkup} from '../src/ember/wound-chart.js';
+import {triage, chartMarkup, chartDock} from '../src/ember/wound-chart.js';
 
 const fresh = ()=>({pz:createInitialPzState([]),player:{food:68,water:75}});
 const blood = state=>computeMoodles(state).find(m=>m.id==='bleeding');
@@ -68,4 +68,20 @@ test('recovery hint follows carried supplies, inventory locks and the active hea
  assert.match(card(state,{health:{hp:90,maxHp:90}}),/id="treat" disabled/);
  const run=card(state,{dungeon:true,health:{hp:23,maxHp:65}});
  assert.match(run,/23 \/ 65/);assert.match(run,/\[H\] 现场急救/);assert.doesNotMatch(run,/id="treat"/);
+});
+
+test('care slips share the 854 gap, leave room for both keys and swap sides on drag',()=>{
+ assert.deepEqual(chartDock(418,428,854,280),{left:286,width:124});
+ for(const screen of [632,720,800,854,1000,1001,1152,1280,1366,1920]){
+  const chest=screen<=1000?280:422;
+  for(const page of [352,Math.min(428,screen-280),screen-280]){
+   for(let x=0;x<=screen-page;x+=4){
+    const {left,width}=chartDock(x,page,screen,chest);
+    assert.ok(width>=124 && width<=296);
+    assert.ok(left>=8 && left+width<=screen-8);
+    assert.ok(left+width<=x-8 || left>=x+page+8);
+    if(x-chest>=140 || screen-x-page>=140)assert.ok(left>=chest+8);
+   }
+  }
+ }
 });
