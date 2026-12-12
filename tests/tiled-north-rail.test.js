@@ -42,3 +42,23 @@ test('all eight low and standard projections distinguish the two sides of the ra
   }
  }
 });
+
+test('free yaw: the reverse 20° camera reads all three R194 paint rows clear of the rail',()=>{
+ // Lowest ray to the ink starts at y=96, h=3.043. The land loses
+ // 12 mm/px, less than the 73 mm/px gained by each extra pixel of run.
+ // Split the yaw circle on a 3:4:5 triangle. For more oblique views
+ // the vertical gain per northward metre is at least tan(20°)/.8.
+ const rise=Math.tan(Math.PI/9)*.2;
+ const verts=Array.from({length:rail.pos.length/3},(_,i)=>{
+  const [x,h,z]=rail.pos.subarray(i*3,i*3+3),[u,v]=pixelFromWorld(x,z);
+  assert.ok(h+.03<3.043+rise*(96-v)/.8);
+  return [u,v,h];
+ });
+ // In the steeper reverse cone, bound every triangle's east-west
+ // sweep against all 228 marks in the native x[502,694) window.
+ for(let k=0;k<rail.idx.length;k+=3){
+  const tri=[verts[rail.idx[k]],verts[rail.idx[k+1]],verts[rail.idx[k+2]]];
+  if(tri.every(([x,v])=>x+.75*(99-v)<502)||tri.every(([x,v])=>x-.75*(99-v)>694))continue;
+  for(const [,v,h]of tri)assert.ok(h+.03<3.043+rise*(96-v));
+ }
+});

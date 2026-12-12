@@ -2,6 +2,7 @@
 // the unwalkable margin. The earth behind them rises into a rough bank.
 // Nothing alters the theatre print or the original stone flags on the lip.
 import {vergeMesh,rng} from './tiled-verge-mesh.js';
+import {THEATRE_TURF} from './tiled-north-lawn-registration.js';
 import {NORTH_MATTE_PX} from './tiled-north-matte.js';
 
 const {sin,cos,PI}=Math;
@@ -22,17 +23,23 @@ export function makeNorthRail(worldFromPixel){
  });
  // Cast footings and surviving oxide bands. Thin returns rake away from
  // the lawn. Even the far crest clears a camera ray at the 20° stop.
+ // Shorter iron collars across the theatre's original R194 paint runs
+ // let even the reverse 20° sweep see the lowest three rows of ink.
+ const runs=THEATRE_TURF.flat();
+ const [lo]=worldFromPixel(Math.min(...runs.map(([u])=>u)),line);
+ const [hi]=worldFromPixel(Math.max(...runs.map(([u,d])=>u+d.length)),line);
  const spans=144,step=(east-west-.96)/spans;
  let previous,stay;
  for(let i=0;i<=spans;i++){
   const x=west+.48+step*i+(i&&i<spans?.42*(random()-.5):0);
   const z=edge-1.81-.03*cos(i*.31),h=3.69+.088*random();
   const worn=random()<.21,dx=(random()-.5)*(worn?.44:.16);
-  const cap=[x+dx,h,z-.17],bar=[x+dx*.77,h-.165,z-.14];
+  const short=x>=lo-step&&x<=hi+step,capY=h-(short?.135:0);
+  const cap=[x+dx,capY,z-.17],bar=[x+dx*.77,h-(short?.223:.165),z-.14];
   cub(x,2.99,z+.584,.84,.248,.373,'stone','slate');
   cub(x,3.238,z+.532,worn?.53:.68,.095,.336,worn?'stone':'coping','stone');
   limb([x,3.254,z+.481],cap,.273,worn?'glass':'iron');
-  cub(cap[0],h-.152,cap[2],.293,.154,.295,worn?'stone':'coping',i%4?'oldbrick':'coping');
+  cub(cap[0],capY-.152,cap[2],.293,.154,.295,worn?'stone':'coping',i%4?'oldbrick':'coping');
   if(previous){
    // Tension joints dip at different rates but never open into a gate.
    const mid=bar.map((a,j)=>(a+previous[j])*.5);
