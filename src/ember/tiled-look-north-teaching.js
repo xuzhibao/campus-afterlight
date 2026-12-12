@@ -15,15 +15,15 @@ const chips={
   ink:[1463,531],iron:[1485,503],rail:[1453,516],sea:[1487,484],edge:[1462,521],
   frost:[1356,396],rain:[1416,407],sky:[1536,443],brass:[1509,170,1515,176],
   zinc:[1471,230,1543,246],grey:[1489,237],brim:[1864,157],lead:[1492,191],
-  brick:[1115,139,1119,178],base:[1212,328,1332,342],frame:[1434,549],
-  grout:[1202,237,1230,246],concrete:[1683,459,1720,469],sand:[1438,234,1445,242],
-  ochre:[1724,487],wear:[1559,460],soot:[1414,488],smoke:[1210,231],plum:[1242,252],
-  back:[1480,526],old:[1354,472],rag:[1418,394],tile:[1132,365,1201,436],
-  slate:[1201,362,1679,386],blue:[1226,448,1427,452],lime:[1295,454,1374,458],
+  brick:[1474,176,1476,185],base:[1212,328,1332,342],frame:[1434,549],
+  grout:[1202,237,1230,246],concrete:[1320,462,1344,469],sand:[1438,234,1445,242],
+  ochre:[1724,487],soot:[1414,488],smoke:[1210,231],plum:[1242,252],
+  back:[1480,526],old:[1354,472],rag:[1418,394],tile:[1132,365,1180,436],
+  slate:[1144,361,1798,384],glaze:[1160,429,1685,445],blue:[1325,450],lime:[1330,456],
   membrane:[1823,224,1947,434],umber:[1192,151,1468,211],moss:[1576,151,1849,211],
-  patch:[1716,394,1774,437],vent:[1310,171,1330,179],rivet:[1496,257,1534,268],
-  sign:[1481,484,1508,499],door:[1466,525,1525,538],tag:[1400,503,1412,522],
-  print:[1526,306,1556,313],seam:[1460,304,1469,317],cap:[1870,140,1892,178],
+  patch:[1716,394,1774,437],rivet:[1496,257,1534,268],
+  sign:[1481,484,1508,499],door:[1466,525,1525,538],tag:[1400,503,1412,522],lightHousing:[1449,527,1459,539],flint:[1356,396,1359,404],
+  print:[1526,306,1556,313],cap:[1870,140,1892,178],
 };
 const rect=Object.fromEntries(Object.entries(chips).map(([key,[x,y,r=x,b=y]])=>[key,[x+.5,y+.5,r+.5,b+.5]]));
 
@@ -68,17 +68,21 @@ export function makeNorthTeaching(world,art,buildings){
       strip(mid-.54,mid+.54,lo,hi,d,d+1,stair?'edge':'frame');
       sheet(a,b,top-.07,top+.06,d+.65,'ink',metal);
       if(stair||b-a>29)for(const u of [a+(b-a)*.25,b-(b-a)*.25])sheet(u-.34,u+.34,lo,hi,d+.29,'lead',metal);
+      if(stair&&phase%4!==1){
+        const t=a+(b-a)*.31;
+        face([p(t,d+.15,top-.16),p(t-1.13,d+.15,top-.45),p(t-.55,d+.15,top-.45),p(t+.58,d+.15,top-.16)],'edge',glass);
+      }
       if(phase===3||phase===14)sheet(a+.36,mid-.58,lo+.1,top-.1,d+.19,stair?'grey':'soot',glass);
       stats.bays++;
     }
     for(let i=0;i<count;i++){
       const u=i*step,v=u+step,a=u+(stair?3.1:end?7:2.65),b=v-(stair?3.1:end?7:2.65);
       const accent=stair||i%4===1;
-      sheet(u,v,0,.86,0,'base');
+      sheet(u,v,0,.86,door?-3.2:0,'base');
       for(let j=0;j<floors;j++){
         const y=.86+rise*j,lo=y+(stair?.34:.82),hi=y+rise-(stair?.56:.68);
         const panel=(i+2*j)%7===1?'sand':j===0?'grout':'concrete';
-        if(door&&j<2){sheet(u,v,y,y+rise,0,'frame');continue;}
+        if(door&&j<2){sheet(u,v,y,y+rise,-3.2,'frame');continue;}
         sheet(u,v,y,lo,0,panel);
         sheet(u,v,hi,y+rise,0,'grout');
         sheet(u,a,lo,hi,0,accent?'sand':'concrete');
@@ -87,12 +91,22 @@ export function makeNorthTeaching(world,art,buildings){
       }
       if(i&&accent)strip(u-1.75,u+1.75,.36,height-.23,-.12,1.56,stair?'concrete':'sand',stone);
     }
+    if(door){
+      const h=.86+2*rise;
+      face([p(0,0,h),p(0,0,0),p(0,-3.2,0),p(0,-3.2,h)],'frame');
+      face([p(length,-3.2,h),p(length,-3.2,0),p(length,0,0),p(length,0,h)],'frame');
+      face([p(0,0,h),p(0,-3.2,h),p(length,-3.2,h),p(length,0,h)],'iron');
+    }
     for(let j=1;j<floors;j++){
       const y=.86+rise*j;
       strip(.1,length-.1,y-.12,y+.12,-.05,stair?2.1:.85,stair?'rail':'soot',metal,stair?'frost':'old');
+      if(stair){
+        strip(1,length-1,y+.12,y+.18,.28,2.26,'grey',metal,'frost');
+        for(let i=1;i<count;i++)bar(p(i*step,1.52,y-.64),p(i*step,2.1,y-.13),.21,.18,'lead');
+      }
     }
     sheet(0,length,height-.27,height,0,'frame');
-    strip(.28,length-.28,.06,.37,-.07,.37,'frame',stone,'grey');
+    if(!door)strip(.28,length-.28,.06,.37,-.07,.37,'frame',stone,'grey');
     if(length>=90){
       const at=stair?length-1.4:1.25;
       strip(at-.66,at+.66,.47,height-.13,.1,1.37,'rail');
@@ -131,6 +145,14 @@ export function makeNorthTeaching(world,art,buildings){
     const [x,z,r,s]=b.footprintPx,h=b.h;
     box(x-1.65,z-1.65,r+1.65,s+1.65,h-.56,h-.29,'iron',metal,'grey');
     box(x-2.23,z-2.23,r+2.23,s+2.23,h-.29,h,trim,stone,tone);
+    // Run long courses of native shingles parallel to the long
+    // axis. Four courses take the lap across the unrolled top, not down
+    // the face of the eave or through the wall corners.
+    if(b===front){
+      for(const [a,b,tile] of [[418,449,'slate'],[449,479,'glaze'],[479,510,'slate'],[510,542,'glaze']]){
+        box(x+2,a,r-2,b,h,h+.054,'lead',metal,tile);
+      }
+    }
     for(const u of [x,r-2])tin(u,z,u+2,s,h,h+.36,'lead','brim');
     for(const y of [z,s-2])tin(x+2,y,r-2,y+2,h,h+.36,'lead','brim');
   }
@@ -139,12 +161,15 @@ export function makeNorthTeaching(world,art,buildings){
 
   // R24 #617–625: two old waterproof fields, patched concrete, grates
   // and one spare roll. The original stain and repair seams stay registered.
-  for(const [x,r,tone,grid] of [[1122,1454,'umber',1281],[1591,1886,'moss',1841]]){
+  for(const [x,r,tone,grid] of [[1122,1454,'umber',1272],[1591,1886,'moss',1825]]){
     box(x,194,r,318,R,R+.09,'soot',stone,tone);
     for(const z of [209,302])tin(x,z,r,z+.74,R+.09,R+.14,'lead');
-    tin(grid-12,231,grid+12,245,R+.09,R+.17,'lead','ink');
-    for(let u=-11;u<=11;u+=3)tin(grid+u,231,grid+u+1.45,245,R+.17,R+.24,'lead','grey');
+    const y=tone==='umber'?239:243;
+    tin(grid-14,y-8,grid+14,y+8,R+.09,R+.17,'lead','ink');
+    for(let u=-13;u<=12;u+=3)tin(grid+u,y-8,grid+u+1.45,y+8,R+.17,R+.24,'lead','grey');
   }
+  // Two skids keep the membrane clear of the drain pan.
+  for(const x of [1365,1390])box(x,225,x+4,240,R+.09,R+.49,'rail',metal,'grey');
   const roll=(i,end)=>[end,232+6*Math.cos(i*Math.PI/5),R+1.27+1.16*Math.sin(i*Math.PI/5)];
   for(let i=0;i<10;i++){
     face([roll(i,1357),roll(i,1400),roll(i+1,1400),roll(i+1,1357)],'rag',metal);
@@ -160,17 +185,27 @@ export function makeNorthTeaching(world,art,buildings){
   for(const [x,z] of [[1359,239],[1389,239],[1407,230]])box(x,z,x+9,z+4,R+.09,R+.65,'brick',stone,'sand');
 
   // R249 #1347–1350. Two slopes, individual standing seams, local copper
-  // repairs and a ridge cap. A repair never changes the colour of the sky.
+  // repairs and a ridge cap. Both slopes of each lantern are sealed.
   function cowl(x,z,r,s,base,rise,n,tone,repairs){
     const mid=(z+s)/2;
     const roof=(_,v)=>base+.42+rise*(1-Math.abs(v-mid)/(mid-z));
     for(const [a,b] of [[z,mid],[mid,s]]){
-      slab([[x,a],[x,b],[r,b],[r,a]],base,roof,'rail',metal,tone);
+      const lantern=tone==='frost';
+      slab([[x,a],[x,b],[r,b],[r,a]],base,roof,'rail',metal,lantern?'lead':tone);
       const width=(r-x)/n;
       for(let i=0;i<n;i++){
         const u=x+i*width;
-        if(repairs.includes(i+(a===mid?n:0))){
+        const repair=repairs.includes(i+(a===mid?n:0));
+        if(lantern&&!repair){
+          const corners=[[u,a],[u,b],[u+width,b],[u+width,a]];
+          face(corners.map(([x,z])=>[x,z,roof(x,z)+.043]),['frost','sky','frost','flint'][(i+n)%4],glass);
+        }
+        if(repair){
           slab([[u+.2,a+1],[u+.2,b-1],[u+width-.2,b-1],[u+width-.2,a+1]],roof,(u,v)=>roof(u,v)+.075,'ochre',metal,'brass');
+        }
+        if(lantern&&a===mid&&i%3===0){
+          const stripe=[[u+1,b-4],[u+1,b-2],[u+width-1,b-2],[u+width-1,b-4]];
+          face(stripe.map(([x,z])=>[x,z,roof(x,z)+.09]),'grey',metal);
         }
         bar([u,a,roof(u,a)+.08],[u,b,roof(u,b)+.08],.16,.15,'lead');
       }
@@ -182,9 +217,16 @@ export function makeNorthTeaching(world,art,buildings){
     box(x-3,z-3,r+3,s+3,h,h+.94,'brick',stone,'brim');
     cowl(x,z,r,s,h+.94,1.68,5,'cap',[x>1800?8:1]);
     for(let i=0;i<3;i++)tin(x+4,s+3,r-4,s+3.52,h+.18+i*.23,h+.3+i*.23,'rail','grey');
+    const mid=(z+s)/2;
+    for(const u of [x,r])for(let j=0;j<3;j++){
+      const w=12-j*3;
+      tin(u-.42,mid-w,u+.42,mid+w,h+1.49+j*.36,h+1.68+j*.36,'lead','frost');
+    }
   }
   for(const [x,z,r] of [[1827,396,1949],[1091,396,1181]]){
-    tin(x,z,r,z+3,x<1200?W:E,(x<1200?W:E)+.18,'lead','grey');
+    const h=x<1200?W:E;
+    tin(x,z,r,z+3,h,h+.18,'lead','grey');
+    for(const a of [x+12,r-12])tin(a,z-.25,a+2.5,z+3.25,h+.18,h+.25,'ochre','brass');
   }
   box(1454,194,1591,318,R,R+.53,'brick',stone,'zinc');
   box(1473,198,1570,244,R+.53,R+1.56,'brick',stone,'brim');
@@ -218,15 +260,20 @@ export function makeNorthTeaching(world,art,buildings){
 
   // Original closed N portico and four R70 panes, below the classroom band.
   // #723/724 keep their own feet; the canopy posts stay behind the apron.
-  box(1440,541,1549,545,0,5.47,'iron',metal,'grey');
-  for(const x of [1444,1538])box(x,542,x+5,545.9,0,5.3,'rail',metal,'grey');
-  face([[1466,545.1,3.68],[1466,545.1,.38],[1526,545.1,.38],[1526,545.1,3.68]],'door',glass);
-  for(const x of [1465,1480,1496,1512,1526])tin(x,545,x+1.24,545.72,.22,3.85,'rail','edge');
-  tin(1439,543,1550,558,4.36,4.73,'iron','edge');
+  box(1440,541,1549,542.95,0,5.47,'iron',metal,'grey');
+  for(const x of [1444,1538])box(x,542,x+5,543.85,0,5.3,'rail',metal,'grey');
+  face([[1466,543.05,3.68],[1466,543.05,.38],[1526,543.05,.38],[1526,543.05,3.68]],'door',glass);
+  for(const x of [1465,1480,1496,1512,1526])tin(x,542.95,x+1.24,543.67,.22,3.85,'rail','edge');
+  tin(1439,542.6,1550,558,4.36,4.73,'iron','edge');
   slab(chamfer(1440,543,1549,557,3.5),4.73,(_,z)=>4.88+(557-z)*.086,'rail',metal,'sea');
   for(const x of [1447,1462,1478,1494,1510,1526,1542]){
     bar([x,544,6.08],[x,557,4.97],.17,.15,'edge');
-    if(x===1447||x===1542)bar([x,545.65,2.88],[x,555,4.4],.25,.25,'rail');
+    if(x===1447||x===1542)bar([x,543.65,2.88],[x,555,4.4],.25,.25,'rail');
+  }
+  for(const x of [1450,1528])face([[x,543.09,3.72],[x,543.09,.76],[x+10,543.09,.76],[x+10,543.09,3.72]],'lightHousing',metal);
+  for(const x of [1399,1564]){
+    tin(x-1,544,x+16,546.57,2.62,8.3,'ink','edge');
+    face([[x,546.63,8.06],[x,546.63,2.82],[x+14,546.63,2.82],[x+14,546.63,8.06]],'tag',metal);
   }
   tin(1478,544,1512,546.42,6.57,10.46,'ink','grey');
   face([[1480,546.55,10.05],[1480,546.55,6.92],[1510,546.55,6.92],[1510,546.55,10.05]],'sign',metal);
