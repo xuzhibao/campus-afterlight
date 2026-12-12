@@ -39,6 +39,7 @@ import {WEST_STAND_AID,aidCacheIssued,aidCacheVisit,takeAidCache} from './tiled-
 import {makeRelayRoute,dispatchRelay,relayObservation,makeRelayClock,reconcileRelaySave} from './tiled-relay-dispatch.js';
 import './tiled-relay-dispatch.css';
 import {watchFront,watchTitleKeys} from './watch-front.js';
+import {lockerCue,lockerTally} from './watch-locker.js';
 import {drawWatchEngraving} from './watch-engraving.js';
 import './watch-front.css';
 import './watch-field.css';
@@ -250,26 +251,32 @@ function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby
  }renderInventories();clampWindows();
 }
 function itemOrder(side){const c=ownerFor(side);if(!c)return[];const f=ui.filter[side].trim().toLowerCase();return c.items.filter(i=>!f||rpg.itemName(i).toLowerCase().includes(f)||i.type.includes(f)||TXT[DEFS[i.type].cat].includes(f)).sort((a,b)=>ui.sort[side]==='weight'?DEFS[b.type].weight*b.qty-DEFS[a.type].weight*a.qty:ui.sort[side]==='category'?DEFS[a.type].cat.localeCompare(DEFS[b.type].cat):DEFS[a.type].name.localeCompare(DEFS[b.type].name,'zh-CN'))}
+function selectionText(side,box){
+ const selected=ui.selected[side].size;
+ if(tiledWorld&&side==='nearby'&&!selected)return lockerTally(box,accessible(box));
+ return TXT.selected+' '+selected;
+}
 function renderInventory(side){
  const el=ui.windows[side],c=ownerFor(side);if(!el||!c)return;
+ const locker=tiledWorld&&side==='nearby',reached=accessible(c);
  if(side==='nearby'&&field?.isDungeon){el.querySelector('.ownername').textContent='禁区突围独立行囊';el.querySelector('.weight').textContent='';el.querySelector('.containerchoice').innerHTML='';el.querySelector('.itemlist').innerHTML='<div class="empty">突围战期间随身行囊已封存保护。现场搜集的应急废料与潜能请按 [V] 查看。</div>';el.querySelector('.moveSelected').disabled=true;el.querySelector('.takeAll').disabled=true;el.querySelector('.selectedcount').textContent='';return;}
  el.querySelector('.ownername').textContent=c.name+(side==='nearby'?' / '+distance(c).toFixed(1)+' m':'');
- el.querySelector('.weight').textContent=formatWeight(weight(c.items))+' / '+(Number.isFinite(c.capacity)?c.capacity:'∞')+' kg';
- if(side==='nearby'){const select=el.querySelector('.containerchoice');select.innerHTML=rpg.visibleContainers().map(vc=>{const vd=distance(vc);return `<option value="${vc.id}">${esc((vc.marked?'[标记] ':'')+vc.name+(vd>3.2?`（距 ${Math.round(vd)}m · 需靠近）`:'（可拿取）'))}</option>`;}).join('');select.value=ui.container;}
- const tooFarBox=side==='nearby'&&!accessible(c);const gated=side==='nearby'&&(c.locked||c.searched===false),list=el.querySelector('.itemlist');
+ el.querySelector('.weight').textContent=locker&&(!reached||c.locked||c.searched===false)?'未清点':formatWeight(weight(c.items))+' / '+(Number.isFinite(c.capacity)?c.capacity:'∞')+' kg';
+ if(side==='nearby'){const select=el.querySelector('.containerchoice');select.innerHTML=rpg.visibleContainers().map(vc=>{const vd=distance(vc),cue=locker?' · '+lockerCue(vc,vd,accessible(vc)):(vd>3.2?`（距 ${Math.round(vd)}m · 需靠近）`:'（可拿取）');return `<option value="${vc.id}">${esc((vc.marked?'[标记] ':'')+vc.name+cue)}</option>`;}).join('');select.value=ui.container;}
+ const tooFarBox=side==='nearby'&&!reached;const gated=side==='nearby'&&(c.locked||c.searched===false),list=el.querySelector('.itemlist');
  if(tooFarBox&&!gated){list.innerHTML=`<div class="empty"><p>距离「${esc(c.name)}」过远（${distance(c).toFixed(1)} m），请走近至 3 米内再打开。</p><button id="walk-near-box">走近该容器</button></div>`;const wb=list.querySelector('#walk-near-box');if(wb)wb.onclick=()=>moveTo(c.x,c.z,c.name,c.id);}else if(gated){
   const action=c.locked?'unlock':'search',quote=rpg.containerQuote(c.id,action,{allowApproach:true}),reason=quote.reason||quote.message||'';
   list.innerHTML=`<div class="empty"><p>${c.locked?'容器已上锁，需要撬棍与5行动体力。':'容器尚未搜刮。'}</p><button data-container-action="${action}" ${quote.ok?'':'disabled'} title="${esc(reason)}">${accessible(c)?'':'靠近并'}${action==='unlock'?'撬锁（10秒）':(c.searchProgress>0.05?`继续搜刮 (${Math.round(c.searchProgress*100)}%)`:'搜刮（8.5秒）')}</button>${reason?'<p class="warning">'+esc(reason)+'</p>':''}</div>`;
  }else{
   const items=itemOrder(side);
-  list.innerHTML=items.length?items.map(i=>{const d=DEFS[i.type];return `<div class="itemrow${ui.selected[side].has(i.id)?' selected':''}" role="option" aria-selected="${ui.selected[side].has(i.id)}" draggable="true" data-id="${i.id}" data-type="${i.type}">${img(d.icon)}<span class="name">${esc(rpg.itemName(i))}</span><span class="num">${i.qty}</span><span class="type">${TXT[d.cat]}</span><span class="state">${i.equipped?TXT.equipped:(d.slot?Math.ceil(i.dur)+'%':TXT.normal)}</span></div>`;}).join(''):`<div class="empty">${TXT.empty}</div>`;
+  list.innerHTML=items.length?items.map(i=>{const d=DEFS[i.type];return `<div class="itemrow${ui.selected[side].has(i.id)?' selected':''}" role="option" aria-selected="${ui.selected[side].has(i.id)}" draggable="true" data-id="${i.id}" data-type="${i.type}">${img(d.icon)}<span class="name">${esc(rpg.itemName(i))}</span><span class="num">${i.qty}</span><span class="type">${TXT[d.cat]}</span><span class="state">${i.equipped?TXT.equipped:(d.slot?Math.ceil(i.dur)+'%':TXT.normal)}</span></div>`;}).join(''):`<div class="empty">${locker&&!c.items.length?'这里已无物资':TXT.empty}</div>`;
  }
- el.querySelector('.selectedcount').textContent=TXT.selected+' '+ui.selected[side].size;
- el.querySelector('.moveSelected').disabled=!ui.selected[side].size||gated||tooFarBox||!!rpg.inventoryReason();if(side==='nearby'&&el.querySelector('.takeAll'))el.querySelector('.takeAll').disabled=gated||tooFarBox||!c.items.length;
- if(side==='nearby')el.querySelector('.takeAll').disabled=gated||!c.items.length||!!rpg.inventoryReason();
+ el.querySelector('.selectedcount').textContent=selectionText(side,c);
+ el.querySelector('.moveSelected').disabled=!ui.selected[side].size||gated||tooFarBox||!!rpg.inventoryReason();
+ if(side==='nearby')el.querySelector('.takeAll').disabled=gated||tooFarBox||!c.items.length||!!rpg.inventoryReason();
 }
 function renderInventories(){['bag','nearby'].forEach(renderInventory);updateHUD();if(ui.windows.character&&!ui.windows.character.classList.contains('hidden'))renderCharacter()}
-function selectItem(e,side){const row=e.target.closest('.itemrow');if(!row)return;const id=row.dataset.id,set=ui.selected[side];if(e.shiftKey&&ui.last[side]){const all=itemOrder(side).map(i=>i.id),a=all.indexOf(ui.last[side]),b=all.indexOf(id);if(a>=0&&b>=0)all.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>set.add(x))}else if(e.ctrlKey||e.metaKey){set.has(id)?set.delete(id):set.add(id)}else{set.clear();set.add(id)}ui.last[side]=id;$$(`[data-win="${side}"] .itemrow`).forEach(n=>{const yes=set.has(n.dataset.id);n.classList.toggle('selected',yes);n.setAttribute('aria-selected',yes)});const el=ui.windows[side];el.querySelector('.selectedcount').textContent=TXT.selected+' '+set.size;el.querySelector('.moveSelected').disabled=!set.size||!!rpg.inventoryReason()||side==='nearby'&&(ownerFor(side).locked||ownerFor(side).searched===false)}
+function selectItem(e,side){const row=e.target.closest('.itemrow');if(!row)return;const id=row.dataset.id,set=ui.selected[side];if(e.shiftKey&&ui.last[side]){const all=itemOrder(side).map(i=>i.id),a=all.indexOf(ui.last[side]),b=all.indexOf(id);if(a>=0&&b>=0)all.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>set.add(x))}else if(e.ctrlKey||e.metaKey){set.has(id)?set.delete(id):set.add(id)}else{set.clear();set.add(id)}ui.last[side]=id;$$(`[data-win="${side}"] .itemrow`).forEach(n=>{const yes=set.has(n.dataset.id);n.classList.toggle('selected',yes);n.setAttribute('aria-selected',yes)});const el=ui.windows[side];el.querySelector('.selectedcount').textContent=selectionText(side,ownerFor(side));el.querySelector('.moveSelected').disabled=!set.size||!!rpg.inventoryReason()||side==='nearby'&&(ownerFor(side).locked||ownerFor(side).searched===false)}
 function transferSelected(side){const from=ownerFor(side),to=side==='bag'?ui.container:'bag';queueTransfers(from.id,to,from.items.filter(i=>ui.selected[side].has(i.id)).map(i=>({id:i.id,qty:i.qty})))}
 function transferError(from,to,id,qty){const quote=rpg.quoteTransfer({from,to,id,qty});return quote.ok?'':quote.reason||quote.message;}
 function commitTransfer(job){
