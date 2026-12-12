@@ -38,3 +38,15 @@ test('an unobstructed plate stays registered; an obstructed one cannot escape it
  assert.equal(calloutSlot(v,[{left:200,right:700,top:80,bottom:250}],compact),null);
  assert.equal(calloutSlot({...v,x:20},[],compact),null);
 });
+
+test('free orbit past 270° keeps the survivor name clear of both relay and head',()=>{
+ const relay={left:344.57,right:424.59,top:169.44,bottom:194.83};
+ const stamp={x:427,y:228.64,width:122.89,height:25.39,rank:5};
+ const occupied=[rack,guide,quest,hero,relay];
+ const slot=calloutSlot(stamp,occupied,compact);
+ assert.ok(slot);
+ assert.ok(occupied.every(r=>separate(slot.box,r)));
+ assert.equal(slot.box.bottom,relay.top-4);
+ assert.equal(slot.dx,0);
+ assert.equal(calloutSlot({...stamp,rank:2},occupied,compact),null);
+});

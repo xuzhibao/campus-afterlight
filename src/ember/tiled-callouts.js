@@ -6,7 +6,9 @@ const hits=(box,r)=>box.left<r.right+GAP&&box.right>r.left-GAP&&
  box.top<r.bottom+GAP&&box.bottom>r.top-GAP;
 
 export function calloutSlot({x,y,width,height,rank},occupied,screen){
- const half=width/2,side=rank?Math.min(54,half-3):0,rise=rank?height*2+12:0;
+ const half=width/2,side=rank?Math.min(54,half-3):0;
+ // When orbiting past a site, the survivor also clears the head reserve.
+ const rise=rank?height*2+GAP*(rank===5?5:3):0;
  const xs=[x],ys=[y];
  // Only compare nearby edges. Do not float a sign under its actor, into
  // another street, or to the edge of the screen when its anchor goes away.
