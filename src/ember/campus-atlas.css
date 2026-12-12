@@ -49,8 +49,16 @@
   .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #bottomhud {
     left:10px; width:min(404px,calc(var(--atlas-edge) - 10px));
   }
-  .tiled-campus:has(#queue.hidden) #hud:has([data-view=full][aria-pressed=true]) #moodlerail {
+  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #moodlerail {
     left:auto; right:14px; max-width:274px;
+  }
+  /* During a march the badge and the live order share the east gutter.
+     The medical journal keeps its own docking rules when opened. */
+  .tiled-campus:has(#queue:not(.hidden)) #hud:has([data-view=full][aria-pressed=true]) #moodlerail {
+    bottom:6px;
+  }
+  .tiled-campus:has(#hud [data-view=full][aria-pressed=true]) #queue {
+    bottom:52px;
   }
 }
 
@@ -79,7 +87,27 @@
     width:248px; padding-inline:6px;
   }
   .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #hotbar { gap:4px; }
-  .tiled-campus:has(#queue.hidden) #hud:has([data-view=full][aria-pressed=true]) #moodlerail {
+  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #moodlerail {
     right:10px; max-width:248px;
   }
+}
+
+@media (min-width:720px) and (max-width:1000px) and (orientation:landscape) {
+  .tiled-campus:has(#hud [data-view=full][aria-pressed=true]) #windows:not(:has(#wound-chart:not(.hidden,.minimized))) + #care-dock #queue {
+    left:auto; right:10px; width:248px;
+  }
+}
+@media (min-width:720px) and (max-height:560px) and (orientation:landscape) {
+  .tiled-campus:has(#hud [data-view=full][aria-pressed=true]):not(:has(#wound-chart:not(.hidden,.minimized))) #queue {
+    padding:4px 8px;
+  }
+  .tiled-campus:has(#hud [data-view=full][aria-pressed=true]) #queue:not(.collapsed) .qbody {
+    display:grid; grid-template-columns:1fr auto; gap:1px;
+  }
+  .tiled-campus:has(#hud [data-view=full][aria-pressed=true]) #queue strong {
+    grid-column:1/-1; margin:0; font-size:12px; line-height:16px;
+  }
+  .tiled-campus:has(#hud [data-view=full][aria-pressed=true]) #queue small {grid-row:2;line-height:13px;}
+  .tiled-campus:has(#hud [data-view=full][aria-pressed=true]) #queue .bar {grid-column:1/-1;grid-row:3;height:4px;margin:2px 0;}
+  .tiled-campus:has(#hud [data-view=full][aria-pressed=true]) #queue .controls {grid-column:1/-1;margin-top:1px;}
 }
