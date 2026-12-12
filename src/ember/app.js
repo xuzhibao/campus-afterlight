@@ -23,6 +23,7 @@ import {TACTICAL_POINT_ICONS} from './tiled-tactical-icons.js';
 import {containedMapPoint} from './tiled-tactical-map.js';
 import {resolveGroundPick} from './world-ground-pick.js';
 import {westWatchLinked,westPhase,westBrief,linkWestWatch} from './tiled-west-watch.js';
+import {WEST_EXITS,QUEUED_WALK_MPS,bindWestWalk,westWalkChoices} from './tiled-west-retreat.js';
 import {showWatchPanel,watchKey,playWatchCall} from './west-watch-panel.js';
 import './west-watch-panel.css';
 import {GRID_TASK_MARKS} from './tiled-grid-task-marks.js';
@@ -486,7 +487,11 @@ function queueTick(dt){
   if(job.kind==='service'){const result=rpg.perform(job.room,job.run);if(!result.ok)throw Error(result.message||result.reason);rpgChanged(result);}
   if(job.kind==='container'){const cObj=owner(job.container);if(cObj)cObj.searchProgress=0;const result=rpg.operateContainer(job.container,job.operation);if(!result.ok)throw Error(result.reason||result.message);if(job.operation==='search')advanceNpcQuestScavenge(state,1);ui.container=job.container;show('bag');show('nearby');rpgChanged(result);}
   if(job.kind==='move'&&job.open){const c=owner(job.open);if(!accessible(c))throw Error(TXT.tooFar);ui.container=job.open;show('bag');show('nearby');renderInventories();say(TXT.completed+' / '+c.name);}
-  if(job.kind==='move'&&!job.open)log(TXT.completed+' / '+TXT.move);
+  if(job.kind==='move'&&!job.open){
+   log(TXT.completed+' / '+TXT.move);
+   const here=Object.values(WEST_EXITS).find(p=>job.x===p.point[0]&&job.z===p.point[1]&&job.name.endsWith('北撤 · '+p.name));
+   if(here)say('抵达'+here.name+' · 留意追赶，按 [C] 查看伤情。');
+  }
   q.current=null;if(!q.jobs.length)saveSoon();
  }catch(e){q.current=null;q.jobs=[];say(e.message,true);saveSoon();}
  updateQueue();
@@ -2113,6 +2118,22 @@ function aidInteractionContext(){
  const pack=Math.round((weight(state.bag)+DEFS[WEST_STAND_AID.item].weight)*1e6)/1e6;
  return {...localFixtureContext(aidCacheSite,WEST_STAND_AID.reach),canCarry:!rpg.inventoryReason()&&pack<=rpg.capacity()};
 }
+let westContact=null;
+function currentWestWalk(){
+ const busy=ui.queue.paused||ui.queue.current||ui.queue.jobs.length||ui.path.length||
+  rpg.game.state.activity||rpg.game.state.schedule.status==='running';
+ return westWalkChoices(state,nav,findPath,{
+  outdoor:ready&&playOwner&&westRelaySite&&aidCacheSite&&!ui.indoor&&!field?.active&&!restoreTransition,
+  hp:rpg.game.state.hp,busy,contact:westContact?.pz===state.pz&&westContact.left>0,
+ });
+}
+function startWestWalk(kind,name){
+ if(isWorldPaused())return;
+ const point=currentWestWalk()?.[kind];
+ if(!point||point.name!==name)return;
+ moveTo(...point.point,'北撤 · '+name);
+ $('#world').focus({preventScroll:true});
+}
 function openWestWatch(){
  if(isWorldPaused()||!relayRoute||!playOwner||field?.active||ui.indoor)return;
  const filed=westWatchLinked(state);
@@ -2120,6 +2141,7 @@ function openWestWatch(){
  ui.keys.clear();closeMenu();
  showWatchPanel($('#dialog'),{
   saved:filed?state.westWatch:null,
+  exits:currentWestWalk,walk:startWestWalk,
   fieldCue:receiptWatchCue(state,rpg.game.state,!!rpg.inventoryReason()),
   next:gridRestored(state)?'东站已送电。灯下有人，西台有人。':'下一站：东区应急电站。检修步道还等着亮灯。',
   order:()=>relayObservation(state.relayDispatch,relayRoute)?.label||'西台值班记录已归档。',
@@ -2271,6 +2293,7 @@ function renderGridGoal(el,visit){
  const walkTitle=brief?(fieldNoteRecorded(state)||aidCacheIssued(state)?'继续前往东站 · 长途':'前往东站 · 长途'):'步行前往东站';
  if(action.textContent!==walkTitle)action.textContent=walkTitle;
  renderFieldNoteCard(card);renderAidCard(card);
+ bindWestWalk(card,currentWestWalk(),startWestWalk);
  el.classList.remove('hidden');
 }
 function renderGridSiteLabel(){
@@ -2538,7 +2561,7 @@ function movePlayer(dt){
   const d=Math.hypot(p.x-ox,p.z-oz);
   p.meters+=d;moved=d>.001;
  }else if(ui.path.length&&!ui.queue.paused){
-  let remaining=6.5*dt*slowAt(p.x,p.z);
+  let remaining=QUEUED_WALK_MPS*dt*slowAt(p.x,p.z);
   while(ui.path.length&&remaining>0){
    const next=ui.path[0],d=Math.hypot(next[0]-p.x,next[1]-p.z);
    if(d<.06){ui.path.shift();continue;}
@@ -2562,6 +2585,8 @@ function movePlayer(dt){
   }
  }
  const contact=tickPzCampus(state,rpg,dt,moved,ui.indoor?isFreeIndoor:isFree);
+ if(contact&&tiledWorld&&!ui.indoor)westContact={pz:state.pz,left:8};
+ else if(westContact&&(westContact.pz!==state.pz||(westContact.left-=dt)<=0))westContact=null;
  updateInspectionInjury(contact);
  syncFolioPulses(contact,dt);
  ui.dirty=true;

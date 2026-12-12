@@ -1,5 +1,7 @@
 import {WEST_CALL,tuneWestCall} from './tiled-west-watch.js';
 
+import {bindWestWalk} from './tiled-west-retreat.js';
+
 const notes=['低','中','高'];
 const frequency=[330,440,660];
 function trace(tone,i){
@@ -21,7 +23,7 @@ const focus=el=>el.focus({preventScroll:true});
 
 // Shared dialog host: world time, camera and physical input follow the same
 // pause boundary as the existing injury report. Leaving keeps the two slips.
-export function showWatchPanel(host,{saved,complete,close,play,order,next,fieldCue}) {
+export function showWatchPanel(host,{saved,complete,close,play,order,next,fieldCue,exits,walk}) {
  const shell=document.createElement('section');
  shell.id='echo-sheet';
  shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');
@@ -43,6 +45,7 @@ export function showWatchPanel(host,{saved,complete,close,play,order,next,fieldC
   shell.querySelector('[data-echo-order]').textContent=order();
   shell.querySelector('[data-echo-next]').textContent=next;
   shell.querySelector('[data-echo-field]').textContent=fieldCue;
+  bindWestWalk(shell.querySelector('[data-echo-field]'),exits(),(kind,name)=>{exit();walk(kind,name);});
   const resume=shell.querySelector('[data-echo-continue]');
   resume.onclick=exit;
   shell.querySelector('[data-echo-replay]').onclick=()=>{play(WEST_CALL);tuner();};
