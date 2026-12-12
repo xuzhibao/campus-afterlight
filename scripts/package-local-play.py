@@ -38,14 +38,16 @@ def package(build, out, revision):
                 data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
             entry(archive, name, data)
         entry(archive, "game-files.sha256", "".join(manifest).encode())
-        text = f"""《余烬校园》R277 · {revision}
+        text = f"""《余烬校园》第一章 · 孤岛残响   /   {revision}
 
 Windows：整包解压，在新目录中双击 Play-Campus.cmd。电脑需有 Node.js 18+ 或 Python 3.9+，两者任选其一。游戏地址：http://127.0.0.1:17846/ 。关掉启动窗口即可停服。
 macOS / Linux：在本目录运行 python3 play.py 或 node play.cjs，然后打开同一地址。
 
 更新续档：先在旧版保存并关闭游戏的所有浏览器标签，再关闭旧版启动窗口，从新目录启动游戏。用原来的浏览器和个人资料打开上述地址，点「继续求生档案」。原存档留在该浏览器。
 
-M 打开战术图；B 打开建筑索引；E 在身边登记或领取物资；「斜角巡察」开启立体视角，转向键每次转 90°。
+第一班值守
+从西侧指挥所出发，沿巡检条去田径场西看台取补给，再返回旧中继。到达后按 E，照铁盒上的刻度回拨。校音时可点音键或用数字键 1、2、3。收到回执后可以继续巡察。
+WASD 或左键点地行走；M 看战术图，B 查校舍巡察簿。按「斜角巡察」查看座排和雨棚，转向键每次转 90°；「跟随」回到身边。
 game/ 内有 {len(names)} 个游戏文件；逐文件 SHA-256 见 game-files.sha256。
 """
         entry(archive, "游戏说明.txt", text.encode())
