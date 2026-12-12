@@ -132,3 +132,25 @@ test('the rear service walk includes both halves of the original open row, up to
  }
  for(const pin of world.tactical)assert.equal(place(...pin.pixel),pin.name);
 });
+
+test('west withdrawal names occupy only the surveyed junction and shoulders, independent of an order or a camera',()=>{
+ const exits=[[336,2406,'A区岔口'],[400,2760,'看台草沟'],[420,2610,'B区北沿']];
+ for(const [x,y,name] of exits){
+  for(const [dx,dy] of [[0,0],[.28,.08],[-.12,-.23],[3,4]]){
+   const p=foot(x+dx,y+dy);
+   for(const mode of ['north','follow','full','dimetric']){
+    assert.equal(tiledFootPlace(world,{...p,mode,target:world.point(353)}),name);
+   }
+  }
+  assert.equal(tiledFootPlace(world,{...world.start,target:foot(x,y),mode:'full'}),'西侧指挥所');
+ }
+ // Across the native tile boundary, just outside its radius, and on B's rail.
+ for(const [x,y] of [[336,2399.99],[400,2751.99],[415.99,2610],[431.9,2593],[352.01,2406],[438,2520]]){
+  assert.equal(place(x,y),'西侧指挥所');
+ }
+ assert.equal(place(432,2610),'西看台 · B段');
+ assert.equal(place(400,2406),'西看台 · A段');
+ assert.equal(place(438,2704),'田径场西看台');
+ assert.equal(place(386,2858),'西侧旧中继');
+ for(const pin of world.tactical)assert.equal(place(...pin.pixel),pin.name);
+});

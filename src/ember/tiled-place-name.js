@@ -1,6 +1,7 @@
 import {tiledFootFree,tiledLineClear,worldFromPixel} from './tiled-campus.js';
 import {WEST_RELAY_NOTE} from './tiled-field-note.js';
 import {WEST_STAND_AID} from './tiled-aid-cache.js';
+import {WEST_EXITS} from './tiled-west-retreat.js';
 import {STAND_A_ID} from './tiled-look-stand-a.js';
 import {STAND_B_ID} from './tiled-look-stand-b.js';
 
@@ -29,6 +30,18 @@ const westStops=[
 function westStopAt(nav,p){
  for(const {foot,reach,label} of westStops){
   if(Math.hypot(p.x-foot[0],p.z-foot[1])<=reach&&tiledLineClear(nav,[p.x,p.z],foot))return label;
+ }
+}
+// The field strip and arrival toast share the surveyed walking feet. Clip
+// each name to its own native tile and a half-cell reach. The labelled rails
+// and the existing interactions take precedence even in the same cell.
+const westFootplates=Object.values(WEST_EXITS);
+function retreatPlace(nav,p){
+ const {origin:[w,n],cell}=nav;
+ const column=Math.floor((p.x-w)/cell),row=Math.floor((p.z-n)/cell);
+ for(const {point:[x,z],name} of westFootplates){
+  if(column!==Math.floor((x-w)/cell)||row!==Math.floor((z-n)/cell))continue;
+  if((p.x-x)**2+(p.z-z)**2<(cell/2)**2&&tiledLineClear(nav,[p.x,p.z],[x,z],true))return name;
  }
 }
 // The two banks have different setbacks. Use only the walking half-cell
@@ -95,6 +108,8 @@ export function tiledFootPlace(world,p,atStudyPorch=false){
  if(westStop)return westStop;
  const stand=westStandWalk(world,p);
  if(stand)return stand;
+ const exit=retreatPlace(world.nav,p);
+ if(exit)return exit;
  if(nearest.id!==353)return nearest.name;
  const {cell,origin}=world.nav,x=(p.x-origin[0])/cell,y=(p.z-origin[1])/cell;
  if(relayPatches.some(([l,n,r,s])=>x>=l&&x<r&&y>=n&&y<s))return nearest.name;
