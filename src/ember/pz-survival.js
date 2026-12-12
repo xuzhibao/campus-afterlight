@@ -137,7 +137,7 @@ export function renderAnatomicalSilhouetteSVG(parts = {}) {
   const stateOf = (id) => {
     const pt = parts[id];
     if (!pt || pt.wound === 'none') return 'ok';
-    return pt.bandaged || pt.splinted ? 'bandaged' : 'wounded';
+    return pt.bandaged ? 'bandaged' : 'wounded';
   };
   const clsOf = (id) => {
     const st = stateOf(id);
@@ -153,7 +153,7 @@ export function renderAnatomicalSilhouetteSVG(parts = {}) {
   };
 
   return `
-  <div class="silhouette" title="点击受损部位直接执行临床包扎">
+  <div class="silhouette" title="点选流血部位，开始包扎">
     <span class="head${clsOf('head')}" style="display:none"></span>
     <span class="torso${clsOf('torso')}" style="display:none"></span>
     <span class="arm left${clsOf('leftArm')}" style="display:none"></span>
@@ -221,8 +221,8 @@ export function renderAnatomicalSilhouetteSVG(parts = {}) {
         <circle cx="81" cy="165" r="2.5" fill="${strokeOf('rightLeg')}" fill-opacity="0.65"/>
       </g>
 
-      <text x="10" y="20" fill="rgba(200,184,138,0.75)" font-size="7.5" font-family="monospace">BIO-SCAN // 06-REG</text>
-      <text x="10" y="211" fill="rgba(116,184,136,0.75)" font-size="7.5" font-family="monospace">PZ-TRAUMA v3.0</text>
+      <text x="10" y="20" fill="rgba(200,184,138,0.75)" font-size="7.5" font-family="monospace">校医室</text>
+      <text x="10" y="211" fill="rgba(116,184,136,0.75)" font-size="7.5" font-family="monospace">值守体征记录</text>
     </svg>
   </div>`;
 }

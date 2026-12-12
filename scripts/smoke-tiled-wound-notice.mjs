@@ -47,10 +47,36 @@ async function pointAt(sel){
  assert.ok(Number.isFinite(x)&&Number.isFinite(y),sel+' accessible at its native center');
  await page.mouse.click(x,y);
 }
+async function inspectChart(label, expected){
+ const card=await page.locator('#wound-chart').evaluate(el=>{
+  const rect=el.getBoundingClientRect(),sheet=el.querySelector('.chart-sheet');
+  return {box:[rect.left,rect.top,rect.right,rect.bottom],
+   inBounds:rect.left>=0 && rect.top>=0 && rect.bottom<=innerHeight && rect.right<=innerWidth,
+   scroll:sheet.scrollHeight-sheet.clientHeight,sites:sheet.querySelectorAll('[data-site]').length,
+   report:sheet.querySelector('.chart-report').textContent,life:sheet.querySelector('.pulse-line b').textContent,
+   treatment:sheet.querySelector('#treat,.chart-order').textContent};
+ });
+ log.events[label]=card;await record();
+ await page.screenshot({path:resolve(out,label+'.png')});
+ assert.equal(card.sites,6);assert.equal(card.inBounds,true);assert.equal(card.scroll,0);
+ assert.match(card.report,expected);return card;
+}
 try{
  await start(null);
  const seed=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
  assert.equal(await page.locator(notice).isHidden(),true);
+ assert.equal(seed.pz.parts.leftArm.bandaged,true);assert.equal(seed.rpg.hp,86);
+ await page.setViewportSize({width:854,height:480});
+ await page.locator('#world').focus();await page.keyboard.press('c');
+ const first=await inspectChart('fresh-854',/^左臂已包扎 · 无出血$/);
+ assert.equal(first.life,'86 / 100');assert.match(first.treatment,/\[5\] 急救包/);
+ assert.equal(await page.locator('[data-site=leftArm] button:enabled').count(),0);
+ await page.setViewportSize({width:1366,height:768});
+ await inspectChart('fresh-1366',/^左臂已包扎 · 无出血$/);
+ await page.setViewportSize({width:854,height:480});await page.keyboard.press('5');
+ await page.waitForFunction(()=>document.querySelector('#hotbar [data-use=medkit]').classList.contains('empty-slot'));
+ const healed=await save('used-kit');
+ assert.equal(healed.kits,0);assert.equal(healed.hp,100);assert.equal(healed.bandages,4);
  await ctx.close();
  Object.assign(seed.pz.parts.rightArm,{wound:'scratch',hp:77,bandaged:false,infection:0});
  Object.assign(seed.options,{shadows:false,resScale:.5,sound:false});seed.rpg.savedAt=Date.now();
@@ -73,6 +99,10 @@ try{
   info.retained=await page.evaluate(sel=>{const el=document.querySelector(sel),r=el.getBoundingClientRect();
    return {focus:document.activeElement===el,visible:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),sheetY:el.closest('.sheet').scrollTop};
   },wound);await record();assert.ok(info.retained.focus&&info.retained.visible);
+  if(width===854){
+   const active=await inspectChart('open-854',/^右臂流血中 · 先包扎$/);
+   assert.match(active.treatment,/包扎用量 · 绷带 ×1/);
+  }
   await page.keyboard.press('c');
  }
  const inspected=await save('inspected');assert.equal(inspected.bandages,initial.bandages);assert.equal(inspected.arm,false);
@@ -83,7 +113,11 @@ try{
  await page.waitForFunction(()=>!document.querySelector('#queue').classList.contains('hidden')&&document.querySelector('#qname').innerText.includes('包扎'));
  await page.keyboard.press('c');await pointAt('#stopq');await page.waitForFunction(()=>document.querySelector('#queue').classList.contains('hidden'));
  const interrupted=await save('interrupted');assert.equal(interrupted.arm,false);assert.equal(interrupted.bandages,quick.bandages);
- await page.keyboard.press('c');await page.keyboard.press('Enter');await page.locator(notice).waitFor({state:'hidden'});
+ await page.keyboard.press('c');await page.keyboard.press('Enter');
+ await page.waitForFunction(()=>!document.querySelector('#queue').classList.contains('hidden')&&document.querySelector('#qname').innerText.includes('包扎'));
+ // The six-second field action advances in game time, including on software rasterizers.
+ await page.locator(notice).waitFor({state:'hidden',timeout:process.env.EMBER_SWIFTSHADER?360000:30000});
+ await inspectChart('dressed-chart',/无出血/);
  await page.keyboard.press('c');const treated=await save('dressed');assert.equal(treated.arm,true);
  assert.equal(treated.bandages+treated.kits,interrupted.bandages+interrupted.kits-1);
  assert.equal(treated.meters,initial.meters);assert.deepEqual(treated.position,initial.position);

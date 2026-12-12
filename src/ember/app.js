@@ -4,6 +4,8 @@ import {prepareCampusRestore} from './campus-restore-state.js';
 import {commitCampusRestore,readCampusEpoch} from './campus-restore-store.js';
 import SOURCE_MANIFEST from './source-manifest.json';
 import './theme.css';
+import {chartMarkup} from './wound-chart.js';
+import './wound-chart.css';
 import LEGACY_LAYOUT from './campus-layout.json';
 import ICONS from './icons.json';
 import {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree} from './renderer.js';
@@ -59,7 +61,7 @@ import {pzAudio} from './pz-audio.js';
 import {GameEventBus,ACTIVITY_DEFS,ActivityRunner,countSearchedContainers} from './logic-tree.js';
 import {getItemDefs} from './data-loader.js';
 import {ALL_SCENES_ATLAS,MAP_EDGE_PORTALS as LEGACY_PORTALS,OUTDOOR_LANDMARKS as LEGACY_LANDMARKS,buildExpandedCampusModel,createIndoorScene,getExistingAssetTemplates,stampTemplate,detectSeamlessBuilding,isSeamlessInteriorWalkable,getSeamlessCutawayScene} from './pz-interiors.js';
-import {SURVIVOR_CLASSES,applySurvivorClass,getDifficultyMods,getConsumableEffectiveness,canSafehouseRest,canUseSafehouseWater,computeThreatCausalSummary,advanceNpcQuestScavenge,deliverNpcQuestSupply,adjustFactionReputation,getFactionTradeModifiers,BODY_PARTS,WOUND_TYPES,STANCES,WEATHER_PRESETS,SURVIVAL_SKILLS,SURVIVOR_TRAITS,CRAFT_RECIPES,SVG_HUD_ICONS,renderAnatomicalSilhouetteSVG,ensurePzState,formatPzClock,computeMoodles,emitNoiseRipple,bandagePart,disinfectOrSplintPart,craftSurvivalRecipe,triggerCampusMetaEvent,lootAirdropCrate,barricadeBuilding,scavengeBuildingFloor,tickPzCampus,performCampusMeleeSwing,performCampusShoveOrStomp,performCampusDodgeRoll,getAimedZombie,toggleCampusDoor,lerpAngle,DEFAULT_WORLD_DOORS,fireCampusWeapon,interactCampusVehicle,tendCampusCrop,handleZombieCorpse,createMcpBridge} from './pz-survival.js';
+import {SURVIVOR_CLASSES,applySurvivorClass,getDifficultyMods,getConsumableEffectiveness,canSafehouseRest,canUseSafehouseWater,computeThreatCausalSummary,advanceNpcQuestScavenge,deliverNpcQuestSupply,adjustFactionReputation,getFactionTradeModifiers,STANCES,WEATHER_PRESETS,SURVIVAL_SKILLS,SURVIVOR_TRAITS,CRAFT_RECIPES,SVG_HUD_ICONS,ensurePzState,formatPzClock,computeMoodles,emitNoiseRipple,bandagePart,disinfectOrSplintPart,craftSurvivalRecipe,triggerCampusMetaEvent,lootAirdropCrate,barricadeBuilding,scavengeBuildingFloor,tickPzCampus,performCampusMeleeSwing,performCampusShoveOrStomp,performCampusDodgeRoll,getAimedZombie,toggleCampusDoor,lerpAngle,DEFAULT_WORLD_DOORS,fireCampusWeapon,interactCampusVehicle,tendCampusCrop,handleZombieCorpse,createMcpBridge} from './pz-survival.js';
 
 'use strict';
 let LAYOUT=LEGACY_LAYOUT,MAP_EDGE_PORTALS=LEGACY_PORTALS,OUTDOOR_LANDMARKS=LEGACY_LANDMARKS,tiledWorld=null,tiledMapImage=null,distributionSite=null,westRelaySite=null,aidCacheSite=null,patrolTrace=null;
@@ -193,8 +195,8 @@ function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="w
  $('#pz-fire-btn').onclick=()=>campusFireWeapon();
  $('#pz-shout-btn').onclick=()=>campusShoutLure();$('#pauseq').onclick=()=>{if(ui.queue.current||ui.queue.jobs.length){ui.queue.paused=!ui.queue.paused;updateQueue();}else if(rpg.game.state.schedule.status==='running')rpgChanged(pauseSchedule());else if(rpg.game.state.schedule.status==='paused'&&rpg.game.state.schedule.current&&(!rpg.game.state.activity||field?.active)&&!state.pausedRpgActivity)rpgChanged(startSchedule());else rpgChanged(rpg.toggleActivityPause());};$('#stopq').onclick=()=>{const plan=rpg.game.state.schedule;if(!ui.queue.current&&!ui.queue.jobs.length&&(plan.status==='running'||plan.status==='paused'&&plan.current&&(!rpg.game.state.activity||field?.active)&&!state.pausedRpgActivity))rpgChanged(rpg.stopSchedule());else stopActions(TXT.interrupted);};$('#collapseq').onclick=()=>$('#queue').classList.toggle('collapsed');document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))closeMenu();if(!e.target.closest('.itemrow'))hideTooltip()});document.addEventListener('contextmenu',e=>{if(e.target.closest('.win'))e.preventDefault()});window.addEventListener('resize',()=>{clampWindows();ui.dirty=true});window.addEventListener('beforeunload',persist);document.addEventListener('visibilitychange',handleVisibility);window.addEventListener('pagehide',suspendCampus);window.addEventListener('pageshow',handleVisibility);window.addEventListener('blur',()=>ui.keys.clear());document.addEventListener('keydown',keyDown);document.addEventListener('keyup',e=>ui.keys.delete(e.code));window.addEventListener('storage',handleStorageEvent);for(const type of ['pointerdown','pointerup','click','contextmenu','keydown','drop','change','input'])document.addEventListener(type,event=>{if((!restoreTransition&&!casualtyModal())||event.target?.closest?.('#dialog'))return;event.stopPropagation();event.preventDefault();},true);
 }
-function win(id,title,x,y,w,h){const el=document.createElement('section');el.className='win hidden';el.dataset.win=id;el.setAttribute('role','dialog');el.setAttribute('aria-label',title);el.innerHTML=`<header><b>${title}</b><button class="mini" aria-label="${TXT.minimize}">&#8722;</button><button class="close" aria-label="${TXT.close}">&#215;</button></header><div class="body"></div><span class="resize"></span>`;const layout=state.layouts[id]||{x,y,w,h};el.style.cssText=`left:${layout.x}px;top:${layout.y}px;width:${layout.w}px;height:${layout.h}px`;$('#windows').append(el);ui.windows[id]=el;el.addEventListener('pointerdown',()=>focusWindow(el));el.querySelector('.close').onclick=()=>hideWindow(el);el.querySelector('.mini').onclick=()=>{el.classList.toggle('minimized');if(id==='expedition'&&el.classList.contains('minimized'))endStoryReading();remember(el)};
- const start=(e,resizing)=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();const r=el.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);const node=e.currentTarget;const move=e=>{if(resizing){el.style.width=Math.max(290,Math.min(innerWidth-r.x-6,r.width+e.clientX-sx))+'px';el.style.height=Math.max(165,Math.min(innerHeight-r.y-25,r.height+e.clientY-sy))+'px'}else{el.style.left=Math.max(0,Math.min(innerWidth-r.width,e.clientX-sx+r.x))+'px';el.style.top=Math.max(0,Math.min(innerHeight-55,e.clientY-sy+r.y))+'px'}};const end=()=>{node.removeEventListener('pointermove',move);node.removeEventListener('pointerup',end);if(id==='map')renderMap();remember(el)};node.addEventListener('pointermove',move);node.addEventListener('pointerup',end)};el.querySelector('header').onpointerdown=e=>start(e,false);el.querySelector('.resize').onpointerdown=e=>start(e,true);return el}
+function win(id,title,x,y,w,h){const el=document.createElement('section');el.className='win hidden';el.dataset.win=id;el.setAttribute('role','dialog');el.setAttribute('aria-label',title);el.innerHTML=`<header><b>${title}</b><button class="mini" aria-label="${TXT.minimize}">&#8722;</button><button class="close" aria-label="${TXT.close}">&#215;</button></header><div class="body"></div><span class="resize"></span>`;const layout=state.layouts[id]||{x,y,w,h};el.style.cssText=`left:${layout.x}px;top:${layout.y}px;width:${layout.w}px;height:${layout.h}px`;$('#windows').append(el);ui.windows[id]=el;el.addEventListener('pointerdown',()=>focusWindow(el));el.querySelector('.close').onclick=()=>hideWindow(el);el.querySelector('.mini').onclick=()=>{el.classList.toggle('minimized');if(id==='expedition'&&el.classList.contains('minimized'))endStoryReading();if(id==='character')clampFolio(el);remember(el)};
+ const start=(e,resizing)=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();const r=el.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);const node=e.currentTarget;const move=e=>{if(resizing){el.style.width=Math.max(290,Math.min(innerWidth-r.x-6,r.width+e.clientX-sx))+'px';el.style.height=Math.max(165,Math.min(innerHeight-r.y-25,r.height+e.clientY-sy))+'px'}else{el.style.left=Math.max(0,Math.min(innerWidth-r.width,e.clientX-sx+r.x))+'px';el.style.top=Math.max(0,Math.min(innerHeight-55,e.clientY-sy+r.y))+'px'}};const end=()=>{node.removeEventListener('pointermove',move);node.removeEventListener('pointerup',end);if(id==='map')renderMap();if(id==='character')clampFolio(el);remember(el)};node.addEventListener('pointermove',move);node.addEventListener('pointerup',end)};el.querySelector('header').onpointerdown=e=>start(e,false);el.querySelector('.resize').onpointerdown=e=>start(e,true);return el}
 function endStoryReading(){if(field?.stories.endReading()){ui.dirty=true;updateQueue();fieldUI?.render();saveSoon();}}
 function syncToolRail(){$$('#toolrail button[data-tool]').forEach(b=>{const id=b.dataset.tool,w=ui.windows[id];b.classList.toggle('active-win',!!(w&&!w.classList.contains('hidden')));});}
 function hideWindow(el){
@@ -209,9 +211,9 @@ function hideWindow(el){
  if(restoreFocus)(restoreFocus.isConnected?restoreFocus:$('#world')).focus({preventScroll:true});
 }
 function focusWindow(el){$$('.win.focus').forEach(x=>x.classList.remove('focus'));el.classList.add('focus');el.style.zIndex=++ui.z}function remember(el){const r=el.getBoundingClientRect();state.layouts[el.dataset.win]={x:r.x,y:r.y,w:r.width,h:parseFloat(el.style.height)};saveSoon()}
-function clampTacticalMap(el){
- const register=tiledWorld&&el.dataset.win==='buildings';
- if(el.classList.contains('hidden')||(!register&&!el.querySelector('.tiled-map-body')))return;
+function clampFolio(el){
+ const chart=el.dataset.win==='character',register=tiledWorld&&el.dataset.win==='buildings';
+ if(el.classList.contains('hidden')||(!chart&&!register&&!el.querySelector('.tiled-map-body')))return;
  const r=el.getBoundingClientRect();
  const x=Math.max(0,Math.min(r.left,innerWidth-r.width-8)),y=Math.max(0,Math.min(r.top,innerHeight-r.height-8));
  if(x!==r.left)el.style.left=x+'px';
@@ -221,7 +223,7 @@ function clampWindows(){
  Object.values(ui.windows).forEach(el=>{
   el.style.left=Math.max(0,Math.min(parseFloat(el.style.left),innerWidth-Math.min(parseFloat(el.style.width),innerWidth-12)))+'px';
   el.style.top=Math.max(0,Math.min(parseFloat(el.style.top),innerHeight-170))+'px';
-  if(el.dataset.win==='map'||el.dataset.win==='buildings')clampTacticalMap(el);
+  if(['map','buildings','character'].includes(el.dataset.win))clampFolio(el);
  });
 }
 function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimized');focusWindow(el);clampWindows();syncToolRail();if(id==='character')renderCharacter();if(id==='craft')renderCraft();if(id==='buildings')renderBuildings();if(id==='log')renderLog();if(id==='settings')renderSettings();if(id==='map')renderMap();if(id==='services')services.render();if(id==='schedule')scheduleUI.render(true);if(id==='expedition')fieldUI.render()}
@@ -732,9 +734,12 @@ function campusCorpseAction(zedId,mode='loot'){
  say(res.message,!res.ok);
  updateHUD();renderInventories();ui.dirty=true;saveSoon();return res;
 }
+function carriedDressing(){
+ return state.bag.find(i=>['bandage','medkit'].includes(i.type)&&i.qty>0);
+}
 function campusBandagePart(partId){
  const res=bandagePart(state,partId,()=>{
-  const row=state.bag.find(i=>['bandage','medkit'].includes(i.type)&&i.qty>0);
+  const row=carriedDressing();
   if(!row)return{ok:false,message:'随身行囊中没有洁净绷带或急救包！'};
   return rpg.consume(row);
  });
@@ -1375,8 +1380,6 @@ function openWoundChart(){
  const notice=$('#wound-notice'),win=ui.windows.character;
  if(notice.hidden)return;
  ui.charTab='health';show('character');
- const rect=win.getBoundingClientRect();
- if(rect.bottom>innerHeight-8)win.style.top=Math.max(0,innerHeight-rect.height-8)+'px';
  const action=win.querySelector('[data-bandage-part="'+notice.dataset.part+'"]');
  action.scrollIntoView({block:'nearest'});action.focus({preventScroll:true});
 }
@@ -1392,30 +1395,27 @@ function renderCharacter(){
  const sheet=el.querySelector('.sheet'),adapted=rpg.characterSheet(ui.charTab,esc);if(adapted!==null){sheet.innerHTML=adapted;return;}
  if(ui.charTab==='health'){
   const health=field?.isDungeon?field.simulation.state:core;
-  const injured=rpg.game._time<core.risk.injuryUntil;
   const pz=ensurePzState(state,LAYOUT.buildings);
-  const partRows=BODY_PARTS.map(bp=>{
-   const pt=pz.parts[bp.id]||{hp:100,wound:'none',bandaged:false,splinted:false,infection:0};
-   const w=WOUND_TYPES[pt.wound]||WOUND_TYPES.none;
-   const infTag=(pt.infection||0)>=10?' · 感染 '+Math.round(pt.infection)+'%':'';
-   const splTag=pt.splinted?' · 已夹板':'';
-   const tag=pt.wound==='none'?'<span class="wound-tag ok">完好 '+Math.round(pt.hp)+'%</span>':pt.bandaged?'<span class="wound-tag bandaged">'+w.name+' · 已包扎'+splTag+infTag+'</span>':'<span class="wound-tag bleed">'+w.name+' · 流血中'+infTag+'</span>';
-   const canBandage=(pt.wound!=='none'&&!pt.bandaged)||pt.hp<99;
-   return `<div class="statrow"><div class="grow"><div><b>${bp.name}</b>${tag}</div><small>${pt.wound==='none'?'骨骼与肌肉组织完好，无运动受限':bp.impact}</small></div><div style="display:flex;gap:4px"><button data-bandage-part="${bp.id}" ${canBandage?'':'disabled'}>包扎</button><button data-disinfect-part="${bp.id}" title="消耗1瓶饮用水冲洗消毒创面">清创</button><button data-splint-part="${bp.id}" title="消耗1份金属废料夹板固定骨裂">夹板</button></div></div>`;
-  }).join('');
-  sheet.innerHTML=`<div class="sectionlabel">${esc(core.name)} · 战地创伤与生理体征手札</div><div class="healthbody">${renderAnatomicalSilhouetteSVG(pz.parts)}<div class="details"><div><p>${field?.isDungeon?'禁区突围生命':'全身血液与生命体征'} <b>${Math.ceil(health.hp)} / ${health.maxHp}</b></p><div class="bar red"><i style="width:${p.health}%"></i></div><p class="${injured?'warning':'muted'}" style="margin-top:8px">${field?.isDungeon?'突围战期间行囊已封存保护，现场包扎请按 [H]。':injured?'重伤静养剩余 '+Math.ceil((core.risk.injuryUntil-rpg.game._time)/1000)+' 秒':core.hp<core.maxHp?'存在开放性外伤或失血，请点击左侧解剖图受损部位或下方按钮包扎。':'各项生命体征平稳。'}</p></div><div><p class="muted">体温 ${(pz.bodyTemp||36.8).toFixed(1)}°C · 湿度 ${Math.round(pz.wetness||0)}% · 恐慌 ${Math.round(pz.panic||0)}%</p><button id="treat" style="width:100%">全身急救处理 (急救包/绷带)</button></div></div></div><div class="sectionlabel">部位创伤诊断 (PZ 6部位解剖模型)</div>${partRows}<div class="sectionlabel">基础生理代谢指标</div>${[['饱食度 (HUNGER)',p.food,100],['体液水分 (THIRST)',p.water,100],['行动体力 (STAMINA)',core.energy,core.maxEnergy],['清醒度 (ALERTNESS)',100-Math.round(pz.fatigue||0),100]].map(([n,v,max])=>`<div class="statrow"><span>${n}</span><div style="width:56%"><small>${Math.round(v)} / ${max}</small><div class="bar"><i style="width:${Math.max(0,Math.min(100,v/max*100))}%"></i></div></div></div>`).join('')}`;
-  const supply=state.bag.find(i=>['bandage','medkit'].includes(i.type));sheet.querySelector('#treat').onclick=()=>defaultUse(supply);
-  sheet.querySelector('#treat').disabled=core.hp>=core.maxHp||!supply||!!rpg.inventoryReason();
+  const dressing=carriedDressing(),supply=state.bag.find(i=>i.type==='medkit'&&i.qty>0)??dressing;
+  const locked=!!rpg.inventoryReason(),dungeon=!!field?.isDungeon;
+  sheet.classList.add('chart-sheet');
+  sheet.innerHTML=chartMarkup({name:esc(core.name),pz,health,core,player:p,dungeon,
+   rest:Math.ceil((core.risk.injuryUntil-rpg.game._time)/1000),supply,dressing,locked});
+  sheet.querySelector('#treat')?.addEventListener('click',()=>defaultUse(supply));
   sheet.querySelectorAll('[data-bandage-part]').forEach(btn=>{btn.onclick=()=>{const pid=btn.dataset.bandagePart;enqueueActivity('bandage','band:'+pid,'包扎止血',()=>campusBandagePart(pid));};});
   sheet.querySelectorAll('[data-disinfect-part]').forEach(btn=>{btn.onclick=()=>campusClinicalTreat(btn.dataset.disinfectPart,'disinfect');});
   sheet.querySelectorAll('[data-splint-part]').forEach(btn=>{btn.onclick=()=>campusClinicalTreat(btn.dataset.splintPart,'splint');});
-  sheet.querySelectorAll('.anat-part[data-part]').forEach(g=>{g.onclick=()=>campusBandagePart(g.dataset.part);});
+  sheet.querySelectorAll('.anat-part[data-part]').forEach(g=>{
+   const action=sheet.querySelector('[data-bandage-part="'+g.dataset.part+'"]');
+   if(!action || action.disabled)g.style.cursor='default';
+   else g.onclick=()=>action.click();
+  });
   if(previousChart){
    sheet.scrollTop=chartScroll;
    if(chartFocus){
     const [key,value]=chartFocus;
     [...sheet.querySelectorAll('[data-bandage-part],[data-disinfect-part],[data-splint-part]')].find(button=>button.dataset[key]===value)?.focus({preventScroll:true});
-   }else if(previousControl?.id==='treat')sheet.querySelector('#treat').focus({preventScroll:true});
+   }else if(previousControl?.id==='treat')sheet.querySelector('#treat')?.focus({preventScroll:true});
   }
  }
  if(ui.charTab==='equipment'){
@@ -1945,7 +1945,7 @@ function renderTiledMap(){
   };
   paintRelayMap();
  }
- clampTacticalMap(ui.windows.map);
+ clampFolio(ui.windows.map);
  restore?.focus({preventScroll:true});
 }
 function advanceTutorial(stepDone){
@@ -2745,7 +2745,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,[data-bandage-part],#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }

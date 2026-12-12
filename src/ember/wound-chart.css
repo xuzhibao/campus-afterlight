@@ -1,0 +1,48 @@
+/* The health folio stays inside the play area, including the compact 854×480 station. */
+#wound-chart {max-height:calc(100vh - 16px); min-width:min(352px,calc(100vw - 16px));}
+#wound-chart .tabs button {padding-inline:4px;}
+#wound-chart .chart-sheet {padding:7px 10px; overscroll-behavior:contain;}
+#wound-chart .chart-head {
+ display:flex; align-items:center; justify-content:space-between; gap:5px;
+ background:var(--noise-bg),linear-gradient(103deg,#ddcfaa,#b6a471);
+ border-left:5px solid #864d3c; color:#263129; margin-bottom:6px;
+ font-size:12px; padding:4px 8px;
+}
+#wound-chart .chart-head span {font-size:11px;}
+#wound-chart .healthbody {
+ padding:7px; align-items:center; gap:12px; margin-bottom:6px;
+ background:var(--noise-bg),linear-gradient(140deg,#172724,#0e1919);
+}
+#wound-chart .silhouette {width:82px;height:129px;border-color:#46645b;}
+#wound-chart .details {gap:5px;min-width:0;line-height:1.28;}
+#wound-chart .details small {color:#b0c7b8;font-size:11px;}
+#wound-chart .pulse-line {color:#c3cabb;letter-spacing:.04em;}
+#wound-chart .pulse-line b {font:700 16px var(--mono);color:#ffedc9;}
+#wound-chart .pulse-line span {font-size:11px;margin-left:6px;color:#efc571;}
+#wound-chart .chart-report {color:#c0e4cd;border-left:3px solid #7bb597;padding:2px 6px;}
+#wound-chart .chart-report.loss {border-color:#ef856d;color:#ffb398;background:#582820;}
+#wound-chart .chart-sheet .statrow {min-height:28px;padding:1px 6px;gap:4px;margin:0 0 2px;border-left-width:3px;}
+#wound-chart .chart-sheet .grow {display:flex;align-items:center;gap:9px;}
+#wound-chart .chart-sheet .grow b {flex:none;color:#e9e0ce;}
+#wound-chart .chart-sheet .grow span {font-size:11.5px;color:#9db5a7;}
+#wound-chart .chart-sheet [data-state=wrapped] {border-left-color:#b39657;background:#302f21;}
+#wound-chart .chart-sheet [data-state=wrapped] span {color:#ecd298;}
+#wound-chart .chart-sheet [data-state=open] {border-left-color:#ec8973;background:#3f2420;}
+#wound-chart .chart-sheet [data-state=open] span {color:#ffb09c;}
+#wound-chart .chart-order {color:#e9d9ae;padding:3px 0;}
+#wound-chart .chart-sheet .statrow small {margin:0;color:#92a191;}
+#wound-chart .chart-actions {display:flex;gap:4px;}
+#wound-chart .chart-actions button {padding:1px 5px;min-width:46px;height:24px;}
+#wound-chart .chart-actions button:disabled {opacity:.56;}
+#wound-chart [data-state=open] [data-bandage-part]:enabled {background:#823e2c;color:#fff2d3;border-color:#ffb896;}
+#wound-chart .chart-readings {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:5px 3px;color:#b2c5bb;font-size:11px;}
+#wound-chart .chart-readings b {float:right; font-family:var(--mono);}
+#wound-chart .chart-readings .bar {margin-top:3px;}
+@media (max-height:560px) {
+ #wound-chart .chart-sheet {padding:5px 7px;}
+ #wound-chart .chart-head {padding-block:3px;margin-bottom:4px;}
+ #wound-chart .healthbody {gap:9px;padding:5px;margin-bottom:4px;}
+ #wound-chart .details {gap:4px;}
+ #wound-chart .silhouette {width:72px;height:112px;}
+ #wound-chart .chart-readings {padding-block:4px;}
+}
