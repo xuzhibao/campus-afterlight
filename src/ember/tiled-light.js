@@ -13,7 +13,7 @@ export function linearColor(color){return color.map(v=>Math.pow(clamp01(v/255),2
 
 // Build a bounded, receiver-only contact field from actual stand-ins, rather
 // than darkening the whole ground or baking shadows into the approved raster.
-export function makeTiledContactField(world,parts=[],worldFromPixel,standBRaised=false,standARaised=false){
+export function makeTiledContactField(world,parts=[],worldFromPixel,standBRaised=false,standARaised=false,commandFeet=[]){
  const [x0,z0,x1,z1]=world.bounds, width=352,height=480,dx=(x1-x0)/width,dz=(z1-z0)/height;
  const rgba=new Uint8Array(width*height*4);
  const write=(a,b,c,d,radius,weight,yShape=1)=>{
@@ -33,6 +33,7 @@ export function makeTiledContactField(world,parts=[],worldFromPixel,standBRaised
      for(const [l,n,r,s] of contacts)write(...worldFromPixel(l,n),...worldFromPixel(r,s),1.65,.54);
    }else write(...b.bounds,4.0,b.h>=8?.74:.56);
  }
+ for(const [l,n,r,s] of commandFeet)write(...worldFromPixel(l,n),...worldFromPixel(r,s),1.3,.56);
  for(const part of parts.flatMap(eastTreeCrowns)){
   if(part.role!=='canopy'||part.pixelRect[2]>114||part.pixelRect[3]>132)continue;
   const tree=eastTreePlanting(part);

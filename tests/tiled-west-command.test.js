@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {makeWestCommand,westCommandProp} from '../src/ember/tiled-look-west-command.js';
+import {prepareTiledWorld,buildTiledModel,worldFromPixel,tiledNavClass,tiledFootFree,BLOCKED} from '../src/ember/tiled-campus.js';
+import {WEST_RELAY_NOTE} from '../src/ember/tiled-field-note.js';
+import {mapLayerVisible,makeBox} from '../src/ember/renderer.js';
+
+const read=name=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+name+'.json',import.meta.url)));
+const manifest=read('r277-world'),world=prepareTiledWorld(manifest,read('buildings'),read('game-bindings'));
+const {sprites,pages}=read('sprites'),art=manifest.art.northReference;
+const command=makeWestCommand(worldFromPixel,art,sprites);
+
+test('west duty post lifts only seven authenticated aftermath cards from the original 668',()=>{
+ const ids=[250,253,255,257,264,265,268];
+ assert.deepEqual([...command.lifted].map(p=>p.id).sort((a,b)=>a-b),ids);
+ for(const s of command.lifted){
+   assert.equal(westCommandProp({...s,sourceLayerId:30}),false);
+   assert.equal(westCommandProp({...s,footPx:[0,0]}),false);
+   assert.equal(westCommandProp({...s,source:{...s.source,gid:0}}),false);
+ }
+ const pagesOnly=Object.fromEntries(pages.map(p=>[p.file,{width:1024,height:1024}]));
+ const before=buildTiledModel(world,pagesOnly,makeBox,{sprites});
+ const after=buildTiledModel(world,{...pagesOnly,[art]:{width:2816,height:3840}},makeBox,{sprites});
+ const cards=m=>m.groups.filter(g=>g.billboard).reduce((n,g)=>n+g.idx.length/6,0);
+ assert.equal(before.sourceSpriteCount,668);assert.equal(after.sourceSpriteCount,668);
+ assert.equal(cards(before)-cards(after),ids.length);
+ assert.deepEqual(before.groups.filter(g=>g.tiledView==='north'),after.groups.filter(g=>g.tiledView==='north'));
+ assert.equal(after.groups.filter(g=>g.name?.startsWith('r277-west-command-')).length,4);
+ const cover=m=>m.tiledLook.contact.rgba;
+ assert.notDeepEqual(cover(before),cover(after));
+ for(let i=0;i<cover(after).length;i+=4)if(cover(before)[i]!==cover(after)[i]){
+   const x=i/4%352*8,z=Math.floor(i/4/352)*8;
+   assert.ok(x>=248&&x<=392&&z>=2808&&z<=2944);
+ }
+});
+test('the kiosk, crates, braces, deadwood, lamp and generator touch only BLOCK; hand-over tile and relay are unchanged',()=>{
+ assert.equal(command.feet.length,8);
+ for(const [x,z,r,s] of command.feet)for(const px of [x,r])for(const pz of [z,s]){
+   assert.equal(tiledNavClass(world.nav,...worldFromPixel(px,pz)),BLOCKED);
+ }
+ assert.equal(world.nav.grid.length,10560);
+ assert.deepEqual([...world.nav.grid],manifest.navigation.cells);
+ assert.deepEqual([world.start.x,world.start.z],worldFromPixel(336,2896));
+ assert.equal(world.tactical.length,6);
+ const relay=sprites.find(s=>s.id===255);
+ assert.deepEqual(relay.footPx,WEST_RELAY_NOTE.footPx);
+ assert.equal(relay.source.gid,WEST_RELAY_NOTE.gid);
+ for(const p of [[336,2896],WEST_RELAY_NOTE.approachPx])assert.ok(tiledFootFree(world.nav,...worldFromPixel(...p)));
+});
+test('west structures have outward unit normals, bounded north-sheet UVs, explicit shadow casting and no north alias',()=>{
+ assert.equal(command.groups.length,4);
+ for(const group of command.groups){
+   assert.equal(group.tiledAsset,art);
+   assert.equal(group.tiledStructure,true);assert.equal(group.tiledCastShadow,true);
+   assert.equal(group.billboard,undefined);
+   assert.ok(!mapLayerVisible(group,{pitch:Math.PI/2}));
+   assert.ok(mapLayerVisible(group,{pitch:Math.PI/6}));
+   const {pos,normal,uv,idx}=group;
+   assert.ok(pos.every(Number.isFinite)&&uv.every(x=>x>=0&&x<=1));
+   assert.equal(normal.length,pos.length);assert.equal(uv.length*3,pos.length*2);
+   for(let i=0;i<idx.length;i+=3){
+     const [a,b,c]=Array.from(idx.subarray(i,i+3),j=>3*j);
+     const p=[0,1,2].map(k=>pos[b+k]-pos[a+k]),q=[0,1,2].map(k=>pos[c+k]-pos[a+k]);
+     const n=[0,1,2].map(j=>p[(j+1)%3]*q[(j+2)%3]-p[(j+2)%3]*q[(j+1)%3]);
+     const dot=n.reduce((v,f,j)=>v+f*normal[a+j],0);
+     assert.ok(dot/Math.hypot(...n)>.999);
+   }
+ }
+});

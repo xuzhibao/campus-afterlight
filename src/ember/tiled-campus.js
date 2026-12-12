@@ -1,3 +1,4 @@
+import {makeWestCommand} from './tiled-look-west-command.js';
 import {STAND_A_ID,STAND_A_ART,makeWestStandA,liftedStandAProp} from './tiled-look-stand-a.js';
 import {structureTags} from './survivor-cover.js';
 import {eastTreePlanting,eastTreeCrowns,makeEastTreeRoots,EAST_TWIN_ART,EAST_TREE_TRUNK_ROWS,EAST_TREE_SOIL_Y,EAST_TREE_SEAM_Y} from './tiled-look-east-tree-roots.js';
@@ -409,9 +410,10 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     const body=makeBox(b.x,3+b.h/2,b.z,b.w,b.h,b.d,c);
     body.tiledView='angled';body.tiledStructure=true;groups.push(body);
   }
+  const command=assets[northAsset]&&makeWestCommand(worldFromPixel,northAsset,options.sprites??[]);
   const crowns=(options.sprites??[]).flatMap(eastTreeCrowns);
   for(const item of crowns){
-    if(assets[STAND_A_ART]&&liftedStandAProp(item))continue;
+    if(command?.lifted.has(item)||assets[STAND_A_ART]&&liftedStandAProp(item))continue;
     const bitmap=assets[item.file];if(assets[STAND_B_ART]&&isWestStandCase(item))continue;
     if(bitmap&&!replacedStationSprites.has(item.id)&&!r53RoofPlanMark(item))groups.push(scenery(item,bitmap));
   }
@@ -426,7 +428,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const [x0,z0,x1,z1]=world.bounds;
   const [a,b,c,d]=TILED_DISTRIBUTION_POWER.receiver.pavingBoundsPx;
   const gridReceiver=[...worldFromPixel(a,b),...worldFromPixel(c,d)];
-  const tiledLook={gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART]),
+  const tiledLook={gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART],command?.feet),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
   if(assets[DORM_PROMENADE_ART])groups.push(makeDormPromenade(worldFromPixel));
@@ -452,7 +454,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     ...makeDorm07StreetPlates(worldFromPixel,northAsset),
   ]).map(g=>({...g,name:'r277-dorm-courtyard-material-'+g.tiledMaterial}));
   const verge=assets[SOUTH_VERGE_ART]?makeSouthVerge(world.bounds):[];
-  const modelGroups=[...combineMeshes(groups),paving,makeDormGrass(worldFromPixel),...courtyard,...verge];
+  const modelGroups=[...combineMeshes(groups),paving,makeDormGrass(worldFromPixel),...courtyard,...verge,...(command?.groups??[])];
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:modelGroups,
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:modelGroups.reduce((n,g)=>n+g.idx.length/3,0),
     sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length,standAidParts:TILED_STAND_AID_PARTS.length,dormThresholdParts:TILED_DORM_THRESHOLD_PARTS.length};
