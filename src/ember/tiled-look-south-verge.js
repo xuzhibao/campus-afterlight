@@ -22,6 +22,10 @@ function marks(w,e){
  for(let x=w+12;x<e;x+=12)xs.push(x);
  return [...xs,e,...bands.slice(1).map(s=>e+s)];
 }
+// Western limestone fans meet the old returning garden on its first
+// blocked row. Both sides share every station through the drainage bed.
+export const westGardenZ=edge=>edge-(3840-SOUTH_MATTE_PX[1][1])*.2;
+export const westGardenProfile=west=>bands.map(d=>[d,level(west-d,d)]);
 export function makeSouthVerge(bounds){
  const [west,,east,edge]=bounds,random=rng(0x18a57f9),{face,cub,limb,meshes}=vergeMesh('south');
  const sideDistance=x=>Math.max(west-x,0,x-east);
@@ -43,7 +47,9 @@ export function makeSouthVerge(bounds){
  for(const sign of [-1,1]){
   const margin=sign===1?east:west;
   const zs=[edge-570,edge-400,edge-280,...Array.from({length:16},(_,j)=>edge-(15-j)*14)];
-  for(let k=0;k<zs.length-1;k++)for(let j=0;j<bands.length-1;j++){
+  // The west fan now owns the long stretched return north of these beds.
+  if(sign<0)zs[2]=westGardenZ(edge);
+  for(let k=sign<0?2:0;k<zs.length-1;k++)for(let j=0;j<bands.length-1;j++){
    const z0=zs[k],z1=zs[k+1],a=bands[j],b=bands[j+1];
    const loc=(s,z)=>{const x=margin+s*sign;return[x,land(x,z),z]};
    const v=(a+b)/2,p=strip(v,j,k);let q=[loc(a,z0),loc(a,z1),loc(b,z1),loc(b,z0)];

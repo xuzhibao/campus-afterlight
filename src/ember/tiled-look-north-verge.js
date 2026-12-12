@@ -37,6 +37,14 @@ function weatheredSoil(x,s){
  return [1,2,3].map(i=>k*(a[i]+t*(b[i]-a[i])));
 }
 
+// West and north meet at these exact surveyed shoulder stations.
+export function northShoulder(x,north,skirt,t){
+   const wave=sin(x*.098+t*4)*.71+cos(x*.201-t*3)*.29;
+   const u=t+wave*t*(1-t)*.51;
+   return [x,3.08+u*(.096*(1+wave)*(1-u)*2-.037),north+u*skirt];
+}
+export const NORTH_COURSES=[0,.19,.37,.64,.82,.96,1];
+
 export function makeNorthVerge([west,north,east]){
  const skirt=NORTH_MATTE_PX[3]*(east-west)/NORTH_MATTE_PX[2];
  // Linear albedo gains belong to these particular faces, never to
@@ -86,12 +94,8 @@ export function makeNorthVerge([west,north,east]){
   if(l<west||r>east)continue;
   // Cut a broken grassy shoulder into the three unpainted rows only.
   // Vary the bank width at shared vertices, not the surveyed edge.
-  const bank=(x,t)=>{
-   const wave=sin(x*.098+t*4)*.71+cos(x*.201-t*3)*.29;
-   const u=t+wave*t*(1-t)*.51;
-   return [x,3.08+u*(.096*(1+wave)*(1-u)*2-.037),north+u*skirt];
-  };
-  const courses=[0,.19,.37,.64,.82,.96,1];
+  const bank=(x,t)=>northShoulder(x,north,skirt,t);
+  const courses=NORTH_COURSES;
   for(let j=1;j<courses.length;j++){
    const t=courses[j-1],u=courses[j],d=sin(l*.12+t*5)+cos(l*.06-t*4);
    const soil=j===6?'stone':j===1&&d>.4?'earth':'sage';
