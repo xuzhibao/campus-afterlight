@@ -2,6 +2,7 @@ import {tiledBuildingOrders} from './tiled-building-orders.js';
 import {DORM_STUDY,dormStudySearched} from './tiled-dorm-study.js';
 import {fieldNoteRecorded} from './tiled-field-note.js';
 import {aidCacheIssued} from './tiled-aid-cache.js';
+import {westWatchLinked} from './tiled-west-watch.js';
 import {gridRestored} from './tiled-grid-service.js';
 
 // One register card per named place. Roof volumes in a source cluster share a
@@ -27,6 +28,7 @@ export function tiledRegisterFolio(sites,state){
  const receipts=[];
  if(fieldNoteRecorded(state))receipts.push(['relay','西侧旧中继','巡检条已抄录']);
  if(aidCacheIssued(state))receipts.push(['stand','田径场西看台','已从铁盒领取急救包']);
+ if(westWatchLinked(state))receipts.push(['watch','西台值守室','孤岛残响 · 西台已接通']);
  if(dormStudySearched(state))receipts.push(['study','08 号宿舍一楼','书房衣柜已查过']);
  if(gridRestored(state))receipts.push(['feeder','东区应急电站','检修步道已送电']);
  return {places:sites.length,open:sites.filter(s=>s.b.playableInterior).length,receipts};
