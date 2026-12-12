@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {prepareTiledWorld,worldFromPixel} from '../src/ember/tiled-campus.js';
+import {prepareTiledWorld,tiledLineClear,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {dormApproachInSightline} from '../src/ember/tiled-dorm-wayfinding.js';
 import {tiledBuildingBadge,tiledFootPlace,teachingWallNotice} from '../src/ember/tiled-place-name.js';
 const read=k=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+k+'.json',import.meta.url)));
@@ -28,7 +28,7 @@ test('west patrol names follow the walking feet, not the camera, the tin behind 
  assert.equal(place(386,2858),relay); // Signed approach.
  assert.equal(place(399,2858),relay); assert.equal(place(401,2858),command);
  assert.equal(place(438,2704),stand); assert.equal(place(423,2704),stand);
- assert.equal(place(421,2704),command);
+ assert.equal(place(421,2704),'B区外坡'); // Just beyond the tin's signed reach.
  assert.equal(place(450,2705),command); // In range by radius alone; blocked terrace.
  assert.equal(place(515,2703),command); // #474 original equipment box across the rail.
  const survivor=foot(438,2704);
@@ -101,20 +101,21 @@ test('all 33 roof stamps describe access, never a fall-through storey count for 
  }
 });
 
-test('west stand approach strips retain the signed aid stop, rail boundaries and the unmarked gap',()=>{
+test('west stand approach strips retain the signed aid stop, rail boundaries and separate ground between them',()=>{
  for(const [x0,n,s,letter] of [[400,2208,2432,'A'],[432,2592,2848,'B']]){
   const label='西看台 · '+letter+'段';
   for(const v of [n,n+1,s-1]){
    assert.equal(place(x0,v),label);
    assert.equal(place(x0+15.9,v),label);
-   assert.equal(place(x0-.1,v),'西侧指挥所');
+   assert.equal(place(x0-.1,v),v===s-1?(letter==='A'?'看台间草坡':'指挥所北坪'):letter+'区外坡');
    assert.equal(place(x0+16,v),'西侧指挥所');
   }
-  for(const v of [n-1,s])assert.equal(place(x0+8,v),'西侧指挥所');
+  assert.equal(place(x0+8,n-1),letter==='A'?'西侧指挥所':'看台间草坡');
+  assert.equal(place(x0+8,s),letter==='A'?'看台间草坡':'西侧指挥所');
  }
  assert.equal(place(438,2704),'田径场西看台');
  assert.equal(place(438,2744),'西看台 · B段');
- assert.equal(place(438,2520),'西侧指挥所');
+ assert.equal(place(438,2520),'看台间草坡');
  assert.equal(place(386,2858),'西侧旧中继');
 });
 
@@ -145,12 +146,56 @@ test('west withdrawal names occupy only the surveyed junction and shoulders, ind
   assert.equal(tiledFootPlace(world,{...world.start,target:foot(x,y),mode:'full'}),'西侧指挥所');
  }
  // Across the native tile boundary, just outside its radius, and on B's rail.
- for(const [x,y] of [[336,2399.99],[400,2751.99],[415.99,2610],[431.9,2593],[352.01,2406],[438,2520]]){
-  assert.equal(place(x,y),'西侧指挥所');
- }
+ for(const [x,y,label] of [
+  [336,2399.99,'看台西路'],[400,2751.99,'B区外坡'],[415.99,2610,'B区外坡'],
+  [431.9,2593,'B区外坡'],[352.01,2406,'看台西路'],[438,2520,'看台间草坡'],
+ ])assert.equal(place(x,y),label);
  assert.equal(place(432,2610),'西看台 · B段');
  assert.equal(place(400,2406),'西看台 · A段');
  assert.equal(place(438,2704),'田径场西看台');
  assert.equal(place(386,2858),'西侧旧中继');
  for(const pin of world.tactical)assert.equal(place(...pin.pixel),pin.name);
+});
+
+test('west ground follows the surveyed road, cracked spur, grass and apron only on the native walk',()=>{
+ const mark=id=>world.manifest.authoredObjects.find(o=>o.id===id).footOpaquePx;
+ assert.deepEqual(mark(219),[409,2417]);assert.equal(place(...mark(219)),'西看台 · A段'); // Rail takes priority.
+ assert.equal(place(378,2417),'看台西路'); // The spur west of the cracks.
+ assert.equal(place(378,2304),'A区外坡');
+ assert.equal(place(...mark(233)),'看台间草坡');
+ assert.equal(place(...mark(1152)),'B区外坡');
+ assert.equal(place(391,2819),'指挥所北坪');
+ for(const px of [[319,2500],[386,2207],[416,2450],[432,2470],[448,2520],[360,2820],[402,2849],[336,2896]])
+  assert.equal(place(...px),'西侧指挥所');
+ for(const terrain of [1,2]){
+  const nav={...world.nav,grid:world.nav.grid.slice()};nav.grid[82*88+12]=terrain;
+  assert.equal(place(396,2630),'B区外坡');
+  assert.equal(tiledFootPlace({...world,nav},foot(396,2630)),'西侧指挥所');
+ }
+});
+
+test('continuous west ground on both long walks and both short walks, also in reverse without orders',()=>{
+ const relay=[386,2858],aid=[438,2704],turn=[400,2544],fork=[336,2406];
+ for(const [path,names] of [
+  [[relay,turn,fork],['西侧旧中继','指挥所北坪','B区外坡','看台草沟','B区外坡','看台间草坡','看台西路','A区岔口']],
+  [[aid,fork],['田径场西看台','西看台 · B段','B区外坡','看台间草坡','看台西路','A区岔口']],
+  [[relay,[400,2760]],['西侧旧中继','指挥所北坪','B区外坡','看台草沟']],
+  [[aid,[420,2610]],['田径场西看台','西看台 · B段','B区外坡','B区北沿']],
+ ]){
+  for(const reverse of [false,true]){
+   const points=reverse?[...path].reverse():path,labels=[];
+   for(let i=1;i<points.length;i++){
+    const a=worldFromPixel(...points[i-1]),b=worldFromPixel(...points[i]);
+    assert.ok(tiledLineClear(world.nav,a,b,true));
+    const steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.1);
+    for(let k=0;k<=steps;k++){
+     const p={x:a[0]+(b[0]-a[0])*k/steps,z:a[1]+(b[1]-a[1])*k/steps};
+     const label=tiledFootPlace(world,p);
+     if(labels.at(-1)!==label)labels.push(label);
+     assert.equal(tiledFootPlace(world,{...p,target:world.point(353),mode:'north'}),label);
+    }
+   }
+   assert.deepEqual(labels,reverse?[...names].reverse():names);
+  }
+ }
 });

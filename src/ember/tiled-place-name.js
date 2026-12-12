@@ -1,4 +1,4 @@
-import {tiledFootFree,tiledLineClear,worldFromPixel} from './tiled-campus.js';
+import {tiledFootFree,tiledLineClear,tiledNavClass,WALK,worldFromPixel} from './tiled-campus.js';
 import {WEST_RELAY_NOTE} from './tiled-field-note.js';
 import {WEST_STAND_AID} from './tiled-aid-cache.js';
 import {WEST_EXITS} from './tiled-west-retreat.js';
@@ -51,6 +51,25 @@ function westStandWalk(world,p){
   if(p.x<start||p.x>=end)continue;
   const bank=world.getBuilding(id);
   if(bank&&p.z>=bank.bounds[1]&&p.z<bank.bounds[3]&&tiledFootFree(world.nav,p.x,p.z))return bank.name+' · '+label;
+ }
+}
+// Native R277 ground, independent of any active order. The west lane has
+// a cracked spur (#219); its grass shoulders meet at the brush (#233).
+// The dry ditch (#1152) ends above the north edge of the paving (#1247).
+// The eastern walk narrows one whole tile beside A. Clip the shoulders to
+// the actual WALK cells; the stop markers and rails above keep their names.
+const westGround=[
+ [320,2208,348,2796,'看台西路'],
+ [348,2392,400,2424,'看台西路'],
+ [348,2208,400,2392,'A区外坡'],
+ [348,2424,416,2496,'看台间草坡'],
+ [348,2496,448,2592,'看台间草坡'],
+ [348,2592,432,2796,'B区外坡'],
+ [320,2796,432,2848,'指挥所北坪'],
+].map(([l,n,r,s,name])=>({name,bounds:[...worldFromPixel(l,n),...worldFromPixel(r,s)]}));
+function westGroundAt(nav,{x,z}){
+ for(const {name,bounds:[l,n,r,s]} of westGround){
+  if(x>=l&&x<r&&z>=n&&z<s&&tiledNavClass(nav,x,z)===WALK&&tiledFootFree(nav,x,z))return name;
  }
 }
 const courtSigns=new WeakMap();
@@ -110,6 +129,7 @@ export function tiledFootPlace(world,p,atStudyPorch=false){
  if(stand)return stand;
  const exit=retreatPlace(world.nav,p);
  if(exit)return exit;
+ if(nearest.id===351)return westGroundAt(world.nav,p)??nearest.name;
  if(nearest.id!==353)return nearest.name;
  const {cell,origin}=world.nav,x=(p.x-origin[0])/cell,y=(p.z-origin[1])/cell;
  if(relayPatches.some(([l,n,r,s])=>x>=l&&x<r&&y>=n&&y<s))return nearest.name;
