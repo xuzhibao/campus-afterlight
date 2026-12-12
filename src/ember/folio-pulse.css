@@ -18,11 +18,11 @@
 .tiled-campus .win > header .folio-pulse[hidden],.tiled-campus .win > header .folio-return[hidden] {display:none;}
 .tiled-campus .win > header:has(.folio-pulse) {container:watch-bar / inline-size;}
 .tiled-campus .win > header:has(.folio-pulse) > b {white-space:nowrap;}
-@container watch-bar (max-width: 312px) {
- .tiled-campus .win > header:has(.folio-pulse) > b {letter-spacing:0;}
+@container watch-bar (max-width: 338px) {
+ .tiled-campus .win > header:has(.folio-pulse[data-signal]) > b {letter-spacing:0;}
  .tiled-campus .win > header:has(.folio-pulse) > b::before {display:none;}
  .tiled-campus .win > header .folio-pulse {padding-inline:3px;gap:3px;}
 }
-@container watch-bar (max-width: 286px) {
+@container watch-bar (max-width: 300px) {
  .tiled-campus .win > header .folio-pulse svg {display:none;}
 }

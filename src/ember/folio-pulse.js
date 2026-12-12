@@ -15,7 +15,7 @@ export function folioWatch(){
     return part&&part.wound!=='none'&&!part.bandaged;
    });
    const bleed=wounds.length>1?wounds.length+'处流血':wounds.length?wounds[0].short+'流血':'';
-   const life=Math.ceil(hp);
+   const life='HP'+Math.ceil(hp);
    if(left>0||remote)return {
     signal:'hit',text:(left>0?'受击':'受伤')+' '+life+(bleed?' · '+bleed:''),
     action:remote?'回身 U':'回身', description:'合上图簿，回到身边'+(remote?' [U]':'')
@@ -51,7 +51,7 @@ export function attachFolioPulse(win,returnToField,openChart){
    label.setAttribute('aria-live',view.action?'assertive':'off');
   }
   if(label.textContent!==view.text)label.textContent=view.text;
-  if(key.hidden===!!view.action)key.hidden=!view.action;
+  if(key.hidden!==(!view.action))key.hidden=!view.action;
   if(view.action&&view.action!==key.textContent){
    key.textContent=view.action;
    key.title=view.description;

@@ -2396,6 +2396,7 @@ function updateHUD(){
  }
 }
 function fieldSceneChanged({resuming=false}={}){
+ for(const pulse of folioPulses.values())pulse.close();
  if(!resuming){ui.queue.current=null;ui.queue.jobs=[];ui.queue.paused=false;ui.selected={bag:new Set(),nearby:new Set()};}
  else if(ui.queue.current?.kind==='move'){ui.queue.jobs.unshift(ui.queue.current);ui.queue.current=null;}
  ui.path=[];ui.scheduleTravel=null;ui.mark=null;ui.keys.clear();
@@ -2410,6 +2411,7 @@ function fieldSceneChanged({resuming=false}={}){
 function resetCampus(){
  if(loadFailure||restoreTransition||!authorStillHoldsArchive())return false;
  const next=initialState(),result=rpg.reset(next);if(!result.ok){say(result.message,true);return false;}
+ for(const pulse of folioPulses.values())pulse.close();
  state=next;stopActions();ui.container='supply';ui.selected={bag:new Set(),nearby:new Set()};ui.mark=null;
  persist({resetFixtures:true});renderInventories();services.render();scheduleUI.render(true);setView('south');ui.dirty=true;say('已备份并重置校园存档；迁移前角色仍独立保留。');return true;
 }
