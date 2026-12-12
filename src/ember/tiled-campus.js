@@ -1,3 +1,4 @@
+import {STAND_A_ID,STAND_A_ART,makeWestStandA,liftedStandAProp} from './tiled-look-stand-a.js';
 import {structureTags} from './survivor-cover.js';
 import {eastTreePlanting,eastTreeCrowns,makeEastTreeRoots,EAST_TWIN_ART,EAST_TREE_TRUNK_ROWS,EAST_TREE_SOIL_Y,EAST_TREE_SEAM_Y} from './tiled-look-east-tree-roots.js';
 import {createWorldData} from "../world-data.js";
@@ -389,6 +390,9 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   if(art.unraisedArchitecture&&assets[art.unraisedArchitecture])groups.push(ground(world,art.unraisedArchitecture,'angled',2,3.025));
   if(art.originalProps&&assets[art.originalProps])groups.push(ground(world,art.originalProps,'angled',2,3.045));
   for(const b of world.buildings){
+    if(b.id===STAND_A_ID&&assets[STAND_A_ART]){
+      groups.push(...makeWestStandA(worldFromPixel).groups);continue;
+    }
     if(b.id===STAND_B_ID&&assets[STAND_B_ART]){
       groups.push(...makeWestStandB(worldFromPixel).groups);continue;
     }
@@ -407,6 +411,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   }
   const crowns=(options.sprites??[]).flatMap(eastTreeCrowns);
   for(const item of crowns){
+    if(assets[STAND_A_ART]&&liftedStandAProp(item))continue;
     const bitmap=assets[item.file];if(assets[STAND_B_ART]&&isWestStandCase(item))continue;
     if(bitmap&&!replacedStationSprites.has(item.id)&&!r53RoofPlanMark(item))groups.push(scenery(item,bitmap));
   }
@@ -421,7 +426,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const [x0,z0,x1,z1]=world.bounds;
   const [a,b,c,d]=TILED_DISTRIBUTION_POWER.receiver.pavingBoundsPx;
   const gridReceiver=[...worldFromPixel(a,b),...worldFromPixel(c,d)];
-  const tiledLook={gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART]),
+  const tiledLook={gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART]),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
   if(assets[DORM_PROMENADE_ART])groups.push(makeDormPromenade(worldFromPixel));
@@ -464,7 +469,7 @@ export async function loadTiledCampus(baseUrl,makeBox){
   const look=art.look?await fetchJSON(base+art.look):null;
   if(look&&art.facadeWeather)look.weather=await fetchJSON(base+art.facadeWeather);
   const pages=spriteAtlas.pages.map(x=>typeof x==='string'?x:x.file);
-  const names=[STAND_B_ART,CROSSCOURT_ART,DORM_PROMENADE_ART,SOUTH_VERGE_ART,EAST_TWIN_ART,art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
+  const names=[STAND_A_ART,STAND_B_ART,CROSSCOURT_ART,DORM_PROMENADE_ART,SOUTH_VERGE_ART,EAST_TWIN_ART,art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
   const assets=Object.fromEntries(await Promise.all(names.map(async file=>[file,await loadImage(base+file)])));
   return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites,look}),
     mapImage:assets[art.northReference]};

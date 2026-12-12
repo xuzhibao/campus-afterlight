@@ -1,3 +1,4 @@
+import {STAND_A_ID,standAFeet} from './tiled-look-stand-a.js';
 import {STAND_B_ID,westStandFeet} from './tiled-look-stand-b.js';
 import {eastTreePlanting,eastTreeCrowns} from './tiled-look-east-tree-roots.js';
 // World-fixed late-afternoon daylight. The colour shell and the shadow
@@ -12,7 +13,7 @@ export function linearColor(color){return color.map(v=>Math.pow(clamp01(v/255),2
 
 // Build a bounded, receiver-only contact field from actual stand-ins, rather
 // than darkening the whole ground or baking shadows into the approved raster.
-export function makeTiledContactField(world,parts=[],worldFromPixel,standBRaised=false){
+export function makeTiledContactField(world,parts=[],worldFromPixel,standBRaised=false,standARaised=false){
  const [x0,z0,x1,z1]=world.bounds, width=352,height=480,dx=(x1-x0)/width,dz=(z1-z0)/height;
  const rgba=new Uint8Array(width*height*4);
  const write=(a,b,c,d,radius,weight,yShape=1)=>{
@@ -27,8 +28,9 @@ export function makeTiledContactField(world,parts=[],worldFromPixel,standBRaised
   }
  };
  for(const b of world.buildings){
-   if(standBRaised&&b.id===STAND_B_ID){
-     for(const [l,n,r,s] of westStandFeet())write(...worldFromPixel(l,n),...worldFromPixel(r,s),1.65,.54);
+   if(standBRaised&&b.id===STAND_B_ID || standARaised&&b.id===STAND_A_ID){
+     const contacts=b.id===STAND_A_ID?standAFeet():westStandFeet();
+     for(const [l,n,r,s] of contacts)write(...worldFromPixel(l,n),...worldFromPixel(r,s),1.65,.54);
    }else write(...b.bounds,4.0,b.h>=8?.74:.56);
  }
  for(const part of parts.flatMap(eastTreeCrowns)){
