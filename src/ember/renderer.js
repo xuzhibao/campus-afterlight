@@ -713,6 +713,18 @@ class ThreeRenderer{
 }
 function preferThree(){return Promise.resolve(false)}
 
+// Untinted Tiled surfaces have a single lighting value per triangle.
+// Use the same transfer curve for all 256 channel levels, once per light.
+function surfaceRamp(light){
+  const ramp=new Uint8Array(512);
+  for(let i=0;i<256;i++){
+    const v=Math.pow(i/255,2.2)*light;
+    ramp[i]=Math.round(Math.min(1,Math.pow(v,1/2.2))*255);
+    ramp[i+256]=Math.round(Math.min(1,Math.pow(v*.71,1/2.2))*255);
+  }
+  return ramp;
+}
+
 class SoftwareRenderer{
   constructor(canvas,model,rig){this.name='Canvas 3D / compatibility';this.mapPixels=new WeakMap();this.outdoorModel=model;this.model=model;this.canvas=canvas;this.rig=rig;this.ctx=canvas.getContext('2d',{alpha:false});this.groups=model.groups;this.shadows=true;this.lightness=1;this.dynamic=[];this.key='';this.error=0;this.staticPaints=0;this.faceCount=0;this.lightVP=lightMatrix(model);this.shadowSize=768;this.shadow=new Float32Array(this.shadowSize*this.shadowSize).fill(Infinity);this.atlasData=decodeCaizhiAtlas();this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true)}
   setModel(model){if(this.model===model)return;this.model=model;this.groups=model.groups;this.lightVP=lightMatrix(model);this.key='';this.shadow.fill(Infinity);this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true);}
@@ -727,7 +739,11 @@ class SoftwareRenderer{
   }
   setGroundMaterial(terrain){this.terrain=terrain;this.key=''}
   setDynamic(parts){this.dynamic=parts}
-  raster(groups,m,w,h,zbuf,pixels,depthOnly=false){let faces=0;const localTerrain=!depthOnly&&groups===this.groups&&this.model===this.outdoorModel?this.terrain:null;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){
+  raster(groups,m,w,h,zbuf,pixels,depthOnly=false){
+  const X=new Float64Array(3),Y=new Float64Array(3),Z=new Float64Array(3);
+  const S=new Float64Array(3),T=new Float64Array(3),D=new Float64Array(3);
+  const ramps=new Map();
+  let faces=0;const localTerrain=!depthOnly&&groups===this.groups&&this.model===this.outdoorModel?this.terrain:null;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){
   if(depthOnly?(g.tiledSignal||(g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north'):(!mapLayerVisible(g,this.rig)||g.tiledSignal&&(this.model!==this.outdoorModel||!this.gridRestored)))continue;
   const image=this.model.tiledAssets?.[g.tiledAsset],map=image?this.mapTextureFor(image):null;
   const p=g.pos,n=g.normal,ix=g.idx,col=g.color,uv=g.uv;
@@ -736,8 +752,22 @@ class SoftwareRenderer{
   for(let k=0;k<count;k+=3){
   const ia=ix?ix[k]:k,ib=ix?ix[k+1]:k+1,ic=ix?ix[k+2]:k+2;
   const a=ia*3,b=ib*3,c=ic*3,nx=n[a],ny=n[a+1],nz=n[a+2];
-  if(!g.billboard&&nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const bo=g.billboard?.[o/3]??0,x=p[o]+bo*this.rig.right[0],y=p[o+1],z=p[o+2]+bo*this.rig.right[2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
-  const x0=Math.max(0,Math.ceil(Math.min(...X)-.5)),x1=Math.min(w-1,Math.floor(Math.max(...X)-.5)),y0=Math.max(0,Math.ceil(Math.min(...Y)-.5)),y1=Math.min(h-1,Math.floor(Math.max(...Y)-.5));if(x0>x1||y0>y1)continue;const area=(X[1]-X[0])*(Y[2]-Y[0])-(Y[1]-Y[0])*(X[2]-X[0]);if(Math.abs(area)<.05)continue;faces++;
+  if(!g.billboard&&nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;
+  for(let j=0;j<3;j++){
+    const o=j===0?a:j===1?b:c,bo=g.billboard?.[o/3]??0;
+    const x=p[o]+bo*this.rig.right[0],y=p[o+1],z=p[o+2]+bo*this.rig.right[2];
+    X[j]=(m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5;
+    Y[j]=(1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5;
+    Z[j]=m[2]*x+m[6]*y+m[10]*z+m[14];
+    if(!depthOnly&&this.shadows){
+      S[j]=(sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5;
+      T[j]=(1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5;
+      D[j]=sm[2]*x+sm[6]*y+sm[10]*z+sm[14];
+    }
+  }
+  const x0=Math.max(0,Math.ceil(Math.min(X[0],X[1],X[2])-.5)),x1=Math.min(w-1,Math.floor(Math.max(X[0],X[1],X[2])-.5));
+  const y0=Math.max(0,Math.ceil(Math.min(Y[0],Y[1],Y[2])-.5)),y1=Math.min(h-1,Math.floor(Math.max(Y[0],Y[1],Y[2])-.5));
+  if(x0>x1||y0>y1)continue;const area=(X[1]-X[0])*(Y[2]-Y[0])-(Y[1]-Y[0])*(X[2]-X[0]);if(Math.abs(area)<.05)continue;faces++;
   const ax=(Y[1]-Y[2])/area,ay=(X[2]-X[1])/area,bx=(Y[2]-Y[0])/area,by=(X[0]-X[2])/area;let wa=((X[1]-(x0+.5))*(Y[2]-(y0+.5))-(Y[1]-(y0+.5))*(X[2]-(x0+.5)))/area,wb=((X[2]-(x0+.5))*(Y[0]-(y0+.5))-(Y[2]-(y0+.5))*(X[0]-(x0+.5)))/area;
   const baseCol=col.length===p.length?[col[a],col[a+1],col[a+2]]:col;
   const material=groundTriangle(localTerrain,g.name,p,n,a,b,c)?localTerrain:null;
@@ -747,6 +777,11 @@ class SoftwareRenderer{
     if(vd>5.2){const al=(vx*fx+vz*fz)/(vd*(Math.hypot(fx,fz)||1));if(al<-0.1)coneMult=0.68;}
   }
   const light=(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness*coneMult,pack=(f,src=baseCol)=>{const rgb=src.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly?0:pack(1),shade=depthOnly?0:pack(.71);
+  let ramp;
+  if(!depthOnly&&map&&g.tiledTextureMode===2&&(x1-x0+1)*(y1-y0+1)>=1024){
+    ramp=ramps.get(light);
+    if(!ramp){ramp=surfaceRamp(light);ramps.set(light,ramp);}
+  }
   for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;
     let mapSample=-1;
     if(map){
@@ -759,7 +794,10 @@ class SoftwareRenderer{
     zbuf[i]=z;if(depthOnly)continue;let shadowed=false;if(this.shadows){const sx=(a0*S[0]+b0*S[1]+cc*S[2])|0,sy=(a0*T[0]+b0*T[1]+cc*T[2])|0;if(sx>=0&&sx<ss&&sy>=0&&sy<ss&&a0*D[0]+b0*D[1]+cc*D[2]-.0017>sd[sy*ss+sx])shadowed=true}let color=shadowed?shade:lit;
     if(mapSample>=0){
       if(g.tiledTextureMode===1)color=(255<<24)|(map.rgba[mapSample+2]<<16)|(map.rgba[mapSample+1]<<8)|map.rgba[mapSample];
-      else color=pack(shadowed?.71:1,[0,1,2].map(j=>Math.pow(map.rgba[mapSample+j]/255,2.2)*(g.tiledTextureMode===3?a0*col[a+j]+b0*col[b+j]+cc*col[c+j]:1)));
+      else if(ramp){
+        const offset=shadowed?256:0,data=map.rgba;
+        color=(255<<24)|(ramp[offset+data[mapSample+2]]<<16)|(ramp[offset+data[mapSample+1]]<<8)|ramp[offset+data[mapSample]];
+      }else color=pack(shadowed?.71:1,[0,1,2].map(j=>Math.pow(map.rgba[mapSample+j]/255,2.2)*(g.tiledTextureMode===3?a0*col[a+j]+b0*col[b+j]+cc*col[c+j]:1)));
     } else if(material){
       const xw=a0*p[a]+b0*p[b]+cc*p[c],zw=a0*p[a+2]+b0*p[b+2]+cc*p[c+2];
       const q=groundTexel(material,xw,zw);

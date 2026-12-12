@@ -52,3 +52,26 @@ test('Canvas 3D samples the same atlas UVs for sequential and shared vertices',(
   assert.equal(frame.depth[2*16+11],Infinity);
   assert.deepEqual(frame,draw(renderer,[{...group,idx:new Uint32Array([2,0,1])}]));
 });
+
+test('Canvas 3D keeps all 256 atlas values under direct light and shadow, including changes of daylight',()=>{
+  const renderer=scene(),asset={};
+  const rgba=new Uint8Array(256*4);
+  for(let i=0;i<256;i++)rgba.set([i,255-i,(i*7)%256,255],i*4);
+  renderer.model.tiledAssets={strip:asset};
+  renderer.mapPixels.set(asset,{width:256,height:1,rgba});
+  const quad={...surface([[-8,-8],[8,-8],[-8,8],[8,8]],0,[1,1,1]),idx:new Uint16Array([0,1,2,1,3,2]),
+    uv:new Float32Array([0,0,1,0,0,1,1,1]),tiledAsset:'strip',tiledTextureMode:2};
+  renderer.shadows=true;
+  for(const [intensity,shadow] of [[.84,false],[.84,true],[1.05,false]]){
+    renderer.lightness=intensity;
+    renderer.shadow.fill(shadow?-Infinity:Infinity);
+    const output=new Uint32Array(256*4);
+    renderer.raster([quad],renderer.rig.vp,256,4,new Float32Array(output.length).fill(Infinity),output);
+    const light=(.68+.12+.65*.82)*intensity;
+    const channel=v=>Math.round(255*Math.min(1,Math.pow(Math.pow(v/255,2.2)*light*(shadow?.71:1),1/2.2)));
+    for(let x=0;x<256;x++){
+      const [r,g,b]=Array.from(rgba.subarray(x*4,x*4+3),channel);
+      assert.equal(output[x],(0xff000000|b<<16|g<<8|r)>>>0);
+    }
+  }
+});
