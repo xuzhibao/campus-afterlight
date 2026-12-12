@@ -50,3 +50,14 @@ test('free orbit past 270° keeps the survivor name clear of both relay and head
  assert.equal(slot.dx,0);
  assert.equal(calloutSlot({...stamp,rank:2},occupied,compact),null);
 });
+
+test('the closed north link clears the compact bearing switch without losing its roof anchor',()=>{
+ const tag={x:301.969,y:150.6875,width:119.625,height:25.391,rank:0,venue:'teaching-north'};
+ const switches=[{left:76,right:254,top:112,bottom:146},{left:76,right:254,top:150,bottom:195}];
+ const slot=calloutSlot(tag,switches,compact);
+ assert.equal(slot.box.left,258);
+ assert.equal(slot.dy,0);
+ assert.ok(slot.dx>0&&slot.dx<=16&&slot.box.left<tag.x&&tag.x<slot.box.right);
+ assert.equal(calloutSlot({...tag,x:290},switches,compact),null);
+ assert.equal(calloutSlot({...tag,venue:null},switches,compact),null);
+});

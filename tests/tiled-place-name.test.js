@@ -117,3 +117,18 @@ test('west stand approach strips retain the signed aid stop, rail boundaries and
  assert.equal(place(438,2520),'西侧指挥所');
  assert.equal(place(386,2858),'西侧旧中继');
 });
+
+test('the rear service walk includes both halves of the original open row, up to the north boundary',()=>{
+ const back='北教学楼 · 北侧';
+ for(const u of [1120,1136,1424,1439.94,1552,1887.99]){
+  for(const v of [96,96.83,112,112.13,127.99]){
+   assert.equal(place(u,v),back);
+   assert.equal(teachingWallNotice(world,foot(u,v)),back+'｜楼门封闭，沿外墙巡察');
+  }
+ }
+ for(const [u,v] of [[1119.9,112],[1888,112],[1552,95.99],[2000,112]]){
+  assert.notEqual(place(u,v),back);
+  assert.equal(teachingWallNotice(world,foot(u,v)),undefined);
+ }
+ for(const pin of world.tactical)assert.equal(place(...pin.pixel),pin.name);
+});

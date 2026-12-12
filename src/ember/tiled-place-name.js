@@ -53,6 +53,9 @@ function eastWalkSign(world,p){
  const r=world.nav.cell/2;
  return signs.find(({foot:[x,z]})=>(p.x-x)**2+(p.z-z)**2<r*r)?.label;
 }
+// The only walk behind the north block is row 3, between the campus
+// boundary and two blocked rows. Its centre lies exactly 2.5 cells back.
+const rearRow=[worldFromPixel(0,96)[1],worldFromPixel(0,128)[1]];
 function besideWall(world,p){
  const cell=world.nav.cell;
  let closest=null,best=Infinity;
@@ -63,7 +66,8 @@ function besideWall(world,p){
   // projecting links and runs two blocked rows beyond the rear eaves.
   const reach=(north?2.5:1.5)*cell;
   const [w,n,e,s]=b.bounds,dx=Math.max(w-p.x,0,p.x-e),dz=Math.max(n-p.z,0,p.z-s),d=dx*dx+dz*dz;
-  if(d>=best||d>=reach*reach)continue;
+  const rearWalk=b.id==='r277-visual-teaching-north-rear-1'&&p.x>=w&&p.x<e&&p.z>=rearRow[0]&&p.z<rearRow[1];
+  if(d>=best||(!rearWalk&&d>=reach*reach))continue;
   // The smallest signed offset also gives the outward-facing side at a corner.
   const faces=[[p.x-w,'西侧'],[e-p.x,'东侧'],[p.z-n,'北侧'],[s-p.z,'南侧']];
   const side=faces.reduce((v,f)=>f[0]<v[0]?f:v)[1];

@@ -5,8 +5,10 @@ const GAP=4;
 const hits=(box,r)=>box.left<r.right+GAP&&box.right>r.left-GAP&&
  box.top<r.bottom+GAP&&box.bottom>r.top-GAP;
 
-export function calloutSlot({x,y,width,height,rank},occupied,screen){
- const half=width/2,side=rank?Math.min(54,half-3):0;
+export function calloutSlot({x,y,width,height,rank,venue},occupied,screen){
+ // At compact widths, an access stamp can clear the camera rack by up
+ // to one glyph horizontally. Keep its measured baseline and roof anchor.
+ const half=width/2,side=rank?Math.min(54,half-3):venue?Math.min(16,half-3):0;
  // When orbiting past a site, the survivor also clears the head reserve.
  const rise=rank?height*2+GAP*(rank===5?5:3):0;
  const xs=[x],ys=[y];
@@ -67,7 +69,7 @@ export function arrangeTiledCallouts(tags,rig,player){
   if(!tag.width||!tag.height)continue;
   const venue=tag.el.dataset.venue;
   if(venue&&printed.has(venue)){tag.el.style.display='none';continue;}
-  const slot=calloutSlot(tag,occupied,screen);
+  const slot=calloutSlot({...tag,venue},occupied,screen);
   if(!slot){tag.el.style.display='none';continue;}
   if(venue)printed.add(venue);
   occupied.push(slot.box);
