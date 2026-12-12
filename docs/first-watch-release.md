@@ -26,7 +26,7 @@ python3 scripts/audit-shipment.py ../watch.zip ../watch-assets.csv
 | --- | --- | --- |
 | R277 图层、建筑和景片 | `public/ember-campus/tiled-r277/` 的三份数据表、生成脚本及原图包哈希 | 单独保存可编辑 TMX 及图源清单；按对象号对照派生记录。哈希验证内容一致，作者和用途需另列。 |
 | 旧校区与参考图 | `docs/assets-audit.md` 列出用户提供的 OBJ、纹理、GLB 及原校园图。游玩包同时包含旧视图和参考图 | 给外发文件逐项关联原作者与商业分发凭据。优先判断参考预览、原始高低模及重复压缩件能否从发行产物排除；保留源工程和旧档入口。 |
-| 背包与快捷栏 PNG | `public/ember-campus/icons/` 的随包图标 | 给每幅图附原始绘制记录或来源许可；无法对应的单独换成项目原创图。 |
+| 侧栏、背包与快捷栏 PNG | [值守印版](watch-runtime-assets.md) 逐枚登记；`art/watch-kit/stamps.mjs` 与 `src/ember/icons.json` | 按母版标识核对 20 枚内嵌图和实际入口；旧版散图保存在源仓库归档区。 |
 | 场景与模块代码 | 根目录及 public 下的 `THIRD_PARTY_NOTICES.md` 列 Crawling Agony、Der Koloss CE、Claude Zombies、Kenney | 对照实际使用的文件、版本和上游原文，逐项补全对应版权行及完整许可；摘要和单独列名须与包内实际代码匹配。Kenney 的具体套件分别标明。 |
 | 图形库 | `public/licenses/three.txt` 与 `public/ember-campus/LICENSE-THREE.txt` | 随依赖版本校验原文。客户端使用的额外库、工具和构建产物分开记录。 |
 | 字体与音效 | CSS 字体族与 `src/ember/pz-audio.js` | 在目标 Windows 环境核对中文字体回退和声音开关；若另打包字体或录音，再登记文件来源。 |

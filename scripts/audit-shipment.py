@@ -26,8 +26,6 @@ def classify(name):
         return '近景材质', 'R277 · 对应派生脚本与注册表'
     if name.startswith(prefix):
         return '原生校园', 'R277 · r277-world、buildings、sprites 三表'
-    if name.startswith('ember-campus/icons/'):
-        return '背包与界面图标', '旧包随附图标 · 逐图登记原始绘制或授权记录'
     if name.endswith(('.glb', '.glb.gz')) or name.startswith('assets/campus-'):
         return '旧视图与参考资源', 'docs/assets-audit.md · 核对原始模型及参考图用途'
     if name.startswith('ember-campus/terrain-r277/'):
@@ -49,11 +47,20 @@ def audit(z):
         inventory[m[2]] = m[1]
     expected = {'Play-Campus.cmd', 'play.cjs', 'play.py', 'game-files.sha256', '游戏说明.txt'}
     require(set(names) == expected | {'game/' + k for k in inventory}, '包清单与实物不符')
+    icons = json.loads((root / 'src/ember/icons.json').read_bytes())
+    entries = re.findall(rb'<script[^>]*\bsrc="/(assets/[^"]+\.js)"', z.read('game/index.html'))
+    require(len(entries) == 1, '主程序入口')
+    main = entries[0].decode()
+    require(main in inventory and not any(n.startswith('ember-campus/icons/') for n in inventory), '图标归档范围')
     evidence = []
     for n, digest in sorted(inventory.items()):
         data = z.read('game/' + n)
         require(sha256(data).hexdigest() == digest, n)
         category, source = classify(n)
+        if n == main:
+            require(len(set(icons.values())) == len(icons) == data.count(b'data:image/png;base64,')
+                    and all(data.count(uri.encode()) == 1 for uri in icons.values()), '主程序内嵌图标')
+            source += f' · {len(icons)} 枚图标见 art/watch-kit/stamps.mjs 与 src/ember/icons.json'
         evidence.append([category, n, len(data), z.getinfo('game/' + n).compress_size, digest, source])
     # Keep these checks independent from the package digest itself.
     for key in ('licenses/three.txt', 'ember-campus/LICENSE-THREE.txt'):

@@ -1,0 +1,336 @@
+// South Campus supply desk · 14×14 painted area + one-pixel contour.
+// Dots are air; # is ink. Short rows are aligned at the left of each stamp.
+export const ink = {
+  '#':'101b20',
+  W:'fff5cf', P:'ead6a0', H:'c19a67', U:'795139', // paper and waxed canvas
+  L:'ffdc7c', G:'eaa64d', O:'b96a37',          // brass
+  R:'ef6945', X:'a73f30',                     // enamel
+  Q:'e3ffed', S:'a4c4bc', V:'67918d', D:'38595c', // zinc
+  T:'77e1d9', A:'379f9e', B:'36718b',         // glass
+  M:'a0ae77', N:'546d51'                      // field cloth
+};
+
+export const stamps = {
+  // Brass catch, two leather straps, blue dormitory pass.
+  bag: `
+.....GHHH
+....H....U
+...WPPPPPGH
+..WPHGHHGHHO
+..PPUHHHUHHO
+..PG#GGG#GHO
+.DHUWUUUWUHUD
+.SU#LH#HL#UHV
+.VHWPPPGGHOHV
+.VHPHUUUHGOHD
+.DHPH..QSTOUD
+..GHHHUSTAOX
+..UOOOOOOOUU
+...UUUUUUUU`,
+
+  water: `
+.....QQTT
+.....AABB
+.....WVVD
+....WSQSSV
+...QSSSTQSV
+..QSQVVSSSTB
+..QWTTTAAAAB
+..STTAQAAABB
+..SQAAQQAABB
+..STTQQQSAAB
+..STTAQQAABB
+..VTTAAAABBD
+..SSTTTTTABB
+...BVBBBVBB`,
+
+  food: `
+...WQQQQQQS
+..QSVVPPVVSS
+..SPPQUUQPSV
+..DVSSSSSVVD
+..LRRRRRROOX
+..GWPWPWPPRX
+..GWPUNNPPRX
+..GPPOPWWPRX
+..GPWURRUPRX
+..GPPXRXUPRX
+..LRPPPPPROX
+..GXRXXXXXXU
+..QSSPPSSVVD
+...VVVVVVDD`,
+
+  // Unrolling gauze; split the inner and outer wraps in value.
+  bandage: `
+........WWWP
+......WWPPHPH
+.....WWPWWPHPH
+....WHPHHHPHPH
+...WHWPPPPHPHH
+..WPPWPHHHPPHU
+.WPHPHWWPPPHU
+.WPHUPHPWHHU
+.WPUUUPHHWU
+.WWHPUHPPH
+.HWPPPPPH
+..HHWHWWP
+...UHHPPWWWP
+.......HHPPPH`,
+
+  // Closed red pocket tool with a brass fob.
+  knife: `
+..........PP
+.........P..L
+........QSSLO
+.......QSLRXX
+......QSG#GRX
+.....QSRRGRXX
+....QSRRRXXU
+...QSRGGRXU
+..QSRRWRXU
+.QSRRRXXU
+.QGRRXXU
+.SLORXU
+.VSGXU
+..VDU`,
+
+  scrap: `
+.......SSSS.D
+......QVVVSDD
+.....QSVDSSVD
+..LH.SVDS#DVD
+..GPQSSVSVDV
+..OQVVVVVDV
+..GSQQQDDD.HH
+..LQSSV#..HXXG
+..OQVD#..GGXU
+..GVD#..GX#U
+.QSD###LGXU
+.SQSSVVOXU
+..VVVVOXU
+.....UUU`,
+
+  battery: `
+...QQ.....QQ
+...VV.....DD
+.WPPPPPPPPPPH
+.PHHH#LLL#GHO
+.VVV#WLL#VVVD
+.VD#WLL#DDDDB
+.VD#LLL###DDB
+.VD#LLLLLL#DB
+.VDD###LL#DDB
+.VDDD#LL#DDDB
+.VVV#LL#VVVVD
+.QSS#G#SSSSSD
+.SVVVVVVVVVVD`,
+
+  // Bound watch ledger: spine stitching, ink seal, ribbon.
+  book: `
+....WPPPPPPPH
+..GWPHHHHHHHO
+.LG#GGGGGGGU
+.GR#PPPPPPPH
+.GX#PWWWWPPH
+.LR#PHHHHPPH
+.GX#PPPPPPPH
+.GR#PPPRRXPH
+.LX#PPRXRRPH
+.GR#PPPXRXPH
+.GX#HHHHHHHU
+.LGWWWWRRWPPH
+.OUHHHHRXHHUU
+.......R.X`,
+
+  coat: `
+....WP..PP
+...WSVDDVSH
+..SMPSDVPHNN
+.SMMNPVHNNNNN
+.MMMN#V#NMNNN
+.SMNMMQNNNMNN
+.WPNMMVNNNMPH
+.MNNMMQNNNMNN
+.MM#MMVNNN#NN
+.SN#PPVPPH#NV
+.SN#NNQNNN#NV
+.VD#MMVNNN#DD
+...#SSVVVV#
+....D...DD`,
+
+  wrench: `
+........QSS
+.......QSV
+......QSV...Q
+......QSV..QV
+......QSSQQSV
+.....QSSSSSVD
+....QSVDVVVD
+...QSVD..DD
+..QSVD
+.QSVD
+QSLVD
+SL#GD
+VGGO
+.DD`,
+
+  map: `
+....W.....WP
+..WWPHH.WWPPH
+.WWVPHPWWSPPH
+.PVSPHHMMVPPH
+.WMMPHMMSNPPH
+.PNMPHVVSNPPH
+.PPMPHRR#VPPH
+.PPPRRR#VSRRH
+.PPRPH#VSRXPH
+.PRPPHVVRXPPH
+.WPPPHSSVRPPH
+.PPPPHSSVPPPH
+.PHH.HHHH.PPH
+.H....HH...PH`,
+
+  person: `
+.....WHHH
+....WPPOOU
+...HHGGOOOX
+...POUUUUXU
+...WPWPPHHU
+...PP#PH#HU
+....PHPPHU
+....RRGROX
+..SRRROXXOXS
+.SMM#RRX#MMNV
+.SMNV#R#VMNNV
+.VMNVVHVVNNND
+.DNNVVHVVNNND
+..DDDDDDDDDD`,
+
+  building: `
+......RRR
+......GX
+......P
+.....PPP
+....PGGGH
+...POWQGOH
+..PGGQVGOOH
+.PPPPPPPPPPH
+.QSSDPPPPDSSV
+.SPVPWPHPVSPV
+.SVVPPHHHPPVV
+.SSPP#SV#PPVV
+.WPPP#VD#PPPH
+HHHHHHHHHHHHHU`,
+
+  settings: `
+.....WQQQ
+..SS.WSSV.SS
+.QSS.SSSV.SSV
+.QSSSSSSSSSSV
+...SVDDDDVS
+.WSSV....VSSV
+.QSVD.LL.DSSV
+.QSVD.GG.DSVV
+.VSSV....VSVV
+...SVDDDDVS
+.QSVVSSSSVSSV
+.VSV.VVVV.VVV
+..SV.VSSD.VV
+.....VDDD`,
+
+  medkit: `
+.....QSSS
+....S....V
+..WWWPPPPPPS
+.WRRRRRRRROOX
+.LRRRWWWRRROX
+.GRORWWWRRXOX
+.GPWWWWWWWWOX
+.GPWWWWWWWWOX
+.GRORWWWRRXOX
+.GRXRWWWRRXOX
+.GRRRRRRRROOX
+.HXSSXXXXSSXU
+.HXVVXXXXVVXU
+..UUUUUUUUUU`,
+
+  services: `
+..........WP
+........QQ
+......QS
+....QS....RP
+..QS..HH..OX
+.WPPPPPPPPPPH
+.P#DDD#LLWRLU
+.HDVVVD#####U
+.HV#D#V#QSS#U
+.HV#D#V#VVV#U
+.HV#D#V#GLG#U
+.HDVVVD#GGU#U
+.LGGGGGGGGGOU
+..UU.....UU`,
+
+  schedule: `
+...QS....QS
+...SV....SV
+.GG#VGGGG#VGO
+.LL#DLLLL#DGO
+.LGGGGGGGGGGO
+.UUUUUUUUUUUU
+.WPWPWWPPWPPH
+.WVDPVVPVVPPH
+.WPPPPPPPPPPH
+.WVDPVVPRRXPH
+.WPPPPPPRXXPH
+.WVDPVVPRXUPH
+.PPPPPPPPPPPH
+.HHHHHHHHHHHU`,
+
+  expedition: `
+......LRRX
+......GRRRROX
+......GXRRRRX
+......G..XXX
+......G
+.....QPS
+....QWPSV
+...QWWSSVD
+..QTSVTAVVD
+.QTVABADQWSD
+.SVABDDVSPVVD
+.TAVDDVSVAVVD
+.SVDDVVVDVVDD
+VDDDDDDDDDDDDD`,
+
+  compass: `
+.....WPWP
+.....H..H
+...WPLLLLPG
+..PHDDSVDDGH
+.LGDVVVDRRDHG
+.PDVVVDRRXVDG
+.GSVVDLRXDDDG
+.GDDDLWLVVSDG
+.GDVQSLDVVVDH
+.GDQSSDDVVDGU
+.HQSSDVDDVVGU
+..HGVVDSVGGU
+...HGGGGGOO
+.....HUUU`,
+
+  shield: `
+......WW
+....WWLLPG
+.WPPGQQSSPGGO
+.PGDVTTAVVSGU
+.PTDVVSSDVVGU
+.PVTDVSSDDVGU
+.PVSSWQQSSVGU
+.PVVDQSSVDVGU
+.HVDDQSSDDVOO
+..GVVQSSDVGO
+..HGVVSSVGOO
+...HGGVVGOU
+.....HGGU
+......HU`
+};

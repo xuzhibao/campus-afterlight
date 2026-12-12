@@ -325,6 +325,10 @@ img {
   box-shadow: 0 0 6px var(--accent);
 }
 
+#toolrail img, #hotbar img, .itemrow img {
+  image-rendering: pixelated;
+}
+
 #toolrail img {
   width: 28px;
   height: 28px;

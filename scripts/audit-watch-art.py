@@ -58,6 +58,7 @@ def audit(build, trace=None):
 
     main, dungeon = entry('index.html'), entry('dungeon.html')
     loose = {n for n in paths if n.startswith(ICONS) and n.endswith('.png')}
+    check(not loose, 'old icons in public build')
     by_id = json.loads((src / 'icons.json').read_bytes())
     check(chunks[main].count(DATA.encode()) == len(by_id), 'unregistered inline PNG')
     icons = {}
@@ -67,14 +68,10 @@ def audit(build, trace=None):
         for key, uri in sorted(by_id.items()):
             check(uri.startswith(DATA) and chunks[main].count(uri.encode()) == 1, 'embedded ' + key)
             raw = b64decode(uri[len(DATA):], validate=True)
-            name = ICONS + key + '.png'
-            if name in loose:
-                check(paths[name].read_bytes() == raw, 'loose ' + key)
             orig = 'ember-campus/source/icons/' + key + '.png'
             src_png = png(z.read(orig)) if orig in z.namelist() else None
-            icons[key] = {**png(raw), 'copy': name if name in loose else None, 'archive': src_png}
-    check(loose == {v['copy'] for v in icons.values() if v['copy']}, 'unregistered public icon')
-    extras = REFERENCE | loose
+            icons[key] = {**png(raw), 'copy': None, 'archive': src_png, 'plate': 'art/watch-kit/stamps.mjs:' + key}
+    extras = REFERENCE
     # Check the duplicate/reference classification. A manifest field
     # points to the source file, not a fetch path; leave its content untouched.
     for path, data in chunks.items():
