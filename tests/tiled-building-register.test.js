@@ -92,3 +92,15 @@ test('only the local, map-bound action records can fill the duty notes',()=>{
  state.pz.zombies.push({hp:99});state.pz.kills=120;state.player={x:-77,z:10};assert.deepEqual(ids(),['relay','stand','study','feeder']);
  state.mapId='other-campus';assert.deepEqual(ids(),[]);
 });
+
+test('a single B lookup for each compound records its actual outdoor status, retaining focus-only orders',()=>{
+ const all=sites.filter(s=>s.compound);
+ assert.equal(all.length,6);
+ for(const s of all){
+  for(const inside of [false,true]){
+   const row=tiledRegisterEntry(world.nav,s,near(s.b),{inside});
+   assert.equal(row.note,s.b.clusterId==='west-grandstand'?'北侧 A 段 · 南侧 B 段':'楼门封闭 · 沿外墙巡察');
+   assert.deepEqual(keys(row),inside?[]:['focus']);
+  }
+ }
+});

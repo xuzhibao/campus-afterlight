@@ -38,7 +38,10 @@ export function tiledRegisterEntry(nav,site,player,{inside=false,searched=false,
  const {b,compound}=site;
  let note;
  if(!b.playableInterior){
-  note=b.id==='dorm-07'?'07A、07B 楼门关闭 · 可沿外墙巡察':compound?(inside?'室外巡察区':'室外巡察 · 可查看全区'):'楼门关闭 · 可沿外墙巡察';
+  if(b.id==='dorm-07')note='07A、07B 楼门关闭 · 可沿外墙巡察';
+  else if(b.clusterId==='west-grandstand')note='北侧 A 段 · 南侧 B 段';
+  else if(compound)note='楼门封闭 · 沿外墙巡察';
+  else note='楼门关闭 · 可沿外墙巡察';
  }else if(b.id===DORM_STUDY.buildingId){
   note='南门通往一楼书房 · '+(searched?'衣柜已搜空':'书房衣柜');
  }else if(b.id==='dining-01'){

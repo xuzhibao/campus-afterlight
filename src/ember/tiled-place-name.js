@@ -1,6 +1,19 @@
-import {tiledLineClear,worldFromPixel} from './tiled-campus.js';
+import {tiledFootFree,tiledLineClear,worldFromPixel} from './tiled-campus.js';
 import {WEST_RELAY_NOTE} from './tiled-field-note.js';
 import {WEST_STAND_AID} from './tiled-aid-cache.js';
+import {STAND_A_ID} from './tiled-look-stand-a.js';
+import {STAND_B_ID} from './tiled-look-stand-b.js';
+
+// The public west edge of each stand is on a different R277 grid line.
+const bankWalk=(label,rail)=>({label,start:worldFromPixel(rail-16,0)[0],end:worldFromPixel(rail,0)[0]});
+const standSections=new Map([[STAND_A_ID,bankWalk('A段',416)],[STAND_B_ID,bankWalk('B段',448)]]);
+
+// Show the floors actually reachable through an authored door. A closed
+// shell's simulation floor count says nothing about access or height.
+export function tiledBuildingBadge(b){
+ if(b.playableInterior)return (b.openFloors??b.floors)+'F';
+ return standSections.get(b.id)?.label??'楼门封闭';
+}
 
 // Player-facing place names only. These regions never grant movement or an interaction.
 // R210 yard (#1186–1189), R16 tower/platform (#548–553), and the #353
@@ -16,6 +29,15 @@ const westStops=[
 function westStopAt(nav,p){
  for(const {foot,reach,label} of westStops){
   if(Math.hypot(p.x-foot[0],p.z-foot[1])<=reach&&tiledLineClear(nav,[p.x,p.z],foot))return label;
+ }
+}
+// The two banks have different setbacks. Use only the walking half-cell
+// touching the west rail, clipped to each bank's own span, never the gap.
+function westStandWalk(world,p){
+ for(const [id,{label,start,end}] of standSections){
+  if(p.x<start||p.x>=end)continue;
+  const bank=world.getBuilding(id);
+  if(bank&&p.z>=bank.bounds[1]&&p.z<bank.bounds[3]&&tiledFootFree(world.nav,p.x,p.z))return bank.name+' · '+label;
  }
 }
 const courtSigns=new WeakMap();
@@ -65,7 +87,10 @@ export function tiledFootPlace(world,p,atStudyPorch=false){
  const sign=eastWalkSign(world,p);
  if(sign)return sign;
  const nearest=world.tactical.reduce((a,b)=>(b.x-p.x)**2+(b.z-p.z)**2<(a.x-p.x)**2+(a.z-p.z)**2?b:a);
- if(nearest.id===351)return westStopAt(world.nav,p)??nearest.name;
+ const westStop=nearest.id===351&&westStopAt(world.nav,p);
+ if(westStop)return westStop;
+ const stand=westStandWalk(world,p);
+ if(stand)return stand;
  if(nearest.id!==353)return nearest.name;
  const {cell,origin}=world.nav,x=(p.x-origin[0])/cell,y=(p.z-origin[1])/cell;
  if(relayPatches.some(([l,n,r,s])=>x>=l&&x<r&&y>=n&&y<s))return nearest.name;

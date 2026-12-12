@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {prepareTiledWorld,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {dormApproachInSightline} from '../src/ember/tiled-dorm-wayfinding.js';
-import {tiledFootPlace,teachingWallNotice} from '../src/ember/tiled-place-name.js';
+import {tiledBuildingBadge,tiledFootPlace,teachingWallNotice} from '../src/ember/tiled-place-name.js';
 const read=k=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+k+'.json',import.meta.url)));
 const world=prepareTiledWorld(read('r277-world'),read('buildings'),read('game-bindings'));
 const foot=(u,v)=>{const [x,z]=worldFromPixel(u,v);return{x,z}};
@@ -86,4 +86,34 @@ test('a closed teaching wall gives its side, without posting a new entrance or d
  assert.equal(teachingWallNotice(world,foot(1504,560)),'北教学楼 · 南侧｜楼门封闭，沿外墙巡察');
  for(const p of [...world.tactical,foot(1384,3494),foot(2096,368)])assert.equal(teachingWallNotice(world,p),undefined);
  assert.ok(world.buildings.filter(b=>b.clusterId==='teaching-north').every(b=>!b.playableInterior));
+});
+
+test('all 33 roof stamps describe access, never a fall-through storey count for a closed volume',()=>{
+ const visibleFloors=world.buildings.filter(b=>/\dF/.test(tiledBuildingBadge(b)));
+ assert.deepEqual(visibleFloors.map(b=>[b.id,tiledBuildingBadge(b)]),[['dorm-08','1F'],['dining-01','3F']]);
+ assert.equal(world.getBuilding('dorm-08').floors,6);
+ const shells=world.buildings.filter(b=>b.clusterId&&!b.playableInterior);
+ assert.equal(shells.length,23);
+ assert.deepEqual(shells.filter(b=>b.type==='grandstand').map(tiledBuildingBadge),['A段','B段']);
+ for(const b of world.buildings.filter(b=>!b.playableInterior&&b.type!=='grandstand')){
+  assert.equal(tiledBuildingBadge(b),'楼门封闭');
+  assert.equal(tiledBuildingBadge({...b,floors:12}),'楼门封闭');
+ }
+});
+
+test('west stand approach strips retain the signed aid stop, rail boundaries and the unmarked gap',()=>{
+ for(const [x0,n,s,letter] of [[400,2208,2432,'A'],[432,2592,2848,'B']]){
+  const label='西看台 · '+letter+'段';
+  for(const v of [n,n+1,s-1]){
+   assert.equal(place(x0,v),label);
+   assert.equal(place(x0+15.9,v),label);
+   assert.equal(place(x0-.1,v),'西侧指挥所');
+   assert.equal(place(x0+16,v),'西侧指挥所');
+  }
+  for(const v of [n-1,s])assert.equal(place(x0+8,v),'西侧指挥所');
+ }
+ assert.equal(place(438,2704),'田径场西看台');
+ assert.equal(place(438,2744),'西看台 · B段');
+ assert.equal(place(438,2520),'西侧指挥所');
+ assert.equal(place(386,2858),'西侧旧中继');
 });

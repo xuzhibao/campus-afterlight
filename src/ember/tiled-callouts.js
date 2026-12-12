@@ -60,10 +60,16 @@ export function arrangeTiledCallouts(tags,rig,player){
  // Exact action sites first, then the survivor and immediate threats;
  // services and vehicles may take a nearby open lane. General landmarks
  // stay at the survey position or yield to more important instructions.
+ // Only the first unobstructed wing of a named complex prints a sign.
+ // The separate A/B grandstand plates have their own identities.
+ const printed=new Set();
  for(const tag of tags.sort((a,b)=>b.rank-a.rank)){
   if(!tag.width||!tag.height)continue;
+  const venue=tag.el.dataset.venue;
+  if(venue&&printed.has(venue)){tag.el.style.display='none';continue;}
   const slot=calloutSlot(tag,occupied,screen);
   if(!slot){tag.el.style.display='none';continue;}
+  if(venue)printed.add(venue);
   occupied.push(slot.box);
   tag.el.style.translate=slot.dx||slot.dy?slot.dx+'px '+slot.dy+'px':'';
  }
