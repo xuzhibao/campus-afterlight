@@ -1,5 +1,31 @@
 import {BODY_PARTS, formatPzClock} from './pz-survival.js';
 
+function bleedingSites(pz){
+ return BODY_PARTS.filter(({id})=>{
+  const part=pz.parts?.[id];
+  return part&&part.wound!=='none'&&!part.bandaged;
+ });
+}
+function bleedingLabel(wounds){
+ return wounds.length>1?wounds.length+'处流血':wounds.length?wounds[0].short+'流血':'';
+}
+
+// The paper receipt is permanent. This separate strip always reads the
+// current survivor and does not rewrite a single field in the receipt.
+export function receiptWatchCue({pz,bag},core,locked){
+ const field='合上回执，时间继续';
+ const bleed=bleedingLabel(bleedingSites(pz));
+ const has=type=>bag.some(i=>i.type===type&&i.qty>0),kit=has('medkit');
+ const supplies=kit||has('bandage');
+ if(bleed){
+  const cue=locked?'先撤离':supplies?'先撤到安全处，按 [C] 包扎':'先撤离，寻找绷带';
+  return field+' · '+bleed+' · '+cue;
+ }
+ const life='HP '+Math.ceil(core.hp)+'/'+core.maxHp;
+ if(locked||!supplies||core.hp>=core.maxHp||core.cooldowns.heal>0)return field+' · '+life;
+ return field+' · '+life+' · '+(kit?'[5] 急救包':'[4] 绷带')+'恢复生命';
+}
+
 // Only the current reader's direct contact event starts this short-lived mark.
 // Neither HP deltas nor timestamps stored in earlier sessions are hits.
 export function folioWatch(){
@@ -10,11 +36,8 @@ export function folioWatch(){
    if(!pz||pz.knockoutPending||pz.fallenSurvivor||hp<=0){left=0;return null;}
    if(paused)return {signal:'held',text:'值守暂停'};
    left=contact?4:Math.max(0,left-dt);
-   const wounds=BODY_PARTS.filter(({id})=>{
-    const part=pz.parts?.[id];
-    return part&&part.wound!=='none'&&!part.bandaged;
-   });
-   const bleed=wounds.length>1?wounds.length+'处流血':wounds.length?wounds[0].short+'流血':'';
+   const wounds=bleedingSites(pz);
+   const bleed=bleedingLabel(wounds);
    const life='HP'+Math.ceil(hp);
    const wrap=bleed&&dressing?.qty>0&&!wrapping&&!locked ? {
     part:wounds[0].id,site:wounds[0].short,item:dressing.type==='bandage'?'绷带':'急救包'

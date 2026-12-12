@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {folioWatch} from '../src/ember/folio-pulse.js';
+import {folioWatch,receiptWatchCue} from '../src/ember/folio-pulse.js';
 import {createInitialPzState, tickPzCampus} from '../src/ember/pz-survival.js';
 
 const fresh=()=>({hp:86,pz:{clockMinutes:1002.2,parts:{leftArm:{wound:'scratch',bandaged:true}}}});
@@ -71,4 +71,19 @@ test('empty, locked or busy hands cannot start another treatment',()=>{
  }
  pz.parts.rightArm.bandaged=true;pz.parts.rightArm.dirtyBandage=true;
  assert.equal(watch.read(input).signal,'watch');
+});
+test('a reopened receipt reports the live survivor, only suggesting available recovery',()=>{
+ const state={pz:createInitialPzState([]),bag:[{type:'medkit',qty:1},{type:'bandage',qty:2}]};
+ const core={hp:61,maxHp:100,cooldowns:{heal:0}};
+ const cue=()=>receiptWatchCue(state,core,false);
+ assert.match(cue(),/HP 61\/100 · \[5\] 急救包恢复生命/);
+ assert.doesNotMatch(receiptWatchCue(state,core,true),/\[5\]/);
+ core.cooldowns.heal=2;assert.doesNotMatch(cue(),/\[5\]/);core.cooldowns.heal=0;
+ state.bag[0].qty=0;assert.match(cue(),/\[4\]/);
+ Object.assign(state.pz.parts.rightLeg,{wound:'scratch',bandaged:false});
+ assert.match(cue(),/右腿流血 · 先撤到安全处，按 \[C\] 包扎/);
+ assert.doesNotMatch(cue(),/\[[45]\]/);
+ state.bag=[];assert.match(cue(),/寻找绷带/);
+ state.pz.parts.rightLeg.bandaged=true;core.hp=100;
+ assert.equal(cue(),'合上回执，时间继续 · HP 100/100');
 });

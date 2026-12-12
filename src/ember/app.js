@@ -13,7 +13,7 @@ import {LEGACY_RECOVERY_CAMP,campusRunTitle,clearCasualtyOrders,resolveCampusKno
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
 import {buildingWatch,returnKey} from './tiled-inspection-watch.js';
 import './tiled-inspection-watch.css';
-import {attachFolioPulse} from './folio-pulse.js';
+import {attachFolioPulse,receiptWatchCue} from './folio-pulse.js';
 import './folio-pulse.css';
 import {arrangeTiledCallouts} from './tiled-callouts.js';
 import {tiledBuildingBadge,tiledFootPlace,teachingWallNotice} from './tiled-place-name.js';
@@ -2086,6 +2086,7 @@ function openWestWatch(){
  ui.keys.clear();closeMenu();
  showWatchPanel($('#dialog'),{
   saved:filed?state.westWatch:null,
+  fieldCue:receiptWatchCue(state,rpg.game.state,!!rpg.inventoryReason()),
   next:gridRestored(state)?'东站已送电。灯下有人，西台有人。':'下一站：东区应急电站。检修步道还等着亮灯。',
   order:()=>relayObservation(state.relayDispatch,relayRoute)?.label||'西台值班记录已归档。',
   play:tones=>{

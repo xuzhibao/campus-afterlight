@@ -21,7 +21,7 @@ const focus=el=>el.focus({preventScroll:true});
 
 // Shared dialog host: world time, camera and physical input follow the same
 // pause boundary as the existing injury report. Leaving keeps the two slips.
-export function showWatchPanel(host,{saved,complete,close,play,order,next}) {
+export function showWatchPanel(host,{saved,complete,close,play,order,next,fieldCue}) {
  const shell=document.createElement('section');
  shell.id='echo-sheet';
  shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');
@@ -39,9 +39,10 @@ export function showWatchPanel(host,{saved,complete,close,play,order,next}) {
    '<blockquote>“铃早就坏了。我还照着下课的点开机。今天终于有人回了。”</blockquote>'+
    '<div class="echo-log"><span>巡检条已收</span><span>校音片已归位</span><strong>西台已接通</strong></div>'+
    '<p data-echo-order></p><p data-echo-next></p><div class="echo-seal">第一章<br>结案</div></div>'+
-   '<div class="echo-footer"><button data-echo-replay>重听校音</button><button data-echo-continue>继续值守</button></div>';
+   '<div data-echo-field></div><div class="echo-footer"><button data-echo-replay>重听校音</button><button data-echo-continue>继续值守</button></div>';
   shell.querySelector('[data-echo-order]').textContent=order();
   shell.querySelector('[data-echo-next]').textContent=next;
+  shell.querySelector('[data-echo-field]').textContent=fieldCue;
   const resume=shell.querySelector('[data-echo-continue]');
   resume.onclick=exit;
   shell.querySelector('[data-echo-replay]').onclick=()=>{play(WEST_CALL);tuner();};
