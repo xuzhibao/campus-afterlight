@@ -1,4 +1,4 @@
-import {makeWestCommand} from './tiled-look-west-command.js';
+import {makeWestCommand,WEST_DUTY_FLOOR} from './tiled-look-west-command.js';
 import {STAND_A_ID,STAND_A_ART,makeWestStandA,liftedStandAProp} from './tiled-look-stand-a.js';
 import {structureTags} from './survivor-cover.js';
 import {eastTreePlanting,eastTreeCrowns,makeEastTreeRoots,EAST_TWIN_ART,EAST_TREE_TRUNK_ROWS,EAST_TREE_SOIL_Y,EAST_TREE_SEAM_Y} from './tiled-look-east-tree-roots.js';
@@ -411,6 +411,10 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     body.tiledView='angled';body.tiledStructure=true;groups.push(body);
   }
   const command=assets[northAsset]&&makeWestCommand(worldFromPixel,northAsset,options.sprites??[]);
+  if(command&&assets[WEST_DUTY_FLOOR]){
+    const [x,z]=worldFromPixel(233,2798),[r,s]=worldFromPixel(345,2890),y=3.052;
+    groups.push(polygon({pos:[x,y,z,x,y,s,r,y,s,r,y,z],uv:uvFull,asset:WEST_DUTY_FLOOR,view:'angled',material:R277_MATERIAL.ground}));
+  }
   const crowns=(options.sprites??[]).flatMap(eastTreeCrowns);
   for(const item of crowns){
     if(command?.lifted.has(item)||assets[STAND_A_ART]&&liftedStandAProp(item))continue;
@@ -471,7 +475,7 @@ export async function loadTiledCampus(baseUrl,makeBox){
   const look=art.look?await fetchJSON(base+art.look):null;
   if(look&&art.facadeWeather)look.weather=await fetchJSON(base+art.facadeWeather);
   const pages=spriteAtlas.pages.map(x=>typeof x==='string'?x:x.file);
-  const names=[STAND_A_ART,STAND_B_ART,CROSSCOURT_ART,DORM_PROMENADE_ART,SOUTH_VERGE_ART,EAST_TWIN_ART,art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
+  const names=[WEST_DUTY_FLOOR,STAND_A_ART,STAND_B_ART,CROSSCOURT_ART,DORM_PROMENADE_ART,SOUTH_VERGE_ART,EAST_TWIN_ART,art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
   const assets=Object.fromEntries(await Promise.all(names.map(async file=>[file,await loadImage(base+file)])));
   return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites,look}),
     mapImage:assets[art.northReference]};

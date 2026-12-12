@@ -2,7 +2,9 @@
 // its painted cast shadow. Only the original BLOCK cells carry hard feet.
 // The #255 observation anchor on the lane and the #351 start stay unchanged.
 import {structureKit,mat,chamfer} from './tiled-structure-kit.js';
+export const WEST_DUTY_FLOOR='art/look/west-duty-floor.png';
 const survey={
+ 261:[14498,254,2898],269:[14505,329.5,2938],270:[14499,269.5,2938],
  250:[14491,283.5,2838],253:[14500,293,2847],255:[14492,374.5,2858],
  257:[14490,329.5,2873],264:[14496,357,2907],265:[14493,299.5,2918],268:[14494,384.5,2933],
 };
@@ -14,6 +16,8 @@ export function westCommandProp(p){
 // Half-texel cuts from the real north sheet, including the R61 printed
 // glass, the terminal's original CP enamel plate, and the R137 oxidised lid.
 const chips={
+ canvas:[238,2869],hemp:[227,2885],tentTape:[246,2867],patch:[250,2870,262,2880],
+ sack:[307,2920],fold:[335,2926],hessian:[302,2924],oxide:[248,2915],redTin:[248,2912],
  iron:[307,2855],rim:[307,2831],plate:[303,2853],enamel:[317,2836],
  chalk:[329,2833],navy:[329,2853],dark:[331,2856],gold:[304,2862],
  rain:[305,2849],trim:[347,2850],turquoise:[314,2855],ivory:[333,2857],
@@ -123,9 +127,9 @@ export function makeWestCommand(world,art,sprites){
      for(let n=0;n<3;n++)iron(x+3,2846,x+5.5,2846.22,.64+n*.165,.72+n*.165,'navy');
    }
    // Brass inspection slip on the service side, facing the original E approach.
-   iron(379.5,2837,380.1,2844,.53,1.28,'iron');
-   iron(380.1,2839,380.3,2843,.73,1.17,'cord');
-   for(const z of [2839.6,2840.5,2841.4])iron(380.3,z,380.34,z+.4,.8,1.11,'grain');
+   iron(379.5,2839.7,381.4,2846.8,.48,1.28,'iron','rain');
+   iron(381.4,2841.9,381.6,2846.3,.73,1.17,'cord');
+   for(const z of [2842.6,2843.5,2844.4])iron(381.6,z,381.64,z+.4,.8,1.11,'grain');
    const corner=(i,h)=>{const d=4-(h-1.34)*.89;return [372+(i<2?-d:d),2836+(i%3?d:-d),h];};
    for(let i=0;i<4;i++){
      bar(corner(i,1.34),corner(i,4.52),.141,.141,'trim');
@@ -141,7 +145,7 @@ export function makeWestCommand(world,art,sprites){
    for(const x of [365.2,368,375.4,378.2])iron(x,2834.1,x+.53,2837.8,4.61,4.7,'chalk');
  }
  if(ids.has(265)){
-   for(const [x,z,h,tone] of [[289,2885,1.13,'wood'],[303.3,2893,1.29,'slat'],[292,2885,2.26,'wood']]){
+   for(const [x,z,h,tone] of [[289,2885,1.13,'wood'],[303.3,2893,1.29,'slat'],[289.75,2885.35,2.26,'wood']]){
      const low=h>2?1.13:0,r=x+13,s=z+10;
      if(!low)feet.push([x,z,r,s]);
      for(const a of [x+.55,r-2.15])box(a,z+.1,a+1.6,s-.1,low+.045,low+.17,'grain',wood);
@@ -158,6 +162,46 @@ export function makeWestCommand(world,art,sprites){
      box(x+4.2,s+.1,x+8.8,s+.18,h-.45,h-.32,'ivory',wood);
    }
  }
+ if(ids.has(261)){
+   // Canvas ridge, open mouth, wrapped hems and the old R137 repair.
+   feet.push([225,2881,247,2909]);
+   box(225,2881,247,2909,.04,.14,'grain',wood);
+   for(const side of [-1,1]){
+     const edge=236+side*10.7;
+     const roof=[[236,2881,2.43],[236,2909,2.43],[edge,2909,.29],[edge,2881,.29]];
+     if(side<0)roof.reverse();
+     face(roof,'canvas',7);face([...roof].reverse(),'moss',7);
+     const hem=[[edge,2881,.12],[edge,2909,.12],[edge,2909,.29],[edge,2881,.29]];
+     face(side<0?hem:hem.reverse(),'moss',7);
+     const flap=[[236,2909,2.43],[236+3*side,2909,.17],[edge,2909,.17]];
+     face(side<0?flap.reverse():flap,'hemp',7);
+     for(const z of [2881,2887,2899,2909])bar([236,z,2.43],[edge,z,.29],.075,.073,'tentTape',7);
+   }
+   face([[225.3,2881,.15],[236,2881,2.43],[246.7,2881,.15]],'hemp',7);
+   face([[238,2889,2.05],[238,2897,2.05],[242,2897,1.25],[242,2889,1.25]],'patch',7);
+   bar([236,2881,2.43],[236,2909,2.43],.12,.13,'hemp',7);
+   for(const z of [2881,2909])bar([236,z,.12],[236,z,2.55],.094,.09,'wood',wood);
+ }
+ if(ids.has(270)){
+   // The drums sit on the edge of the tent platform, off the supply lane.
+   for(const [x,z,h] of [[250.4,2902,.97],[252.4,2907.3,1.05],[252.2,2897.3,.93]]){
+     feet.push([x-2.1,z-2.1,x+2.1,z+2.1]);
+     const hoop=r=>Array.from({length:12},(_,i)=>[x+r*Math.cos(i*Math.PI/6),z-r*Math.sin(i*Math.PI/6)]);
+     slab(hoop(2),.045,h,'oxide',metal,'redTin',false);
+     for(const y of [.09,.35,h-.33,h-.04])slab(hoop(2.1),y,y+.044,'navy',metal,'redTin');
+     iron(x+.7,z-.3,x+1.32,z+.3,h+.004,h+.06,'iron','gold');
+   }
+ }
+ if(ids.has(269)){
+   // Stagger the seven filled sacks on the shelter side of the barrier.
+   feet.push([352.2,2933,381.8,2938]);
+   for(let i=0;i<7;i++){
+     const x=352.3+7.38*(i%4)+(i<4?0:3.63),z=2933+(i%3)*.39,h=i<4?.048:.365;
+     slab(chamfer(x,z,x+7.21,z+4,.82),h,h+.277,'sack',7,'fold',false);
+     slab(chamfer(x+.22,z+.19,x+7,z+3.82,.83),h+.275,h+.345,'fold',7,i%2?'hemp':'hessian');
+     box(x+.57,z+1.7,x+6.83,z+1.97,h+.345,h+.36,'fold',7);
+   }
+ }
  if(ids.has(268)){
    // An anchored jersey barrier, with hazard paint facing both approaches.
    pad(354,2926,383,2932,.27);
@@ -170,10 +214,10 @@ export function makeWestCommand(world,art,sprites){
    iron(354.9,2927.7,358,2929.3,1.5,1.74,'ochre','chalk');
  }
  if(ids.has(264)){
-   pad(355.2,2913,358.8,2917,.2);
-   iron(356.5,2914.5,357.5,2915.5,.2,3.35,'trim');
-   bar([357,2915,2.73],[357,2911,3.34],.09,.09,'rain');
-   iron(356.6,2907,357.4,2915.5,3.32,3.47,'navy');
+   pad(362.2,2913,365.8,2917,.2);
+   iron(363.5,2914.5,364.5,2915.5,.2,3.35,'trim');
+   bar([364,2915,2.73],[360.5,2911,3.34],.09,.09,'rain');
+   bar([364,2915,3.4],[357,2907,3.4],.14,.15,'navy');
    iron(354.4,2905.8,359.6,2908.2,3.26,3.54,'iron','rim');
    iron(354.9,2906.2,359.1,2907.8,3.12,3.27,'ochre');
  }

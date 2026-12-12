@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {makeWestCommand,westCommandProp} from '../src/ember/tiled-look-west-command.js';
+import {inflateSync} from 'node:zlib';
+import {makeWestCommand,westCommandProp,WEST_DUTY_FLOOR} from '../src/ember/tiled-look-west-command.js';
 import {prepareTiledWorld,buildTiledModel,worldFromPixel,tiledNavClass,tiledFootFree,BLOCKED} from '../src/ember/tiled-campus.js';
 import {WEST_RELAY_NOTE} from '../src/ember/tiled-field-note.js';
 import {mapLayerVisible,makeBox} from '../src/ember/renderer.js';
@@ -11,8 +12,8 @@ const manifest=read('r277-world'),world=prepareTiledWorld(manifest,read('buildin
 const {sprites,pages}=read('sprites'),art=manifest.art.northReference;
 const command=makeWestCommand(worldFromPixel,art,sprites);
 
-test('west duty post lifts only seven authenticated aftermath cards from the original 668',()=>{
- const ids=[250,253,255,257,264,265,268];
+test('west duty post lifts only ten authenticated aftermath cards from the original 668',()=>{
+ const ids=[250,253,255,257,261,264,265,268,269,270];
  assert.deepEqual([...command.lifted].map(p=>p.id).sort((a,b)=>a-b),ids);
  for(const s of command.lifted){
    assert.equal(westCommandProp({...s,sourceLayerId:30}),false);
@@ -21,21 +22,23 @@ test('west duty post lifts only seven authenticated aftermath cards from the ori
  }
  const pagesOnly=Object.fromEntries(pages.map(p=>[p.file,{width:1024,height:1024}]));
  const before=buildTiledModel(world,pagesOnly,makeBox,{sprites});
- const after=buildTiledModel(world,{...pagesOnly,[art]:{width:2816,height:3840}},makeBox,{sprites});
+ const after=buildTiledModel(world,{...pagesOnly,[art]:{width:2816,height:3840},[WEST_DUTY_FLOOR]:{width:112,height:92}},makeBox,{sprites});
  const cards=m=>m.groups.filter(g=>g.billboard).reduce((n,g)=>n+g.idx.length/6,0);
  assert.equal(before.sourceSpriteCount,668);assert.equal(after.sourceSpriteCount,668);
  assert.equal(cards(before)-cards(after),ids.length);
  assert.deepEqual(before.groups.filter(g=>g.tiledView==='north'),after.groups.filter(g=>g.tiledView==='north'));
- assert.equal(after.groups.filter(g=>g.name?.startsWith('r277-west-command-')).length,4);
+ assert.equal(after.groups.filter(g=>g.name?.startsWith('r277-west-command-')).length,5);
+ const apron=after.groups.find(g=>g.tiledAsset===WEST_DUTY_FLOOR);
+ assert.equal(apron.tiledView,'angled');assert.ok(!apron.tiledStructure&&!apron.tiledCastShadow);
  const cover=m=>m.tiledLook.contact.rgba;
  assert.notDeepEqual(cover(before),cover(after));
  for(let i=0;i<cover(after).length;i+=4)if(cover(before)[i]!==cover(after)[i]){
    const x=i/4%352*8,z=Math.floor(i/4/352)*8;
-   assert.ok(x>=248&&x<=392&&z>=2808&&z<=2944);
+   assert.ok(x>=208&&x<=392&&z>=2808&&z<=2944);
  }
 });
 test('the kiosk, crates, braces, deadwood, lamp and generator touch only BLOCK; hand-over tile and relay are unchanged',()=>{
- assert.equal(command.feet.length,8);
+ assert.equal(command.feet.length,13);
  for(const [x,z,r,s] of command.feet)for(const px of [x,r])for(const pz of [z,s]){
    assert.equal(tiledNavClass(world.nav,...worldFromPixel(px,pz)),BLOCKED);
  }
@@ -49,7 +52,7 @@ test('the kiosk, crates, braces, deadwood, lamp and generator touch only BLOCK; 
  for(const p of [[336,2896],WEST_RELAY_NOTE.approachPx])assert.ok(tiledFootFree(world.nav,...worldFromPixel(...p)));
 });
 test('west structures have outward unit normals, bounded north-sheet UVs, explicit shadow casting and no north alias',()=>{
- assert.equal(command.groups.length,4);
+ assert.equal(command.groups.length,5);
  for(const group of command.groups){
    assert.equal(group.tiledAsset,art);
    assert.equal(group.tiledStructure,true);assert.equal(group.tiledCastShadow,true);
@@ -67,4 +70,24 @@ test('west structures have outward unit normals, bounded north-sheet UVs, explic
      assert.ok(dot/Math.hypot(...n)>.999);
    }
  }
+});
+
+test('the duty floor supplies only the 1,278 lifted R61 and R137 finish pixels',()=>{
+ const png=readFileSync(new URL('../public/ember-campus/tiled-r277/'+WEST_DUTY_FLOOR,import.meta.url));
+ assert.equal(png.readUInt32BE(16),112);assert.equal(png.readUInt32BE(20),92);
+ const pixels=inflateSync(png.subarray(41,41+png.readUInt32BE(33)));
+ let count=0;
+ for(let z=0;z<92;z++){
+   const off=z*(112*4+1);
+   assert.equal(pixels[off],0);
+   for(let x=0;x<112;x++){
+     const alpha=pixels[off+x*4+4];
+     if(!alpha)continue;
+     assert.equal(alpha,255);
+     assert.ok([[261,2799,300,2817],[234,2864,272,2889],[305,2832,344,2850],[331,2856,343,2863]]
+       .some(([l,t,r,b])=>x+233>=l&&x+233<r&&z+2798>=t&&z+2798<b));
+     count++;
+   }
+ }
+ assert.equal(count,1278);
 });
