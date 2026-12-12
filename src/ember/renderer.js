@@ -1,4 +1,4 @@
-import {localSurvivorRange} from './survivor-cover.js';
+import {localSurvivorRange,friendlyCoverRuns} from './survivor-cover.js';
 import * as THREE from 'three';
 import {CameraRig,V3,M4} from './camera-rig.js';
 import {R277_SUN} from './tiled-light.js';
@@ -527,7 +527,7 @@ class OfflineRenderer{
   programFor(v,f){const g=this.gl,p=g.createProgram();for(const [t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p}
   buffer(g){const gl=this.gl,vao=gl.createVertexArray(),buffers=[];gl.bindVertexArray(vao);[[g.pos,0,3],[g.normal,1,3],[g.color,2,3],[g.uv,3,2],[g.billboard,4,1],[g.weather,5,4]].forEach(([a,i,n])=>{if(!a||!ArrayBuffer.isView(a))return;const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,0,0)});const ix=gl.createBuffer();buffers.push(ix);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ix);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,g.idx,gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,buffers,count:g.idx.length}}
   setModel(model){if(this.model===model)return;const gl=this.gl;for(const g of this.groups){gl.deleteVertexArray(g.gpu.vao);g.gpu.buffers.forEach(b=>gl.deleteBuffer(b));}this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.r277ShadowKey='';this.dirtyShadow=true;}
-  setDynamic(parts){const gl=this.gl;if(this.dynamic){gl.deleteVertexArray(this.dynamic.vao);this.dynamic.buffers.forEach(b=>gl.deleteBuffer(b))}this.dynamic=this.buffer(mergeParts(parts));this.localSurvivor=localSurvivorRange(parts)}
+  setDynamic(parts){const gl=this.gl;if(this.dynamic){gl.deleteVertexArray(this.dynamic.vao);this.dynamic.buffers.forEach(b=>gl.deleteBuffer(b))}this.dynamic=this.buffer(mergeParts(parts));this.localSurvivor=localSurvivorRange(parts);this.dynamicCover=this.localSurvivor&&friendlyCoverRuns(parts)}
   render(){const gl=this.gl,c=this.canvas,u=this.u,ratio=Math.min(devicePixelRatio||1,1.25)*(this.resScale||0.75),w=Math.max(320,Math.round(c.clientWidth*ratio)),h=Math.max(240,Math.round(c.clientHeight*ratio));if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update()}
     const look=this.model===this.outdoorModel?this.model.tiledLook:null;
     const angled=Math.abs(this.rig.pitch-Math.PI/2)>=1e-7;
@@ -605,7 +605,7 @@ class OfflineRenderer{
       }
     }
     if(this.dynamic){
-      // All genuinely visible actors, including the survivor, clear the mark.
+      // Visible survivor and hostile silhouettes always clear the mark.
       if(trace)gl.stencilFunc(gl.ALWAYS,0,1);
       gl.uniform1i(u.mapImageMode,0);
       gl.uniform1i(u.r277Material,0);
@@ -614,7 +614,12 @@ class OfflineRenderer{
       gl.uniform1i(u.matSlot,-2);
       gl.uniform1i(u.terrainSurface,0);
       gl.bindVertexArray(this.dynamic.vao);
-      gl.drawElements(gl.TRIANGLES,this.dynamic.count,gl.UNSIGNED_INT,0);
+      if(trace&&this.dynamicCover){
+        for(const [first,count,mark] of this.dynamicCover){
+          gl.stencilFunc(gl.ALWAYS,mark,1);
+          gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,first*4);
+        }
+      }else gl.drawElements(gl.TRIANGLES,this.dynamic.count,gl.UNSIGNED_INT,0);
       if(trace){
         gl.useProgram(this.traceProgram);gl.uniformMatrix4fv(u.traceVP,false,this.rig.vp);
         gl.depthFunc(gl.GREATER);gl.depthMask(false);

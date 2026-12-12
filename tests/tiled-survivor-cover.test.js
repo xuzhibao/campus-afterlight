@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {structureTags,localSurvivorRange} from '../src/ember/survivor-cover.js';
+import {structureTags,localSurvivorRange,friendlyCoverRuns} from '../src/ember/survivor-cover.js';
 import {prepareTiledWorld,buildTiledModel,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {makeDorm07StreetPlates} from '../src/ember/tiled-look-07-street.js';
 import {makeBox} from '../src/ember/renderer.js';
@@ -45,4 +45,12 @@ test('the production model marks opaque walls and roof indices, excluding route 
     }
     assert.equal(offset,g.idx.length);
   }
+});
+
+test('the escort and supply block can receive the player trace without tinting a hostile, marker or visible survivor',()=>{
+ const stamp=(n,flags={})=>({pos:new Float32Array(n*3),...flags});
+ const hero=stamp(24,{localSurvivor:true}),hostile=stamp(12),tech=stamp(18,{friendlyCover:true}),box=stamp(9,{friendlyCover:true}),ring=stamp(3);
+ assert.equal(friendlyCoverRuns([hero,hostile,ring]),null);
+ assert.deepEqual(friendlyCoverRuns([hero,hostile,tech,box,ring]),[[0,36,0],[36,27,1],[63,3,0]]);
+ assert.deepEqual(friendlyCoverRuns([tech,ring,{...hero,friendlyCover:true},box]),[[0,18,1],[18,27,0],[45,9,1]]);
 });

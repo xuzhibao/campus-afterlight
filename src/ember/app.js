@@ -2852,12 +2852,21 @@ function dynamicParts(){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v
   const tech=relayObservation(state.relayDispatch,relayRoute);
   if(tech&&Math.hypot(tech.x-p.x,tech.z-p.z)<75){
    const walk=tpl.npcWalk||tpl.survivorWalk;
-   parts.push(stampTemplate(tech.moving?walk[Math.floor(nowMs/150)%walk.length]:(tpl.npcSurvivor||tpl.survivor),tech.x,3.32,tech.z,tech.yaw,1));
+   const companion=stampTemplate(tech.moving?walk[Math.floor(nowMs/150)%walk.length]:(tpl.npcSurvivor||tpl.survivor),tech.x,3.32,tech.z,tech.yaw,1);
+   companion.friendlyCover=true;
+   parts.push(companion);
    const sx=Math.cos(tech.yaw)*.27,sz=-Math.sin(tech.yaw)*.27;
    box(tech.x+sx,4.04,tech.z+sz,.29,.25,.22,[151,112,65]);
   }
  }
- for(const npc of (field?.active||ui.indoor?[]:Object.values(SERVICE_POINTS))){parts.push(stampTemplate(tpl.npcSurvivor||tpl.survivor,npc.x,3.32,npc.z,0,1.0));}for(const c of (ui.indoor?[]:rpg.visibleContainers())){if(c.id==='cabinet')continue;parts.push(stampTemplate(c.id==='medical'?tpl.supplyCase:tpl.crate,c.x,3.32,c.z,0,1.0));}if(!field?.active&&!ui.indoor){if(tiledWorld&&rig.height<480)for(const point of tiledWorld.tactical){makeRing(point.x,3.344,point.z,.85,1.1,[171,141,94],4);}for(const pt of MAP_EDGE_PORTALS){const c=pt.kind==='edge'?[82,209,184]:[235,178,72];box(pt.x,3.36,pt.z,3.2,0.08,3.2,c);box(pt.x-1.5,4.1,pt.z,0.22,1.5,0.22,c);box(pt.x+1.5,4.1,pt.z,0.22,1.5,0.22,c);}}if(ui.mark){const[x,y,z]=ui.mark;box(x,3.35,z,1.8,.08,.12,[211,208,154]);box(x,3.35,z,.12,.08,1.8,[211,208,154])}for(const v of ui.path.slice(0,20))box(v[0],3.35,v[1],.55,.06,.55,[154,172,130]);if(field?.active)parts.push(...field.parts());return parts}
+ for(const npc of (field?.active||ui.indoor?[]:Object.values(SERVICE_POINTS))){parts.push(stampTemplate(tpl.npcSurvivor||tpl.survivor,npc.x,3.32,npc.z,0,1.0));}
+ for(const c of (ui.indoor?[]:rpg.visibleContainers())){
+  if(c.id==='cabinet')continue;
+  const crate=stampTemplate(c.id==='medical'?tpl.supplyCase:tpl.crate,c.x,3.32,c.z,0,1.0);
+  crate.friendlyCover=c.id==='supply';
+  parts.push(crate);
+ }
+ if(!field?.active&&!ui.indoor){if(tiledWorld&&rig.height<480)for(const point of tiledWorld.tactical){makeRing(point.x,3.344,point.z,.85,1.1,[171,141,94],4);}for(const pt of MAP_EDGE_PORTALS){const c=pt.kind==='edge'?[82,209,184]:[235,178,72];box(pt.x,3.36,pt.z,3.2,0.08,3.2,c);box(pt.x-1.5,4.1,pt.z,0.22,1.5,0.22,c);box(pt.x+1.5,4.1,pt.z,0.22,1.5,0.22,c);}}if(ui.mark){const[x,y,z]=ui.mark;box(x,3.35,z,1.8,.08,.12,[211,208,154]);box(x,3.35,z,.12,.08,1.8,[211,208,154])}for(const v of ui.path.slice(0,20))box(v[0],3.35,v[1],.55,.06,.55,[154,172,130]);if(field?.active)parts.push(...field.parts());return parts}
 function updateLabels(){
  renderGridSiteLabel();renderFieldNoteSite();renderAidSite();
  const tags=tiledWorld&&!field?.active&&!ui.indoor?[]:null;

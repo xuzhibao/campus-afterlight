@@ -26,3 +26,11 @@ export function localSurvivorRange(parts) {
   }
   return null;
 }
+
+// Only a companion or a known field crate can carry the same trace as
+// a wall. Hostiles, indicators, lighting and the survivor's own visible
+// triangles clear the stencil. Preserve the original merged draw order.
+export function friendlyCoverRuns(parts) {
+  if (!parts.some(p=>p.friendlyCover)) return null;
+  return structureTags(parts,p=>p.pos.length/3,p=>p.friendlyCover&&!p.localSurvivor).tiledCoverRuns??null;
+}
