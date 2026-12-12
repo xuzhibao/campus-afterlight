@@ -9,13 +9,13 @@
  background:#4c231d; border-color:#d08a67;color:#ffe3c4;
 }
 .tiled-campus .win > header .folio-pulse:is([data-signal="hit"],[data-signal="bleed"]) svg {color:#ffaf86;}
-.tiled-campus .win > header .folio-return {
+.tiled-campus .win > header :is(.folio-return,.folio-wrap) {
  margin:0; width:auto; height:23px; padding:0 5px; color:#2b1e18; background:#f4c896;
  border:1px solid #f6dcb4; font:700 12px/19px var(--font);
 }
-.tiled-campus .win > header .folio-return:hover {background:#ffedc9;color:#30150d;}
-.tiled-campus .win > header .folio-return:focus-visible {outline:2px solid white;outline-offset:1px;}
-.tiled-campus .win > header .folio-pulse[hidden],.tiled-campus .win > header .folio-return[hidden] {display:none;}
+.tiled-campus .win > header :is(.folio-return,.folio-wrap):hover {background:#ffedc9;color:#30150d;}
+.tiled-campus .win > header :is(.folio-return,.folio-wrap):focus-visible {outline:2px solid white;outline-offset:1px;}
+.tiled-campus .win > header .folio-pulse[hidden],.tiled-campus .win > header :is(.folio-return,.folio-wrap)[hidden] {display:none;}
 .tiled-campus .win > header:has(.folio-pulse) {container:watch-bar / inline-size;}
 .tiled-campus .win > header:has(.folio-pulse) > b {white-space:nowrap;}
 @container watch-bar (max-width: 338px) {
@@ -25,4 +25,20 @@
 }
 @container watch-bar (max-width: 300px) {
  .tiled-campus .win > header .folio-pulse svg {display:none;}
+}
+
+/* Suture strip: keep the live indicator, the treatment key and field return
+   visible even on the narrow, hand-sized register. */
+.tiled-campus .win > header .folio-pulse .folio-wrap {
+ border-left:3px solid #b9422e;background:#f2dfb7;color:#492214;
+}
+.tiled-campus .win > header .folio-pulse .folio-wrap:hover {background:#ffefc9;}
+.tiled-campus .win > header .folio-pulse .folio-wrap:active {background:#dbac78;}
+@container watch-bar (max-width: 490px) {
+ .tiled-campus .win > header .folio-wrap span {display:none;}
+ .tiled-campus .win > header:has(.folio-pulse:is([data-signal="hit"],[data-signal="bleed"])) > b {display:none;}
+ .tiled-campus .win > header .folio-pulse {margin-left:auto;}
+}
+@container watch-bar (max-width: 315px) {
+ .tiled-campus .win > header .folio-pulse button {padding-inline:3px;}
 }

@@ -6,7 +6,7 @@ export function folioWatch(){
  let left=0;
  return {
   close(){ left=0; },
-  read({pz,hp,contact=false,dt=0,paused=false,remote=false}){
+  read({pz,hp,contact=false,dt=0,paused=false,remote=false,dressing,wrapping=false,locked=false}){
    if(!pz||pz.knockoutPending||pz.fallenSurvivor||hp<=0){left=0;return null;}
    if(paused)return {signal:'held',text:'值守暂停'};
    left=contact?4:Math.max(0,left-dt);
@@ -16,11 +16,15 @@ export function folioWatch(){
    });
    const bleed=wounds.length>1?wounds.length+'处流血':wounds.length?wounds[0].short+'流血':'';
    const life='HP'+Math.ceil(hp);
+   const wrap=bleed&&dressing?.qty>0&&!wrapping&&!locked ? {
+    part:wounds[0].id,site:wounds[0].short,item:dressing.type==='bandage'?'绷带':'急救包'
+   } : null;
+   const shortage=bleed&&!wrap&&!wrapping&&!locked?' · 缺药':'';
    if(left>0||remote)return {
-    signal:'hit',text:(left>0?'受击':'受伤')+' '+life+(bleed?' · '+bleed:''),
+    signal:'hit',text:(left>0?'受击':'受伤')+' '+life+(bleed?' · '+bleed:'')+shortage,wrap,
     action:remote?'回身 U':'回身', description:'合上图簿，回到身边'+(remote?' [U]':'')
    };
-   if(bleed)return {signal:'bleed',text:bleed+' · '+life,action:'伤情 C',description:'查阅伤情，定位出血部位 [C]'};
+   if(bleed)return {signal:'bleed',text:bleed+' · '+life+shortage,wrap,action:'伤情 C',description:'查阅伤情，定位出血部位 [C]'};
    return {signal:'watch',text:formatPzClock(pz).timeStr+' · 仍会遇袭'};
   }
  };
@@ -28,17 +32,18 @@ export function folioWatch(){
 
 // Lives in the fixed title bar, independent of either scrolled sheet and
 // of tactical map repaints. Preserve the focused control through repeat hits.
-export function attachFolioPulse(win,returnToField,openChart){
+export function attachFolioPulse(win,returnToField,openChart,startWrap){
  const sensor=folioWatch();
  const pulse=document.createElement('span');
  pulse.className='folio-pulse';
- pulse.innerHTML='<svg aria-hidden="true" viewBox="0 0 17 13" width="17" height="13"><path d="M0 7H4L6 2L9 11L11 5L12 7H17" fill="none" stroke="currentColor" stroke-width="1.7"/></svg><span></span><button type="button" class="folio-return" hidden></button>';
- const label=pulse.querySelector('span'),key=pulse.querySelector('button');
+ pulse.innerHTML='<svg aria-hidden="true" viewBox="0 0 17 13" width="17" height="13"><path d="M0 7H4L6 2L9 11L11 5L12 7H17" fill="none" stroke="currentColor" stroke-width="1.7"/></svg><span></span><button type="button" class="folio-wrap" hidden>先包扎<span></span></button><button type="button" class="folio-return" hidden></button>';
+ const label=pulse.querySelector('span'),key=pulse.querySelector('.folio-return'),wrap=pulse.querySelector('.folio-wrap');
  pulse.hidden=true;
  win.querySelector('header b').after(pulse);
+ wrap.onclick=()=>{if(!wrap.hidden)startWrap(wrap.dataset.folioBandage);};
  key.onclick=()=>{if(pulse.dataset.signal==='bleed')openChart();else if(pulse.dataset.signal==='hit')returnToField();};
  function close(){
-  sensor.close();pulse.hidden=true;
+  sensor.close();pulse.hidden=true;wrap.hidden=true;
   delete pulse.dataset.signal;
  }
  function paint(input){
@@ -51,6 +56,18 @@ export function attachFolioPulse(win,returnToField,openChart){
    label.setAttribute('aria-live',view.action?'assertive':'off');
   }
   if(label.textContent!==view.text)label.textContent=view.text;
+  // Keep the field exit and the inventory-spending action on separate keys.
+  // A hit can arrive between pointer-down and release while reading.
+  if(wrap.hidden!==(!view.wrap))wrap.hidden=!view.wrap;
+  if(view.wrap){
+   const {part,site,item}=view.wrap;
+   const hint='合簿，先包扎'+site+' · '+item+' ×1 · 遇袭中断';
+   if(wrap.title!==hint){
+    wrap.title=hint;wrap.setAttribute('aria-label',hint);
+    wrap.dataset.folioBandage=part;
+    wrap.firstElementChild.textContent=' · '+site+' '+item+'×1';
+   }
+  }
   if(key.hidden!==(!view.action))key.hidden=!view.action;
   if(view.action&&view.action!==key.textContent){
    key.textContent=view.action;

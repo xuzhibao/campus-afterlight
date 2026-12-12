@@ -26,8 +26,8 @@ export function triage(parts) {
  return {rows, report, urgent:open.length > 0};
 }
 
-function treatmentRow(r, locked) {
- const button = (action,label,enabled,hint)=>!enabled ? '' : `<button data-${action}-part="${r.id}" aria-label="${r.short} · ${label}" title="${hint}" ${locked ? 'disabled' : ''}>${label}</button>`;
+function treatmentRow(r, locked, dressing) {
+ const button = (action,label,enabled,hint)=>!enabled ? '' : `<button data-${action}-part="${r.id}" aria-label="${r.short} · ${label}" title="${hint}" ${locked || (action==='bandage'&&!dressing) ? 'disabled' : ''}>${label}</button>`;
  return `<div class="statrow" data-site="${r.id}" data-state="${r.bleeding?'open':r.wounded?'wrapped':'clear'}">
   <div class="grow"><b>${r.short}</b><span>${r.text}</span></div>
   ${!r.needsWrap && !r.canClean && !r.canSplint ? `<small>${r.name}</small>` : ''}
@@ -56,6 +56,6 @@ export function chartMarkup({name, pz, health, core, player, dungeon, rest, supp
     ${dungeon ? '' : urgent ? `<div class="chart-order">${instruction}</div>` : `<button id="treat" ${locked || !supply || health.hp>=health.maxHp?'disabled':''}>${verb}</button>`}
    </div>
   </div>
-  ${rows.map(r=>treatmentRow(r,locked||dungeon)).join('')}
+  ${rows.map(r=>treatmentRow(r,locked||dungeon,dressing)).join('')}
   <div class="chart-readings">${checks.map(([key,val,max])=>`<div>${key} <b>${Math.round(val)}/${max}</b><div class="bar"><i style="width:${bar(val/max*100)}%"></i></div></div>`).join('')}</div>`;
 }

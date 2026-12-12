@@ -240,7 +240,7 @@ function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimize
 function toggle(id){if(!ready)return;if(id==='bag'){const open=ui.windows.bag.classList.contains('hidden');for(const n of ['bag','nearby']){if(open)show(n);else ui.windows[n].classList.add('hidden')}syncToolRail();renderInventories();return}if(ui.windows[id].classList.contains('hidden'))show(id);else hideWindow(ui.windows[id])}
 function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby,Math.max(78,innerWidth-390),260,356,340);win('character',TXT.character,Math.max(650,innerWidth-448),182,428,488);win('craft',TXT.craft,520,126,460,520);win('buildings',TXT.buildings,Math.max(620,innerWidth-364),165,332,484);win('map',TXT.map,175,115,620,520);win('log',TXT.log,100,200,430,335);ui.windows.character.id='wound-chart';win('settings',TXT.settings,180,160,420,442);win('services',TXT.services,Math.max(78,innerWidth-600),118,540,540);win('schedule',TXT.schedule,Math.max(78,innerWidth-450),130,420,500);win('expedition',TXT.expedition,Math.max(78,innerWidth-600),125,540,540);
  if(tiledWorld)for(const win of [ui.windows.buildings,ui.windows.map])
-  folioPulses.set(win,attachFolioPulse(win,returnFromFolio,()=>{updateHUD();openWoundChart();}));
+  folioPulses.set(win,attachFolioPulse(win,returnFromFolio,()=>{updateHUD();openWoundChart();},bandageFromFolio));
  fieldUI=new CampusFieldUI(field,{element:ui.windows.expedition.querySelector('.body'),esc,changed:rpgChanged,dungeon:dungeonLedger,confirm:infoDialog,request:requestService,investigate:requestStory,icon:img,move:p=>{moveTo(p.x,p.z,p.name);return{ok:true,message:'正在前往现场目标；抵达后R交互或F拆除。'};}});
  scheduleUI=new CampusScheduleUI(rpg,{element:ui.windows.schedule.querySelector('.body'),esc,start:startSchedule,pause:pauseSchedule,changed:rpgChanged});
  services=new CampusServicesUI(rpg,{element:ui.windows.services.querySelector('.body'),esc,icon:id=>img(DEFS[id]?.icon||'scrap'),request:requestService,changed:rpgChanged,getWorldState:()=>state,onDeliverNpcQuest:()=>deliverNpcQuestSupply(state,()=>{const row=state.bag.find(i=>(i.type==='water'||i.type==='food')&&!i.equipped&&i.qty>=1);if(!row)return{ok:false,message:'背包中缺少可交付的饮用水或食物。'};row.qty-=1;if(row.qty<=0)state.bag.splice(state.bag.indexOf(row),1);rpg.capture();rpg.refresh();return{ok:true};},()=>{state.bag.push(stack('medkit',1),stack('scrap',3));rpg.capture();rpg.refresh();})});
@@ -764,6 +764,14 @@ function campusCorpseAction(zedId,mode='loot'){
 }
 function carriedDressing(){
  return state.bag.find(i=>['bandage','medkit'].includes(i.type)&&i.qty>0);
+}
+function queueDressing(partId){
+ return enqueueActivity('bandage','band:'+partId,'包扎止血',()=>campusBandagePart(partId));
+}
+function bandageFromFolio(partId){
+ const part=state.pz.parts[partId];
+ if(!part||part.wound==='none'||part.bandaged||rpg.inventoryReason()||!carriedDressing())return;
+ if(returnFromFolio())queueDressing(partId);
 }
 function campusBandagePart(partId){
  const res=bandagePart(state,partId,()=>{
@@ -1430,7 +1438,7 @@ function renderCharacter(){
   sheet.innerHTML=chartMarkup({name:esc(core.name),pz,health,core,player:p,dungeon,
    rest:Math.ceil((core.risk.injuryUntil-rpg.game._time)/1000),supply,dressing,locked});
   sheet.querySelector('#treat')?.addEventListener('click',()=>defaultUse(supply));
-  sheet.querySelectorAll('[data-bandage-part]').forEach(btn=>{btn.onclick=()=>{const pid=btn.dataset.bandagePart;enqueueActivity('bandage','band:'+pid,'包扎止血',()=>campusBandagePart(pid));};});
+  sheet.querySelectorAll('[data-bandage-part]').forEach(btn=>{btn.onclick=()=>queueDressing(btn.dataset.bandagePart);});
   sheet.querySelectorAll('[data-disinfect-part]').forEach(btn=>{btn.onclick=()=>campusClinicalTreat(btn.dataset.disinfectPart,'disinfect');});
   sheet.querySelectorAll('[data-splint-part]').forEach(btn=>{btn.onclick=()=>campusClinicalTreat(btn.dataset.splintPart,'splint');});
   sheet.querySelectorAll('.anat-part[data-part]').forEach(g=>{
@@ -2536,14 +2544,15 @@ function syncViewButtons(mode){
 function syncFolioPulses(contact=false,dt=0){
  for(const [win,pulse] of folioPulses){
   if(win.classList.contains('hidden'))continue;
-  pulse.paint({pz:!field?.active&&!ui.indoor?state.pz:null,hp:rpg.game.state.hp,contact,dt,
+  const wrapping=ui.queue.current?.actKind==='bandage'||ui.queue.jobs.some(job=>job.actKind==='bandage');
+  pulse.paint({wrapping,dressing:carriedDressing(),locked:!!rpg.inventoryReason(),pz:!field?.active&&!ui.indoor?state.pz:null,hp:rpg.game.state.hp,contact,dt,
    paused:dt===0&&isWorldPaused(),remote:win===ui.windows.buildings&&!injuryKey.hidden});
  }
 }
 function returnFromFolio(){
  if(!ready||restoreTransition||isWorldPaused()||field?.active||ui.indoor)return;
  for(const win of folioPulses.keys())if(!win.classList.contains('hidden'))hideWindow(win);
- setView('follow');$('#world').focus({preventScroll:true});
+ setView('follow');$('#world').focus({preventScroll:true});return true;
 }
 function updateInspectionInjury(contact=false){
  if(!injuryKey)return false;
@@ -2791,7 +2800,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-return,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-pulse button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }
