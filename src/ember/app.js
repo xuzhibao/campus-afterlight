@@ -242,7 +242,7 @@ function clampWindows(){
  });
 }
 function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimized');focusWindow(el);if(folioPulses.has(el))syncFolioPulses();clampWindows();syncToolRail();if(id==='character')renderCharacter();if(id==='craft')renderCraft();if(id==='buildings')renderBuildings();if(id==='log')renderLog();if(id==='settings')renderSettings();if(id==='map')renderMap();if(id==='services')services.render();if(id==='schedule')scheduleUI.render(true);if(id==='expedition')fieldUI.render()}
-function toggle(id){if(!ready)return;if(id==='bag'){const open=ui.windows.bag.classList.contains('hidden');for(const n of ['bag','nearby']){if(open)show(n);else ui.windows[n].classList.add('hidden')}syncToolRail();renderInventories();return}if(ui.windows[id].classList.contains('hidden'))show(id);else hideWindow(ui.windows[id])}
+function toggle(id){if(!ready)return;if(id==='bag'){hideTooltip();const open=ui.windows.bag.classList.contains('hidden');for(const n of ['bag','nearby']){if(open)show(n);else ui.windows[n].classList.add('hidden')}syncToolRail();renderInventories();return}if(ui.windows[id].classList.contains('hidden'))show(id);else hideWindow(ui.windows[id])}
 function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby,Math.max(78,innerWidth-390),260,356,340);win('character',TXT.character,Math.max(650,innerWidth-448),182,428,488);win('craft',TXT.craft,520,126,460,520);win('buildings',TXT.buildings,Math.max(620,innerWidth-364),165,332,484);win('map',TXT.map,175,115,620,520);win('log',TXT.log,100,200,430,335);ui.windows.character.id='wound-chart';win('settings',TXT.settings,180,160,420,442);win('services',TXT.services,Math.max(78,innerWidth-600),118,540,540);win('schedule',TXT.schedule,Math.max(78,innerWidth-450),130,420,500);win('expedition',TXT.expedition,Math.max(78,innerWidth-600),125,540,540);
  if(tiledWorld)paintLockerWatch=attachLockerWatch(ui.windows,ui.queue,()=>stopActions(TXT.interrupted));
  if(tiledWorld)for(const win of [ui.windows.buildings,ui.windows.map])
@@ -251,7 +251,26 @@ function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby
  scheduleUI=new CampusScheduleUI(rpg,{element:ui.windows.schedule.querySelector('.body'),esc,start:startSchedule,pause:pauseSchedule,changed:rpgChanged});
  services=new CampusServicesUI(rpg,{element:ui.windows.services.querySelector('.body'),esc,icon:id=>img(DEFS[id]?.icon||'scrap'),request:requestService,changed:rpgChanged,getWorldState:()=>state,onDeliverNpcQuest:()=>deliverNpcQuestSupply(state,()=>{const row=state.bag.find(i=>(i.type==='water'||i.type==='food')&&!i.equipped&&i.qty>=1);if(!row)return{ok:false,message:'背包中缺少可交付的饮用水或食物。'};row.qty-=1;if(row.qty<=0)state.bag.splice(state.bag.indexOf(row),1);rpg.capture();rpg.refresh();return{ok:true};},()=>{state.bag.push(stack('medkit',1),stack('scrap',3));rpg.capture();rpg.refresh();})});
  for(const side of ['bag','nearby']){const el=ui.windows[side];el.querySelector('.body').innerHTML=`<div class="weightline"><span class="ownername"></span><b class="weight"></b></div><div class="toolbar">${side==='nearby'?'<select class="containerchoice" aria-label="container"></select>':''}<input class="search" aria-label="${TXT.search}" placeholder="${TXT.search}"><select class="sort" aria-label="sort"><option value="name">${TXT.name}</option><option value="category">${TXT.category}</option><option value="weight">${TXT.weight}</option></select></div><div class="listhead"><span></span><span>${TXT.name}</span><span>${TXT.quantity}</span><span>${TXT.category}</span><span>${TXT.condition}</span></div><div class="itemlist" role="listbox" aria-multiselectable="true"></div><footer><button class="moveSelected">${TXT.transferSelected}</button>${side==='nearby'?`<button class="takeAll">${TXT.takeAll}</button>`:''}<span class="hint selectedcount"></span></footer>`;
- el.querySelector('.search').oninput=e=>{ui.filter[side]=e.target.value;renderInventory(side)};el.querySelector('.sort').onchange=e=>{ui.sort[side]=e.target.value;renderInventory(side)};el.querySelector('.moveSelected').onclick=()=>transferSelected(side);if(side==='nearby'){el.querySelector('.containerchoice').onchange=e=>{ui.container=e.target.value;ui.selected.nearby.clear();renderInventory('nearby')};el.querySelector('.takeAll').onclick=()=>{const c=ownerFor('nearby');if(!accessible(c)){say(TXT.tooFar,true);return}queueTransfers(c.id,'bag',c.items.map(i=>({id:i.id,qty:i.qty})))}}
+ el.querySelector('.search').oninput=e=>{
+  hideTooltip();
+  ui.filter[side]=e.target.value;
+  if(tiledWorld&&ui.selected[side].size){
+   const visible=new Set(itemOrder(side).map(i=>i.id));
+   for(const id of ui.selected[side])if(!visible.has(id))ui.selected[side].delete(id);
+  }
+  renderInventory(side);
+ };
+ el.querySelector('.sort').onchange=e=>{hideTooltip();ui.sort[side]=e.target.value;renderInventory(side)};
+ el.querySelector('.moveSelected').onclick=()=>transferSelected(side);
+ if(side==='nearby'){
+  el.querySelector('.containerchoice').onchange=e=>{hideTooltip();ui.container=e.target.value;ui.selected.nearby.clear();renderInventory('nearby')};
+  el.querySelector('.takeAll').onclick=()=>{
+   const c=ownerFor('nearby');
+   if(!accessible(c)){say(TXT.tooFar,true);return;}
+   const rows=tiledWorld&&ui.filter.nearby.trim()?itemOrder('nearby'):c.items;
+   queueTransfers(c.id,'bag',rows.map(i=>({id:i.id,qty:i.qty})));
+  };
+ }
  const list=el.querySelector('.itemlist');list.addEventListener('click',e=>{const action=e.target.closest('[data-container-action]');if(action&&!action.disabled){requestContainer(ui.container,action.dataset.containerAction);return;}selectItem(e,side);});list.addEventListener('dblclick',e=>{const row=e.target.closest('.itemrow');if(!row)return;const item=currentItem(row.dataset.id,side);if(!item)return say(TXT.missing,true);if(side==='nearby')queueTransfers(ui.container,'bag',[{id:item.id,qty:item.qty}]);else defaultUse(item)});list.addEventListener('contextmenu',e=>{e.preventDefault();const row=e.target.closest('.itemrow');if(row)itemMenu(e,currentItem(row.dataset.id,side),side)});list.addEventListener('dragstart',e=>{const row=e.target.closest('.itemrow');if(!row)return;const id=row.dataset.id;if(!ui.selected[side].has(id)){ui.selected[side].clear();ui.selected[side].add(id)}ui.drag={from:ownerFor(side).id,ids:[...ui.selected[side]]};e.dataTransfer.setData('text/plain',JSON.stringify(ui.drag));e.dataTransfer.effectAllowed='move';hideTooltip()});list.addEventListener('dragend',()=>{$$('.dropover').forEach(x=>x.classList.remove('dropover'));ui.drag=null});el.addEventListener('dragover',e=>{if(!ui.drag)return;e.preventDefault();el.classList.add('dropover');e.dataTransfer.dropEffect='move'});el.addEventListener('dragleave',e=>{if(!el.contains(e.relatedTarget))el.classList.remove('dropover')});el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('dropover');const d=ui.drag;ui.drag=null;if(!d||d.from===ownerFor(side).id)return;const o=owner(d.from);queueTransfers(d.from,ownerFor(side).id,d.ids.map(id=>o.items.find(i=>i.id===id)).filter(Boolean).map(i=>({id:i.id,qty:i.qty})))});list.addEventListener('pointerover',e=>{const row=e.target.closest('.itemrow');if(row&&!e.buttons){clearTimeout(ui.tooltipTimer);ui.tooltipTimer=setTimeout(()=>showTooltip(e,currentItem(row.dataset.id,side),el),450)}});list.addEventListener('pointerout',hideTooltip);
  }renderInventories();clampWindows();
 }
@@ -269,6 +288,12 @@ function renderInventory(side){
  el.querySelector('.weight').textContent=locker&&(!reached||c.locked||c.searched===false)?'未清点':formatWeight(weight(c.items))+' / '+(Number.isFinite(c.capacity)?c.capacity:'∞')+' kg';
  if(side==='nearby'){const select=el.querySelector('.containerchoice');select.innerHTML=rpg.visibleContainers().map(vc=>{const vd=distance(vc),cue=locker?' · '+lockerCue(vc,vd,accessible(vc)):(vd>3.2?`（距 ${Math.round(vd)}m · 需靠近）`:'（可拿取）');return `<option value="${vc.id}">${esc((vc.marked?'[标记] ':'')+vc.name+cue)}</option>`;}).join('');select.value=ui.container;}
  const tooFarBox=side==='nearby'&&!reached;const gated=side==='nearby'&&(c.locked||c.searched===false),list=el.querySelector('.itemlist');
+ const take=side==='nearby'?el.querySelector('.takeAll'):null;
+ const openGate=locker&&list.contains(document.activeElement)&&document.activeElement.dataset.box===c.id;
+ if(locker){
+  list.setAttribute('aria-label',c.name+'物资清单');
+  if(gated||tooFarBox)list.removeAttribute('tabindex');
+ }
  if(tooFarBox&&!gated){list.innerHTML=`<div class="empty"><p>距离「${esc(c.name)}」过远（${distance(c).toFixed(1)} m），请走近至 3 米内再打开。</p><button id="walk-near-box">走近该容器</button></div>`;const wb=list.querySelector('#walk-near-box');if(wb)wb.onclick=()=>moveTo(c.x,c.z,c.name,c.id);}else if(gated){
   const action=c.locked?'unlock':'search',quote=rpg.containerQuote(c.id,action,{allowApproach:true}),reason=quote.reason||quote.message||'';
   // A vitals refresh can arrive between Tab and Enter. Keep the active
@@ -290,7 +315,20 @@ function renderInventory(side){
  }
  el.querySelector('.selectedcount').textContent=selectionText(side,c);
  el.querySelector('.moveSelected').disabled=!ui.selected[side].size||gated||tooFarBox||!!rpg.inventoryReason();
- if(side==='nearby')el.querySelector('.takeAll').disabled=gated||tooFarBox||!c.items.length||!!rpg.inventoryReason();
+ if(take){
+  const filter=locker&&ui.filter.nearby.trim()!=='';
+  const noneShown=filter&&!list.querySelector('.itemrow');
+  const handoff=locker&&!gated&&!tooFarBox&&(openGate||document.activeElement===take&&(noneShown||!c.items.length));
+  const takeLabel=filter?'拿取所列':TXT.takeAll;
+  if(take.textContent!==takeLabel)take.textContent=takeLabel;
+  take.disabled=gated||tooFarBox||!c.items.length||noneShown||!!rpg.inventoryReason();
+  // The search key vanishes when the drawer opens. Land on the list, not
+  // on a transfer action. Never displace a player typing into the filter.
+  if(handoff){
+   list.tabIndex=0;
+   list.focus({preventScroll:true});
+  }
+ }
 }
 function renderInventories(){['bag','nearby'].forEach(renderInventory);updateHUD();if(ui.windows.character&&!ui.windows.character.classList.contains('hidden'))renderCharacter()}
 function selectItem(e,side){const row=e.target.closest('.itemrow');if(!row)return;const id=row.dataset.id,set=ui.selected[side];if(e.shiftKey&&ui.last[side]){const all=itemOrder(side).map(i=>i.id),a=all.indexOf(ui.last[side]),b=all.indexOf(id);if(a>=0&&b>=0)all.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>set.add(x))}else if(e.ctrlKey||e.metaKey){set.has(id)?set.delete(id):set.add(id)}else{set.clear();set.add(id)}ui.last[side]=id;$$(`[data-win="${side}"] .itemrow`).forEach(n=>{const yes=set.has(n.dataset.id);n.classList.toggle('selected',yes);n.setAttribute('aria-selected',yes)});const el=ui.windows[side];el.querySelector('.selectedcount').textContent=selectionText(side,ownerFor(side));el.querySelector('.moveSelected').disabled=!set.size||!!rpg.inventoryReason()||side==='nearby'&&(ownerFor(side).locked||ownerFor(side).searched===false)}
@@ -501,6 +539,7 @@ function queueTick(dt){
  updateQueue();
 }
 function updateQueue(){
+ syncLockerPulse();
  if(!$('#queue'))return;const q=ui.queue,job=q.current,paused=state.pausedRpgActivity,activity=rpg?.game.state.activity||paused?.activity,plan=rpg?.game.state.schedule;
  const planned=!job&&!q.jobs.length&&(plan?.status==='running'||plan?.status==='paused'&&plan.current&&(!activity||field?.active));
  if(planned){
@@ -2605,8 +2644,11 @@ function syncViewButtons(mode){
   button.setAttribute('aria-pressed',String(selected));
  }
 }
-function syncFolioPulses(contact=false,dt=0){
+function syncLockerPulse(contact=false,dt=0){
  paintLockerWatch?.({pz:!field?.active&&!ui.indoor?state.pz:null,hp:rpg.game.state.hp,contact,dt,dressing:carriedDressing(),paused:dt===0&&isWorldPaused()});
+}
+function syncFolioPulses(contact=false,dt=0){
+ syncLockerPulse(contact,dt);
  for(const [win,pulse] of folioPulses){
   if(win.classList.contains('hidden'))continue;
   const wrapping=ui.queue.current?.actKind==='bandage'||ui.queue.jobs.some(job=>job.actKind==='bandage');
@@ -2868,7 +2910,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-pulse button,[data-win=bag] button,[data-win=nearby] button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-pulse button,[data-win=bag] button,[data-win=nearby] button,[data-win=nearby] .itemlist,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }
