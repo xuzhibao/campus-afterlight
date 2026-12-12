@@ -47,6 +47,7 @@ import {drawWatchEngraving} from './watch-engraving.js';
 import './watch-front.css';
 import './watch-field.css';
 import './campus-atlas.css';
+import {campusAtlasFrame,atlasLens,returnFromAtlas} from './campus-atlas.js';
 import {WEST_RELAY_NOTE,fieldNoteRecorded,fieldNoteVisit,recordFieldNote} from './tiled-field-note.js';
 import {canInspectGridLamp,lampHeadBounds,lampSightPan} from './tiled-grid-inspect.js';
 import {EAST_DISTRIBUTION,EAST_GRID_RECEIPT,eastGridWorkOrder,gridRestored,distributionVisit,restoreDistribution} from './tiled-grid-service.js';
@@ -194,6 +195,9 @@ function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="w
  $('#views').onclick=e=>{if(e.target.dataset.view)setView(e.target.dataset.view)};
  $('#camera-angles').onclick=e=>{const button=e.target.closest('button');if(button?.id==='camera-quarter-turn')setCameraAngle('quarter-turn');else if(button?.dataset.angle)setCameraAngle(button.dataset.angle)};const qSel=$('#quick-scene-sel');if(qSel)qSel.onchange=e=>{if(e.target.value)switchScene(e.target.value);};renderHotbar();$('#hotbar').onclick=e=>{const b=e.target.closest('[data-use]');if(b)quickUse(b.dataset.use)};
  if(IS_TILED_CAMPUS){
+  window.addEventListener('resize',()=>{
+   if(ui.atlasLens&&!ui.indoor&&!field?.active)frameNorthSheet();
+  });
   // The same radio and order controls serve both the world and the open chart.
   const dock=document.createElement('div');dock.id='care-dock';
   $('#queue').before(dock);dock.append($('#queue'),$('#toast'));
@@ -2646,6 +2650,7 @@ function movePlayer(dt){
  return moved;
 }
 function syncViewButtons(mode){
+ if(mode!=='full')ui.atlasLens=null;
  for(const button of $$('#views [data-view]')){
   const selected=button.dataset.view===mode;
   button.classList.toggle('active',selected);
@@ -2685,18 +2690,22 @@ function returnFromInjury(){
  if(book&&!book.classList.contains('hidden'))hideWindow(book);
  setView('follow');$('#world').focus({preventScroll:true});return true;
 }
+function frameNorthSheet(){
+ const hud=$('#hud'),rail=Number(getComputedStyle(hud).getPropertyValue('--atlas-clearance'));
+ const {target,height,gutter}=campusAtlasFrame(tiledWorld.bounds,rig.canvas,rail);
+ hud.style.setProperty('--atlas-edge',Math.floor(gutter-8)+'px');
+ rig.follow=false;rig.target=target;rig.height=height;rig.setAnglePreset('north');
+}
+function releaseNorthSheet(){
+ if(ui.atlasLens)syncViewButtons('');
+}
 function setView(mode){
  endInspection();
  if(tiledWorld&&!field?.active&&!ui.indoor){
-  const [x0,z0,x1,z1]=tiledWorld.bounds,r=rig.canvas.clientWidth/Math.max(1,rig.canvas.clientHeight);
-  const p=mode==='south'?tiledWorld.start:state.player;
-  rig.follow=mode==='follow';
   if(mode==='full'){
-   rig.target=[(x0+x1)/2,3.25,(z0+z1)/2];rig.height=Math.max(z1-z0,(x1-x0)/r)*1.06;rig.setAnglePreset('north');
-  }else{
-   rig.target=[p.x,4,p.z];rig.height=mode==='south'?150:86;
-   if(mode==='south')rig.setAnglePreset('dimetric');else rig.update();
-  }
+   ui.atlasLens??=atlasLens(rig,$('#views .active')?.dataset.view);
+   frameNorthSheet();
+  }else returnFromAtlas(rig,ui.atlasLens,mode,mode==='south'?tiledWorld.start:state.player);
   syncViewButtons(mode);
   ui.dirty=true;return;
  }
@@ -2718,6 +2727,7 @@ function syncCameraAngles(){
 function setCameraAngle(id){
  if(!ready||restoreTransition)return;
  if(!(id==='quarter-turn'?rig.turnDimetric():rig.setAnglePreset(id)))return;
+ if(id!=='north')releaseNorthSheet();
  $('#world-hover')?.classList.add('hidden');
  syncCameraAngles();
  ui.dirty=true;
@@ -2878,7 +2888,7 @@ function setupWorld(){
  };
  c.onpointercancel=()=>{drag=null;ui.rmbDown=false;};
  c.oncontextmenu=e=>{e.preventDefault();if(!suppress)worldMenu(e);suppress=false;};
- c.addEventListener('wheel',e=>{e.preventDefault();rig.height=Math.max(22,Math.min(1500,rig.height*Math.exp(e.deltaY*.001)));rig.update();ui.dirty=true;},{passive:false});
+ c.addEventListener('wheel',e=>{e.preventDefault();releaseNorthSheet();rig.height=Math.max(22,Math.min(1500,rig.height*Math.exp(e.deltaY*.001)));rig.update();ui.dirty=true;},{passive:false});
 }
 function keyDown(e){
  if(!ready||restoreTransition)return;
@@ -2940,7 +2950,7 @@ function keyDown(e){
  if(!field?.active&&!e.repeat&&(e.code==='KeyQ'||e.code==='KeyH')){e.preventDefault();campusShoutLure();return;}
  if(!field?.active&&!e.repeat&&e.code==='KeyR'){e.preventDefault();campusFireWeapon();return;}
  if(!field?.active&&!e.repeat&&e.code==='KeyE'){e.preventDefault();campusContextInteract();return;}
- if((e.code==='BracketLeft'||e.code==='BracketRight')&&!e.repeat){rig.yaw+=(e.code==='BracketLeft'?-.18:.18);rig.update();ui.dirty=true;}
+ if((e.code==='BracketLeft'||e.code==='BracketRight')&&!e.repeat){releaseNorthSheet();rig.yaw+=(e.code==='BracketLeft'?-.18:.18);rig.update();ui.dirty=true;}
  if(/^Digit[1-5]$/.test(e.code)&&!e.repeat)quickUse(['knife','water','food','bandage','medkit'][+e.code.slice(-1)-1]);
 }
 function dynamicParts(){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v/255,2.2)),tpl=getExistingAssetTemplates(),nowMs=performance.now();const box=(x,y,z,w,h,d,c)=>parts.push(makeBox(x,y,z,w,h,d,col(c)));const makeRing=(x,y,z,rIn,rOut,c,segs=28)=>{const pos=[],normal=[],rgb=col(c),color=[];for(let i=0;i<segs;i++){const a0=i/segs*Math.PI*2,a1=(i+1)/segs*Math.PI*2,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);const p0=[x+c0*rIn,y,z+s0*rIn],p1=[x+c0*rOut,y,z+s0*rOut],p2=[x+c1*rIn,y,z+s1*rIn],p3=[x+c1*rOut,y,z+s1*rOut];for(const v of [p0,p1,p2,p1,p3,p2]){pos.push(...v);normal.push(0,1,0);color.push(...rgb);}}parts.push({pos:new Float32Array(pos),normal:new Float32Array(normal),color:new Float32Array(color)});};const makeFan=(x,y,z,yaw,len,spread,c,segs=10)=>{const pos=[],normal=[],rgb=col(c),color=[];for(let i=0;i<segs;i++){const a0=yaw-spread/2+(i/segs)*spread,a1=yaw-spread/2+((i+1)/segs)*spread;for(const v of [[x,y,z],[x+Math.sin(a0)*len,y,z+Math.cos(a0)*len],[x+Math.sin(a1)*len,y,z+Math.cos(a1)*len]]){pos.push(...v);normal.push(0,1,0);color.push(...rgb);}}parts.push({pos:new Float32Array(pos),normal:new Float32Array(normal),color:new Float32Array(color)});};const pYaw=Number.isFinite(p.yaw)?p.yaw:(ui.indoor?(ui.indoor.roomMode==='bathroom'?2.4:-0.75):rig.yaw+Math.PI);const activeWalls=ui.indoor?(ui.indoor.wallSegments||[]):ui.seamlessScene?(ui.seamlessScene.wallSegments||[]):[];if(renderer){renderer.playerPos=[p.x,3.5,p.z];renderer.facing=[Math.sin(pYaw),Math.cos(pYaw)];renderer.visionActive=true;renderer.walls=activeWalls;}const isMoving=ui.path.length>0||['KeyW','KeyA','KeyS','KeyD'].some(k=>ui.keys.has(k));const pTpl=(ui.swingAnimUntil||0)>nowMs?tpl.survivorSwing:ui.aiming?(isMoving?tpl.survivorAimWalk[Math.floor(nowMs/95)%tpl.survivorAimWalk.length]:tpl.survivorAim):isMoving?tpl.survivorWalk[Math.floor(nowMs/95)%tpl.survivorWalk.length]:tpl.survivor;const survivor=stampTemplate(pTpl,p.x,3.32,p.z,pYaw,1.0);
@@ -3043,7 +3053,16 @@ function dynamicParts(){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v
 function updateLabels(){
  renderGridSiteLabel();renderFieldNoteSite();renderAidSite();
  const tags=tiledWorld&&!field?.active&&!ui.indoor?[]:null;
- if(!tags)$('#playerlabel').style.translate='';
+ const marker=$('#playerlabel'),sheet=!!(tags&&ui.atlasLens);
+ marker.classList.toggle('atlas-pin',sheet);
+ if(sheet){
+  const pin=rig.project([state.player.x,3.25,state.player.z]);
+  marker.style.display='';marker.style.translate='';
+  marker.style.left=pin.x+'px';marker.style.top=pin.y+'px';
+  $('#worldlabels').style.display='none';
+  $('#compass').style.transform='rotate(0rad)';return;
+ }
+ if(!tags)marker.style.translate='';
  const placedRects=[];
  const place=(el,p,pri=1)=>{
   const s=rig.project(p);

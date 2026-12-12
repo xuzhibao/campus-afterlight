@@ -636,6 +636,7 @@ img {
    BOTTOM-LEFT: TACTICAL CHEST-RIG, ECG MONITOR & HOLSTER BELT (#bottomhud)
    ========================================================================== */
 #bottomhud {
+  container: chest / inline-size;
   position: absolute;
   left: 18px;
   bottom: 34px;
@@ -1910,6 +1911,10 @@ details summary {
   #engine { display: none; }
   .worldlabel { font-size: 10px; }
   #bottomhud { left: 12px; bottom: 30px; width: 268px; }
+  .queue { right: 12px; width: 260px; }
+}
+/* The keys follow the width of the holster, not the width of the monitor. */
+@container chest (width < 376px) {
   /* Two engraved lines per switch keep all five controls inside the same belt. */
   #pzactions {
     grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);
@@ -1929,7 +1934,6 @@ details summary {
   #pzactions button > span { grid-area:label; white-space:nowrap; }
   #pzactions button > kbd { grid-area:key; padding:0 2px; white-space:nowrap; }
   #pzactions button:focus-visible { outline:2px solid #f8d698; outline-offset:-2px; }
-  .queue { right: 12px; width: 260px; }
 }
 
 /* ==========================================================================

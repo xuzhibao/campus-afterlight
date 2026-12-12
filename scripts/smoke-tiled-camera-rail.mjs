@@ -66,20 +66,28 @@ try{
   assert.equal(r.gap,'world');
   console.log(width+'×'+height+': hit map verified');await click(p,'[data-view=full]');await checkSelection(p,'full');
   await p.locator('#camera-quarter-turn:disabled').waitFor({state:'attached',timeout:45000});
-  if(width/height>=16/9){
-   // At the exact fit of the original 88 × 120 map, every northern tile must
-   // route input to the world, including tiles beneath the former guide.
-   r.north=await p.evaluate(()=>{
-    const tile=innerHeight/(120*1.06),x0=innerWidth/2-44*tile,y0=innerHeight/2-60*tile;
-    let hits=0;
-    for(let y=0;y<30;y++)for(let x=0;x<88;x++){
-     if(document.elementFromPoint(x0+(x+.5)*tile,y0+(y+.5)*tile)?.id==='world')hits++;
+  // Test all four margins, including the chest and tutorial at 1160x690.
+  await p.locator('#playerlabel.atlas-pin').waitFor();
+  r.sheet=await p.evaluate(()=>{
+   const rail=Number(getComputedStyle(document.querySelector('#hud')).getPropertyValue('--atlas-clearance'));
+   const tile=Math.min(innerHeight/(120*1.06),(innerWidth-2*rail)/88);
+   const x0=innerWidth/2-44*tile,y0=innerHeight/2-60*tile;
+   let hits=0,north=0;
+   for(let y=0;y<120;y++)for(let x=0;x<88;x++){
+    if(document.elementFromPoint(x0+(x+.5)*tile,y0+(y+.5)*tile)?.id==='world'){
+     hits++;if(y<30)north++;
     }
-    return hits;
-   });
-   assert.equal(r.north,88*30);
-   await p.screenshot({path:resolve(out,width+'-00-north.png'),timeout:90000});
-  }
+   }
+   const pin=document.querySelector('#playerlabel').getBoundingClientRect();
+   return {hits,north,pinSize:[pin.width,pin.height],tile};
+  });
+  r.north=r.sheet.north;
+  assert.equal(r.north,88*30);assert.equal(r.sheet.hits,88*120);
+  assert.deepEqual(r.sheet.pinSize,[13,13]);
+  await p.screenshot({path:resolve(out,width+'-00-north.png'),timeout:90000});
+  await p.keyboard.press('m');await p.locator('[data-tactical-point]').first().waitFor();
+  assert.equal(await p.locator('[data-tactical-point]').count(),6);
+  await p.keyboard.press('Escape');await checkSelection(p,'full');
   await click(p,'[data-view=follow]');await checkSelection(p,'follow');r.mouse=await selected(p);
   for(const key of ['Space','Enter']){
    await click(p,'[data-view=south]');await checkSelection(p,'south');await p.keyboard.press('Tab');
@@ -93,6 +101,8 @@ try{
   await click(p,'#tut-skip-btn');await p.locator('#tutorial-hud').waitFor({state:'hidden'});
   await click(p,'[data-view=full]');await checkSelection(p,'full');r.closed=await click(p,'[data-view=follow]');await checkSelection(p,'follow');
   assert.equal(r.closed.seen,r.closed.total);
+  await p.locator('#camera-bearing').filter({hasText:'135°'}).waitFor({timeout:45000});
+  assert.equal(await p.locator('#playerlabel.atlas-pin').count(),0);
   await p.keyboard.press('Escape');await p.locator('#pm-save').waitFor({state:'visible'});await click(p,'#pm-save');
   r.after=await hero(p);assert.deepEqual(r.after,r.before);assert.deepEqual(leak,[]);r.worldPointer=leak.length;
   assert.ok(!(await p.evaluate(()=>JSON.parse(localStorage.getItem('ember-campus-r277-v1')).pz.tut.active)));
@@ -104,4 +114,4 @@ try{
  await writeFile(resolve(out,'camera-rail.json'),JSON.stringify({chunks:[...chunks],results,errors},null,2)+'\n');
  if(ctx)await ctx.close();await browser.close();
 }
-console.log('R277: guide open/closed, six camera controls, native keyboard and fixed feet verified in three fresh viewports.');
+console.log('R277: guide open/closed, six camera controls, native keyboard and fixed feet verified in four fresh viewports.');

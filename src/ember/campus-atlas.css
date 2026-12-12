@@ -1,3 +1,16 @@
+/* The same teal survey pin marks the survivor on the field map and M.
+   Keep their callsign in the accessibility tree, clear of the track. */
+.tiled-campus #playerlabel.atlas-pin {
+  width:13px; height:13px; padding:0; border-radius:50%;
+  border:2px solid #8ff2d6; background:#17342f;
+  box-shadow:0 0 0 1px #10211e,0 1px 3px 1px #081510bc;
+  clip-path:none; transform:translate(-50%,-50%);
+  overflow:hidden; text-indent:100%;
+}
+.tiled-campus #playerlabel.atlas-pin::before {
+  content:""; position:absolute; inset:2px; border-radius:50%; background:#52d1b8;
+}
+
 /* Keep the patrol instructions physically attached to the camera keys.
    The long training sheet, opened from the pause menu, has its own layout. */
 .tiled-campus #footer { right:auto; }
@@ -30,15 +43,28 @@
     position:static; transform:none; width:100%; margin:0;
   }
   .tiled-campus #camera-station :is(#views,#camera-angles) button { flex:1; }
-  /* In full view the 88:120 north-up map occupies the middle 69.18vh.
-     Use the outer margins for readouts. Leave the world and hit map at full size. */
-  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #bottomhud { left:10px; }
+  /* The two side rails are measured in CSS pixels. Use the actual edge of
+     the orthographic sheet and leave the render surface and hit map intact. */
+  .tiled-campus #hud { --atlas-clearance:318; }
+  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #bottomhud {
+    left:10px; width:min(404px,calc(var(--atlas-edge) - 10px));
+  }
   .tiled-campus:has(#queue.hidden) #hud:has([data-view=full][aria-pressed=true]) #moodlerail {
     left:auto; right:14px; max-width:274px;
   }
 }
 
+@media (min-width:1001px) and (orientation:landscape) {
+  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #camera-station:not(:has(#tutorial-hud:not(.hidden) .tut-steps)) {
+    max-width:calc(var(--atlas-edge) - 96px);
+  }
+  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #camera-angles button {
+    padding-inline:2px;
+  }
+}
+
 @media (min-width:720px) and (max-width:1000px) and (orientation:landscape) {
+  .tiled-campus #hud { --atlas-clearance:260; }
   .tiled-campus #camera-station:not(:has(#tutorial-hud:not(.hidden) .tut-steps)) {
     left:76px; top:74px; width:178px;
   }
