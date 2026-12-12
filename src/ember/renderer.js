@@ -731,7 +731,12 @@ class SoftwareRenderer{
   if(depthOnly?(g.tiledSignal||(g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north'):(!mapLayerVisible(g,this.rig)||g.tiledSignal&&(this.model!==this.outdoorModel||!this.gridRestored)))continue;
   const image=this.model.tiledAssets?.[g.tiledAsset],map=image?this.mapTextureFor(image):null;
   const p=g.pos,n=g.normal,ix=g.idx,col=g.color,uv=g.uv;
-  for(let k=0;k<ix.length;k+=3){const a=ix[k]*3,b=ix[k+1]*3,c=ix[k+2]*3,nx=n[a],ny=n[a+1],nz=n[a+2];if(!g.billboard&&nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const bo=g.billboard?.[o/3]??0,x=p[o]+bo*this.rig.right[0],y=p[o+1],z=p[o+2]+bo*this.rig.right[2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
+  // Rings and fans supply a triangle list; map meshes can reuse vertices.
+  const count=ix?ix.length:p.length/3;
+  for(let k=0;k<count;k+=3){
+  const ia=ix?ix[k]:k,ib=ix?ix[k+1]:k+1,ic=ix?ix[k+2]:k+2;
+  const a=ia*3,b=ib*3,c=ic*3,nx=n[a],ny=n[a+1],nz=n[a+2];
+  if(!g.billboard&&nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;const X=[],Y=[],Z=[],S=[],T=[],D=[];for(const o of[a,b,c]){const bo=g.billboard?.[o/3]??0,x=p[o]+bo*this.rig.right[0],y=p[o+1],z=p[o+2]+bo*this.rig.right[2];X.push((m[0]*x+m[4]*y+m[8]*z+m[12]+1)*w*.5);Y.push((1-m[1]*x-m[5]*y-m[9]*z-m[13])*h*.5);Z.push(m[2]*x+m[6]*y+m[10]*z+m[14]);if(!depthOnly&&this.shadows){S.push((sm[0]*x+sm[4]*y+sm[8]*z+sm[12]+1)*ss*.5);T.push((1-sm[1]*x-sm[5]*y-sm[9]*z-sm[13])*ss*.5);D.push(sm[2]*x+sm[6]*y+sm[10]*z+sm[14])}}
   const x0=Math.max(0,Math.ceil(Math.min(...X)-.5)),x1=Math.min(w-1,Math.floor(Math.max(...X)-.5)),y0=Math.max(0,Math.ceil(Math.min(...Y)-.5)),y1=Math.min(h-1,Math.floor(Math.max(...Y)-.5));if(x0>x1||y0>y1)continue;const area=(X[1]-X[0])*(Y[2]-Y[0])-(Y[1]-Y[0])*(X[2]-X[0]);if(Math.abs(area)<.05)continue;faces++;
   const ax=(Y[1]-Y[2])/area,ay=(X[2]-X[1])/area,bx=(Y[2]-Y[0])/area,by=(X[0]-X[2])/area;let wa=((X[1]-(x0+.5))*(Y[2]-(y0+.5))-(Y[1]-(y0+.5))*(X[2]-(x0+.5)))/area,wb=((X[2]-(x0+.5))*(Y[0]-(y0+.5))-(Y[2]-(y0+.5))*(X[0]-(x0+.5)))/area;
   const baseCol=col.length===p.length?[col[a],col[a+1],col[a+2]]:col;
@@ -745,7 +750,7 @@ class SoftwareRenderer{
   for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;
     let mapSample=-1;
     if(map){
-      const ta=ix[k]*2,tb=ix[k+1]*2,tc=ix[k+2]*2;
+      const ta=ia*2,tb=ib*2,tc=ic*2;
       const u=a0*uv[ta]+b0*uv[tb]+cc*uv[tc],v=a0*uv[ta+1]+b0*uv[tb+1]+cc*uv[tc+1];
       const sx=Math.max(0,Math.min(map.width-1,Math.floor(u*map.width))),sy=Math.max(0,Math.min(map.height-1,Math.floor(v*map.height)));
       mapSample=(sy*map.width+sx)*4;
