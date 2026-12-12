@@ -266,7 +266,19 @@ function renderInventory(side){
  const tooFarBox=side==='nearby'&&!reached;const gated=side==='nearby'&&(c.locked||c.searched===false),list=el.querySelector('.itemlist');
  if(tooFarBox&&!gated){list.innerHTML=`<div class="empty"><p>距离「${esc(c.name)}」过远（${distance(c).toFixed(1)} m），请走近至 3 米内再打开。</p><button id="walk-near-box">走近该容器</button></div>`;const wb=list.querySelector('#walk-near-box');if(wb)wb.onclick=()=>moveTo(c.x,c.z,c.name,c.id);}else if(gated){
   const action=c.locked?'unlock':'search',quote=rpg.containerQuote(c.id,action,{allowApproach:true}),reason=quote.reason||quote.message||'';
-  list.innerHTML=`<div class="empty"><p>${c.locked?'容器已上锁，需要撬棍与5行动体力。':'容器尚未搜刮。'}</p><button data-container-action="${action}" ${quote.ok?'':'disabled'} title="${esc(reason)}">${accessible(c)?'':'靠近并'}${action==='unlock'?'撬锁（10秒）':(c.searchProgress>0.05?`继续搜刮 (${Math.round(c.searchProgress*100)}%)`:'搜刮（8.5秒）')}</button>${reason?'<p class="warning">'+esc(reason)+'</p>':''}</div>`;
+  // A vitals refresh can arrive between Tab and Enter. Keep the active
+  // locker button mounted until the survivor targets another box or action.
+  let button=list.querySelector('[data-container-action]');
+  if(!button||button.dataset.containerAction!==action||button.dataset.box!==c.id){
+   list.innerHTML=`<div class="empty"><p>${c.locked?'容器已上锁，需要撬棍与5行动体力。':'容器尚未搜刮。'}</p><button data-container-action="${action}"></button><p class="warning" hidden></p></div>`;
+   button=list.querySelector('button');
+   button.dataset.box=c.id;
+  }
+  const label=action==='unlock'?'撬锁（10秒）':c.searchProgress>0.05?`继续搜刮 (${Math.round(c.searchProgress*100)}%)`:'搜刮（8.5秒）';
+  button.textContent=(reached?'':'靠近并')+label;
+  button.disabled=!quote.ok;button.title=reason;
+  const notice=list.querySelector('.warning');
+  notice.hidden=!reason;notice.textContent=reason;
  }else{
   const items=itemOrder(side);
   list.innerHTML=items.length?items.map(i=>{const d=DEFS[i.type];return `<div class="itemrow${ui.selected[side].has(i.id)?' selected':''}" role="option" aria-selected="${ui.selected[side].has(i.id)}" draggable="true" data-id="${i.id}" data-type="${i.type}">${img(d.icon)}<span class="name">${esc(rpg.itemName(i))}</span><span class="num">${i.qty}</span><span class="type">${TXT[d.cat]}</span><span class="state">${i.equipped?TXT.equipped:(d.slot?Math.ceil(i.dur)+'%':TXT.normal)}</span></div>`;}).join(''):`<div class="empty">${locker&&!c.items.length?'这里已无物资':TXT.empty}</div>`;

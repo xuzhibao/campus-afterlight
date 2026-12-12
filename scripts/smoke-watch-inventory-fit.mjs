@@ -82,6 +82,9 @@ try {
     assert.match(action, /搜刮（8\.5秒）/);
     const entry = await page.locator('script[type=module][src]').first().evaluate(e => new URL(e.src).pathname);
     const samples = [await measure(page, 'open')];
+    const gate = await button.elementHandle();
+    const panel = page.locator('[data-win=nearby]');
+    assert.equal(await panel.locator('.weight').innerText(),'未清点');
     await page.screenshot({path:resolve(dir, width + '-open.png')});
     if (width === 854) {
       const fold = page.locator('[data-win=nearby] .mini');
@@ -103,6 +106,10 @@ try {
       await tabAndActivate(page, button);
     }
     await page.locator('#queue:not(.hidden) #qname').filter({hasText:'搜刮'}).waitFor({state:'visible'});
+    if (width === 1366) {
+      await page.waitForFunction(() => parseFloat(document.querySelector('#qprogress').style.width) > 30);
+      assert.ok(await gate.evaluate(el => el.isConnected && el === document.activeElement), 'search lost keyboard focus');
+    }
     await page.locator('[data-win=nearby] .itemrow').first().waitFor({state:'visible'});
     const take = page.locator('[data-win=nearby] .takeAll');
     assert.ok(await take.isEnabled());
@@ -113,6 +120,7 @@ try {
     const found = await page.locator('[data-win=nearby] .itemrow').count();
     assert.equal(found,31);
     const before = await inventory(page);
+    assert.equal(await panel.locator('.selectedcount').innerText(),'剩余 ' + before.nearby.count + ' 件');
     console.log('found',width,found,before.nearby.count,before.bag.weight,before.nearby.weight);
     await page.mouse.move(1,1);
     await page.locator('[data-win=nearby] .itemrow').first().hover();
@@ -141,6 +149,9 @@ try {
     for (const [type,n] of Object.entries(before.nearby.items)) combined[type] = (combined[type] ?? 0) + n;
     assert.deepEqual(after.bag.items, combined);
     assert.equal(after.nearby.count,0);
+    assert.equal(await panel.locator('.selectedcount').innerText(),'余量 0 件');
+    assert.equal(await panel.locator('.empty').innerText(),'这里已无物资');
+    assert.ok((await panel.locator('.containerchoice option:checked').innerText()).endsWith('已空'));
     assert.ok(await take.isDisabled());
     await ctx.close();
   }
