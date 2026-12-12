@@ -16,6 +16,27 @@ const browser = await (lib.chromium ?? lib.default.chromium).launch({
 });
 
 const report = [];
+// Stacks can merge on pickup; compare inventory by type and actual piece counts.
+async function inventory(page) {
+  return page.evaluate(() => Object.fromEntries(['bag','nearby'].map(side => {
+    const panel = document.querySelector('[data-win=' + side + ']');
+    const rows = [...panel.querySelectorAll('.itemrow')];
+    const items = {};
+    for (const row of rows) {
+      const type = row.dataset.type;
+      items[type] = (items[type] ?? 0) + Number(row.querySelector('.num').textContent);
+    }
+    return [side, {rows:rows.length, weight:panel.querySelector('.weight').textContent,
+      count:Object.values(items).reduce((sum,n) => sum + n, 0), items}];
+  })));
+}
+
+async function tabAndActivate(page, button) {
+  await page.locator('[data-win=nearby] .sort').focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await button.evaluate(el => el === document.activeElement), 'keyboard focus');
+  await page.keyboard.press('Enter');
+}
 async function measure(page, label) {
   const sample = await page.evaluate(() => {
     const rect = el => {
@@ -52,6 +73,8 @@ try {
     await page.keyboard.press('i');
     const button = page.locator('[data-container-action=search]');
     await button.waitFor({state:'visible'});
+    const action = await button.innerText();
+    assert.match(action, /搜刮（8\.5秒）/);
     const entry = await page.locator('script[type=module][src]').first().evaluate(e => new URL(e.src).pathname);
     const samples = [await measure(page, 'open')];
     await page.screenshot({path:resolve(dir, width + '-open.png')});
@@ -72,9 +95,9 @@ try {
       await page.setViewportSize({width:854,height:480});
       await page.waitForFunction(() => document.querySelector('[data-win=nearby]').getBoundingClientRect().bottom <= innerHeight);
       samples.push(await measure(page, 'resize'));
-      await button.focus();
-      await page.keyboard.press('Enter');
+      await tabAndActivate(page, button);
     }
+    await page.locator('#queue:not(.hidden) #qname').filter({hasText:'搜刮'}).waitFor({state:'visible'});
     await page.locator('[data-win=nearby] .itemrow').first().waitFor({state:'visible'});
     const take = page.locator('[data-win=nearby] .takeAll');
     assert.ok(await take.isEnabled());
@@ -83,6 +106,9 @@ try {
       return r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
     }));
     const found = await page.locator('[data-win=nearby] .itemrow').count();
+    assert.equal(found,31);
+    const before = await inventory(page);
+    console.log('found',width,found,before.nearby.count,before.bag.weight,before.nearby.weight);
     await page.mouse.move(1,1);
     await page.locator('[data-win=nearby] .itemrow').first().hover();
     const tip = page.locator('#tooltip:not(.hidden)');
@@ -91,9 +117,26 @@ try {
     assert.ok(description.x >= 8 && description.y >= 8 && description.y + description.height <= page.viewportSize().height - 8);
     assert.ok(description.x + description.width <= samples.at(-1).windows[1].left - 8);
     await page.screenshot({path:resolve(dir,width + '-found.png')});
+    if (width === 854) {
+      const r = await take.boundingBox();
+      await page.mouse.click(r.x + r.width/2,r.y + r.height/2);
+    } else {
+      await tabAndActivate(page, take);
+    }
+    await page.locator('#queue:not(.hidden) #qname').filter({hasText:'转移'}).waitFor({state:'visible'});
+    // All 31 transfers run serially, one simulation job per stack.
+    await page.locator('#queue.hidden').waitFor({state:'attached', timeout:600000});
+    const after = await inventory(page);
+    console.log('picked up',width,after.bag.count-before.bag.count,after.bag.weight,'left',after.nearby.count);
+    await page.screenshot({path:resolve(dir,width + '-picked.png')});
     assert.deepEqual(errors,[]);
-    report.push({entry,width,height,samples,found,description});
+    report.push({entry,width,height,samples,action,found,description,before,after});
     await writeFile(resolve(dir,'results.json'), JSON.stringify(report,null,2)+'\n');
+    const combined = {...before.bag.items};
+    for (const [type,n] of Object.entries(before.nearby.items)) combined[type] = (combined[type] ?? 0) + n;
+    assert.deepEqual(after.bag.items, combined);
+    assert.equal(after.nearby.count,0);
+    assert.ok(await take.isDisabled());
     await ctx.close();
   }
 } finally { await browser.close(); }
