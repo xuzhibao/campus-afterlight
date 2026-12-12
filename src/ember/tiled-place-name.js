@@ -45,16 +45,23 @@ function besideWall(world,p){
   // The smallest signed offset also gives the outward-facing side at a corner.
   const faces=[[p.x-w,'西侧'],[e-p.x,'东侧'],[p.z-n,'北侧'],[s-p.z,'南侧']];
   const side=faces.reduce((v,f)=>f[0]<v[0]?f:v)[1];
-  closest=(north?b.name:b.id.slice(-2)+'号宿舍')+' · '+side;best=d;
+  const label=(north?b.name:b.id.slice(-2)+'号宿舍')+' · '+side;
+  closest={building:b,label};best=d;
  }
  return closest;
+}
+// The closed teaching block is a survey landmark, never a new door.
+export function teachingWallNotice(world,p){
+ const wall=besideWall(world,p);
+ if(wall?.building.clusterId==='teaching-north'&&!wall.building.playableInterior)
+  return wall.label+'｜楼门封闭，沿外墙巡察';
 }
 export function tiledFootPlace(world,p,atStudyPorch=false){
  if(atStudyPorch)return '08号宿舍 · 南廊';
  const dining=world.getBuilding('dining-01');
  if(dining?.playableInterior&&Math.hypot(dining.entrance[0]-p.x,dining.entrance[2]-p.z)<11)return '南区食堂';
  const wall=besideWall(world,p);
- if(wall)return wall;
+ if(wall)return wall.label;
  const sign=eastWalkSign(world,p);
  if(sign)return sign;
  const nearest=world.tactical.reduce((a,b)=>(b.x-p.x)**2+(b.z-p.z)**2<(a.x-p.x)**2+(a.z-p.z)**2?b:a);

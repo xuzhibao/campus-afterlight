@@ -16,7 +16,7 @@ import './tiled-inspection-watch.css';
 import {attachFolioPulse} from './folio-pulse.js';
 import './folio-pulse.css';
 import {arrangeTiledCallouts} from './tiled-callouts.js';
-import {tiledFootPlace} from './tiled-place-name.js';
+import {tiledFootPlace,teachingWallNotice} from './tiled-place-name.js';
 import {patrolAction,patrolStrip} from './tiled-patrol-strip.js';
 import './tiled-patrol-strip.css';
 import {TACTICAL_POINT_ICONS} from './tiled-tactical-icons.js';
@@ -591,6 +591,10 @@ function campusContextInteract(){
  if($('#edge-prompt')&&!$('#edge-prompt').classList.contains('hidden')){$('#edge-prompt').click();return{ok:true,message:'已触发边界/门廊交互'};}
  const nearCont=rpg.visibleContainers().find(c=>distance(c)<=3.2);
  if(nearCont){if(nearCont.locked){requestContainer(nearCont.id,'unlock');return{ok:true,message:'开始撬锁：'+nearCont.name};}if(nearCont.searched===false){requestContainer(nearCont.id,'search');return{ok:true,message:'开始搜刮：'+nearCont.name};}ui.container=nearCont.id;show('bag');show('nearby');renderInventories();return{ok:true,message:'已打开附近容器：'+nearCont.name};}
+ if(tiledWorld&&!ui.indoor&&!field?.active){
+  const message=teachingWallNotice(tiledWorld,p);
+  if(message){notify(message);return {ok:false,message};}
+ }
  const msg='附近 3.5 米内没有可交互的房门、家具、载具或容器（走近房门/电视/冰箱/洗手池/载具后按 [E] 即可交互）。';
  say(msg,true);return{ok:false,message:msg};
 }

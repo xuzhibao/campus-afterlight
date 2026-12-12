@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {prepareTiledWorld,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {dormApproachInSightline} from '../src/ember/tiled-dorm-wayfinding.js';
-import {tiledFootPlace} from '../src/ember/tiled-place-name.js';
+import {tiledFootPlace,teachingWallNotice} from '../src/ember/tiled-place-name.js';
 const read=k=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+k+'.json',import.meta.url)));
 const world=prepareTiledWorld(read('r277-world'),read('buildings'),read('game-bindings'));
 const foot=(u,v)=>{const [x,z]=worldFromPixel(u,v);return{x,z}};
@@ -78,4 +78,12 @@ test('north teaching wall names follow the outer five-volume silhouette, apart f
   assert.equal(tiledFootPlace(world,{...pin,target:foot(1960,368)}),pin.name);
  }
  assert.doesNotMatch(place(2096,368),/北教学楼/); // Across the road at the nursery.
+});
+
+test('a closed teaching wall gives its side, without posting a new entrance or directing unrelated stops',()=>{
+ const x=foot(1952.1,368);
+ assert.equal(teachingWallNotice(world,x),'北教学楼 · 东侧｜楼门封闭，沿外墙巡察');
+ assert.equal(teachingWallNotice(world,foot(1504,560)),'北教学楼 · 南侧｜楼门封闭，沿外墙巡察');
+ for(const p of [...world.tactical,foot(1384,3494),foot(2096,368)])assert.equal(teachingWallNotice(world,p),undefined);
+ assert.ok(world.buildings.filter(b=>b.clusterId==='teaching-north').every(b=>!b.playableInterior));
 });
