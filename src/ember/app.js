@@ -42,6 +42,7 @@ import {watchFront,watchTitleKeys} from './watch-front.js';
 import {drawWatchEngraving} from './watch-engraving.js';
 import './watch-front.css';
 import './watch-field.css';
+import './campus-atlas.css';
 import {WEST_RELAY_NOTE,fieldNoteRecorded,fieldNoteVisit,recordFieldNote} from './tiled-field-note.js';
 import {canInspectGridLamp,lampHeadBounds,lampSightPan} from './tiled-grid-inspect.js';
 import {EAST_DISTRIBUTION,EAST_GRID_RECEIPT,eastGridWorkOrder,gridRestored,distributionVisit,restoreDistribution} from './tiled-grid-service.js';
@@ -1975,7 +1976,10 @@ function renderTutorialHud(){
  if(!tut.active){el.classList.add('hidden');return;}
  if(tiledWorld&&!westWatchLinked(state)&&!ui.showTraining){
   el.classList.remove('hidden');
-  el.innerHTML='<div class="tut-top"><span>西巡值班须知</span><button class="tut-skip" id="tut-skip-btn">收起</button></div><div class="tut-step active">点金色路签步行 · 到站按 [E] · 急救包 [5]</div>';
+  el.innerHTML=`<div class="watch-hint" role="note" aria-label="西巡值班须知">
+   <div class="tut-step active"><span>点金色路签步行</span><span>到站 <kbd>E</kbd> · 急救包 <kbd>5</kbd></span></div>
+   <button type="button" class="tut-skip" id="tut-skip-btn" aria-label="收起西巡值班须知">收起</button>
+  </div>`;
   $('#tut-skip-btn').onclick=()=>{tut.active=false;renderTutorialHud();saveSoon();};return;
  }
  if(tiledWorld&&!ui.showTraining){el.classList.add('hidden');return;}
@@ -2986,7 +2990,7 @@ function tick(now){
     else if(tiledWorld&&!ui.indoor)paintRelayMap?.();
     else if(tiledWorld&&isDormStudy(ui.indoor)){const c=ui.windows.map.querySelector('canvas');if(c)drawDormFloorplan(c,ui.indoor,state.player);}
    }
-   if(!$('#toast').classList.contains('show'))$('#status').textContent=rpg.activityText();
+   if(!$('#toast').classList.contains('show'))$('#status').textContent=rpg.activityText(tiledWorld?'滚轮调距 · 右键现场交互':undefined);
    lastStats=now;
   }
   if(ui.dirty&&now-lastPaint>(renderer instanceof SoftwareRenderer?110:renderer?.isSwiftShader?220:16)){

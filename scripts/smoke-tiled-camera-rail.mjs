@@ -36,7 +36,7 @@ async function checkSelection(p,mode){
 }
 let ctx;
 try{
- for(const [width,height] of [[854,480],[1160,690],[768,480]]) {
+ for(const [width,height] of [[854,480],[1366,768],[1160,690],[768,480]]) {
   ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:'zh-CN'});
   assert.deepEqual((await ctx.storageState()).origins,[]);
   const p=await ctx.newPage(),r={width,height}; results.push(r);
@@ -45,6 +45,9 @@ try{
   p.on('response',res=>{const file=new URL(res.url()).pathname;if(/\/assets\/main-[^/]+\.(js|css)$/.test(file))chunks.add(file);});
   await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
   await p.waitForFunction(()=>document.querySelector('#loading.hidden'),null,{timeout:180000});
+  if(process.env.EMBER_SWIFTSHADER){
+   await click(p,'#btn-start-opt');await p.locator('#opt-resscale').selectOption('0.5');await p.keyboard.press('Escape');
+  }
   await click(p,'#btn-newgame');await p.locator('#start-screen').waitFor({state:'hidden'});
   await p.locator('#tutorial-hud:not(.hidden)').waitFor();await settle(p);
   assert.equal(await p.evaluate(()=>typeof window.EMBER),'undefined');
@@ -56,17 +59,27 @@ try{
   r.hits=Object.fromEntries(controls.map(s=>[s,boxes[s]]));
   for(const s of controls){const info=r.hits[s];assert.equal(info.seen,info.total,s);assert.ok(info.total>0&&info.centerHit,s);if(s.startsWith('[data-view='))assert.ok(info.labelFits,s+' label clipped');}
   const group=boxes['#views'],angles=boxes['#camera-angles'],guide=boxes['#tutorial-hud'];
-  if(width<=1000){
-   assert.ok(angles.top>guide.bottom);
-   const sideBySide=width>=811;
-   if(sideBySide){assert.ok(group.right<guide.left);const tag=boxes['#playerlabel'];assert.ok(angles.right<tag.left||angles.top>tag.bottom);}
-   else assert.ok(group.top>guide.bottom);
-   const gap=sideBySide?{x:(group.right+guide.left)/2,y:group.y}:{x:(group.right+angles.left)/2,y:group.y};
-   r.gap=await p.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id,gap);
-   assert.equal(r.gap,'world');
-  }
+  assert.ok(group.bottom<angles.top&&angles.bottom<guide.top);
+  assert.equal(group.left,guide.left);assert.equal(angles.right,guide.right);
+  const gap={x:group.x,y:(group.bottom+angles.top)/2};
+  r.gap=await p.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id,gap);
+  assert.equal(r.gap,'world');
   console.log(width+'×'+height+': hit map verified');await click(p,'[data-view=full]');await checkSelection(p,'full');
   await p.locator('#camera-quarter-turn:disabled').waitFor({state:'attached',timeout:45000});
+  if(width/height>=16/9){
+   // At the exact fit of the original 88 × 120 map, every northern tile must
+   // route input to the world, including tiles beneath the former guide.
+   r.north=await p.evaluate(()=>{
+    const tile=innerHeight/(120*1.06),x0=innerWidth/2-44*tile,y0=innerHeight/2-60*tile;
+    let hits=0;
+    for(let y=0;y<30;y++)for(let x=0;x<88;x++){
+     if(document.elementFromPoint(x0+(x+.5)*tile,y0+(y+.5)*tile)?.id==='world')hits++;
+    }
+    return hits;
+   });
+   assert.equal(r.north,88*30);
+   await p.screenshot({path:resolve(out,width+'-00-north.png'),timeout:90000});
+  }
   await click(p,'[data-view=follow]');await checkSelection(p,'follow');r.mouse=await selected(p);
   for(const key of ['Space','Enter']){
    await click(p,'[data-view=south]');await checkSelection(p,'south');await p.keyboard.press('Tab');
@@ -75,7 +88,7 @@ try{
   }
   await click(p,'[data-angle=dimetric]');await click(p,'#camera-quarter-turn');
   await p.locator('#camera-bearing').filter({hasText:'135°'}).waitFor({timeout:45000});
-  assert.equal(await p.locator('#tutorial-hud .tut-step').count(),3);
+  assert.match(await p.locator('#tutorial-hud .watch-hint').textContent(),/点金色路签步行.*到站 E.*急救包 5/);
   await p.screenshot({path:resolve(out,width+'-01-guide.png'),timeout:90000});
   await click(p,'#tut-skip-btn');await p.locator('#tutorial-hud').waitFor({state:'hidden'});
   await click(p,'[data-view=full]');await checkSelection(p,'full');r.closed=await click(p,'[data-view=follow]');await checkSelection(p,'follow');

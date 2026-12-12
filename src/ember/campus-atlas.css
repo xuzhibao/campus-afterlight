@@ -1,0 +1,59 @@
+/* Keep the patrol instructions physically attached to the camera keys.
+   The long training sheet, opened from the pause menu, has its own layout. */
+.tiled-campus #footer { right:auto; }
+.tiled-campus #tutorial-hud:has(.watch-hint) {
+  background:var(--noise-bg),linear-gradient(100deg,#263932fa,#13201ef7);
+  border:1px solid #596b5a;
+  border-left:3px solid #c19753;
+  padding:4px 6px 4px 9px;
+  box-shadow:var(--shadow-md);
+}
+.watch-hint { display:flex; align-items:center; justify-content:space-between; }
+.watch-hint .tut-step {
+  flex-direction:column; align-items:flex-start; gap:1px;
+  font:600 12px/17px var(--font); color:#efcf90; white-space:nowrap;
+}
+.watch-hint .tut-step span+span { color:#c7d6c9; font-weight:400; }
+.watch-hint kbd {
+  padding:0 3px; font:700 11px var(--mono); color:#f5e4bd;
+  border:1px solid #7e886b; background:#14201b;
+}
+.watch-hint .tut-skip:focus-visible { outline:2px solid var(--brass); }
+.watch-hint .tut-skip:hover { color:#ffe0a8; border-color:#bf9d64; }
+
+@media (min-width:720px) and (orientation:landscape) {
+  .tiled-campus #camera-station:not(:has(#tutorial-hud:not(.hidden) .tut-steps)) {
+    position:absolute; top:88px; left:96px; width:268px;
+    display:flex; flex-direction:column; gap:4px;
+  }
+  .tiled-campus #camera-station:not(:has(#tutorial-hud:not(.hidden) .tut-steps)) > :is(#views,#camera-angles,#tutorial-hud) {
+    position:static; transform:none; width:100%; margin:0;
+  }
+  .tiled-campus #camera-station :is(#views,#camera-angles) button { flex:1; }
+  /* In full view the 88:120 north-up map occupies the middle 69.18vh.
+     Use the outer margins for readouts. Leave the world and hit map at full size. */
+  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #bottomhud { left:10px; }
+  .tiled-campus:has(#queue.hidden) #hud:has([data-view=full][aria-pressed=true]) #moodlerail {
+    left:auto; right:14px; max-width:274px;
+  }
+}
+
+@media (min-width:720px) and (max-width:1000px) and (orientation:landscape) {
+  .tiled-campus #camera-station:not(:has(#tutorial-hud:not(.hidden) .tut-steps)) {
+    left:76px; top:74px; width:178px;
+  }
+  .tiled-campus #camera-station :is(#views,#camera-angles) { padding:3px; }
+  .tiled-campus #camera-station :is(#views,#camera-angles) button { padding:0; }
+  .tiled-campus #camera-angles svg { display:none; }
+  .tiled-campus #camera-quarter-turn { min-width:46px; gap:1px; }
+  .tiled-campus #quest-tracker { width:248px; right:10px; padding:7px 9px; }
+  .tiled-campus :is(#clock,#causal-hud) { right:10px; }
+  .tiled-campus #compass { right:220px; }
+  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #bottomhud {
+    width:248px; padding-inline:6px;
+  }
+  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #hotbar { gap:4px; }
+  .tiled-campus:has(#queue.hidden) #hud:has([data-view=full][aria-pressed=true]) #moodlerail {
+    right:10px; max-width:248px;
+  }
+}
