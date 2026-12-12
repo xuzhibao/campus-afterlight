@@ -275,7 +275,9 @@ async function fetchJSON(url){
 async function loadImage(url){
   const response=await fetch(url);
   if(!response.ok)throw Error('校园图层无法读取：'+response.status+' '+url);
-  return createImageBitmap(await response.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+  // Keep the two full-campus PNG streams out of the profile's disk-backed Blob store.
+  const png=new Blob([await response.arrayBuffer()],{type:'image/png'});
+  return createImageBitmap(png,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
 }
 const white=[1,1,1];
 const uvFull=[0,0,0,1,1,1,1,0];
