@@ -26,6 +26,21 @@ export function triage(parts) {
  return {rows, report, urgent:open.length > 0};
 }
 
+export function rescueSlip(pz, treatedPart, health, dressing) {
+ const {rows}=triage(pz.parts);
+ const treated=rows.find(r=>r.id===treatedPart);
+ const open=rows.filter(r=>r.bleeding);
+ const record=treated?'救援队已包扎'+treated.short:'送抵时无需包扎';
+ const current=open.length?'仍有 '+open.length+' 处流血：'+open.map(r=>r.short).join('、'):'目前无出血';
+ const cue=dressing?'合上记录后继续失血，请尽快包扎。':'合上记录后继续失血，需找绷带或急救包。';
+ return {next:open[0],markup:`<section id="rescue-slip">
+  <div><b>生命 ${Math.ceil(health.hp)}/${health.maxHp}</b><span>永久创伤 ${pz.permanentTrauma}/3</span></div>
+  <span>${record}</span>
+  <strong class="${open.length?'loss':'clear'}">${current}</strong>
+  ${open.length?'<small>'+cue+'</small>':''}
+ </section>`};
+}
+
 function treatmentRow(r, locked, dressing) {
  const button = (action,label,enabled,hint)=>!enabled ? '' : `<button data-${action}-part="${r.id}" aria-label="${r.short} · ${label}" title="${hint}" ${locked || (action==='bandage'&&!dressing) ? 'disabled' : ''}>${label}</button>`;
  return `<div class="statrow" data-site="${r.id}" data-state="${r.bleeding?'open':r.wounded?'wrapped':'clear'}">

@@ -4,7 +4,7 @@ import {prepareCampusRestore} from './campus-restore-state.js';
 import {commitCampusRestore,readCampusEpoch} from './campus-restore-store.js';
 import SOURCE_MANIFEST from './source-manifest.json';
 import './theme.css';
-import {chartMarkup} from './wound-chart.js';
+import {chartMarkup,rescueSlip} from './wound-chart.js';
 import './wound-chart.css';
 import LEGACY_LAYOUT from './campus-layout.json';
 import ICONS from './icons.json';
@@ -697,10 +697,18 @@ function inheritSameWorldNewSurvivor(){
  say(`新幸存者已接手封锁第 ${keepDays} 日的同一世界（保留已开启门窗、防暴木板与时间演进）！`);
 }
 function casualtyModal(){return $('#dialog[data-casualty]:not(.hidden)');}
-function showCasualtyReport(title,text,terminal=false){
+function showCasualtyReport(title,text,terminal=false,slip=null){
  const d=$('#dialog');
- infoDialog(title,text,terminal?()=>{delete d.dataset.casualty;inheritSameWorldNewSurvivor();$('#world').focus({preventScroll:true});}:null);
+ const inspect=slip?.next?()=>{delete d.dataset.casualty;focusWoundChart(slip.next.id);}:null;
+ infoDialog(title,text,terminal?()=>{delete d.dataset.casualty;inheritSameWorldNewSurvivor();$('#world').focus({preventScroll:true});}:inspect);
  d.dataset.casualty=terminal?'fallen':'rescued';
+ if(slip){
+  const card=d.querySelector('.dialog');
+  card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
+  card.setAttribute('aria-label',title);card.setAttribute('aria-describedby','rescue-slip');
+  card.querySelector('p').insertAdjacentHTML('beforebegin',slip.markup);
+  if(inspect)$('#dialogok').textContent='[C] 查看'+slip.next.short+'伤情';
+ }
  const close=$('#dialogcancel');
  close.textContent=terminal?'返回标题':'收起医护记录';
  close.onclick=()=>{delete d.dataset.casualty;d.classList.add('hidden');if(terminal)showStartScreen();else $('#world').focus({preventScroll:true});};
@@ -726,7 +734,8 @@ function handlePlayerKnockout(){
  updateQueue();updateHUD();renderInventories();renderQuestTracker();ui.dirty=true;
  const lost=outcome.lost.map(({type,qty})=>DEFS[type].name+'×'+qty);
  persist();
- showCasualtyReport('重伤昏迷 · 留下永久创伤',`你因「${outcome.attacker}」重伤昏迷。救援队已将你送回${camp.name}紧急止血。生命上限下降 10%，累计创伤 ${state.pz.permanentTrauma}/3。${lost.length?'撤离途中遗落了物资：'+lost.join('、'):''}`);
+ const slip=rescueSlip(state.pz,outcome.treatedPart,rpg.game.state,carriedDressing());
+ showCasualtyReport('医护记录 · '+camp.name,`你因「${outcome.attacker}」重伤昏迷，已送回${camp.name}。生命上限下降 10%。${lost.length?'撤离途中遗落：'+lost.join('、'):''}`,false,slip);
 }
 
 function campusMeleeSwing(){ui.swingAnimUntil=performance.now()+380;ui.dirty=true;
@@ -1432,18 +1441,22 @@ function campusScavengeFloor(buildingId){
  ui.dirty=true;saveSoon();return res;
 }
 function openWoundChart(){
- const notice=$('#wound-notice'),win=ui.windows.character;
- if(notice.hidden)return;
+ const notice=$('#wound-notice');
+ if(!notice.hidden)focusWoundChart(notice.dataset.part);
+}
+function focusWoundChart(partId){
  ui.charTab='health';show('character');
- const action=win.querySelector('[data-bandage-part="'+notice.dataset.part+'"]');
- action.scrollIntoView({block:'nearest'});action.focus({preventScroll:true});
+ const action=ui.windows.character.querySelector('[data-bandage-part="'+partId+'"]');
+ const target=action.disabled?action.closest('[data-site]'):action;
+ if(action.disabled)target.tabIndex=-1;
+ target.scrollIntoView({block:'nearest'});target.focus({preventScroll:true});
 }
 function renderCharacter(){
  const el=ui.windows.character.querySelector('.body'),p=state.player,core=rpg.game.state;
  const previousChart=ui.charTab==='health'&&el.querySelector('[data-tab="health"].active');
  const chartScroll=previousChart?el.querySelector('.sheet').scrollTop:0;
  const previousControl=previousChart&&el.contains(document.activeElement)?document.activeElement:null;
- const chartFocus=previousControl?.matches('[data-bandage-part],[data-disinfect-part],[data-splint-part]')?
+ const chartFocus=previousControl?.matches('[data-bandage-part],[data-disinfect-part],[data-splint-part],[data-site]')?
   Object.entries(previousControl.dataset)[0]:null;
  el.innerHTML=`<div class="tabs">${['health','equipment','pzskills','attributes','skills'].map(t=>`<button data-tab="${t}" class="${t===ui.charTab?'active':''}">${TXT[t]}</button>`).join('')}</div><div class="sheet"></div>`;
  el.querySelector('.tabs').onclick=e=>{if(e.target.dataset.tab){ui.charTab=e.target.dataset.tab;renderCharacter();}};
@@ -1469,7 +1482,9 @@ function renderCharacter(){
    sheet.scrollTop=chartScroll;
    if(chartFocus){
     const [key,value]=chartFocus;
-    [...sheet.querySelectorAll('[data-bandage-part],[data-disinfect-part],[data-splint-part]')].find(button=>button.dataset[key]===value)?.focus({preventScroll:true});
+    const target=[...sheet.querySelectorAll('[data-bandage-part],[data-disinfect-part],[data-splint-part],[data-site]')].find(node=>node.dataset[key]===value);
+    if(target&&key==='site')target.tabIndex=-1;
+    target?.focus({preventScroll:true});
    }else if(previousControl?.id==='treat')sheet.querySelector('#treat')?.focus({preventScroll:true});
   }
  }
@@ -2794,6 +2809,9 @@ function keyDown(e){
  const report=casualtyModal();
  if(report){
   if(e.code==='Escape'){e.preventDefault();if(!e.repeat)$('#dialogcancel').click();}
+  else if(e.code==='KeyC'&&report.dataset.casualty==='rescued'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+   e.preventDefault();if(!e.repeat)report.querySelector('#dialogok')?.click();
+  }
   else if(e.code==='Tab'){e.preventDefault();const buttons=[...report.querySelectorAll('button')];const i=buttons.indexOf(document.activeElement);buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus();}
   else if(!['Space','Enter','NumpadEnter'].includes(e.code)||e.repeat||!e.target.closest?.('#dialog button'))e.preventDefault();
   return;

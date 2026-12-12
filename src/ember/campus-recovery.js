@@ -39,7 +39,9 @@ export function resolveCampusKnockout(state,core,{camp,permaDeath,now}){
  state.player.health=Math.round(core.hp/core.maxHp*100);
  state.player.x=camp.x;state.player.z=camp.z;
  pz.invulnUntil=now+3;
- const wound=Object.values(pz.parts||{}).find(part=>part.wound!=='none'&&!part.bandaged);
+ // Aid follows the original save's part order. Report the site we actually
+ // treated; the health chart orders the remaining sites anatomically.
+ const [treatedPart=null,wound]=Object.entries(pz.parts||{}).find(([,part])=>part.wound!=='none'&&!part.bandaged)??[];
  if(wound){wound.bandaged=true;wound.hp=Math.max(45,wound.hp);}
  const lost=[];
  for(let i=state.bag.length-1;i>=0;i--){
@@ -48,5 +50,5 @@ export function resolveCampusKnockout(state,core,{camp,permaDeath,now}){
    const qty=Math.max(1,Math.floor(item.qty*.35));item.qty-=qty;lost.push({type:item.type,qty});
   }
  }
- return {terminal:false,attacker:info.attacker,lost};
+ return {terminal:false,attacker:info.attacker,lost,treatedPart};
 }

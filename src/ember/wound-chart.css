@@ -46,3 +46,37 @@
  #wound-chart .silhouette {width:72px;height:112px;}
  #wound-chart .chart-readings {padding-block:4px;}
 }
+
+/* Only the survivor's triage slip; the closed file and inheritance controls
+   keep their existing layout. Long supply manifests scroll below the triage. */
+#dialog[data-casualty=rescued] .dialog {
+ width:414px; max-height:calc(100vh - 20px); display:flex; flex-direction:column;
+ padding:16px; background:var(--noise-bg),linear-gradient(115deg,#202e28,#12211f);
+}
+#dialog[data-casualty=rescued] h3 {
+ color:#ebd9af; margin:0 0 12px; letter-spacing:.08em;
+ border-bottom:1px dashed #987f57; padding-bottom:9px;
+}
+#dialog[data-casualty=rescued] p {
+ overflow:auto; overscroll-behavior:contain; margin:12px 0 0; color:#c4cbba;
+}
+#rescue-slip {
+ padding:0 12px 10px; border-left:4px solid #85533e; color:#273328;
+ background:var(--noise-bg),linear-gradient(108deg,#e7d9b3,#cbba90);
+ box-shadow:0 2px 3px #071312;
+}
+#rescue-slip div {
+ display:flex; align-items:center; justify-content:space-between;
+ padding:7px 0 6px; margin-bottom:7px; border-bottom:1px solid #927d58;
+}
+#rescue-slip div b {font-size:16px;}
+#rescue-slip div span {color:#813929; border:1px solid; padding:1px 5px; transform:rotate(-2deg); font-weight:bold;}
+#rescue-slip strong {display:block; margin-top:5px; font-size:14px;}
+#rescue-slip .loss {color:#7d291e;}
+#rescue-slip .clear {color:#215038;}
+#rescue-slip small {display:block; margin-top:3px; font-size:12px;}
+#dialog[data-casualty=rescued] .buttons {flex-wrap:wrap; margin-top:12px;}
+#dialog[data-casualty=rescued] #dialogok {background:#80412e; border-color:#dd9c78; color:#ffefcc;}
+#dialog[data-casualty=rescued] #dialogok:hover {background:#9d513c;}
+#dialog[data-casualty=rescued] #dialogok:active {background:#4a271f;}
+#dialog[data-casualty=rescued] button:focus-visible, #wound-chart [data-site]:focus {outline:2px solid #ffda94; outline-offset:-2px;}
