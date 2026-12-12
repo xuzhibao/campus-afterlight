@@ -58,8 +58,12 @@ function westStandWalk(world,p){
 // The dry ditch (#1152) ends above the north edge of the paving (#1247).
 // The eastern walk narrows one whole tile beside A. Clip the shoulders to
 // the actual WALK cells; the stop markers and rails above keep their names.
+// At the head of #1146 the lane bends 24px east in two rows, leaving
+// the #195 brush on the A shoulder. The actual A rail starts farther south.
+const [bendX,bendZ]=worldFromPixel(348,2208);
 const westGround=[
- [320,2208,348,2796,'看台西路'],
+ [320,2144,348,2796,'看台西路'],
+ [348,2144,416,2208,'A区外坡'],
  [348,2392,400,2424,'看台西路'],
  [348,2208,400,2392,'A区外坡'],
  [348,2424,416,2496,'看台间草坡'],
@@ -69,7 +73,10 @@ const westGround=[
 ].map(([l,n,r,s,name])=>({name,bounds:[...worldFromPixel(l,n),...worldFromPixel(r,s)]}));
 function westGroundAt(nav,{x,z}){
  for(const {name,bounds:[l,n,r,s]} of westGround){
-  if(x>=l&&x<r&&z>=n&&z<s&&tiledNavClass(nav,x,z)===WALK&&tiledFootFree(nav,x,z))return name;
+  if(x<l||x>=r||z<n||z>=s)continue;
+  if(tiledNavClass(nav,x,z)!==WALK||!tiledFootFree(nav,x,z))return;
+  if(z<bendZ&&x<bendX+(bendZ-z)*24/64)return '看台西路';
+  return name;
  }
 }
 const courtSigns=new WeakMap();

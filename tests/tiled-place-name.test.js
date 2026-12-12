@@ -110,7 +110,7 @@ test('west stand approach strips retain the signed aid stop, rail boundaries and
    assert.equal(place(x0-.1,v),v===s-1?(letter==='A'?'看台间草坡':'指挥所北坪'):letter+'区外坡');
    assert.equal(place(x0+16,v),'西侧指挥所');
   }
-  assert.equal(place(x0+8,n-1),letter==='A'?'西侧指挥所':'看台间草坡');
+  assert.equal(place(x0+8,n-1),letter==='A'?'A区外坡':'看台间草坡');
   assert.equal(place(x0+8,s),letter==='A'?'看台间草坡':'西侧指挥所');
  }
  assert.equal(place(438,2704),'田径场西看台');
@@ -165,7 +165,7 @@ test('west ground follows the surveyed road, cracked spur, grass and apron only 
  assert.equal(place(...mark(233)),'看台间草坡');
  assert.equal(place(...mark(1152)),'B区外坡');
  assert.equal(place(391,2819),'指挥所北坪');
- for(const px of [[319,2500],[386,2207],[416,2450],[432,2470],[448,2520],[360,2820],[402,2849],[336,2896]])
+ for(const px of [[319,2500],[386,2143],[416,2190],[416,2450],[432,2470],[448,2520],[360,2820],[402,2849],[336,2896]])
   assert.equal(place(...px),'西侧指挥所');
  for(const terrain of [1,2]){
   const nav={...world.nav,grid:world.nav.grid.slice()};nav.grid[82*88+12]=terrain;
@@ -198,4 +198,17 @@ test('continuous west ground on both long walks and both short walks, also in re
    assert.deepEqual(labels,reverse?[...names].reverse():names);
   }
  }
+});
+
+test('A north shoulder follows the two-row bend, without extending the rail or the grandstand',()=>{
+ const source=id=>world.manifest.authoredObjects.find(o=>o.id===id);
+ assert.deepEqual(source(1146).pixelRect.slice(0,2),[416,2144]);
+ assert.equal(place(...source(195).footOpaquePx),'A区外坡');
+ for(const [u,v] of [[406,2190],[415.985,2190],[371,2144],[359,2176],[348,2208]]){
+  const label=place(u,v);
+  assert.equal(label,u===371||u===359?'看台西路':'A区外坡');
+ }
+ assert.equal(place(373,2144),'A区外坡');
+ assert.equal(place(361,2176),'A区外坡');
+ assert.equal(place(406,2208),'西看台 · A段');
 });
