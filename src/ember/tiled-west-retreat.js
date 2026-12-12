@@ -5,10 +5,13 @@ import {aidCacheIssued} from './tiled-aid-cache.js';
 // All three pins are on the existing public footpath. The long walk ends on
 // the dirt T junction, west of the cracked spur (#219) and the wreck (#218).
 // Neither the stand itself nor the wreck is an entrance or a new service.
+function exitPin(action,name,x,y){
+ return Object.freeze({name,order:action+' · '+name,point:Object.freeze(worldFromPixel(x,y))});
+}
 export const WEST_EXITS=Object.freeze({
- ditch:Object.freeze({name:'看台草沟',point:Object.freeze(worldFromPixel(400,2760))}),
- verge:Object.freeze({name:'B区北沿',point:Object.freeze(worldFromPixel(420,2610))}),
- fork:Object.freeze({name:'A区岔口',point:Object.freeze(worldFromPixel(336,2406))}),
+ ditch:exitPin('短撤','看台草沟',400,2760),
+ verge:exitPin('短撤','B区北沿',420,2610),
+ fork:exitPin('北撤','A区岔口',336,2406),
 });
 export const QUEUED_WALK_MPS=6.5;
 
@@ -51,11 +54,11 @@ export function bindWestWalk(host,choices,go){
   strip.innerHTML='<button type="button" data-west-hop></button><button type="button" data-west-retreat></button>';
  }
  if(host.lastElementChild!==strip)host.append(strip);
- for(const [kind,key,lead] of [['near','[data-west-hop]','短撤'],['far','[data-west-retreat]','北撤']]){
+ for(const [kind,key] of [['near','[data-west-hop]'],['far','[data-west-retreat]']]){
   const point=choices[kind],b=strip.querySelector(key);
   b.hidden=!point;
   if(!point)continue;
-  const name=lead+' · '+point.name,eta=Math.round(point.metres)+' 米 / '+point.seconds+' 秒';
+  const name=point.order,eta=Math.round(point.metres)+' 米 / '+point.seconds+' 秒';
   const title=name+'　'+eta+' · 步行途中仍会遇袭，Esc 停步';
   if(b.title===title)continue;
   b.title=title;b.setAttribute('aria-label',title);

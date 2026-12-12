@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {prepareTiledWorld,TILED_ID,worldFromPixel,tiledNavClass,tiledLineClear,WALK} from '../src/ember/tiled-campus.js';
-import {WEST_EXITS,measureWestWalk,westWalkChoices} from '../src/ember/tiled-west-retreat.js';
+import {WEST_EXITS,measureWestWalk,westWalkChoices,bindWestWalk} from '../src/ember/tiled-west-retreat.js';
 
 const {nav,manifest}=prepareTiledWorld(JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/r277-world.json',import.meta.url))));
 const relay=worldFromPixel(386,2858),stand=worldFromPixel(438,2704);
@@ -58,4 +58,21 @@ test('Only the local survivor, their recent hit, open wound or west slips can of
  for(const p of [{knockoutPending:{}},{fallenSurvivor:{}},{drivingVehicleId:'campus'}])assert.equal(get({...s,pz:{...s.pz,...p}}),null);
  assert.equal(get({...s,mapId:'legacy'}),null);
  for(const px of [[336,2896],[373,2830],[448,2704],[698,2560],[337,2390]])assert.equal(get(survivor(worldFromPixel(...px))),null);
+});
+
+test('The selected short retreat keeps the same order on its pin, route card and queue',()=>{
+ const nodes=new Map([['[data-west-hop]',{}],['[data-west-retreat]',{}]]);
+ const strip={querySelector:key=>nodes.get(key)};
+ const host={querySelector:()=>strip,lastElementChild:strip};
+ for(const button of nodes.values())button.setAttribute=()=>{};
+ for(const [from,name] of [[relay,'看台草沟'],[stand,'B区北沿']]){
+  const routes=get(survivor(from)),queued=[];
+  bindWestWalk(host,routes,(kind,place)=>{
+   assert.equal(routes[kind].name,place);
+   queued.push(routes[kind].order);
+  });
+  for(const button of nodes.values()){assert.equal(button.hidden,false);button.onclick();}
+  assert.deepEqual(queued,['短撤 · '+name,'北撤 · A区岔口']);
+  assert.deepEqual([...nodes.values()].map(b=>b.title.split('　')[0]),queued);
+ }
 });

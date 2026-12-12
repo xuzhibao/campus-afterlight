@@ -531,7 +531,7 @@ function queueTick(dt){
   if(job.kind==='move'&&job.open){const c=owner(job.open);if(!accessible(c))throw Error(TXT.tooFar);ui.container=job.open;show('bag');show('nearby');renderInventories();say(TXT.completed+' / '+c.name);}
   if(job.kind==='move'&&!job.open){
    log(TXT.completed+' / '+TXT.move);
-   const here=Object.values(WEST_EXITS).find(p=>job.x===p.point[0]&&job.z===p.point[1]&&job.name.endsWith('北撤 · '+p.name));
+   const here=Object.values(WEST_EXITS).find(p=>job.x===p.point[0]&&job.z===p.point[1]&&job.name.endsWith(p.order));
    if(here)say('抵达'+here.name+' · 留意追赶，按 [C] 查看伤情。');
   }
   q.current=null;if(!q.jobs.length)saveSoon();
@@ -2174,7 +2174,7 @@ function startWestWalk(kind,name){
  if(isWorldPaused())return;
  const point=currentWestWalk()?.[kind];
  if(!point||point.name!==name)return;
- moveTo(...point.point,'北撤 · '+name);
+ moveTo(...point.point,point.order);
  $('#world').focus({preventScroll:true});
 }
 function openWestWatch(){
