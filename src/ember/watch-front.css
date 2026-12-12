@@ -132,7 +132,7 @@
 }
 .tiled-campus:has(#start-screen:not(.hidden)) .win[data-win=settings] :is(.resize,.mini){display:none;}
 .tiled-campus:has(#start-screen:not(.hidden)) .win[data-win=settings] header {cursor:default;}
-.tiled-campus:has(#start-screen:not(.hidden)) .win[data-win=settings] .archive-actions {display:none;}
+.tiled-campus:has(#start-screen:not(.hidden)) .win[data-win=settings] :is(.archive-actions,.sheet > div:has(#importpick)) {display:none;}
 
 .tiled-campus:has(.win[data-win=settings]:not(.hidden)) #start-screen:not(.hidden)::after {
   content:""; position:fixed; inset:0; z-index:3; background:#030c0ebd; pointer-events:auto;
