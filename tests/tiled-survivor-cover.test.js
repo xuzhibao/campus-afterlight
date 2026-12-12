@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {structureTags,localSurvivorRange,friendlyCoverRuns} from '../src/ember/survivor-cover.js';
 import {prepareTiledWorld,buildTiledModel,worldFromPixel} from '../src/ember/tiled-campus.js';
+import {R277_MATERIAL} from '../src/ember/tiled-light.js';
 import {makeDorm07StreetPlates} from '../src/ember/tiled-look-07-street.js';
-import {makeBox} from '../src/ember/renderer.js';
+import {makeBox,receivesLocalTrace} from '../src/ember/renderer.js';
 
 test('the local survivor owns exactly their draw indices even between identical neighbouring actors',()=>{
   const stamp=(n,localSurvivor=false)=>({pos:new Float32Array(n*3),localSurvivor});
@@ -39,6 +40,16 @@ test('the production model marks opaque walls and roof indices, excluding route 
   const nonWalls=model.groups.filter(g=>g.billboard||g.tiledSignal||g.tiledView==='north'||g.tiledAsset===book.art.ground);
   for(const predicate of [g=>g.billboard,g=>g.tiledSignal,g=>g.tiledView==='north',g=>g.tiledAsset===book.art.ground])assert.ok(nonWalls.some(predicate));
   assert.ok(nonWalls.every(g=>!g.tiledStructure&&!g.tiledCoverRuns));
+  // The card over the north teaching east wall is a tree, never a wall.
+  // Its leaf batch alone carries the local trace; neighbouring props, ground
+  // sheets, route plates and flags must not inherit it.
+  const [tx,tz]=worldFromPixel(1961.5,349);
+  assert.deepEqual(sprites.find(s=>s.id==='canopy-component-25').footPx,[1961.5,349]);
+  const tree=nonWalls.find(g=>g.billboard&&g.pos.some((x,i)=>i%3===0&&Math.abs(x-tx)<.001&&Math.abs(g.pos[i+2]-tz)<.001));
+  assert.equal(tree.tiledMaterial,R277_MATERIAL.leaf);
+  assert.ok(receivesLocalTrace(tree));
+  assert.ok(model.groups.filter(g=>g.tiledAsset===atlas).every(receivesLocalTrace));
+  for(const g of nonWalls)assert.equal(receivesLocalTrace(g),!!g.billboard&&g.tiledMaterial===R277_MATERIAL.leaf);
   for(const g of model.groups.filter(g=>g.tiledCoverRuns)){
     let offset=0;for(const [first,count,mark] of g.tiledCoverRuns){
       assert.equal(first,offset);assert.ok(count>0&&count%3===0);assert.ok(mark===0||mark===1);offset+=count;

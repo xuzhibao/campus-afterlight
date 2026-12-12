@@ -1,5 +1,5 @@
-// Static batches keep their material ordering. Only an opaque building surface
-// may receive the survivor trace; props sharing that material stay unmarked.
+// Static architecture keeps its material ordering. Props sharing the wall
+// material stay unmarked; separate alpha-cut tree cards use their own bin.
 export function structureTags(items, lengthOf, isStructure) {
   let offset = 0;
   const runs = [];

@@ -1,7 +1,7 @@
 import {localSurvivorRange,friendlyCoverRuns} from './survivor-cover.js';
 import * as THREE from 'three';
 import {CameraRig,V3,M4} from './camera-rig.js';
-import {R277_SUN} from './tiled-light.js';
+import {R277_SUN,R277_MATERIAL} from './tiled-light.js';
 import {GROUND_HEIGHT_BAND,GROUND_UP,groundSurfaceName,groundTexel,groundTriangle} from './ground-material.js';
 
 /* Renderer adapter v6.0:
@@ -439,6 +439,15 @@ export function mapLayerVisible(group,rig){
   return !group.tiledView||group.tiledView==='all'||group.tiledView===(top?'north':'angled');
 }
 
+// Tree cards are already grouped by texture and material. Only an opaque
+// texel in front of the local survivor wins the depth/stencil test: the
+// fragment shader discards transparent margins before they can mark it.
+// Keep the original architecture flags and prop cards independent.
+export function receivesLocalTrace(g){
+  return !!g.tiledStructure||!!(g.billboard&&g.tiledView==='angled'&&
+    g.tiledTextureMode===2&&g.tiledMaterial===R277_MATERIAL.leaf);
+}
+
 class OfflineRenderer{
   constructor(canvas,model,rig){
     this.name='Offline WebGL 2';this.canvas=canvas;this.rig=rig;this.gl=canvas.getContext('webgl2',{antialias:true,alpha:false,stencil:!!model.tiledLook,preserveDrawingBuffer:true});if(!this.gl)throw Error('WebGL 2 unavailable. Enable browser hardware acceleration.');const gl=this.gl;this.program=this.programFor(VS,FS);this.depthProgram=this.programFor(DVS,DFS);this.traceProgram=model.tiledLook?this.programFor(DVS,TRACE_FS):null;this.outdoorModel=model;this.tiledTextures=new WeakMap();this.contactTextures=new WeakMap();this.model=model;this.groups=model.groups.map(g=>({...g,matSlot:g.matSlot??MAT_NAME_TO_SLOT[g.name]??-1,gpu:this.buffer(g)}));this.lightVP=lightMatrix(model);this.shadows=true;this.lightness=1;this.dirtyShadow=true;this.dynamic=null;
@@ -603,7 +612,7 @@ class OfflineRenderer{
           gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,first*4);
         }
       }else{
-        if(trace)gl.stencilFunc(gl.ALWAYS,g.tiledStructure?1:0,1);
+        if(trace)gl.stencilFunc(gl.ALWAYS,receivesLocalTrace(g)?1:0,1);
         gl.drawElements(gl.TRIANGLES,g.gpu.count,gl.UNSIGNED_INT,0);
       }
     }
