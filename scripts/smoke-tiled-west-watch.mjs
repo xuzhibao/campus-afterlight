@@ -18,7 +18,9 @@ const read=()=>p.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));return
  note:s.fieldNote,kit:s.aidCache,meds:s.bag.filter(r=>r.type==='medkit').reduce((a,r)=>a+r.qty,0),job:s.relayDispatch,watch:s.westWatch,power:s.gridService}},key);
 const checkpoint=async(label,image=false)=>{const step={label,state:await read(),hud:await p.locator('#quest-tracker').innerText()};steps.push(step);console.log(JSON.stringify(step));if(image)await p.screenshot({path:resolve(out,label+'.png')});return step.state;};
 const interact=async()=>{await p.locator('#world').focus();await p.keyboard.press('e');};
-const move=async(btn,place)=>{await p.locator(btn).click();await p.waitForFunction(place=>{
+const move=async(btn,place)=>{
+ assert.ok(await p.locator('#grid-task button:visible').first().evaluate((el,selector)=>el.matches(selector),btn));
+ await p.locator(btn).click();await p.waitForFunction(place=>{
  const here=document.querySelector('.patrol-place')?.textContent;
  return here===place&&document.querySelector('#queue')?.classList.contains('hidden')&&document.querySelector('.patrol-order');
  },place);};
@@ -46,7 +48,10 @@ try{
  await p.locator('[data-tone="2"]').click();assert.equal(await p.locator(connect).isDisabled(),true);
  await p.keyboard.press('Escape');assert.equal((await read()).watch,undefined);
  await interact();await p.locator('[data-echo-listen]').click();
- await p.keyboard.press('1');await p.keyboard.press('3');await p.keyboard.press('2');
+ for(const [i,n] of [1,3,2].entries()){
+  await p.keyboard.press(String(n));
+  assert.equal(await p.locator('.echo-wave.on-air').count(),i+1);
+ }
  await checkpoint('03-tune',true);
  await p.locator(connect).click();await p.locator(done).waitFor({state:'visible'});
  const linked=await checkpoint('04-receipt',true);
@@ -65,7 +70,8 @@ try{
  await p.locator('[data-echo-read]').click();await p.locator(done).waitFor({state:'visible'});
  const again=await checkpoint('05-reload',true);
  assert.deepEqual(again.watch,linked.watch);assert.equal(again.meds,2);assert.ok(again.job.tick>=before.job.tick);assert.deepEqual(again.feet,linked.feet);
- await p.keyboard.press('Escape');await p.keyboard.press('b');await p.locator('[data-register-receipt=watch]').waitFor({state:'attached'});
+ await p.keyboard.press('Escape');assert.equal(await p.locator('#grid-task button:visible').first().getAttribute('data-grid-goal'),'');
+ await p.keyboard.press('b');await p.locator('[data-register-receipt=watch]').waitFor({state:'attached'});
  assert.equal(await p.locator('[data-register-receipt=watch]').count(),1);
  assert.deepEqual(errors,[]);assert.ok(!requested.some(r=>r.endsWith('.glb')));
 }finally{

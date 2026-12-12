@@ -39,5 +39,7 @@
 #echo-sheet .echo-log strong{color:var(--ochre)}
 #grid-task[data-west-phase] .qt-head span{letter-spacing:.055em}
 #grid-task[data-west-phase=slip] [data-field-note-goal],#grid-task[data-west-phase=tune] [data-field-note-goal],#grid-task[data-west-phase=tin] [data-aid-goal]{color:#182419;background:#e7b661;border:1px solid #f9d38c;font-weight:bold}
-#grid-task[data-west-phase]:not([data-west-phase=filed]) .qt-actions [data-grid-goal]{background:transparent;color:#aec6b8;font-size:11px;line-height:1.2;padding:4px}
+#grid-task .qt-actions:last-child{margin-top:7px}
+#grid-task .qt-actions:last-child [data-grid-goal]{background:transparent;color:#aec6b8;font-size:11px;line-height:1.2;padding:4px;min-height:23px}
+#grid-task[data-west-phase] button:focus-visible{outline:2px solid #9dccc0;outline-offset:2px}
 #grid-task[data-west-phase] [data-echo-read][hidden]{display:none}

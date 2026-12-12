@@ -2082,11 +2082,14 @@ function collectStandAid(){
 }
 function renderAidCard(card){
  const row=card.querySelector('#aid-stop'),visit=currentAidVisit();
- const inRange=visit&&(visit.phase==='issued'?visit.dist<=20:visit.dist<=WEST_STAND_AID.notice||westPhase(state)==='tin');
+ const active=westPhase(state)==='tin';
+ const inRange=visit&&(visit.phase==='issued'?visit.dist<=20:visit.dist<=WEST_STAND_AID.notice||active);
  row.hidden=!inRange;if(!inRange)return;
- if(row.dataset.phase===visit.phase)return;
- row.dataset.phase=visit.phase;
+ const step=visit.phase+active;
+ if(row.dataset.step===step)return;
+ row.dataset.step=step;row.dataset.phase=visit.phase;
  const done=visit.phase==='issued';
+ row.querySelector('small').textContent=active?'西巡 02':done?'西看台':'顺路补给';
  row.querySelector('[data-aid-icon]').innerHTML=done?AID_CACHE_MARKS.issued:AID_CACHE_MARKS.ready;
  row.querySelector('[data-aid-status]').textContent=done?'急救包已领':visit.phase==='near'?'[E] 领取急救包':visit.phase==='full'?'行囊无余量':'西看台备用补给';
  row.querySelector('[data-aid-goal]').hidden=visit.phase!=='ready';
@@ -2168,6 +2171,16 @@ function renderGridGoal(el,visit){
  const stamp=[phase,visit.phase,relay?.near,aid?.phase,visit.near].join(':');
  if(card.dataset.stage!==stamp){
   card.dataset.stage=stamp;card.dataset.phase=visit.phase;card.dataset.westPhase=phase;
+  // Keep reading order, Tab and the physical route in step. The long east
+  // walk remains available throughout, but never precedes the current stop.
+  const front=brief?phase:'east';
+  if(card.dataset.front!==front){
+   card.dataset.front=front;
+   const grid=card.querySelector('.qt-actions'),west=card.querySelector('#field-note'),tin=card.querySelector('#aid-stop');
+   if(front==='east')card.append(grid,west,tin);
+   else if(front==='tin')card.append(tin,west,grid);
+   else card.append(west,tin,grid);
+  }
   card.querySelector('.qt-head span').textContent=brief?'第一章 · 孤岛残响':'东站 · 检修步道';
   card.querySelector('[data-grid-status]').textContent=brief?brief[0]:order.status;
   card.querySelector('[data-grid-mark]').innerHTML=brief?FIELD_NOTE_MARKS.idle:restored?GRID_TASK_MARKS.restored:GRID_TASK_MARKS.idle;
@@ -2180,7 +2193,7 @@ function renderGridGoal(el,visit){
  const detail=brief?brief[2]:order.detail;
  if(line.textContent!==detail)line.textContent=detail;
  const action=card.querySelector('[data-grid-goal]');
- const walkTitle=fieldNoteRecorded(state)||aidCacheIssued(state)?'继续前往东站':'前往东站 · 长途';
+ const walkTitle=brief?(fieldNoteRecorded(state)||aidCacheIssued(state)?'继续前往东站 · 长途':'前往东站 · 长途'):'步行前往东站';
  if(action.textContent!==walkTitle)action.textContent=walkTitle;
  renderFieldNoteCard(card);renderAidCard(card);
  el.classList.remove('hidden');

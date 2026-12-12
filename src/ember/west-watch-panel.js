@@ -1,11 +1,20 @@
 import {WEST_CALL,tuneWestCall} from './tiled-west-watch.js';
 
 const notes=['低','中','高'];
+const frequency=[330,440,660];
+function trace(tone,i){
+ const cycles=frequency[tone-1]/110;
+ const points=Array.from({length:cycles*4+1},(_,j)=>{
+  const at=j/(cycles*4),pulse=Math.sin(j*Math.PI/2)*Math.sin(at*Math.PI);
+  return Math.round(12+i*96+at*82)+','+Math.round(29-pulse*9);
+ });
+ return '<polyline class="echo-wave" points="'+points.join(' ')+'"/>';
+}
 const receiver='<svg class="echo-meter" viewBox="0 0 300 45" aria-hidden="true" shape-rendering="crispEdges">'+
  '<path fill="#213931" d="M0 7h300v34H0z"/>'+
  Array.from({length:61},(_,i)=>'<path stroke="'+(i%10?'#607465':'#a5b598')+'" d="M'+(i*4.75+8)+' 9v'+(i%5?4:9)+'"/>').join('')+
  '<path stroke="#63927e" stroke-dasharray="2 3" d="M7 31h286"/>'+
- [0,1,2].map(i=>'<g transform="translate('+(i*96+7)+' 0)"><path class="echo-wave" d="M3 31h5l5 -3 5 3 5 -8 5 11 5 -7 5 3 5 -10 5 17 5 -11 5 3 5 -7 5 11 5 -5 5 3h10"/></g>').join('')+'</svg>';
+ WEST_CALL.map(trace).join('')+'</svg>';
 const plate='<div class="echo-top"><span>西侧旧中继</span><b>第一章 · 孤岛残响</b><span>西巡 01</span></div>';
 const clock=n=>String(n).padStart(2,'0');
 const focus=el=>el.focus({preventScroll:true});
@@ -27,7 +36,7 @@ export function showWatchPanel(host,{saved,complete,close,play,order,next}) {
   shell.dataset.stage='receipt';
   shell.innerHTML=plate+'<div class="echo-body"><small>西台来电　／　封锁第 '+day+' 日　'+clock(Math.floor(minute/60))+':'+clock(minute%60)+'</small>'+
    '<h2 id="echo-name">听到了。这里是西台。</h2>'+
-   '<blockquote>“值班室还坐着人。你留在看台的那盏手电，我给你收着了。”</blockquote>'+
+   '<blockquote>“铃早就坏了。我还照着下课的点开机。今天终于有人回了。”</blockquote>'+
    '<div class="echo-log"><span>巡检条已收</span><span>校音片已归位</span><strong>西台已接通</strong></div>'+
    '<p data-echo-order></p><p data-echo-next></p><div class="echo-seal">第一章<br>结案</div></div>'+
    '<div class="echo-footer"><button data-echo-replay>重听校音</button><button data-echo-continue>继续值守</button></div>';
@@ -72,6 +81,7 @@ export function showWatchPanel(host,{saved,complete,close,play,order,next}) {
 }
 export function watchKey(e,dialog) {
  if(!dialog)return false;
+ if(e.ctrlKey||e.metaKey||e.code==='F5')return true;
  const key=e.code;
  if(key==='Tab'){
   const buttons=[...dialog.querySelectorAll('button:not(:disabled)')];
@@ -91,7 +101,7 @@ export function playWatchCall(context,tones,volume){
  const start=context.currentTime;
  for(const [i,tone] of tones.entries()){
   const at=start+i*.27,osc=context.createOscillator(),amp=context.createGain();
-  osc.type='triangle';osc.frequency.value=[330,440,660][tone-1];
+  osc.type='triangle';osc.frequency.value=frequency[tone-1];
   amp.gain.setValueAtTime(0,at);amp.gain.linearRampToValueAtTime(volume*.055,at+.012);
   amp.gain.exponentialRampToValueAtTime(.0001,at+.22);
   osc.connect(amp);amp.connect(context.destination);osc.start(at);osc.stop(at+.23);
