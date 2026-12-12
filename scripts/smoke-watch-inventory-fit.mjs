@@ -34,7 +34,12 @@ async function inventory(page) {
 async function tabAndActivate(page, button) {
   await page.locator('[data-win=nearby] .sort').focus();
   await page.keyboard.press('Tab');
+  // A scrollable inventory with no focusable rows can be a native tab stop.
+  // Keep that keyboard scroll target and advance once from the list, if present.
+  const viaList = await page.locator('[data-win=nearby] .itemlist:focus').count() === 1;
+  if (viaList) await page.keyboard.press('Tab');
   assert.ok(await button.evaluate(el => el === document.activeElement), 'keyboard focus');
+  console.log('keyboard', await button.innerText(), viaList ? 'sort → list → button' : 'sort → button');
   await page.keyboard.press('Enter');
 }
 async function measure(page, label) {
