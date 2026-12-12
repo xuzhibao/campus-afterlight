@@ -4,6 +4,7 @@ import {STAND_A_ID,STAND_A_ART,makeWestStandA,liftedStandAProp} from './tiled-lo
 import {structureTags} from './survivor-cover.js';
 import {eastTreePlanting,eastTreeCrowns,makeEastTreeRoots,EAST_TWIN_ART,EAST_TREE_TRUNK_ROWS,EAST_TREE_SOIL_Y,EAST_TREE_SEAM_Y} from './tiled-look-east-tree-roots.js';
 import {createWorldData} from "../world-data.js";
+import {makeNorthLip} from './tiled-look-north-lip.js';
 import {makeNorthVerge} from './tiled-look-north-verge.js';
 import {makeSouthVerge,SOUTH_VERGE_ART} from './tiled-look-south-verge.js';
 import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches,landmarkWeatherCode,facadeWeather} from './tiled-light.js';
@@ -394,6 +395,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const groups=[ground(world,art.ground,'angled',2),ground(world,northAsset,'north',1)];
   if(art.unraisedArchitecture&&assets[art.unraisedArchitecture])groups.push(ground(world,art.unraisedArchitecture,'angled',2,3.025));
   if(art.originalProps&&assets[art.originalProps])groups.push(ground(world,art.originalProps,'angled',2,3.045));
+  if(assets[SOUTH_VERGE_ART]&&assets[art.ground])groups.push(makeNorthLip(worldFromPixel,art.ground));
   const northHall=assets[northAsset]&&NORTH_TEACHING_IDS.every(id=>world.buildings.some(b=>b.id===id));
   if(northHall)groups.push(...makeNorthTeaching(worldFromPixel,northAsset,world.buildings).groups);
   for(const b of world.buildings){
