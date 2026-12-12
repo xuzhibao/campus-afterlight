@@ -2656,6 +2656,9 @@ function setupWorld(){
   const dx=e.clientX-drag.lastX,dy=e.clientY-drag.lastY;
   if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true;
   if(drag.moved){
+   if(!drag.manualView&&(drag.button===1||drag.button===0&&!ui.aiming)){
+    syncViewButtons('');drag.manualView=true;
+   }
    if(drag.button===1){rig.yaw-=dx*.006;if(dy)rig.pitch=Math.max(.35,Math.min(Math.PI/2,rig.pitch+dy*.005));rig.follow=false;}
    else if(drag.button===0&&!ui.aiming){
     rig.pan(dx,dy);

@@ -47,6 +47,19 @@ try{
    await p.locator('#world').focus();
    const original=await state();
    assertView(original,'follow');
+   pass.manuallyDetached=[];
+   const cx=Math.round(width*.53),cy=Math.round(height*.57);
+   for(const button of ['middle','left']){
+    await p.mouse.move(cx,cy);await p.mouse.down({button});
+    await p.mouse.move(cx+3,cy-3);assertView(await state(),'follow');
+    await p.mouse.move(cx+26,cy-16);await p.mouse.up({button});
+    const detached=await state();assertView(detached,null);
+    assert.deepEqual(detached.hero,original.hero);assert.equal(detached.path,original.path);
+    if(button==='left')assert.notDeepEqual(detached.target,original.target);
+    await p.getByRole('button',{name:'跟随',exact:true}).click();
+    assertView(await state(),'follow');await p.locator('#world').focus();
+    pass.manuallyDetached.push(button);
+   }
    await p.keyboard.press('m');
    await p.locator(scope+' .tactical-map-dock').waitFor({state:'visible'});
    assert.equal((await state()).focus,'351');
