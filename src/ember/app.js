@@ -33,6 +33,9 @@ import {AID_CACHE_MARKS} from './tiled-aid-cache-marks.js';
 import {WEST_STAND_AID,aidCacheIssued,aidCacheVisit,takeAidCache} from './tiled-aid-cache.js';
 import {makeRelayRoute,dispatchRelay,relayObservation,makeRelayClock,reconcileRelaySave} from './tiled-relay-dispatch.js';
 import './tiled-relay-dispatch.css';
+import {watchFront,watchTitleKeys} from './watch-front.js';
+import {drawWatchEngraving} from './watch-engraving.js';
+import './watch-front.css';
 import {WEST_RELAY_NOTE,fieldNoteRecorded,fieldNoteVisit,recordFieldNote} from './tiled-field-note.js';
 import {canInspectGridLamp,lampHeadBounds,lampSightPan} from './tiled-grid-inspect.js';
 import {EAST_DISTRIBUTION,EAST_GRID_RECEIPT,eastGridWorkOrder,gridRestored,distributionVisit,restoreDistribution} from './tiled-grid-service.js';
@@ -173,7 +176,7 @@ function renderHotbar(){
   return `<button data-slot-idx="${i}" data-use="${type}" class="${row?(row.equipped?'equipped-slot':''):'empty-slot'}" title="${d.name} [${i+1}]"><em>${i+1}</em>${img(d.icon)}<i class="slot-cnt">${cnt}</i></button>`;
  }).join('');
 }
-function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="world" tabindex="0" aria-label="3D campus"></canvas><div id="hud"><div id="brand"><strong>${TXT.title}</strong><small>末日求生沙盒</small></div><div id="location">${TXT.district}<br><span class="muted">南生活区避难营地 · 封锁第 07 日</span></div><nav id="toolrail"></nav><div id="clock"><strong>16:42</strong><div>09 / 21 &nbsp; \u5b66\u671f\u7b2c 07 \u65e5</div><div>\u6674\u95f4\u591a\u4e91 &nbsp; 21 &#176;C</div></div><div id="camera-station"><div id="views" role="group" aria-label="观察范围"><select id="quick-scene-sel" class="qa-only qa-hidden" aria-label="12大场景切换" style="height:28px;font-size:11.5px;background:#141a15;color:#e8dec0;border:1px solid #5a6650;padding:0 6px;margin-right:4px"><option value="">🗺️ 12大场景直达...</option>${ALL_SCENES_ATLAS.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select><button type="button" data-view="full" aria-pressed="false">${TXT.full}</button><button type="button" data-view="south" aria-pressed="true" class="active">${TXT.south}</button><button type="button" data-view="follow" aria-pressed="false">${TXT.follow}</button></div><div id="camera-angles" role="group" aria-label="观察机位"><button type="button" data-angle="north" aria-pressed="false">${CAMERA_ANGLE_ICONS.north}<span>正北俯瞰</span></button><button type="button" data-angle="dimetric" aria-pressed="false">${CAMERA_ANGLE_ICONS.dimetric}<span>斜角巡察</span></button><button type="button" id="camera-quarter-turn" aria-label="斜角机位转向 90 度" title="斜角机位转向 90 度" disabled><span aria-hidden="true">↻</span> <span id="camera-bearing">90°</span></button></div><div id="tutorial-hud" class="hidden"></div></div><div id="compass">N &#8593;</div><div id="moodlerail" aria-label="PZ生存状态徽章栏"></div><div id="quest-tracker" class="hidden"></div><div id="causal-hud" class="causal-hud"></div><div id="start-screen" class="hidden"></div><div id="pause-menu" class="hidden"></div><div id="world-hover" class="hidden"></div><div id="worldlabels"></div><span id="grid-site-label" class="worldlabel hidden" aria-hidden="true"></span><span id="aid-site-label" class="worldlabel hidden" aria-hidden="true"></span><span id="field-note-label" class="worldlabel hidden" aria-hidden="true"></span><div id="combat-floaters"></div><div id="pz-tv-win" class="hidden" role="dialog" aria-label="瓦卢科技电视"></div><div id="edge-prompt" class="hidden" role="button" tabindex="0"></div><div id="playerlabel" class="worldlabel">${TXT.survivor}</div><div id="bottomhud"><div id="survivor"><b>${TXT.survivor}</b><span class="ecg-box" title="实时心率与应激波形"><svg viewBox="0 0 54 16" fill="none"><polyline id="ecg-line" points="0,9 10,9 14,3 18,14 22,6 26,11 30,9 54,9" stroke="#76b888" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span id="carry"></span></div><button type="button" id="wound-notice" hidden aria-controls="wound-chart"><strong>流血不止</strong><span class="wound-site"></span><span class="wound-action"><kbd>C</kbd> 查看伤处</span></button><div id="vitals"><div><label>HP <span id="hptext"></span></label><div class="bar red"><i id="hpbar"></i></div></div><div><label>STA <span id="statext"></span></label><div class="bar"><i id="stabar"></i></div></div></div><div class="vitals-mini-grid" id="vitals-mini"></div><div id="hotbar"></div><div id="pzactions"><button id="pz-stance-btn" title="切换潜行/常速姿态 [X]">${SVG_HUD_ICONS.stance}<span>常速</span><kbd>X</kbd></button><button id="pz-flash-btn" title="开关战术手电筒光锥 [F]">${SVG_HUD_ICONS.flashlight}<span>手电</span><kbd>F</kbd></button><button id="pz-swing-btn" title="按住右键瞄准后左键挥砍，或点击直接挥砍">${SVG_HUD_ICONS.swing}<span>挥砍</span><kbd>左键</kbd></button><button id="pz-fire-btn" title="9mm手枪远程射击 [R]">${SVG_HUD_ICONS.firearm}<span id="pz-ammo-txt">射击 16</span><kbd>R</kbd></button><button id="pz-shout-btn" title="大声呼喊制造声波引开尸群 [H]">${SVG_HUD_ICONS.shout}<span>呼喊</span><kbd>H</kbd></button></div></div><div id="footer"><span id="status">${TXT.defaultHint}</span><span id="engine" class="qa-only qa-hidden"></span></div></div><div id="windows"></div><div id="queue" class="queue hidden"><div class="queuehead"><span>${TXT.action}</span><button id="collapseq" aria-label="collapse">&#8722;</button></div><div class="qbody"><strong id="qname"></strong><small id="qdetail"></small><div class="bar"><i id="qprogress"></i></div><small id="qnext"></small><div class="controls"><button id="pauseq">${TXT.pause}</button><button id="stopq">${TXT.stop}</button></div></div></div><div id="menu" class="hidden" role="menu"></div><div id="tooltip" class="hidden"></div><div id="toast" role="status"></div><div id="dialog" class="dialog-overlay hidden"></div><div id="loading"><b>${TXT.title}</b><progress></progress><small id="loadtext">\u8f7d\u5165\u6821\u56ed\u6a21\u578b...</small></div>`;
+function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="world" tabindex="0" aria-label="校园实景"></canvas><div id="hud"><div id="brand"><strong>${TXT.title}</strong><small>南区值守台</small></div><div id="location">${TXT.district}<br><span class="muted">南生活区避难营地 · 封锁第 07 日</span></div><nav id="toolrail"></nav><div id="clock"><strong>16:42</strong><div>09 / 21 &nbsp; \u5b66\u671f\u7b2c 07 \u65e5</div><div>\u6674\u95f4\u591a\u4e91 &nbsp; 21 &#176;C</div></div><div id="camera-station"><div id="views" role="group" aria-label="观察范围"><select id="quick-scene-sel" class="qa-only qa-hidden" aria-label="12大场景切换" style="height:28px;font-size:11.5px;background:#141a15;color:#e8dec0;border:1px solid #5a6650;padding:0 6px;margin-right:4px"><option value="">🗺️ 12大场景直达...</option>${ALL_SCENES_ATLAS.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select><button type="button" data-view="full" aria-pressed="false">${TXT.full}</button><button type="button" data-view="south" aria-pressed="true" class="active">${TXT.south}</button><button type="button" data-view="follow" aria-pressed="false">${TXT.follow}</button></div><div id="camera-angles" role="group" aria-label="观察机位"><button type="button" data-angle="north" aria-pressed="false">${CAMERA_ANGLE_ICONS.north}<span>正北俯瞰</span></button><button type="button" data-angle="dimetric" aria-pressed="false">${CAMERA_ANGLE_ICONS.dimetric}<span>斜角巡察</span></button><button type="button" id="camera-quarter-turn" aria-label="斜角机位转向 90 度" title="斜角机位转向 90 度" disabled><span aria-hidden="true">↻</span> <span id="camera-bearing">90°</span></button></div><div id="tutorial-hud" class="hidden"></div></div><div id="compass">N &#8593;</div><div id="moodlerail" aria-label="生存状况"></div><div id="quest-tracker" class="hidden"></div><div id="causal-hud" class="causal-hud"></div><div id="start-screen" class="hidden"></div><div id="pause-menu" class="hidden"></div><div id="world-hover" class="hidden"></div><div id="worldlabels"></div><span id="grid-site-label" class="worldlabel hidden" aria-hidden="true"></span><span id="aid-site-label" class="worldlabel hidden" aria-hidden="true"></span><span id="field-note-label" class="worldlabel hidden" aria-hidden="true"></span><div id="combat-floaters"></div><div id="pz-tv-win" class="hidden" role="dialog" aria-label="瓦卢科技电视"></div><div id="edge-prompt" class="hidden" role="button" tabindex="0"></div><div id="playerlabel" class="worldlabel">${TXT.survivor}</div><div id="bottomhud"><div id="survivor"><b>${TXT.survivor}</b><span class="ecg-box" title="实时心率与应激波形"><svg viewBox="0 0 54 16" fill="none"><polyline id="ecg-line" points="0,9 10,9 14,3 18,14 22,6 26,11 30,9 54,9" stroke="#76b888" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span id="carry"></span></div><button type="button" id="wound-notice" hidden aria-controls="wound-chart"><strong>流血不止</strong><span class="wound-site"></span><span class="wound-action"><kbd>C</kbd> 查看伤处</span></button><div id="vitals"><div><label>HP <span id="hptext"></span></label><div class="bar red"><i id="hpbar"></i></div></div><div><label>STA <span id="statext"></span></label><div class="bar"><i id="stabar"></i></div></div></div><div class="vitals-mini-grid" id="vitals-mini"></div><div id="hotbar"></div><div id="pzactions"><button id="pz-stance-btn" title="切换潜行/常速姿态 [X]">${SVG_HUD_ICONS.stance}<span>常速</span><kbd>X</kbd></button><button id="pz-flash-btn" title="开关战术手电筒光锥 [F]">${SVG_HUD_ICONS.flashlight}<span>手电</span><kbd>F</kbd></button><button id="pz-swing-btn" title="按住右键瞄准后左键挥砍，或点击直接挥砍">${SVG_HUD_ICONS.swing}<span>挥砍</span><kbd>左键</kbd></button><button id="pz-fire-btn" title="9mm手枪远程射击 [R]">${SVG_HUD_ICONS.firearm}<span id="pz-ammo-txt">射击 16</span><kbd>R</kbd></button><button id="pz-shout-btn" title="大声呼喊制造声波引开尸群 [H]">${SVG_HUD_ICONS.shout}<span>呼喊</span><kbd>H</kbd></button></div></div><div id="footer"><span id="status">${TXT.defaultHint}</span><span id="engine" class="qa-only qa-hidden"></span></div></div><div id="windows"></div><div id="queue" class="queue hidden"><div class="queuehead"><span>${TXT.action}</span><button id="collapseq" aria-label="collapse">&#8722;</button></div><div class="qbody"><strong id="qname"></strong><small id="qdetail"></small><div class="bar"><i id="qprogress"></i></div><small id="qnext"></small><div class="controls"><button id="pauseq">${TXT.pause}</button><button id="stopq">${TXT.stop}</button></div></div></div><div id="menu" class="hidden" role="menu"></div><div id="tooltip" class="hidden"></div><div id="toast" role="status"></div><div id="dialog" class="dialog-overlay hidden"></div><div id="loading"><b>${TXT.title}</b><progress></progress><small id="loadtext">\u8f7d\u5165\u6821\u56ed\u6a21\u578b...</small></div>`;
  const tool=[['bag','bag','I'],['character','person','C'],['craft','wrench','K'],['services','services','T'],['schedule','schedule','Y'],['expedition','expedition','V'],['map','map','M'],['buildings','building','B'],['log','book','J'],['settings','settings','O']];$('#toolrail').innerHTML=tool.map(([id,icon,key])=>`<button title="${TXT[id]} [${key}]" aria-label="${TXT[id]}" data-tool="${id}">${img(icon)}<span class="key">${key}</span></button>`).join('');$('#toolrail').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)toggle(b.dataset.tool)};
  $('#views').onclick=e=>{if(e.target.dataset.view)setView(e.target.dataset.view)};
  $('#camera-angles').onclick=e=>{const button=e.target.closest('button');if(button?.id==='camera-quarter-turn')setCameraAngle('quarter-turn');else if(button?.dataset.angle)setCameraAngle(button.dataset.angle)};const qSel=$('#quick-scene-sel');if(qSel)qSel.onchange=e=>{if(e.target.value)switchScene(e.target.value);};renderHotbar();$('#hotbar').onclick=e=>{const b=e.target.closest('[data-use]');if(b)quickUse(b.dataset.use)};
@@ -200,6 +203,7 @@ function hideWindow(el){
  if(el.dataset.win==='buildings')ui.buildingRegisterOpener=null;
  if(el.dataset.win==='map')ui.tacticalMapOpener=null;
  el.classList.add('hidden');hideTooltip();syncToolRail();
+ if(el.dataset.win==='settings'&&!$('#start-screen').classList.contains('hidden'))$('#btn-start-opt')?.focus();
  if(restoreFocus)(restoreFocus.isConnected?restoreFocus:$('#world')).focus({preventScroll:true});
 }
 function focusWindow(el){$$('.win.focus').forEach(x=>x.classList.remove('focus'));el.classList.add('focus');el.style.zIndex=++ui.z}function remember(el){const r=el.getBoundingClientRect();state.layouts[el.dataset.win]={x:r.x,y:r.y,w:r.width,h:parseFloat(el.style.height)};saveSoon()}
@@ -1768,18 +1772,20 @@ function renderSettings(){
  b.innerHTML=`<div class="sheet">
   <div class="sectionlabel">画面与性能</div>
   <label class="statrow"><span>渲染分辨率</span><select id="opt-resscale"><option value="0.5" ${rs===0.5?'selected':''}>50%（核显流畅）</option><option value="0.75" ${rs===0.75?'selected':''}>75%（均衡推荐）</option><option value="1" ${rs===1?'selected':''}>100%（原生清晰）</option></select></label>
-  <label class="statrow"><span>建筑模型精度</span><span style="display:flex;gap:4px"><button data-lod="lite">轻量流畅</button><button data-lod="full">高精细节</button></span></label>
+  ${tiledWorld?'':'<label class="statrow"><span>建筑模型精度</span><span style="display:flex;gap:4px"><button data-lod="lite">轻量流畅</button><button data-lod="full">高精细节</button></span></label>'}
   ${[['shadows','实时阴影'],['labels','世界地点标签'],['reduceMotion','减少界面动效']].map(([id,n])=>`<label class="statrow"><span>${n}</span><input type="checkbox" data-option="${id}" ${state.options[id]?'checked':''}></label>`).join('')}
   <label class="statrow"><span>界面文字缩放</span><select id="opt-uiscale"><option value="1" ${us===1?'selected':''}>100% 标准</option><option value="1.15" ${us===1.15?'selected':''}>115% 较大</option><option value="1.28" ${us===1.28?'selected':''}>128% 特大</option></select></label>
   <div class="sectionlabel">音频设置</div>
   <label class="statrow"><span>启用游戏音效</span><input type="checkbox" data-option="sound" ${state.options.sound!==false?'checked':''}></label>
   <label class="statrow"><span>主音量 (<b id="vol-val">${vol}%</b>)</span><input id="opt-volume" type="range" min="0" max="100" value="${vol}" style="width:130px"></label>
+  <div class="archive-actions">
   <div class="sectionlabel">存档管理</div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button id="savegame">${TXT.save}</button><button id="layoutreset">${TXT.restoreLayout}</button><button id="exportsession">导出存档</button><button id="resetgame">${TXT.reset}</button></div>
   <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">开源协议与开发者选项</summary>
    <label class="statrow" style="margin-top:6px"><span>显示开发者场景跳转与引擎统计</span><input type="checkbox" data-option="qaTools" ${state.options.qaTools?'checked':''}></label>
    <p class="muted" style="line-height:1.6;margin-top:6px">集成资产遵循 MIT / CC0 协议（Crawling Agony、Der Koloss CE、Claude Zombies、Kenney 3D Kits、Three.js），详见 <code>THIRD_PARTY_NOTICES.md</code>。</p>
   </details>
+  </div>
  </div>`;
  b.querySelectorAll('[data-lod]').forEach(btn=>{btn.onclick=()=>switchModelLod(btn.dataset.lod);});
  b.querySelector('#opt-resscale').onchange=e=>{state.options.resScale=Number(e.target.value);applyUiPrefs();saveSoon();};
@@ -2254,9 +2260,18 @@ function showStartScreen(){
  let diff=state.options?.difficulty||'standard',sClass=state.pz?.survivorClass||'medic';
  el.classList.remove('hidden');
  const render=()=>{
-  el.innerHTML=`<div class="start-card"><div class="start-kicker">末日生存沙盒 · 封锁区实景求生</div><h1 class="start-title">余烬校园 · EMBER CAMPUS</h1><p class="start-sub">封锁第 07 日 · ${tiledWorld?esc(tiledWorld.start.name):'南生活区避难营地'}</p><div class="start-brief"><b>无线电紧急简报：</b>校外撤离车队已失联 48 小时。你在昨晚突围时左臂被感染体抓伤，虽已草草包扎，但仍需尽快补充水分与食物、搜刮附近补给箱，并建立稳定的营地补给线——在这里，<b>重伤昏迷会遗落物资，你必须真正活下来。</b></div><div class="start-diff"><button data-diff="standard" class="${diff==='standard'?'active':''}"><b>标准生存</b><br><span class="muted">3 次重伤上限 · 平衡消耗</span></button><button data-diff="hardcore" class="${diff==='hardcore'?'active':''}"><b>硬核拟真（永久死亡）</b><br><span class="muted">极暗夜晚 · 伤害与饥渴 ×1.45</span></button></div><div class="start-diff" style="grid-template-columns:repeat(3,1fr)">${Object.values(SURVIVOR_CLASSES).map(c=>`<button data-sclass="${c.id}" class="${sClass===c.id?'active':''}"><b>${c.name}</b><br><span class="muted">${c.desc}</span></button>`).join('')}</div><div class="start-actions">${hasSave?'<button id="btn-continue" class="primary">继续求生档案</button>':''}<button id="btn-newgame" class="${hasSave?'':'primary'}">开始新游戏</button><button id="btn-start-opt">画面与音频设置</button>${legacyFound?'<button id="btn-legacy-campus">打开旧版校园档案</button>':''}</div><div class="start-controls"><div><kbd>WASD</kbd> / <kbd>左键地面</kbd> 移动</div><div><kbd>按住右键</kbd> + <kbd>左键</kbd> 瞄准挥砍</div><div><kbd>Space</kbd> 翻滚闪避 / 推搡踩踏</div><div><kbd>E</kbd> 推门进屋 / 搜刮交互</div></div></div>`;
-  el.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>{diff=b.dataset.diff;state.options.difficulty=diff;render();});
-  el.querySelectorAll('[data-sclass]').forEach(b=>b.onclick=()=>{sClass=b.dataset.sclass;render();});
+  if(tiledWorld){
+   el.innerHTML=watchFront({site:esc(tiledWorld.start.name),hasSave,legacyFound,classes:Object.values(SURVIVOR_CLASSES),diff,sClass,day:Number(state.pz?.dayNumber)||7,fallen:!!state.pz?.fallenSurvivor});
+   drawWatchEngraving(el.querySelector('.watch-print canvas'));
+   el.setAttribute('role','dialog');el.setAttribute('aria-labelledby','cover-title');
+   el.querySelector('.lead').focus({preventScroll:true});
+  }else el.innerHTML=`<div class="start-card"><div class="start-kicker">末日生存沙盒 · 封锁区实景求生</div><h1 class="start-title">余烬校园 · EMBER CAMPUS</h1><p class="start-sub">封锁第 07 日 · ${tiledWorld?esc(tiledWorld.start.name):'南生活区避难营地'}</p><div class="start-brief"><b>无线电紧急简报：</b>校外撤离车队已失联 48 小时。你在昨晚突围时左臂被感染体抓伤，虽已草草包扎，但仍需尽快补充水分与食物、搜刮附近补给箱，并建立稳定的营地补给线——在这里，<b>重伤昏迷会遗落物资，你必须真正活下来。</b></div><div class="start-diff"><button data-diff="standard" class="${diff==='standard'?'active':''}"><b>标准生存</b><br><span class="muted">3 次重伤上限 · 平衡消耗</span></button><button data-diff="hardcore" class="${diff==='hardcore'?'active':''}"><b>硬核拟真（永久死亡）</b><br><span class="muted">极暗夜晚 · 伤害与饥渴 ×1.45</span></button></div><div class="start-diff" style="grid-template-columns:repeat(3,1fr)">${Object.values(SURVIVOR_CLASSES).map(c=>`<button data-sclass="${c.id}" class="${sClass===c.id?'active':''}"><b>${c.name}</b><br><span class="muted">${c.desc}</span></button>`).join('')}</div><div class="start-actions">${hasSave?'<button id="btn-continue" class="primary">继续求生档案</button>':''}<button id="btn-newgame" class="${hasSave?'':'primary'}">开始新游戏</button><button id="btn-start-opt">画面与音频设置</button>${legacyFound?'<button id="btn-legacy-campus">打开旧版校园档案</button>':''}</div><div class="start-controls"><div><kbd>WASD</kbd> / <kbd>左键地面</kbd> 移动</div><div><kbd>按住右键</kbd> + <kbd>左键</kbd> 瞄准挥砍</div><div><kbd>Space</kbd> 翻滚闪避 / 推搡踩踏</div><div><kbd>E</kbd> 推门进屋 / 搜刮交互</div></div></div>`;
+  const pick=button=>{
+   if(!tiledWorld)return render();
+   for(const other of button.parentElement.querySelectorAll('button'))other.setAttribute('aria-pressed',String(other===button));
+  };
+  el.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>{diff=b.dataset.diff;pick(b);});
+  el.querySelectorAll('[data-sclass]').forEach(b=>b.onclick=()=>{sClass=b.dataset.sclass;pick(b);});
   const old=el.querySelector('#btn-legacy-campus');
   if(old)old.onclick=()=>{const url=new URL(location.href);url.searchParams.set('campus','legacy');url.searchParams.delete('autostart');location.assign(url);};
   const cont=el.querySelector('#btn-continue');
@@ -2268,7 +2283,9 @@ function showStartScreen(){
    if(loadFailure)return notify(loadFailure,true);
    if(tiledWorld){if(localStorage.getItem(CAMPUS_SAVE_KEY)!==campusRaw){location.reload();return;}playOwner=false;clearTimeout(saveTimer);saveTimer=null;}
    if(!tiledWorld){try{localStorage.removeItem(CAMPUS_SAVE_KEY);}catch{}campusRaw=null;pageCampusEpoch='';}
+   const prefs=state.options;
    state=initialState();
+   for(const key of ['volume','sound','resScale','shadows','labels','uiScale','reduceMotion'])if(prefs[key]!==undefined)state.options[key]=prefs[key];
    state.options.difficulty=diff;
    if(rpg){rpg.attach(state,{fresh:true});}
    const {pz}=applySurvivorClass(state,sClass,LAYOUT.buildings);
@@ -2289,10 +2306,11 @@ function showStartScreen(){
   };
   el.querySelector('#btn-newgame').onclick=()=>{
    if(hasSave){
-    infoDialog('确认开始新游戏','开启新游戏将覆盖当前浏览器中的已有求生存档（建议先在设置页导出备份）。确定要重新开始吗？',launchFresh);
+    infoDialog('重开值守簿','新的一班会覆盖这份求生档案。要从封锁第 07 日重新开始吗？',launchFresh);
+    $('#dialogcancel').focus();
    }else launchFresh();
   };
-  el.querySelector('#btn-start-opt').onclick=()=>{show('settings');};
+  el.querySelector('#btn-start-opt').onclick=()=>{show('settings');ui.windows.settings.querySelector('#opt-resscale')?.focus();};
  };
  render();
 }
@@ -2677,6 +2695,9 @@ function setupWorld(){
 function keyDown(e){
  if(!ready||restoreTransition)return;
  if(watchKey(e,$('#dialog:not(.hidden) #echo-sheet')))return;
+ if(tiledWorld&&!$('#start-screen').classList.contains('hidden')){
+  watchTitleKeys(e,$('#start-screen'),ui.windows.settings,$('#dialog'),hideWindow);return;
+ }
  const report=casualtyModal();
  if(report){
   if(e.code==='Escape'){e.preventDefault();if(!e.repeat)$('#dialogcancel').click();}
@@ -2926,7 +2947,7 @@ async function boot(){
  const canvas=$('#world');
  rig=new CameraRig(canvas);
  if(IS_TILED_CAMPUS){
-  $('#loadtext').textContent='载入校园地形与战术点册…';
+  $('#loadtext').textContent='展开南区巡察图…';
   const loaded=await loadTiledCampus(base,makeBox);
   tiledWorld=loaded.world;tiledMapImage=loaded.mapImage;
   model=loaded.model;nav=tiledWorld.nav;
@@ -2972,7 +2993,7 @@ async function boot(){
  }
  if(document.hidden)suspendCampus();
  // Probe only on an expendable canvas; a 2D context cannot replace an existing WebGL context.
- const probe=document.createElement('canvas');let canGL=false;try{canGL=!!probe.getContext('webgl2')}catch{}if(canGL){$('#loadtext').textContent='\u521d\u59cb\u5316\u6e32\u67d3\u5f15\u64ce...';const three=await preferThree();try{renderer=three?new ThreeRenderer(canvas,model,rig):new OfflineRenderer(canvas,model,rig)}catch(e){console.warn('GPU renderer unavailable',e);const fresh=canvas.cloneNode();canvas.replaceWith(fresh);rig.canvas=fresh;renderer=new SoftwareRenderer(fresh,model,rig)}}else renderer=new SoftwareRenderer(canvas,model,rig);
+ const probe=document.createElement('canvas');let canGL=false;try{canGL=!!probe.getContext('webgl2')}catch{}if(canGL){$('#loadtext').textContent='调校值守终端…';const three=await preferThree();try{renderer=three?new ThreeRenderer(canvas,model,rig):new OfflineRenderer(canvas,model,rig)}catch(e){console.warn('GPU renderer unavailable',e);const fresh=canvas.cloneNode();canvas.replaceWith(fresh);rig.canvas=fresh;renderer=new SoftwareRenderer(fresh,model,rig)}}else renderer=new SoftwareRenderer(canvas,model,rig);
  let arena;
  if(tiledWorld){
   arena=createTiledArena(model,tiledWorld);
