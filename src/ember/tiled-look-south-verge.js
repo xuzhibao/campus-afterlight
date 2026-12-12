@@ -1,19 +1,12 @@
 // Disused garden plots OUTSIDE the R277 southern survey. No scene entity,
 // tactical pin, collision mesh or playable address is created here.
-import {R277_MATERIAL as MAT} from './tiled-light.js';
-export const SOUTH_VERGE_ART='art/look/south-verge.png';
-const names='silt clay moss sage grass earth slate haze oldbrick coping stone bark leaf sunleaf distant rush glass iron timber furrow farrock'.split(' ');
-const pigments=new Map(names.map((s,i)=>[s,i]));
+import {vergeMesh,rng} from './tiled-verge-mesh.js';
+export {SOUTH_VERGE_ART} from './tiled-verge-mesh.js';
 // Only these native matte areas may receive an angled surface. Both the
 // ground and exact north atlas are uniformly RGB(26,37,39) there; the
 // original grid classes in these rectangles are all BLOCKED.
 import {SOUTH_MATTE_PX} from './tiled-south-matte.js';
 export {SOUTH_MATTE_PX};
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const sub=(a,b)=>a.map((v,i)=>v-b[i]);
-const add=(a,b)=>a.map((v,i)=>v+b[i]);
-const unit=(v)=>{const m=Math.hypot(...v);return v.map(x=>x/m)};
-function rng(seed){let s=seed;return ()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const bands=[0,1.4,3.6,6.6,9.3,13.5,19,27,38,53,72,96,128,160,202,255,336,445,635,876,1216,1680,2230,3120];
 const profile=[3.065,2.6,1.28,.05,-.55,-.13,1.05,1.55,1,1.5,1.8,.4,.8,1.6,.5,-1,-2,-5,-7,-9,-10,-13,-15,-18];
@@ -30,28 +23,7 @@ function marks(w,e){
  return [...xs,e,...bands.slice(1).map(s=>e+s)];
 }
 export function makeSouthVerge(bounds){
- const [west,,east,edge]=bounds,random=rng(0x18a57f9),bins=new Map();
- function face(points,pig,shadow=false,flip=0){
-  const key=shadow?'relief':'earth';
-  if(!bins.has(key))bins.set(key,{p:[],n:[],u:[],i:[]});
-  const g=bins.get(key),base=g.p.length/3,k=pigments.get(pig);
-  const x=(k%8)*64,y=Math.floor(k/8)*64;
-  const xmin=(x+.5)/512,xmax=(x+63.5)/512,ymin=(y+.5)/192,ymax=(y+63.5)/192;
-  let uv=[[xmin,ymin],[xmin,ymax],[xmax,ymax],[xmax,ymin]];
-  if(flip&1)uv=uv.map(([u,v])=>[xmin+xmax-u,v]);
-  if(flip&2)uv=uv.map(([u,v])=>[u,ymin+ymax-v]);
-  const n=unit(cross(sub(points[1],points[0]),sub(points[2],points[0])));
-  points.forEach((p,i)=>{g.p.push(...p);g.n.push(...n);g.u.push(...uv[i]);});
-  g.i.push(base,base+1,base+2);if(points.length===4)g.i.push(base,base+2,base+3);
- }
- function cub(x,y,z,w,h,d,top,wall=top){
-  const X=x+w/2,L=x-w/2,Z=z+d/2,N=z-d/2,Y=y+h;
-  face([[L,Y,N],[L,Y,Z],[X,Y,Z],[X,Y,N]],top,true);
-  face([[L,Y,Z],[L,y,Z],[X,y,Z],[X,Y,Z]],wall,true);
-  face([[X,Y,N],[X,y,N],[L,y,N],[L,Y,N]],wall,true);
-  face([[X,Y,Z],[X,y,Z],[X,y,N],[X,Y,N]],wall,true);
-  face([[L,Y,N],[L,y,N],[L,y,Z],[L,Y,Z]],wall,true);
- }
+ const [west,,east,edge]=bounds,random=rng(0x18a57f9),{face,cub,limb,meshes}=vergeMesh('south');
  const sideDistance=x=>Math.max(west-x,0,x-east);
  // Shared radial profile and identical station coordinates on both sides
  // of the southeast/southwest seam (including its drainage trough).
@@ -138,12 +110,6 @@ export function makeSouthVerge(bounds){
     if(j===0||j===rr-1)for(let t=0;t<l-1;t+=3.15)if(pr()>.16)cub(x+t+1.1,land(x+t,edge+z)-.04,edge+z,2.05+pr()*.5,.27,.35,'coping','stone');
    }
   }
- }
- function limb(a,b,w,pig){
-  const axis=unit(sub(b,a)),r=unit(cross(axis,Math.abs(axis[1])>.8?[1,0,0]:[0,1,0])),f=cross(axis,r);
-  const corner=(at,s,v,scale)=>add(at,r.map((x,i)=>(x*s+f[i]*v)*w*scale/2));
-  const sides=[[1,1],[-1,1],[-1,-1],[1,-1]],base=sides.map(([a1,b1])=>corner(a,a1,b1,1)),tip=sides.map(([a1,b1])=>corner(b,a1,b1,.66));
-  for(let i=0;i<4;i++)face([base[i],base[(i+1)%4],tip[(i+1)%4],tip[i]],pig,true);
  }
  // Half-collapsed cold frames: a sloping cover split over its oak sill,
  // some panes gone. Low enough that a 20-degree camera keeps the native
@@ -246,5 +212,5 @@ export function makeSouthVerge(bounds){
   }
   for(const xo of [L,R])face([[xo,y+wall,z-d/2],[xo,y+wall+rise,z],[xo,y+wall,z+d/2]],'iron',true);
  }
- return [...bins.entries()].map(([tag,g])=>({name:'r277-south-verge-'+tag,pos:new Float32Array(g.p),normal:new Float32Array(g.n),uv:new Float32Array(g.u),idx:new Uint32Array(g.i),color:[1,1,1],tiledAsset:SOUTH_VERGE_ART,tiledTextureMode:2,tiledView:'angled',tiledCastShadow:tag==='relief',tiledMaterial:tag==='earth'?MAT.ground:MAT.wood}));
+ return meshes();
 }

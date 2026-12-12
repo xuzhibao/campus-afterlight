@@ -4,6 +4,7 @@ import {STAND_A_ID,STAND_A_ART,makeWestStandA,liftedStandAProp} from './tiled-lo
 import {structureTags} from './survivor-cover.js';
 import {eastTreePlanting,eastTreeCrowns,makeEastTreeRoots,EAST_TWIN_ART,EAST_TREE_TRUNK_ROWS,EAST_TREE_SOIL_Y,EAST_TREE_SEAM_Y} from './tiled-look-east-tree-roots.js';
 import {createWorldData} from "../world-data.js";
+import {makeNorthVerge} from './tiled-look-north-verge.js';
 import {makeSouthVerge,SOUTH_VERGE_ART} from './tiled-look-south-verge.js';
 import {R277_MATERIAL,linearColor,makeTiledContactField,reliefPatches,landmarkWeatherCode,facadeWeather} from './tiled-light.js';
 import {TILED_LOOK_PARTS,TILED_LOOK_REPLACED_FACES} from './tiled-look-landmarks.js';
@@ -461,7 +462,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     ...dormShells.map(g=>({...g,tiledStructure:true})),
     ...makeDorm07StreetPlates(worldFromPixel,northAsset),
   ]).map(g=>({...g,name:'r277-dorm-courtyard-material-'+g.tiledMaterial}));
-  const verge=assets[SOUTH_VERGE_ART]?makeSouthVerge(world.bounds):[];
+  const verge=assets[SOUTH_VERGE_ART]?[...makeSouthVerge(world.bounds),...makeNorthVerge(world.bounds)]:[];
   const modelGroups=[...combineMeshes(groups),paving,makeDormGrass(worldFromPixel),...courtyard,...verge,...(command?.groups??[])];
   return {kind:TILED_ID,tiled:world,tiledAssets:assets,tiledLook,rawMeshes:[],groups:modelGroups,
     center:[(x0+x1)/2,3.25,(z0+z1)/2],triangles:modelGroups.reduce((n,g)=>n+g.idx.length/3,0),

@@ -322,6 +322,9 @@ void main(){
  }
  float hemi=.64+.16*max(bumpedN.y,0.);
  vec3 baseCol=uMapImageMode>0?pow(authoredColor.rgb,vec3(2.2)):C*texTint*groundAO;
+ // Mode 3 keeps UV pigment and vertex albedo separate for the exterior
+ // contour mesh. Native atlas copies (1) and lit surfaces (2) are unchanged.
+ if(uMapImageMode==3)baseCol*=C;
  if(uTerrainSurface&&n.y>uTerrainUp&&P.y>=uTerrainHeight.x&&P.y<uTerrainHeight.y){
   vec2 terrainUV=(P.xz-uTerrainBounds.xy)/(uTerrainBounds.zw-uTerrainBounds.xy);
   if(all(greaterThanEqual(terrainUV,vec2(0.)))&&all(lessThan(terrainUV,vec2(1.)))){
@@ -742,7 +745,7 @@ class SoftwareRenderer{
     zbuf[i]=z;if(depthOnly)continue;let shadowed=false;if(this.shadows){const sx=(a0*S[0]+b0*S[1]+cc*S[2])|0,sy=(a0*T[0]+b0*T[1]+cc*T[2])|0;if(sx>=0&&sx<ss&&sy>=0&&sy<ss&&a0*D[0]+b0*D[1]+cc*D[2]-.0017>sd[sy*ss+sx])shadowed=true}let color=shadowed?shade:lit;
     if(mapSample>=0){
       if(g.tiledTextureMode===1)color=(255<<24)|(map.rgba[mapSample+2]<<16)|(map.rgba[mapSample+1]<<8)|map.rgba[mapSample];
-      else color=pack(shadowed?.71:1,[0,1,2].map(j=>Math.pow(map.rgba[mapSample+j]/255,2.2)));
+      else color=pack(shadowed?.71:1,[0,1,2].map(j=>Math.pow(map.rgba[mapSample+j]/255,2.2)*(g.tiledTextureMode===3?a0*col[a+j]+b0*col[b+j]+cc*col[c+j]:1)));
     } else if(material){
       const xw=a0*p[a]+b0*p[b]+cc*p[c],zw=a0*p[a+2]+b0*p[b+2]+cc*p[c+2];
       const q=groundTexel(material,xw,zw);

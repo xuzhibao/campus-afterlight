@@ -1,8 +1,9 @@
 import {worldFromPixel,pixelFromWorld} from './tiled-campus.js';
 import {isDormCrosscourtOccupiedPixel} from './tiled-dorm-crosscourt-mask.js';
+import {NORTH_MATTE_PX} from './tiled-north-matte.js';
 import {SOUTH_MATTE_PX} from './tiled-south-matte.js';
 
-const backdropMargins=SOUTH_MATTE_PX.map(([l,t,r,b])=>[...worldFromPixel(l,t),...worldFromPixel(r,b)]);
+const backdropMargins=[NORTH_MATTE_PX,...SOUTH_MATTE_PX].map(([l,t,r,b])=>[...worldFromPixel(l,t),...worldFromPixel(r,b)]);
 
 // A ray may hit a real building above the map edge. Its empty ground
 // projection alone cannot create an order in the scenery outside campus.
