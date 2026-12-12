@@ -36,6 +36,7 @@ import './tiled-relay-dispatch.css';
 import {watchFront,watchTitleKeys} from './watch-front.js';
 import {drawWatchEngraving} from './watch-engraving.js';
 import './watch-front.css';
+import './watch-field.css';
 import {WEST_RELAY_NOTE,fieldNoteRecorded,fieldNoteVisit,recordFieldNote} from './tiled-field-note.js';
 import {canInspectGridLamp,lampHeadBounds,lampSightPan} from './tiled-grid-inspect.js';
 import {EAST_DISTRIBUTION,EAST_GRID_RECEIPT,eastGridWorkOrder,gridRestored,distributionVisit,restoreDistribution} from './tiled-grid-service.js';
@@ -2727,7 +2728,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#pzactions button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,[data-bandage-part],#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,[data-bandage-part],#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }
