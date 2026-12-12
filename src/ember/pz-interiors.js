@@ -96,12 +96,15 @@ export function stampTemplate(tpl, tx, ty, tz, yaw = 0, sc = 1) {
   return { pos, normal, color: tpl.color, idx };
 }
 
-function bakeActorPose(kind, scale, { stride = 0, lunge = false, swing = false, aim = false, downed = false, corpse = false, variant = "default" } = {}) {
+function bakeActorPose(kind, scale, { stride = 0, lift = 0, lunge = false, swing = false, aim = false, downed = false, corpse = false, variant = "default" } = {}) {
   const actor = createActor({ kind, scale, variant });
   const rig = actor.userData?.rig;
   if (rig) {
     rig.leftLeg.rotation.x = stride;
     rig.rightLeg.rotation.x = -stride;
+    // The foot swinging forward clears the ground at the passing pose.
+    rig.leftLeg.position.y += Math.max(0, -lift);
+    rig.rightLeg.position.y += Math.max(0, lift);
     rig.torso.rotation.y = -stride * 0.22;
     if (swing) {
       rig.rightArm.rotation.x = -1.52;
@@ -145,7 +148,16 @@ function bakeActorPose(kind, scale, { stride = 0, lunge = false, swing = false, 
       rig.rightLeg.rotation.z = 0.24;
     }
   }
-  return threeObjectToTemplate(actor);
+  const pose = threeObjectToTemplate(actor);
+  if (lift || stride) {
+    // Ground the *baked mesh* once, including each variant's boot shape.
+    // Neither the world anchor nor the character controller moves.
+    let sole = Infinity;
+    const { pos } = pose;
+    for (let i = 1; i < pos.length; i += 3) sole = Math.min(sole, pos[i]);
+    for (let i = 1; i < pos.length; i += 3) pos[i] -= sole;
+  }
+  return pose;
 }
 
 function buildCurvedFurnitureTemplates() {
@@ -369,21 +381,29 @@ function buildCurvedFurnitureTemplates() {
 let _cachedTemplates = null;
 export function getExistingAssetTemplates() {
   if (_cachedTemplates) return _cachedTemplates;
-  const strides = [-0.60, -0.40, -0.20, 0, 0.20, 0.40, 0.60];
+  // Seven distinct phases, with the same sampling interval across 6 → 0.
+  // Offset lift by a quarter cycle so foot clearance peaks under the hip.
+  const cycle = (kind, scale, amplitude, clearance, options = {}) =>
+    Array.from({length: 7}, (_, frame) => {
+      const phase = frame * 2 * Math.PI / 7;
+      const stride = amplitude * Math.sin(phase);
+      const lift = clearance * Math.cos(phase);
+      return bakeActorPose(kind, scale, {...options, stride, lift});
+    });
   _cachedTemplates = {
     survivor: bakeActorPose('survivor', 1.26, { stride: 0 }),
-    survivorWalk: strides.map(s => bakeActorPose('survivor', 1.26, { stride: s })),
+    survivorWalk: cycle('survivor', 1.26, 0.60, 0.063),
     survivorAim: bakeActorPose('survivor', 1.26, { aim: true }),
-    survivorAimWalk: strides.map(s => bakeActorPose('survivor', 1.26, { stride: s * 0.65, aim: true })),
+    survivorAimWalk: cycle('survivor', 1.26, 0.39, 0.040, { aim: true }),
     survivorSwing: bakeActorPose('survivor', 1.26, { swing: true }),
     npcSurvivor: bakeActorPose('survivor', 1.24, { stride: 0, variant: 'npc' }),
-    npcWalk: strides.map(s => bakeActorPose('survivor', 1.24, { stride: s, variant: 'npc' })),
+    npcWalk: cycle('survivor', 1.24, 0.60, 0.057, { variant: 'npc' }),
     walker: bakeActorPose('zombie', 1.24, { stride: 0, lunge: true }),
-    walkerChase: strides.map(s => bakeActorPose('zombie', 1.24, { stride: s, lunge: true })),
+    walkerChase: cycle('zombie', 1.24, 0.60, 0.034, { lunge: true }),
     runner: bakeActorPose('runner', 1.22, { stride: 0, lunge: true }),
-    runnerChase: strides.map(s => bakeActorPose('runner', 1.22, { stride: s * 1.15, lunge: true })),
+    runnerChase: cycle('runner', 1.22, 0.69, 0.085, { lunge: true }),
     brute: bakeActorPose('brute', 1.44, { stride: 0, lunge: true }),
-    bruteChase: strides.map(s => bakeActorPose('brute', 1.44, { stride: s * 0.85, lunge: true })),
+    bruteChase: cycle('brute', 1.44, 0.51, 0.046, { lunge: true }),
     zombieDowned: bakeActorPose('zombie', 1.22, { downed: true }),
     corpse: bakeActorPose('zombie', 1.20, { corpse: true }),
     crate: threeObjectToTemplate(createCrate({ w: 1.4, d: 1.4 })),

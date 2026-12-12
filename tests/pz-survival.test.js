@@ -309,7 +309,30 @@ describe('Project Zomboid (PZ) × CDDA × Tarkov Core Survival & MCP v6.0 Mechan
     assert.equal(bytes.length, 256 * 16 * 4, 'Decoded caizhi.zip atlas should be 256x16 RGBA8 (16384 bytes)');
   });
 
-  it('bakes 5-frame articulated limb animations, 3D corpse, and 17 curved Three.js furniture & vehicle templates', () => {
+  it('keeps every baked gait grounded and continuous through the last-to-first transition', () => {
+    const tpl = getExistingAssetTemplates();
+    for (const key of ['survivorWalk', 'survivorAimWalk', 'npcWalk', 'walkerChase', 'runnerChase', 'bruteChase']) {
+      const cycle = tpl[key];
+      assert.equal(cycle.length, 7);
+      const travel = cycle.map(({ pos }, j) => {
+        const next = cycle[(j + 1) % cycle.length].pos;
+        assert.equal(pos.length, next.length);
+        let sole = Infinity, max = 0;
+        for (let i = 0; i < pos.length; i += 3) {
+          sole = Math.min(sole, pos[i+1]);
+          const dx = pos[i] - next[i], dy = pos[i+1] - next[i+1], dz = pos[i+2] - next[i+2];
+          max = Math.max(max, dx * dx + dy * dy + dz * dz);
+        }
+        assert.ok(Math.abs(sole) < 1e-5, key + ' foot height');
+        return Math.sqrt(max);
+      });
+      assert.ok(Math.min(...travel) > 0.04, key + ' moving');
+      assert.ok(travel.at(-1) <= Math.max(...travel.slice(0, -1)), key + ' wraparound');
+      assert.ok(Math.max(...travel) < 0.69, key + ' per-frame displacement');
+    }
+  });
+
+  it('bakes 7-frame articulated limb animations, 3D corpse, and 17 curved Three.js furniture & vehicle templates', () => {
     const tpl = getExistingAssetTemplates();
     assert.equal(tpl.survivorWalk.length, 7);
     assert.equal(tpl.walkerChase.length, 7);
