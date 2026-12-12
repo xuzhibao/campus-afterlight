@@ -61,3 +61,21 @@ test('the three visible R45 east-walk numbers identify the actual feet beside th
  assert.equal(place(2565,3648),'南生活区'); // Separate #737 arrow to 07B.
  assert.equal(place(2515,3788),'07号宿舍 · 南侧'); // #738 southern turn.
 });
+
+test('north teaching wall names follow the outer five-volume silhouette, apart from the distant east station',()=>{
+ const volumes=world.buildings.filter(b=>b.clusterId==='teaching-north');
+ assert.equal(volumes.length,5);
+ for(const [u,v,side] of [
+  [2000,448,'东侧'],[2000,368,'东侧'],[1960,368,'东侧'],[1952.1,368,'东侧'],
+  [1504,120,'北侧'],[1040,368,'西侧'],[1504,560,'南侧'],
+ ]){
+  const p=foot(u,v),expected='北教学楼 · '+side;
+  assert.equal(place(u,v),expected);
+  assert.equal(tiledFootPlace(world,{...p,target:world.point(352),mode:'full'}),expected);
+ }
+ // Exact #352 pin and #356 depot stay distinct even during a remote look.
+ for(const pin of [world.point(352),world.point(356)]){
+  assert.equal(tiledFootPlace(world,{...pin,target:foot(1960,368)}),pin.name);
+ }
+ assert.doesNotMatch(place(2096,368),/北教学楼/); // Across the road at the nursery.
+});

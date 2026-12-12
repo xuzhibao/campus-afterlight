@@ -31,17 +31,21 @@ function eastWalkSign(world,p){
  const r=world.nav.cell/2;
  return signs.find(({foot:[x,z]})=>(p.x-x)**2+(p.z-z)**2<r*r)?.label;
 }
-function besideDorm(world,p){
- const reach=1.5*world.nav.cell;
- let closest=null,best=reach*reach;
+function besideWall(world,p){
+ const cell=world.nav.cell;
+ let closest=null,best=Infinity;
  for(const b of world.buildings){
-  if(b.type!=='dormitory')continue;
+  const north=b.clusterId==='teaching-north';
+  if(!north&&b.type!=='dormitory')continue;
+  // Five separate north teaching volumes: the public walk skirts the
+  // projecting links and runs two blocked rows beyond the rear eaves.
+  const reach=(north?2.5:1.5)*cell;
   const [w,n,e,s]=b.bounds,dx=Math.max(w-p.x,0,p.x-e),dz=Math.max(n-p.z,0,p.z-s),d=dx*dx+dz*dz;
-  if(d>=best)continue;
+  if(d>=best||d>=reach*reach)continue;
   // The smallest signed offset also gives the outward-facing side at a corner.
   const faces=[[p.x-w,'西侧'],[e-p.x,'东侧'],[p.z-n,'北侧'],[s-p.z,'南侧']];
   const side=faces.reduce((v,f)=>f[0]<v[0]?f:v)[1];
-  closest=b.id.slice(-2)+'号宿舍 · '+side;best=d;
+  closest=(north?b.name:b.id.slice(-2)+'号宿舍')+' · '+side;best=d;
  }
  return closest;
 }
@@ -49,8 +53,8 @@ export function tiledFootPlace(world,p,atStudyPorch=false){
  if(atStudyPorch)return '08号宿舍 · 南廊';
  const dining=world.getBuilding('dining-01');
  if(dining?.playableInterior&&Math.hypot(dining.entrance[0]-p.x,dining.entrance[2]-p.z)<11)return '南区食堂';
- const dorm=besideDorm(world,p);
- if(dorm)return dorm;
+ const wall=besideWall(world,p);
+ if(wall)return wall;
  const sign=eastWalkSign(world,p);
  if(sign)return sign;
  const nearest=world.tactical.reduce((a,b)=>(b.x-p.x)**2+(b.z-p.z)**2<(a.x-p.x)**2+(a.z-p.z)**2?b:a);
