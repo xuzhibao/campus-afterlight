@@ -1,0 +1,28 @@
+/* Cloth radio tag in the spine, not a second floating HUD. */
+.tiled-campus .win > header .folio-pulse {
+ display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+ padding:2px 5px;color:#e0d6ad;background:#14241f;border:1px solid #72806a;
+ font:600 12px/20px var(--font);font-variant-numeric:tabular-nums;letter-spacing:0;
+}
+.tiled-campus .win > header .folio-pulse svg {color:#94c4a2;}
+.tiled-campus .win > header .folio-pulse:is([data-signal="hit"],[data-signal="bleed"]) {
+ background:#4c231d; border-color:#d08a67;color:#ffe3c4;
+}
+.tiled-campus .win > header .folio-pulse:is([data-signal="hit"],[data-signal="bleed"]) svg {color:#ffaf86;}
+.tiled-campus .win > header .folio-return {
+ margin:0; width:auto; height:23px; padding:0 5px; color:#2b1e18; background:#f4c896;
+ border:1px solid #f6dcb4; font:700 12px/19px var(--font);
+}
+.tiled-campus .win > header .folio-return:hover {background:#ffedc9;color:#30150d;}
+.tiled-campus .win > header .folio-return:focus-visible {outline:2px solid white;outline-offset:1px;}
+.tiled-campus .win > header .folio-pulse[hidden],.tiled-campus .win > header .folio-return[hidden] {display:none;}
+.tiled-campus .win > header:has(.folio-pulse) {container:watch-bar / inline-size;}
+.tiled-campus .win > header:has(.folio-pulse) > b {white-space:nowrap;}
+@container watch-bar (max-width: 312px) {
+ .tiled-campus .win > header:has(.folio-pulse) > b {letter-spacing:0;}
+ .tiled-campus .win > header:has(.folio-pulse) > b::before {display:none;}
+ .tiled-campus .win > header .folio-pulse {padding-inline:3px;gap:3px;}
+}
+@container watch-bar (max-width: 286px) {
+ .tiled-campus .win > header .folio-pulse svg {display:none;}
+}

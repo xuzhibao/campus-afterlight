@@ -13,6 +13,8 @@ import {LEGACY_RECOVERY_CAMP,campusRunTitle,clearCasualtyOrders,resolveCampusKno
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
 import {buildingWatch,returnKey} from './tiled-inspection-watch.js';
 import './tiled-inspection-watch.css';
+import {attachFolioPulse} from './folio-pulse.js';
+import './folio-pulse.css';
 import {arrangeTiledCallouts} from './tiled-callouts.js';
 import {tiledFootPlace} from './tiled-place-name.js';
 import {patrolAction,patrolStrip} from './tiled-patrol-strip.js';
@@ -99,6 +101,7 @@ let relayRoute=null,paintRelayMap=null;
 const stepRelay=makeRelayClock();
 const inspection=buildingWatch();
 let injuryKey,injuryCall;
+const folioPulses=new Map();
 let model,rig,renderer,nav,ready=false,lastTick=performance.now(),lastPaint=0,lastStats=0,lastFieldSave=0,saveTimer,toastTimer,restoreTransition=null;
 function holdTransferredArchive(){
  if(loadFailure===ARCHIVE_HANDOFF)return false;
@@ -200,6 +203,7 @@ function win(id,title,x,y,w,h){const el=document.createElement('section');el.cla
 function endStoryReading(){if(field?.stories.endReading()){ui.dirty=true;updateQueue();fieldUI?.render();saveSoon();}}
 function syncToolRail(){$$('#toolrail button[data-tool]').forEach(b=>{const id=b.dataset.tool,w=ui.windows[id];b.classList.toggle('active-win',!!(w&&!w.classList.contains('hidden')));});}
 function hideWindow(el){
+ folioPulses.get(el)?.close();
  if(el.dataset.win==='expedition')endStoryReading();
  const active=document.activeElement;
  const opener=el.dataset.win==='map'?ui.tacticalMapOpener:el.dataset.win==='buildings'?ui.buildingRegisterOpener:null;
@@ -226,9 +230,11 @@ function clampWindows(){
   if(['map','buildings','character'].includes(el.dataset.win))clampFolio(el);
  });
 }
-function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimized');focusWindow(el);clampWindows();syncToolRail();if(id==='character')renderCharacter();if(id==='craft')renderCraft();if(id==='buildings')renderBuildings();if(id==='log')renderLog();if(id==='settings')renderSettings();if(id==='map')renderMap();if(id==='services')services.render();if(id==='schedule')scheduleUI.render(true);if(id==='expedition')fieldUI.render()}
+function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimized');focusWindow(el);if(folioPulses.has(el))syncFolioPulses();clampWindows();syncToolRail();if(id==='character')renderCharacter();if(id==='craft')renderCraft();if(id==='buildings')renderBuildings();if(id==='log')renderLog();if(id==='settings')renderSettings();if(id==='map')renderMap();if(id==='services')services.render();if(id==='schedule')scheduleUI.render(true);if(id==='expedition')fieldUI.render()}
 function toggle(id){if(!ready)return;if(id==='bag'){const open=ui.windows.bag.classList.contains('hidden');for(const n of ['bag','nearby']){if(open)show(n);else ui.windows[n].classList.add('hidden')}syncToolRail();renderInventories();return}if(ui.windows[id].classList.contains('hidden'))show(id);else hideWindow(ui.windows[id])}
 function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby,Math.max(78,innerWidth-390),260,356,340);win('character',TXT.character,Math.max(650,innerWidth-448),182,428,488);win('craft',TXT.craft,520,126,460,520);win('buildings',TXT.buildings,Math.max(620,innerWidth-364),165,332,484);win('map',TXT.map,175,115,620,520);win('log',TXT.log,100,200,430,335);ui.windows.character.id='wound-chart';win('settings',TXT.settings,180,160,420,442);win('services',TXT.services,Math.max(78,innerWidth-600),118,540,540);win('schedule',TXT.schedule,Math.max(78,innerWidth-450),130,420,500);win('expedition',TXT.expedition,Math.max(78,innerWidth-600),125,540,540);
+ if(tiledWorld)for(const win of [ui.windows.buildings,ui.windows.map])
+  folioPulses.set(win,attachFolioPulse(win,returnFromFolio,()=>{updateHUD();openWoundChart();}));
  fieldUI=new CampusFieldUI(field,{element:ui.windows.expedition.querySelector('.body'),esc,changed:rpgChanged,dungeon:dungeonLedger,confirm:infoDialog,request:requestService,investigate:requestStory,icon:img,move:p=>{moveTo(p.x,p.z,p.name);return{ok:true,message:'正在前往现场目标；抵达后R交互或F拆除。'};}});
  scheduleUI=new CampusScheduleUI(rpg,{element:ui.windows.schedule.querySelector('.body'),esc,start:startSchedule,pause:pauseSchedule,changed:rpgChanged});
  services=new CampusServicesUI(rpg,{element:ui.windows.services.querySelector('.body'),esc,icon:id=>img(DEFS[id]?.icon||'scrap'),request:requestService,changed:rpgChanged,getWorldState:()=>state,onDeliverNpcQuest:()=>deliverNpcQuestSupply(state,()=>{const row=state.bag.find(i=>(i.type==='water'||i.type==='food')&&!i.equipped&&i.qty>=1);if(!row)return{ok:false,message:'背包中缺少可交付的饮用水或食物。'};row.qty-=1;if(row.qty<=0)state.bag.splice(state.bag.indexOf(row),1);rpg.capture();rpg.refresh();return{ok:true};},()=>{state.bag.push(stack('medkit',1),stack('scrap',3));rpg.capture();rpg.refresh();})});
@@ -2487,6 +2493,7 @@ function movePlayer(dt){
  }
  const contact=tickPzCampus(state,rpg,dt,moved,ui.indoor?isFreeIndoor:isFree);
  updateInspectionInjury(contact);
+ syncFolioPulses(contact,dt);
  ui.dirty=true;
  if(moved&&rig.follow){rig.target=[p.x,4,p.z];rig.update();}
  if(moved)saveSoon();
@@ -2498,6 +2505,18 @@ function syncViewButtons(mode){
   button.classList.toggle('active',selected);
   button.setAttribute('aria-pressed',String(selected));
  }
+}
+function syncFolioPulses(contact=false,dt=0){
+ for(const [win,pulse] of folioPulses){
+  if(win.classList.contains('hidden'))continue;
+  pulse.paint({pz:!field?.active&&!ui.indoor?state.pz:null,hp:rpg.game.state.hp,contact,dt,
+   paused:dt===0&&isWorldPaused(),remote:win===ui.windows.buildings&&!injuryKey.hidden});
+ }
+}
+function returnFromFolio(){
+ if(!ready||restoreTransition||isWorldPaused()||field?.active||ui.indoor)return;
+ for(const win of folioPulses.keys())if(!win.classList.contains('hidden'))hideWindow(win);
+ setView('follow');$('#world').focus({preventScroll:true});
 }
 function updateInspectionInjury(contact=false){
  if(!injuryKey)return false;
@@ -2745,7 +2764,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-return,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }
@@ -2958,6 +2977,7 @@ function tick(now){
   }
   if(!paused&&field.active&&now-lastFieldSave>5000){lastFieldSave=now;saveSoon();}
   if(now-lastStats>220){
+   if(paused)syncFolioPulses();
    updateHUD();renderHotbar();updateQueue();
    if($('#start-screen')?.classList.contains('hidden'))renderQuestTracker();
    if(field.isDungeon&&ui.charTab==='health'&&!ui.windows.character.classList.contains('hidden'))renderCharacter();
