@@ -41,6 +41,8 @@ import {makeRelayRoute,dispatchRelay,relayObservation,makeRelayClock,reconcileRe
 import './tiled-relay-dispatch.css';
 import {watchFront,watchTitleKeys} from './watch-front.js';
 import {lockerCue,lockerTally} from './watch-locker.js';
+import {attachLockerWatch} from './locker-watch.js';
+import './locker-watch.css';
 import {drawWatchEngraving} from './watch-engraving.js';
 import './watch-front.css';
 import './watch-field.css';
@@ -105,6 +107,7 @@ const stepRelay=makeRelayClock();
 const inspection=buildingWatch();
 let injuryKey,injuryCall;
 const folioPulses=new Map();
+let paintLockerWatch;
 let model,rig,renderer,nav,ready=false,lastTick=performance.now(),lastPaint=0,lastStats=0,lastFieldSave=0,saveTimer,toastTimer,restoreTransition=null;
 function holdTransferredArchive(){
  if(loadFailure===ARCHIVE_HANDOFF)return false;
@@ -241,6 +244,7 @@ function clampWindows(){
 function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimized');focusWindow(el);if(folioPulses.has(el))syncFolioPulses();clampWindows();syncToolRail();if(id==='character')renderCharacter();if(id==='craft')renderCraft();if(id==='buildings')renderBuildings();if(id==='log')renderLog();if(id==='settings')renderSettings();if(id==='map')renderMap();if(id==='services')services.render();if(id==='schedule')scheduleUI.render(true);if(id==='expedition')fieldUI.render()}
 function toggle(id){if(!ready)return;if(id==='bag'){const open=ui.windows.bag.classList.contains('hidden');for(const n of ['bag','nearby']){if(open)show(n);else ui.windows[n].classList.add('hidden')}syncToolRail();renderInventories();return}if(ui.windows[id].classList.contains('hidden'))show(id);else hideWindow(ui.windows[id])}
 function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby,Math.max(78,innerWidth-390),260,356,340);win('character',TXT.character,Math.max(650,innerWidth-448),182,428,488);win('craft',TXT.craft,520,126,460,520);win('buildings',TXT.buildings,Math.max(620,innerWidth-364),165,332,484);win('map',TXT.map,175,115,620,520);win('log',TXT.log,100,200,430,335);ui.windows.character.id='wound-chart';win('settings',TXT.settings,180,160,420,442);win('services',TXT.services,Math.max(78,innerWidth-600),118,540,540);win('schedule',TXT.schedule,Math.max(78,innerWidth-450),130,420,500);win('expedition',TXT.expedition,Math.max(78,innerWidth-600),125,540,540);
+ if(tiledWorld)paintLockerWatch=attachLockerWatch(ui.windows,ui.queue,()=>stopActions(TXT.interrupted));
  if(tiledWorld)for(const win of [ui.windows.buildings,ui.windows.map])
   folioPulses.set(win,attachFolioPulse(win,returnFromFolio,()=>{updateHUD();openWoundChart();},bandageFromFolio));
  fieldUI=new CampusFieldUI(field,{element:ui.windows.expedition.querySelector('.body'),esc,changed:rpgChanged,dungeon:dungeonLedger,confirm:infoDialog,request:requestService,investigate:requestStory,icon:img,move:p=>{moveTo(p.x,p.z,p.name);return{ok:true,message:'正在前往现场目标；抵达后R交互或F拆除。'};}});
@@ -2602,6 +2606,7 @@ function syncViewButtons(mode){
  }
 }
 function syncFolioPulses(contact=false,dt=0){
+ paintLockerWatch?.({pz:!field?.active&&!ui.indoor?state.pz:null,hp:rpg.game.state.hp,contact,dt,dressing:carriedDressing(),paused:dt===0&&isWorldPaused()});
  for(const [win,pulse] of folioPulses){
   if(win.classList.contains('hidden'))continue;
   const wrapping=ui.queue.current?.actKind==='bandage'||ui.queue.jobs.some(job=>job.actKind==='bandage');
@@ -2863,7 +2868,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-pulse button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-pulse button,[data-win=bag] button,[data-win=nearby] button,[data-register-order],[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }
