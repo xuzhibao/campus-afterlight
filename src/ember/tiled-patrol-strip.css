@@ -7,7 +7,7 @@
 .patrol-order {padding-left:6px;border-left:1px solid #71745d;}
 /* In a compact field view the foot address occupies the masthead's slot.
    It remains a reading surface: no pointer or keyboard stop. */
-@media (min-width:720px) and (max-width:1000px) and (orientation:landscape) {
+@media (min-width:640px) and (max-width:1000px) and (orientation:landscape) {
  .tiled-campus #hud:has(#location .patrol-reading) #brand {visibility:hidden;}
  .tiled-campus #location:has(.patrol-reading) {display:flex;left:12px;top:16px;padding:5px 7px;}
  .tiled-campus #location .patrol-place {font-size:12px;letter-spacing:0;}
