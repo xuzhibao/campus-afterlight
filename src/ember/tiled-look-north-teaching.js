@@ -29,7 +29,7 @@ const rect=Object.fromEntries(Object.entries(chips).map(([key,[x,y,r=x,b=y]])=>[
 
 export function makeNorthTeaching(world,art,buildings){
   const wings=NORTH_TEACHING_IDS.map(id=>buildings.find(b=>b.id===id));
-  const stats={members:0,bays:0,rooflights:0};
+  const stats={members:0,bays:0,rooflights:0},watchBays=[];
   const {box,bar,face,slab,groups}=structureKit(world,art,rect,2816,3840,stats);
   const tin=(x,z,r,s,lo,hi,c,top=c)=>box(x,z,r,s,lo,hi,c,metal,top);
   const [rear,front,,west,east]=wings;
@@ -37,7 +37,7 @@ export function makeNorthTeaching(world,art,buildings){
 
   // Follow a face left to right looking in from outside. Depth is in plan
   // pixels; all jambs point into their openings. The backs are opaque glass.
-  function elevation(x,z,dx,dz,length,height,floors,count,style='hall'){
+  function elevation(x,z,dx,dz,length,height,floors,count,style='hall',wing=null){
     const p=(u,d,h)=>[x+dx*u-dz*d,z+dz*u+dx*d,h];
     function sheet(a,b,lo,hi,d,tone,kind=stone){
       face([p(a,d,hi),p(a,d,lo),p(b,d,lo),p(b,d,hi)],tone,kind);
@@ -52,6 +52,11 @@ export function makeNorthTeaching(world,art,buildings){
       const d=stair?-3.65:-2.55;
       const phase=(i*11+j*7+x+z)%17,top=hi-(stair?.55:.44);
       const pane=stair?['rail','sea','rain','back'][phase%4]:['back','plum','smoke','iron','iron'][phase%5];
+      // Register the lower glass, not the transom or any of the steel.
+      // The optional watch circuit consumes these exact three bays per wing.
+      if(wing&&j===2&&(wing==='west'?i>=count-3:i<3)){
+        watchBays.push({id:wing+'-3-'+(i+1),left:p(a,d,lo),right:p(b,d,top-.07)});
+      }
       sheet(a,b,lo,top,d,pane,glass);
       sheet(a,b,top,hi,d,stair?'sky':phase<5?'rain':'frame',glass);
       // Solid reveals, under-lintel, and a sloping outside nose. None of
@@ -125,9 +130,9 @@ export function makeNorthTeaching(world,art,buildings){
   elevation(1888,320,0,-1,128,R,5,4,'end');
   elevation(1120,192,0,1,128,R,5,4,'end');
   elevation(1888,416,-1,0,768,F,4,17);
-  elevation(1120,544,1,0,308,F,4,7);
+  elevation(1120,544,1,0,308,F,4,7,'hall','west');
   elevation(1428,544,1,0,132,F,4,3,'lobby');
-  elevation(1560,544,1,0,328,F,4,7);
+  elevation(1560,544,1,0,328,F,4,7,'hall','east');
   elevation(1888,544,0,-1,128,F,4,4,'end');
   elevation(1120,416,0,1,128,F,4,4,'end');
   elevation(1952,416,0,-1,96,E,4,4,'stair');
@@ -277,5 +282,5 @@ export function makeNorthTeaching(world,art,buildings){
   }
   tin(1478,544,1512,546.42,6.57,10.46,'ink','grey');
   face([[1480,546.55,10.05],[1480,546.55,6.92],[1510,546.55,6.92],[1510,546.55,10.05]],'sign',metal);
-  return {stats,groups:groups(k=>'r277-north-teaching-'+k)};
+  return {stats,watchBays,groups:groups(k=>'r277-north-teaching-'+k)};
 }

@@ -439,6 +439,22 @@ export function mapLayerVisible(group,rig){
   return !group.tiledView||group.tiledView==='all'||group.tiledView===(top?'north':'angled');
 }
 
+// Only the observation supplied by the active outdoor scene reaches this
+// pass. Keeping the three states distinct also invalidates the 2D cache
+// when a cable drops, without polling the mission ledger from a renderer.
+function northWatchStage(renderer){
+  const grid=renderer.centralGrid;
+  return grid?.active===true ? (grid.connected===true ? 2 : 1) : 0;
+}
+export function sceneLayerVisible(group,renderer){
+  if(!mapLayerVisible(group,renderer.rig))return false;
+  if(!group.tiledSignal&&!group.tiledScenario)return true;
+  if(renderer.model!==renderer.outdoorModel||!renderer.model.tiledLook)return false;
+  if(group.tiledSignal==='east-distribution')return !!renderer.gridRestored;
+  if(group.tiledSignal==='north-watch')return northWatchStage(renderer)===2;
+  return !group.tiledSignal&&group.tiledScenario==='north-watch'&&northWatchStage(renderer)>0;
+}
+
 // Tree cards are already grouped by texture and material. Only an opaque
 // texel in front of the local survivor wins the depth/stencil test: the
 // fragment shader discards transparent margins before they can mark it.
@@ -594,7 +610,7 @@ class OfflineRenderer{
     gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.atlas);gl.uniform1i(u.mapImage,3);
     gl.uniform2f(u.footRight,this.rig.right[0],this.rig.right[2]);
     for(const g of this.groups){
-      if(!mapLayerVisible(g,this.rig)||(g.tiledSignal&&(!look||!this.gridRestored)))continue;
+      if(!sceneLayerVisible(g,this))continue;
       gl.uniform1i(u.circuitLight,g.tiledSignal?1:0);
       const image=this.model.tiledAssets?.[g.tiledAsset];
       gl.uniform1i(u.mapImageMode,image?g.tiledTextureMode:0);
@@ -696,7 +712,7 @@ export function bindThreeGroundMaterial(material,texture,terrain){
 
 class ThreeRenderer{
   constructor(canvas,model,rig){const T=THREE;this.name='Three.js r'+T.REVISION;this.canvas=canvas;this.rig=rig;this.renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.scene=new T.Scene();this.scene.background=new T.Color('#29332e');this.camera=new T.OrthographicCamera();this.cameraBasis=new T.Matrix4();this.hemi=new T.HemisphereLight(0xe8e8d6,0x686d58,1.75);this.scene.add(this.hemi);this.sun=new T.DirectionalLight(0xfff0d2,2);this.sun.position.set(-360,650,660);this.sun.target.position.set(0,3,420);this.sun.castShadow=true;Object.assign(this.sun.shadow.camera,{left:-370,right:370,bottom:-370,top:370,near:10,far:1500});this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.bias=-.0003;this.scene.add(this.sun,this.sun.target);this.staticGroup=new T.Group();this.scene.add(this.staticGroup);this.atlasData=decodeCaizhiAtlas();this.outdoorModel=model;this.setModel(model);this.dynamic=null;this.shadows=true;this.lightness=1;this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];}
-  setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const hasVC=!!(g.color&&g.color.length===g.pos.length);if(hasVC)geom.setAttribute('color',new T.BufferAttribute(g.color,3));const mesh=new T.Mesh(geom,new T.MeshStandardMaterial({color:hasVC?0xffffff:new T.Color().fromArray(g.color),vertexColors:hasVC,roughness:.88,side:T.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.groundSurface=model===this.outdoorModel&&groundSurfaceName(g.name);mesh.userData.circuitGroup=g;if(this.terrain&&mesh.userData.groundSurface)bindThreeGroundMaterial(mesh.material,this.terrainTexture,this.terrain);this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
+  setModel(model){if(this.model===model)return;const T=THREE;for(const mesh of [...this.staticGroup.children]){this.staticGroup.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}for(const g of model.groups){const geom=new T.BufferGeometry();geom.setAttribute('position',new T.BufferAttribute(g.pos,3));geom.setAttribute('normal',new T.BufferAttribute(g.normal,3));geom.setIndex(new T.BufferAttribute(g.idx,1));const hasVC=!!(g.color&&g.color.length===g.pos.length);if(hasVC)geom.setAttribute('color',new T.BufferAttribute(g.color,3));const mesh=new T.Mesh(geom,g.tiledSignal==='north-watch'?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({color:hasVC?0xffffff:new T.Color().fromArray(g.color),vertexColors:hasVC,roughness:.88,side:T.DoubleSide}));mesh.castShadow=!(g.tiledSignal||g.tiledScenario);mesh.receiveShadow=true;mesh.userData.groundSurface=model===this.outdoorModel&&groundSurfaceName(g.name);mesh.userData.circuitGroup=g;if(this.terrain&&mesh.userData.groundSurface)bindThreeGroundMaterial(mesh.material,this.terrainTexture,this.terrain);this.staticGroup.add(mesh);}const c=model.center||[0,3,420];this.sun.position.set(c[0]-360,c[1]+647,c[2]+240);this.sun.target.position.fromArray(c);this.model=model;}
   setGroundMaterial(terrain){
     this.terrainTexture?.dispose();
     this.terrain=terrain;
@@ -709,7 +725,7 @@ class ThreeRenderer{
     }
   }
   setDynamic(parts){const T=THREE;if(this.dynamic){this.scene.remove(this.dynamic);this.dynamic.geometry.dispose();this.dynamic.material.dispose()}const d=mergeParts(parts),g=new T.BufferGeometry();for(const [k,a]of[['position',d.pos],['normal',d.normal],['color',d.color]])g.setAttribute(k,new T.BufferAttribute(a,3));g.setIndex(new T.BufferAttribute(d.idx,1));this.dynamic=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.9}));this.dynamic.castShadow=true;this.scene.add(this.dynamic)}
-  render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;configureThreeCamera(this.camera,this.cameraBasis,r,w/h);for(const mesh of this.staticGroup.children){const group=mesh.userData.circuitGroup;if(group?.tiledSignal)mesh.visible=this.model===this.outdoorModel&&!!this.gridRestored&&mapLayerVisible(group,r);}const ln=this.lightness??1;if(this.hemi)this.hemi.intensity=1.75*Math.max(0.16,ln);this.sun.intensity=2*Math.max(0.08,ln);this.scene.background.setRGB(0.16*ln,0.20*ln,0.18*ln);this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
+  render(){const c=this.canvas,w=c.clientWidth,h=c.clientHeight;this.renderer.setSize(w,h,false);const r=this.rig;configureThreeCamera(this.camera,this.cameraBasis,r,w/h);for(const mesh of this.staticGroup.children){const group=mesh.userData.circuitGroup;if(group?.tiledSignal||group?.tiledScenario)mesh.visible=sceneLayerVisible(group,this);}const ln=this.lightness??1;if(this.hemi)this.hemi.intensity=1.75*Math.max(0.16,ln);this.sun.intensity=2*Math.max(0.08,ln);this.scene.background.setRGB(0.16*ln,0.20*ln,0.18*ln);this.renderer.shadowMap.enabled=this.shadows;this.renderer.render(this.scene,this.camera)}
 }
 function preferThree(){return Promise.resolve(false)}
 
@@ -744,7 +760,7 @@ class SoftwareRenderer{
   const S=new Float64Array(3),T=new Float64Array(3),D=new Float64Array(3);
   const ramps=new Map();
   let faces=0;const localTerrain=!depthOnly&&groups===this.groups&&this.model===this.outdoorModel?this.terrain:null;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){
-  if(depthOnly?(g.tiledSignal||(g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north'):(!mapLayerVisible(g,this.rig)||g.tiledSignal&&(this.model!==this.outdoorModel||!this.gridRestored)))continue;
+  if(depthOnly?(g.tiledSignal||(g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north'):!sceneLayerVisible(g,this))continue;
   const image=this.model.tiledAssets?.[g.tiledAsset],map=image?this.mapTextureFor(image):null;
   const p=g.pos,n=g.normal,ix=g.idx,col=g.color,uv=g.uv;
   // Rings and fans supply a triangle list; map meshes can reuse vertices.
@@ -776,7 +792,8 @@ class SoftwareRenderer{
     const vx=p[a]-px,vz=p[a+2]-pz,vd=Math.hypot(vx,vz);
     if(vd>5.2){const al=(vx*fx+vz*fz)/(vd*(Math.hypot(fx,fz)||1));if(al<-0.1)coneMult=0.68;}
   }
-  const light=(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness*coneMult,pack=(f,src=baseCol)=>{const rgb=src.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly?0:pack(1),shade=depthOnly?0:pack(.71);
+  const luminous=g.tiledSignal==='north-watch';
+  const light=(luminous?.94:(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness)*coneMult,pack=(f,src=baseCol)=>{const rgb=src.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly?0:pack(1),shade=depthOnly||luminous?lit:pack(.71);
   let ramp;
   if(!depthOnly&&map&&g.tiledTextureMode===2&&(x1-x0+1)*(y1-y0+1)>=1024){
     ramp=ramps.get(light);
@@ -809,7 +826,7 @@ class SoftwareRenderer{
     }
     pixels[i]=color}}
   }}if(!depthOnly)this.faceCount=faces}
-  render(){const c=this.canvas,w=c.clientWidth,h=Math.max(1,c.clientHeight);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update();this.key=''}const key=[w,h,...this.rig.target,this.rig.yaw,this.rig.pitch,this.rig.height,this.lightness,this.shadows,!!this.gridRestored].join('|');if(key!==this.key){this.baseDepth=new Float32Array(w*h).fill(Infinity);this.baseImage=new ImageData(w,h);this.basePixels=new Uint32Array(this.baseImage.data.buffer);this.basePixels.fill(0xff2e3329);this.raster(this.groups,this.rig.vp,w,h,this.baseDepth,this.basePixels);this.key=key;this.staticPaints++}const pixels=new Uint32Array(this.basePixels),depth=new Float32Array(this.baseDepth);this.raster(this.dynamic,this.rig.vp,w,h,depth,pixels);this.ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),w,h),0,0)}
+  render(){const c=this.canvas,w=c.clientWidth,h=Math.max(1,c.clientHeight);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update();this.key=''}const key=[w,h,...this.rig.target,this.rig.yaw,this.rig.pitch,this.rig.height,this.lightness,this.shadows,!!this.gridRestored,northWatchStage(this)].join('|');if(key!==this.key){this.baseDepth=new Float32Array(w*h).fill(Infinity);this.baseImage=new ImageData(w,h);this.basePixels=new Uint32Array(this.baseImage.data.buffer);this.basePixels.fill(0xff2e3329);this.raster(this.groups,this.rig.vp,w,h,this.baseDepth,this.basePixels);this.key=key;this.staticPaints++}const pixels=new Uint32Array(this.basePixels),depth=new Float32Array(this.baseDepth);this.raster(this.dynamic,this.rig.vp,w,h,depth,pixels);this.ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),w,h),0,0)}
 }
 
 export {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree};

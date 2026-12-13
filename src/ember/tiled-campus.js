@@ -3,6 +3,7 @@ import {makeGalleryPicker} from './tiled-gallery-pick.js';
 import {makeObservatory,OBSERVATORY_IDS} from './tiled-look-observatory.js';
 import {makeNursery,NURSERY_IDS} from './tiled-look-nursery.js';
 import {makeSouthTeaching,SOUTH_TEACHING_IDS} from './tiled-look-south-teaching.js';
+import {makeNorthWatch} from './tiled-look-north-watch.js';
 import {makeNorthTeaching,NORTH_TEACHING_IDS} from './tiled-look-north-teaching.js';
 import {makeEastBanners} from './tiled-look-east-banners.js';
 import {makeEastExhibits} from './tiled-look-east-exhibits.js';
@@ -381,7 +382,7 @@ function mergeLookParts(makeBox,parts=sceneDetail,tiledSignal){
 function combineMeshes(groups){
   const bins=new Map(),result=[];
   for(const g of groups){
-    if(!g.tiledAsset){result.push(g);continue;}
+    if(!g.tiledAsset||g.tiledSignal||g.tiledScenario){result.push(g);continue;}
     const key=[g.tiledAsset,g.tiledView,g.tiledTextureMode,!!g.billboard,g.tiledCastShadow,g.tiledMaterial].join('|');
     if(!bins.has(key))bins.set(key,[]);
     bins.get(key).push(g);
@@ -410,7 +411,11 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   if(assets[SOUTH_VERGE_ART]&&assets[art.ground])groups.push(makeNorthLip(worldFromPixel,art.ground));
   if(assets[art.ground])groups.push(makeEastTrail(worldFromPixel,art.ground));
   const northHall=assets[northAsset]&&NORTH_TEACHING_IDS.every(id=>world.buildings.some(b=>b.id===id));
-  if(northHall)groups.push(...makeNorthTeaching(worldFromPixel,northAsset,world.buildings).groups);
+  if(northHall){
+    const school=makeNorthTeaching(worldFromPixel,northAsset,world.buildings);
+    groups.push(...school.groups);
+    if(options.northWatch)groups.push(...makeNorthWatch(worldFromPixel,northAsset,school.watchBays));
+  }
   const clusters=[[OBSERVATORY_IDS,makeObservatory],[SOUTH_TEACHING_IDS,makeSouthTeaching],[NURSERY_IDS,makeNursery]];
   const elevated=[],specific=new Set();
   for(const [ids,build] of clusters){
@@ -503,7 +508,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
     sourceSpriteCount:options.sprites?.length??0,volumeCount:world.buildings.length,lookPartCount:sceneDetail.length,distributionParts:TILED_DISTRIBUTION_PARTS.length,distributionLights:TILED_DISTRIBUTION_LIGHTS.length,eastCoverParts:TILED_EAST_CABINET_PARTS.length,standAidParts:TILED_STAND_AID_PARTS.length,dormThresholdParts:TILED_DORM_THRESHOLD_PARTS.length};
 }
 
-export async function loadTiledCampus(baseUrl,makeBox){
+export async function loadTiledCampus(baseUrl,makeBox,{northWatch=false}={}){
   const base=baseUrl+TILED_PATH;
   const [manifest,buildings,bindings,spriteAtlas]=await Promise.all([
     fetchJSON(base+'r277-world.json'),fetchJSON(base+'buildings.json'),
@@ -516,7 +521,7 @@ export async function loadTiledCampus(baseUrl,makeBox){
   const pages=spriteAtlas.pages.map(x=>typeof x==='string'?x:x.file);
   const names=[WEST_DUTY_FLOOR,STAND_A_ART,STAND_B_ART,CROSSCOURT_ART,DORM_PROMENADE_ART,SOUTH_VERGE_ART,EAST_TWIN_ART,art.northReference,art.ground,art.unraisedArchitecture,art.originalProps,buildingAtlas,TILED_EAST_CABINET_GROUND.file,...pages,...(look?.patches??[]).map(p=>p.file),look?.weather?.file].filter(Boolean);
   const assets=Object.fromEntries(await Promise.all(names.map(async file=>[file,await loadImage(base+file)])));
-  return {world,model:buildTiledModel(world,assets,makeBox,{buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites,look}),
+  return {world,model:buildTiledModel(world,assets,makeBox,{northWatch,buildingAtlas,atlasSize:buildings.materialAtlas.size,sprites:spriteAtlas.sprites,look}),
     mapImage:assets[art.northReference]};
 }
 
