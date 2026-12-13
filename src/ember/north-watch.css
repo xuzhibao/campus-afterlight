@@ -1,0 +1,47 @@
+/* A stamped return slip caught in the cover binding, outside the roster. */
+.watch-print #btn-north-watch {
+ position:absolute;right:0;z-index:2;bottom:26%;min-height:62px;height:auto;
+ padding:9px 49px 9px 25px;text-align:left;letter-spacing:.09em;border:0;
+ background:var(--noise-bg),linear-gradient(118deg,#efe0b8,#b8a479);
+ color:#172f2c;border-radius:0;border-block:1px solid #fbdf99;
+ clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);
+}
+#btn-north-watch::before {content:'';position:absolute;left:14px;top:5px;bottom:5px;border-left:2px dashed #a25c43}
+#btn-north-watch small,#btn-north-watch strong {display:block}
+#btn-north-watch strong {font:800 17px/1.35 var(--font);letter-spacing:.15em}
+#btn-north-watch small {font-size:11px;color:#69432c;margin-bottom:3px}
+#btn-north-watch kbd {position:absolute;right:12px;top:18px;background:#223632;color:#f7dfa0;padding:2px 6px}
+.watch-print #btn-north-watch:hover {background:#fae6ac}
+.watch-print #btn-north-watch:focus-visible {box-shadow:inset 0 0 0 4px #bb6330;background:#ffeac2}
+.watch-print #btn-north-watch:active {background:#bba276}
+.north-roll {border-block:1px solid #546357;padding:0 12px 15px;background:#122320}
+.north-roll b {color:#f3d094;margin-top:15px}
+@media (max-width:720px) {
+ .watch-print #btn-north-watch {bottom:12%;padding-block:5px;min-height:46px}
+ #btn-north-watch strong {font-size:14px}
+ #btn-north-watch kbd {top:12px}
+}
+.tiled-campus #quest-tracker:has(#north-card) {
+ background:var(--noise-bg),linear-gradient(107deg,#1a2e2afb,#0e1c1eee);border-left-color:#cb9b59;
+}
+#north-card [data-north-lights] {display:inline-flex;gap:5px;align-items:center;color:#829284}
+#north-card[data-lit=true] [data-north-lights] {color:#ffcb6f}
+#north-card[data-phase=lost] [data-north-lights],#north-card[data-phase=defend] .qt-title {color:#ef997a}
+#north-card .qt-title {font-size:15px;letter-spacing:.025em;margin:5px 0;color:#ffdf9c}
+#north-card .qt-desc {color:#d9dbc9;font-size:12px;min-height:35px}
+#north-card .qt-actions button,[data-north-order] {
+ min-height:33px;height:auto;white-space:nowrap;font:bold 12px var(--font);letter-spacing:normal;cursor:pointer;
+ background:#31433a;color:#edebd7;border:1px solid #667a61;border-radius:0;padding:5px 7px;
+}
+#north-card [data-north-go],[data-north-order]:enabled {background:#dcc08b;color:#172821;border-color:#ffda95}
+#north-card [data-north-go] {flex:1.55}
+#north-card .qt-actions button:hover,[data-north-order]:hover:enabled {color:#112422;background:#ffe5a1;border-color:#fff1c8}
+#north-card .qt-actions button:active,[data-north-order]:active:enabled {background:#ac935f}
+#north-card button:focus-visible,[data-north-order]:focus-visible {outline:2px solid #f9dd9b;outline-offset:1px}
+.tactical-map-caption:has([data-north-order]) {display:flex;gap:4px;justify-content:space-between;align-items:center;letter-spacing:normal}
+[data-north-report] {color:#e6d19d}
+[data-north-order]:disabled {cursor:default;color:#b8c8b9;background:#1e2b29}
+@media (max-height:560px) {
+ #north-card .qt-title {font-size:14px;margin:4px 0}
+ #north-card .qt-desc {margin-bottom:5px}
+}

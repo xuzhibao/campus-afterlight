@@ -1,3 +1,4 @@
+import {fitsNorthSlot} from './north-watch.js';
 import {tiledBuildingOrders} from './tiled-building-orders.js';
 import {DORM_STUDY,dormStudySearched} from './tiled-dorm-study.js';
 import {fieldNoteRecorded} from './tiled-field-note.js';
@@ -27,6 +28,7 @@ export function tiledRegisterSites(buildings){
 // two sources. Looking at a building or a public pin does not fill a page.
 export function tiledRegisterFolio(sites,state){
  const receipts=[];
+ if(state?.northWatch?.receipt&&fitsNorthSlot(state,true))receipts.push(['north','北楼归灯','北楼全员归队 · 南廊两人已回公告栏前场']);
  if(fieldNoteRecorded(state))receipts.push(['relay','西侧旧中继','巡检条已抄录']);
  if(aidCacheIssued(state))receipts.push(['stand','田径场西看台','已从铁盒领取急救包']);
  if(westWatchLinked(state))receipts.push(['watch','西台值守室','孤岛残响 · 西台已接通']);
@@ -40,8 +42,10 @@ export function tiledRegisterFolio(sites,state){
 // A lamp inspection in hand is not a signed return. Compare filing times,
 // not the order of the printed rows or when the survivor first saw the lamp.
 export function latestRegisterReceipt(state){
+ const north=state?.northWatch?.receipt&&fitsNorthSlot(state,true)?state.northWatch.receipt:null;
  const west=westWatchLinked(state)?state.westWatch:null;
  const east=eastReceipt(state)?.filed;
+ if(north&&[west,east].every(r=>!r||north.day>r.day||north.day===r.day&&north.minute>=r.minute))return 'north';
  if(!east)return west?'watch':null;
  if(!west||east.day>west.day||east.day===west.day&&east.minute>=west.minute)return 'east';
  return 'watch';

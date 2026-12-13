@@ -5,7 +5,8 @@
 // key, then writes the campus main key. It checks the campus RUN/RESULT keys
 // without parsing or clearing them, never reads or writes the legacy character
 // keys, and never removes any key.
-import {CAMPUS_SAVE_KEY} from './persistence.js';
+import {fitsNorthSlot} from './north-watch.js';
+import {CAMPUS_SAVE_KEY,IS_NORTH_WATCH} from './persistence.js';
 
 // Mirrors the scoped campus keys owned by dungeon-ledger.js; these are not the
 // legacy afterlight RUN/RESULT keys.
@@ -40,6 +41,7 @@ export function readCampusEpoch(state) {
 
 function assertCampus(state, label) {
   if (!isObject(state)) throw new Error(label + '不是校园存档对象。');
+  if (!fitsNorthSlot(state,IS_NORTH_WATCH)) throw new Error('北楼值守使用独立值守簿。');
   if (state.version !== 3) throw new Error(label + '不是校园存档 v3。');
   if (!isObject(state.player)) throw new Error(label + '缺少角色位置。');
   if (!Array.isArray(state.bag)) throw new Error(label + '缺少背包列表。');

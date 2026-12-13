@@ -1,5 +1,6 @@
 // A title page may inspect the R277 slot. Only a player entering the world takes the pen.
 import {newCampusEpoch,readCampusEpoch} from './campus-restore-store.js';
+import {fitsNorthSlot,NORTH_KEY} from './north-watch.js';
 import {TILED_ID} from './tiled-campus.js';
 
 export const ARCHIVE_HANDOFF='这份值守簿已在另一个窗口继续。';
@@ -19,6 +20,8 @@ export function takeTiledArchive(storage,key,titleRaw,{fresh=null,newEpoch=newCa
  if(fresh&&latest!==titleRaw)throw Error(ARCHIVE_CHANGED);
  const previous=latest===null?null:JSON.parse(latest),oldEpoch=previous?assertRecord(previous):'';
  const row=fresh||previous;assertRecord(row);
+ const north=key===NORTH_KEY;
+ if(!fitsNorthSlot(row,north)||previous&&!fitsNorthSlot(previous,north))throw Error('请按封面班次调阅值守簿。');
  const epoch=newEpoch(oldEpoch),raw=JSON.stringify({...row,campusEpoch:epoch});
  if(storage.getItem(key)!==latest)throw Error(ARCHIVE_CHANGED);
  storage.setItem(key,raw);
