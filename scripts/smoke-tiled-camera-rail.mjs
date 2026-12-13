@@ -28,6 +28,22 @@ const measure=(p,selectors,sweep=[])=>p.evaluate(({selectors,sweep})=>Object.fro
  }
  return [selector,{x,y,left:b.left,right:b.right,top:b.top,bottom:b.bottom,centerHit:ok(x,y),seen,total,labelFits}];
 })),{selectors,sweep});
+const barriers=['#location','#clock','#toolrail','#views','#camera-angles','#bottomhud','#causal-hud','#quest-tracker'];
+async function guideClearance(p) {
+ const keys=['#tutorial-hud','.watch-hint .tut-step span:first-child','.watch-hint .tut-step span+span','#tut-skip-btn'];
+ const rect=await measure(p,[...keys,...barriers]);
+ const slip=rect['#tutorial-hud'];
+ for(const k of barriers){
+  const box=rect[k];
+  assert.ok(slip.right<=box.left||box.right<=slip.left||slip.bottom<=box.top||box.bottom<=slip.top,'guide over '+k);
+ }
+ for(const k of keys.slice(1)){
+  const box=rect[k];
+  assert.ok(box.left>=slip.left&&box.right<=slip.right&&box.top>=slip.top&&box.bottom<=slip.bottom&&box.centerHit,'clipped guide: '+k);
+ }
+ assert.ok(rect['#camera-angles'].bottom<rect['#bottomhud'].top,'camera over survivor');
+ return rect;
+}
 async function click(p,selector){const r=(await measure(p,[selector]))[selector];assert.equal(r.centerHit,true,selector);await p.mouse.click(r.x,r.y);return r;}
 async function checkSelection(p,mode){
  const selector='#views [data-view="'+mode+'"].active[aria-pressed="true"]';
@@ -36,7 +52,7 @@ async function checkSelection(p,mode){
 }
 let ctx;
 try{
- for(const [width,height] of [[854,480],[1366,768],[1160,690],[768,480]]) {
+ for(const [width,height] of [[640,360],[720,405],[854,480],[1366,768],[1160,690],[768,480]]) {
   ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:'zh-CN'});
   assert.deepEqual((await ctx.storageState()).origins,[]);
   const p=await ctx.newPage(),r={width,height}; results.push(r);
@@ -59,8 +75,13 @@ try{
   r.hits=Object.fromEntries(controls.map(s=>[s,boxes[s]]));
   for(const s of controls){const info=r.hits[s];assert.equal(info.seen,info.total,s);assert.ok(info.total>0&&info.centerHit,s);if(s.startsWith('[data-view='))assert.ok(info.labelFits,s+' label clipped');}
   const group=boxes['#views'],angles=boxes['#camera-angles'],guide=boxes['#tutorial-hud'];
-  assert.ok(group.bottom<angles.top&&angles.bottom<guide.top);
-  assert.equal(group.left,guide.left);assert.equal(angles.right,guide.right);
+  assert.ok(group.bottom<angles.top);
+  r.guide=await guideClearance(p);
+  if(height<=435)assert.ok(guide.bottom<group.top);
+  else{
+   assert.ok(angles.bottom<guide.top);
+   assert.equal(group.left,guide.left);assert.equal(angles.right,guide.right);
+  }
   const gap={x:group.x,y:(group.bottom+angles.top)/2};
   r.gap=await p.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id,gap);
   assert.equal(r.gap,'world');
@@ -68,6 +89,7 @@ try{
   await p.locator('#camera-quarter-turn:disabled').waitFor({state:'attached',timeout:45000});
   // Test all four margins, including the chest and tutorial at 1160x690.
   await p.locator('#playerlabel.atlas-pin').waitFor();
+  r.sheetGuide=await guideClearance(p);
   r.sheet=await p.evaluate(()=>{
    const rail=Number(getComputedStyle(document.querySelector('#hud')).getPropertyValue('--atlas-clearance'));
    const tile=Math.min(innerHeight/(120*1.06),(innerWidth-2*rail)/88);
@@ -97,6 +119,7 @@ try{
   await click(p,'[data-angle=dimetric]');await click(p,'#camera-quarter-turn');
   await p.locator('#camera-bearing').filter({hasText:'135°'}).waitFor({timeout:45000});
   assert.match(await p.locator('#tutorial-hud .watch-hint').textContent(),/点金色路签步行.*到站 E.*急救包 5/);
+  r.turnGuide=await guideClearance(p);
   await p.screenshot({path:resolve(out,width+'-01-guide.png'),timeout:90000});
   await click(p,'#tut-skip-btn');await p.locator('#tutorial-hud').waitFor({state:'hidden'});
   await click(p,'[data-view=full]');await checkSelection(p,'full');r.closed=await click(p,'[data-view=follow]');await checkSelection(p,'follow');
@@ -114,4 +137,4 @@ try{
  await writeFile(resolve(out,'camera-rail.json'),JSON.stringify({chunks:[...chunks],results,errors},null,2)+'\n');
  if(ctx)await ctx.close();await browser.close();
 }
-console.log('R277: guide open/closed, six camera controls, native keyboard and fixed feet verified in four fresh viewports.');
+console.log('R277: guide open/closed, six camera controls, native keyboard and fixed feet verified in six fresh viewports.');

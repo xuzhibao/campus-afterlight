@@ -123,8 +123,8 @@
   }
   /* On the north sheet every tile must remain clickable. Fold the brass
      tab into the first line and keep the entire slip in the 260px gutter. */
-  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #camera-station > #tutorial-hud:has(.watch-hint) {
-    left:124px; width:130px; padding:5px 4px;
+  .tiled-campus #hud:has([data-view=full][aria-pressed=true]) #camera-station > #tutorial-hud:not(.hidden):has(.watch-hint) {
+    left:124px; width:130px; padding:2px 4px;display:grid;align-items:center;
     .watch-hint { display:grid;grid-template-columns:1fr auto;row-gap:1px; }
     .tut-step { display:contents; }
     .tut-step span+span { grid-column:1/-1; }
