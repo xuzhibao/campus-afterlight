@@ -4,7 +4,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const origin = 'http://127.0.0.1:17846/';
 const files = new Set(fs.readFileSync(path.join(__dirname, 'game-files.sha256'), 'utf8').trim().split('\n').map(line => '/' + line.slice(68)));
-const mime = {html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',json:'application/json',svg:'image/svg+xml',png:'image/png',webp:'image/webp',glb:'model/gltf-binary',gz:'application/gzip',txt:'text/plain; charset=utf-8',md:'text/plain; charset=utf-8'};
+const mime = {html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',json:'application/json',svg:'image/svg+xml',png:'image/png',webp:'image/webp',glb:'model/gltf-binary',gz:'application/gzip',txt:'text/plain; charset=utf-8',sha256:'text/plain; charset=utf-8',md:'text/plain; charset=utf-8'};
 http.createServer((req, res) => {
   let key = new URL(req.url, origin).pathname;
   if (key === '/') key = '/index.html';
