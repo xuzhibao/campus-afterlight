@@ -1,4 +1,4 @@
-import {tiledFootFree,tiledLineClear,tiledNavClass,WALK,worldFromPixel} from './tiled-campus.js';
+import {tiledFootFree,tiledLineClear,tiledNavClass,WALK,BLOCKED,worldFromPixel} from './tiled-campus.js';
 import {WEST_RELAY_NOTE} from './tiled-field-note.js';
 import {WEST_STAND_AID} from './tiled-aid-cache.js';
 import {WEST_EXITS} from './tiled-west-retreat.js';
@@ -92,10 +92,29 @@ function eastWalkSign(world,p){
  const r=world.nav.cell/2;
  return signs.find(({foot:[x,z]})=>(p.x-x)**2+(p.z-z)**2<r*r)?.label;
 }
+// Three roof volumes share one stepped obstruction. Its native edge projects
+// past the main roof by two rows north and one column west, then turns into
+// the R275 east recess. Name one walkable cell around the actual blocked
+// footprint, including corners, without taking the old garden or depot.
+function observatoryWalk(world,{x,z}){
+ const {nav}=world,{origin,cell,grid,width}=nav;
+ const i=Math.floor((x-origin[0])/cell),j=Math.floor((z-origin[1])/cell);
+ if(i<5||i>20||j<14||j>32||grid[j*width+i]!==WALK||!tiledFootFree(nav,x,z))return;
+ const building=world.getBuilding('r277-visual-west-observatory-main-1');
+ if(!building||building.playableInterior)return;
+ for(let row=Math.max(15,j-1);row<=Math.min(31,j+1);row++)
+  for(let col=Math.max(6,i-1);col<=Math.min(19,i+1);col++){
+   if(grid[row*width+col]!==BLOCKED)continue;
+   const side=j===14?'北侧':j===32?'南侧':i<=6?'西侧':'东侧';
+   return {building,label:building.name+' · '+side};
+  }
+}
 // The only walk behind the north block is row 3, between the campus
 // boundary and two blocked rows. Its centre lies exactly 2.5 cells back.
 const rearRow=[worldFromPixel(0,96)[1],worldFromPixel(0,128)[1]];
 function besideWall(world,p){
+ const west=observatoryWalk(world,p);
+ if(west)return west;
  const cell=world.nav.cell;
  let closest=null,best=Infinity;
  for(const b of world.buildings){
@@ -115,10 +134,10 @@ function besideWall(world,p){
  }
  return closest;
 }
-// The closed teaching block is a survey landmark, never a new door.
+// Closed academic landmarks answer only after all real interactions.
 export function teachingWallNotice(world,p){
  const wall=besideWall(world,p);
- if(wall?.building.clusterId==='teaching-north'&&!wall.building.playableInterior)
+ if(wall&&['teaching-north','west-observatory'].includes(wall.building.clusterId)&&!wall.building.playableInterior)
   return wall.label+'｜楼门封闭，沿外墙巡察';
 }
 export function tiledFootPlace(world,p,atStudyPorch=false){
