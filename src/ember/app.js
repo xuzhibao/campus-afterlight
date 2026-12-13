@@ -15,7 +15,7 @@ import {buildingWatch,returnKey} from './tiled-inspection-watch.js';
 import './tiled-inspection-watch.css';
 import {attachFolioPulse,receiptWatchCue,firstBleedingSite} from './folio-pulse.js';
 import './folio-pulse.css';
-import {arrangeTiledCallouts} from './tiled-callouts.js';
+import {arrangeTiledCallouts,HOVER_GAP} from './tiled-callouts.js';
 import {tiledBuildingBadge,tiledFootPlace,teachingWallNotice} from './tiled-place-name.js';
 import {patrolAction,patrolStrip} from './tiled-patrol-strip.js';
 import './tiled-patrol-strip.css';
@@ -2950,7 +2950,7 @@ function setupWorld(){
   }else if(!drag&&!ui.path.length&&!ui.keys.size){
    const lookYaw=Math.atan2(ui.mouseWorld[0]-state.player.x,ui.mouseWorld[2]-state.player.z);
    state.player.yaw=lerpAngle(state.player.yaw??0,lookYaw,0.18);
-   const hov=$('#world-hover');if(hov&&performance.now()-(ui.lastHoverAt||0)>90){ui.lastHoverAt=performance.now();const hh=pickWorld(e.clientX,e.clientY);if(hh&&hh.kind!=='ground'&&hh.obj){const nm=tiledWorld&&hh.kind==='vehicle'?vehicleCallsign(hh.obj):hh.obj.name||buildingName(hh.obj);const tip=hh.kind==='zed'?'按住右键瞄准 + 左键挥砍':hh.kind==='container'?'左键走近 / [E] 搜刮':hh.kind==='portal'?'走近按 [E] 穿过边界':'右键菜单 / 左键交互';hov.innerHTML=`<b>${esc(nm)}</b><span>${tip}</span>`;hov.style.left=(e.clientX+14)+'px';hov.style.top=(e.clientY+14)+'px';hov.classList.remove('hidden');}else hov.classList.add('hidden');}
+   const hov=$('#world-hover');if(hov&&performance.now()-(ui.lastHoverAt||0)>90){ui.lastHoverAt=performance.now();const hh=pickWorld(e.clientX,e.clientY);if(hh&&hh.kind!=='ground'&&hh.obj){const nm=tiledWorld&&hh.kind==='vehicle'?vehicleCallsign(hh.obj):hh.obj.name||buildingName(hh.obj);const tip=hh.kind==='zed'?'按住右键瞄准 + 左键挥砍':hh.kind==='container'?'左键走近 / [E] 搜刮':hh.kind==='portal'?'走近按 [E] 穿过边界':'右键菜单 / 左键交互';hov.innerHTML=`<b>${esc(nm)}</b><span>${tip}</span>`;hov.style.left=(e.clientX+HOVER_GAP)+'px';hov.style.top=(e.clientY+HOVER_GAP)+'px';hov.style.translate='';hov.classList.remove('hidden');}else hov.classList.add('hidden');}
    ui.dirty=true;
   }
   if(!drag)return;

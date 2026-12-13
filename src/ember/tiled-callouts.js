@@ -49,6 +49,18 @@ export function calloutSlot({x,y,width,height,rank,venue,aside},occupied,screen)
  return best;
 }
 
+// Keep the pointer and its pick ray fixed. The slip opens above the cursor
+// or on its left when the usual lower-right position would cover the walk.
+export const HOVER_GAP=14;
+export function worldHoverBox({left,top,width,height},occupied,screen){
+ const west=left-width-2*HOVER_GAP,above=top-height-2*HOVER_GAP;
+ const box=(x,y)=>({left:x,top:y,right:x+width,bottom:y+height});
+ const original=box(left,top);
+ const slots=[original,box(left,above),box(west,top),box(west,above)].filter(r=>
+  r.left>=GAP&&r.top>=GAP&&r.right<=screen.width-GAP&&r.bottom<=screen.height-GAP);
+ return slots.find(r=>!occupied.some(o=>hits(r,o)))??slots[0]??original;
+}
+
 const obstacles='#brand,#location,#toolrail,#clock,#views,#camera-angles,#tutorial-hud,#compass,#moodlerail,#quest-tracker,#causal-hud,#bottomhud,#footer,#queue,#edge-prompt,#toast.show,#world-hover,.win:not(.hidden)';
 const sites='#grid-site-label:not(.hidden),#aid-site-label:not(.hidden),#field-note-label:not(.hidden)';
 
@@ -68,9 +80,12 @@ export function arrangeTiledCallouts(tags,rig,player,protectedLamp=null){
  // One measure phase after text, font size and projected anchors have been
  // updated. This includes badge icons, borders and multi-scale CJK glyphs.
  const occupied=protectedLamp?[protectedLamp]:[];
+ let hover;
  for(const el of document.querySelectorAll(obstacles)){
   const box=el.getBoundingClientRect();
-  if(box.width&&box.height&&getComputedStyle(el).visibility==='visible')occupied.push(box);
+  if(!box.width||!box.height||getComputedStyle(el).visibility!=='visible')continue;
+  if(el.id==='world-hover')hover={el,width:box.width,height:box.height};
+  else occupied.push(box);
  }
  const screen={width:rig.canvas.clientWidth,height:rig.canvas.clientHeight};
  const foot=rig.project([player.x,3.25,player.z]),head=rig.project([player.x,5.85,player.z]);
@@ -79,6 +94,15 @@ export function arrangeTiledCallouts(tags,rig,player,protectedLamp=null){
  for(const tag of tags){
   const box=tag.el.getBoundingClientRect();
   tag.width=box.width;tag.height=box.height;tag.venue=tag.el.dataset.venue;
+ }
+ if(hover){
+  const {el,width,height}=hover;
+  // Read the pointer's original offset, never the previous frame's slip.
+  const left=parseFloat(el.style.left),top=parseFloat(el.style.top);
+  const rect=worldHoverBox({left,top,width,height},occupied,screen);
+  const dx=rect.left-left,dy=rect.top-top;
+  el.style.translate=dx||dy?dx+'px '+dy+'px':'';
+  occupied.push(rect);
  }
  placeTiledCallouts(tags,occupied,screen);
  for(const {el,slot,width,height} of tags){

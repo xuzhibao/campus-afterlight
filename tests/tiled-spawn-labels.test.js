@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CameraRig} from '../src/ember/camera-rig.js';
-import {foldCallout,placeTiledCallouts} from '../src/ember/tiled-callouts.js';
+import {foldCallout,placeTiledCallouts,worldHoverBox,HOVER_GAP} from '../src/ember/tiled-callouts.js';
 import {worldFromPixel,prepareTiledWorld,wireTiledServices,seedTiledActors} from '../src/ember/tiled-campus.js';
 import {createInitialPzState} from '../src/ember/pz-survival.js';
 import {WEST_RELAY_NOTE} from '../src/ember/tiled-field-note.js';
@@ -44,7 +44,7 @@ test('the first watch has one full caption; the relay and survivor share no pixe
  for(let i=0;i<4;i++){
   const hero=survivor(rig,start);
   const site={...project(rig,worldFromPixel(...WEST_RELAY_NOTE.footPx),8.9),rank:6,width:80.016,height:25.391};
-  const npc={...project(rig,[shelter.x,shelter.z],7.8),rank:3,kind:'service',width:46,height:19,aside:true};
+  const npc={...project(rig,[shelter.x,shelter.z],7.8),rank:3,kind:'service',width:44.28125,height:19,aside:true};
   const van={...project(rig,[ambulance.x,ambulance.z],6.3),rank:2,kind:'vehicle',width:26,height:20};
   const tags=[npc,van,hero,site],anchors=tags.map(t=>[t,t.x,t.y]);
   const obstacles=[...hud,head(rig,start)];
@@ -134,4 +134,22 @@ test('the folded head marker clears all five faces of the live east lamp at thre
    }
   }
  }
+});
+
+test('held hover over the ambulance clears the survivor and HUD; Lin Che keeps his natural slip',()=>{
+ const rig=camera(start);
+ const obstacles=[...hud,head(rig,start)];
+ const car={left:324+HOVER_GAP,top:185+HOVER_GAP,width:171.140625,height:47.328125};
+ const service={left:417+HOVER_GAP,top:240+HOVER_GAP,width:121.453125,height:47.328125};
+ const above=worldHoverBox(car,obstacles,screen);
+ assert.equal(above.bottom,185-HOVER_GAP);assert.equal(above.left,car.left);
+ assert.ok(obstacles.every(o=>clear(above,o)));
+ assert.deepEqual(worldHoverBox(car,obstacles,screen),above);
+ const below=worldHoverBox(service,obstacles,screen);
+ assert.equal(below.left,service.left);assert.equal(below.top,service.top);
+ const nearEdge=worldHoverBox({...car,left:700},obstacles,screen);
+ assert.ok(nearEdge.right<=screen.width-4);
+ const west=worldHoverBox({...car,left:700,top:400},obstacles,screen);
+ assert.equal(west.right,700-2*HOVER_GAP);
+ assert.ok(obstacles.every(o=>clear(west,o)));
 });
