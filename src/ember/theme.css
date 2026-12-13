@@ -456,17 +456,33 @@ img {
   #camera-angles button { min-height: 32px; padding-inline: 6px; }
 }
 
+/* The live bearing stays legible when only the turn action is unavailable. */
 #camera-quarter-turn {
   min-width: 58px;
-  font-family: var(--mono);
+  flex-direction: column;
+}
+
+#camera-angles #camera-quarter-turn { gap: 0; }
+
+#camera-bearing {
+  color: var(--text);
+  font: 700 12px/13px var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
+#camera-step {
+  color: var(--brass);
+  font-size: 10px;
+  line-height: 11px;
+}
+
 #camera-quarter-turn:disabled {
-  color: var(--muted);
-  opacity: .55;
+  opacity: 1;
+  filter: none;
   cursor: default;
 }
+
+#camera-quarter-turn:disabled #camera-step { color: var(--muted); }
 
 #camera-angles button:focus-visible {
   outline: 2px solid var(--brass);
