@@ -97,6 +97,20 @@ const [shoulderWest,shoulderNorth]=worldFromPixel(2048,1152);
 const [shoulderEast,shoulderSouth]=worldFromPixel(2080,1568);
 const [wreckWest,wreckNorth]=worldFromPixel(2016,1376);
 const wreckSouth=worldFromPixel(2016,1472)[1];
+// Canopy #117 follows the stone walk below South Teaching's east wall
+// setback (row 42), widening west at part 3. Its last foot is y=1516.
+// The gravel verge (#1299–1301) meets the shoulder below the wreck:
+// the 6×12 grass corner ends at the first brown road pixel, x=2022.
+const [stoneWest,treeNorth]=worldFromPixel(1936,1344);
+const [treeWest,treeTurn]=worldFromPixel(1920,1451);
+const [grassEast,grassNorth]=worldFromPixel(2022,1460);
+const treeSouth=worldFromPixel(1949,1516)[1];
+function onGalleryTreeWalk(nav,{x,z}){
+ if(z<treeNorth||z>=treeSouth)return false;
+ const west=z<treeTurn?stoneWest:treeWest;
+ const east=z<grassNorth?wreckWest:z<wreckSouth?grassEast:shoulderWest;
+ return x>=west&&x<east&&tiledFootFree(nav,x,z);
+}
 function onGalleryShoulder(nav,{x,z}){
  if(z<shoulderNorth||z>=shoulderSouth)return false;
  const west=z>=wreckNorth&&z<wreckSouth?wreckWest:shoulderWest;
@@ -174,6 +188,7 @@ export function tiledFootPlace(world,p,atStudyPorch=false){
  if(sign)return sign;
  if(p.x>=trailWest&&p.x<trailEast&&p.z>=trailNorth&&p.z<trailSouth&&tiledFootFree(world.nav,p.x,p.z))return '东沿步道';
  if(p.x>=galleryWest&&p.x<galleryEast&&p.z>=galleryNorth&&p.z<gallerySouth&&tiledFootFree(world.nav,p.x,p.z))return '东展廊西侧';
+ if(onGalleryTreeWalk(world.nav,p))return '东展廊树径';
  if(onGalleryShoulder(world.nav,p))return '东展廊西肩';
  const nearest=world.tactical.reduce((a,b)=>(b.x-p.x)**2+(b.z-p.z)**2<(a.x-p.x)**2+(a.z-p.z)**2?b:a);
  const westStop=nearest.id===351&&westStopAt(world.nav,p);
