@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
+    "build:campus-play": "vite build --mode campus-play",
+    "preview:campus-play": "vite preview --mode campus-play --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.js",
     "audit:economy": "node scripts/audit-economy.mjs",

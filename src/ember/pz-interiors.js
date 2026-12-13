@@ -12,6 +12,7 @@
 //    - `Kenney Furniture Kit & Survival Kit` (CC0 / MIT): 6 full indoor cutaway suites
 
 import * as THREE from 'three';
+import {CAMPUS_PLAY} from './edition.js';
 import { createActor, createCrate, createBarricade, createSupplyCase } from '../models.js';
 
 const linCol = (rgb) => rgb.map(v => Math.pow(v / 255, 2.2));
@@ -417,7 +418,10 @@ export function getExistingAssetTemplates() {
 // ============================================================================
 // 12 Playable 3D Scenes Atlas (6 Outdoor/Wasteland/Underground + 6 Cutaway Interiors)
 // ============================================================================
-export const ALL_SCENES_ATLAS = [
+// The field evacuation prompt still resolves south_camp before retreating.
+export const ALL_SCENES_ATLAS = CAMPUS_PLAY ? [
+  {id: 'south_camp', category: 'outdoor', name: '西侧指挥所'},
+] : [
   // --- 6 Outdoor, Campus District, Wasteland & Underground 3D Maps ---
   {
     id: 'south_camp',
@@ -550,7 +554,7 @@ export const ALL_SCENES_ATLAS = [
   },
 ];
 
-export const MAP_EDGE_PORTALS = [
+export const MAP_EDGE_PORTALS = CAMPUS_PLAY ? [] : [
   { id: 'edge-north-lab', kind: 'edge', name: '⬆️ 北向主干道边界 (前往中区联合实验中心)', x: 61, z: 332, targetScene: 'central_lab', prompt: '按 [E] 穿过北向主干道边界 → 进入「02 · 中区联合实验中心与中央广场」' },
   { id: 'edge-north-acad', kind: 'edge', name: '↖️ 北西林荫道边界 (前往北区教学楼与图书馆)', x: -18, z: 332, targetScene: 'north_acad', prompt: '按 [E] 穿过北西林荫道边界 → 进入「03 · 北区尚学/尚知教学楼群与图书馆」' },
   { id: 'edge-west-stadium', kind: 'edge', name: '⬅️ 西侧环路边界 (前往西区大型体育馆)', x: -102, z: 365, targetScene: 'west_stadium', prompt: '按 [E] 穿过西侧环路边界 → 进入「04 · 西区大型体育馆与田径运动场」' },
@@ -562,7 +566,7 @@ export const MAP_EDGE_PORTALS = [
   { id: 'door-workshop', kind: 'door', name: '🚪 实训车间门廊 (进入军械工坊/强化站剖面)', x: 209, z: 456.5, targetScene: 'indoor_workshop', prompt: '按 [E] 拉开实训车间铁门 → 进入「11 · 军械改装工坊与超频强化站剖面」' },
   { id: 'door-library', kind: 'door', name: '🚪 综合图书分馆门廊 (进入藏书架与阅览室剖面)', x: 209, z: 365.5, targetScene: 'indoor_library', prompt: '按 [E] 推开图书分馆木门 → 进入「12 · 藏书架迷宫与阅览大厅剖面」' },
 ];
-export const OUTDOOR_LANDMARKS = [
+export const OUTDOOR_LANDMARKS = CAMPUS_PLAY ? [] : [
   { id: 'lm-dorm08', name: '八号宿舍安全屋 (客厅/浴室剖面)', x: 23, z: 421, desc: '幸存者主营地，含客厅瓦卢电视、厨房与蓝砖浴室' },
   { id: 'lm-dining', name: '南区学生食堂 (堂食大厅/冷库剖面)', x: -149, z: 431, desc: '三层学生食堂，内设打饭窗口、快餐桌群与步入式冷库' },
   { id: 'lm-clinic', name: '校医院急诊中心 (病房/手术室剖面)', x: 108, z: 442, desc: '战地急诊室，内设病床、无影灯手术台与急救药品柜' },
@@ -842,7 +846,7 @@ function buildInteriorBatches(building, floor, roomMode = 'living') {
       { id: 'clinic-bed', kind: 'bed', name: '急诊重症监护病床 (ICU Bed)', x: sx - 5.8, z: sz - 0.4, desc: '躺下休整可快速消除疲劳并大幅恢复生命值。' },
       { id: 'indoor-exit', kind: 'exit', name: '推门走出校医院 [E]', x: sx - 1.2, z: sz + 5.6, desc: '返回校园街道。' },
     ];
-  } else if (roomMode === 'workshop') {
+  } else if (!CAMPUS_PLAY && roomMode === 'workshop') {
     // ========================================================================
     // SCENE 11: ENGINEERING ARMORY & DER KOLOSS OVERCLOCK STATION (MIT)
     // ========================================================================
@@ -1159,6 +1163,7 @@ export function createIndoorScene(building, floor = 1, _makeBox, _barricadedPlan
   const effectiveMode = roomMode === 'auto'
     ? (building.type === 'dining' ? 'cafeteria' : (building.id === 'dorm-06' || building.id === 'west-stadium') ? 'clinic' : (building.id === 'dorm-05' || building.id === 'central-lab') ? 'workshop' : (building.id === 'dorm-02' || building.id === 'north-admin') ? 'library' : 'living')
     : roomMode;
+  if (CAMPUS_PLAY && (!building.playableInterior || effectiveMode === 'workshop')) return null;
   const interior = buildInteriorBatches(building, floor, effectiveMode);
 
   let cutawayGroups = [];

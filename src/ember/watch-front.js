@@ -1,3 +1,4 @@
+import {CAMPUS_PLAY} from './edition.js';
 import {northTab,northBriefing} from './north-watch-ui.js';
 // Original punch-card insignia engraved directly at 20 px.
 const badges = {
@@ -32,7 +33,7 @@ export function watchFront({site,hasSave,legacyFound,classes,diff,sClass,day,fal
     <h2>新档身份</h2>
     <div class="watch-roster" role="group" aria-label="新档身份">${classes.map(c=>`<button data-sclass="${c.id}" aria-pressed="${sClass===c.id}">${stamp(c.id)}<span><b>${c.name}</b><small>${specialty[c.id]}</small></span></button>`).join('')}</div>
     <div class="watch-start">${hasSave?'<button id="btn-continue" class="lead">继续求生档案</button>':''}<button id="btn-newgame" class="${hasSave?'':'lead'}">开始新游戏</button></div>
-    <div class="watch-foot"><button id="btn-start-opt">画面与音频设置</button>${legacyFound?'<button id="btn-legacy-campus">打开旧版校园档案</button>':'<span>WASD 移动　E 交互</span>'}</div>`}
+    <div class="watch-foot"><button id="btn-start-opt">画面与音频设置</button>${!CAMPUS_PLAY&&legacyFound?'<button id="btn-legacy-campus">打开旧版校园档案</button>':'<span>WASD 移动　E 交互</span>'}</div>`}
    </div>
   </section>
  </div>`;
