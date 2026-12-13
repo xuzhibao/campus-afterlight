@@ -139,19 +139,22 @@ function lectern(kit,id){
 }
 
 export function makeEastExhibits(world,north,sprites,images){
-  const groups=[],feet=[],lifted=new Set(),stats={members:0};
+  const groups=[],feet=[],fixtures=[],lifted=new Set(),stats={members:0};
   for(const p of sprites){
     if(!eastExhibit(p)||!images[p.file])continue;
     const local=(x,z)=>world(p.footPx[0]+x,p.footPx[1]+z),desk=p.source.gid===15050;
     const {width,height}=images[p.file];
     const body=structureKit(local,p.file,pigments(p.crop,desk),width,height,stats);
     const base=structureKit(local,north,stone,2816,3840,stats);
-    plinth(base,p,desk,feet);
+    const pads=[];
+    plinth(base,p,desk,pads);
     if(desk)lectern(body,p.id);
     else cabinet(body,p.id);
     const name=k=>'r277-east-exhibit-'+p.id+'-'+k;
-    groups.push(...base.groups(name),...body.groups(name));
+    const meshes=[...base.groups(name),...body.groups(name)];
+    groups.push(...meshes);feet.push(...pads);
+    fixtures.push({sprite:p,groups:meshes,pads});
     lifted.add(p);
   }
-  return {groups,lifted,feet,stats};
+  return {groups,lifted,feet,fixtures,stats};
 }

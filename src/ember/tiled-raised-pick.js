@@ -2,7 +2,7 @@
 // Index just the parts outside the existing selection boxes, before material
 // batching. A ray through open air between struts must still reach the ground.
 export function makeRaisedPicker(groups,buildings){
- const wings=buildings.map(obj=>({obj,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],faces:[]}));
+ const wings=buildings.map(target);
  for(const {pos,idx} of groups){
   for(let i=0;i<idx.length;i+=3){
    const a=3*idx[i],b=3*idx[i+1],c=3*idx[i+2];
@@ -11,12 +11,33 @@ export function makeRaisedPicker(groups,buildings){
    if(!wing)continue;
    const [l,n,r,s]=wing.obj.bounds;
    if([a,b,c].every(j=>pos[j+1]<=wing.obj.h+5&&pos[j]>=l&&pos[j]<=r&&pos[j+2]>=n&&pos[j+2]<=s))continue;
-   for(const j of [a,b,c])for(let k=0;k<3;k++){
-    wing.min[k]=Math.min(wing.min[k],pos[j+k]);wing.max[k]=Math.max(wing.max[k],pos[j+k]);
-   }
-   for(const j of [a,b,c])for(let k=0;k<3;k++)wing.faces.push(j===a?pos[j+k]:pos[j+k]-pos[a+k]);
+   indexFace(wing,pos,a,b,c);
   }
  }
+ return trianglePicker(wings);
+}
+
+// Keep each owner's triangles together before GPU batching mixes materials.
+// Unlike the roof extension, every face of a stand-alone fixture participates.
+export function makeFixturePicker(fixtures){
+ const bins=fixtures.map(({obj,groups})=>{
+  const bin=target(obj);
+  for(const {pos,idx} of groups)for(let i=0;i<idx.length;i+=3)
+   indexFace(bin,pos,3*idx[i],3*idx[i+1],3*idx[i+2]);
+  return bin;
+ });
+ return trianglePicker(bins);
+}
+function target(obj){
+ return {obj,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],faces:[]};
+}
+function indexFace(wing,pos,a,b,c){
+ for(const j of [a,b,c])for(let k=0;k<3;k++){
+    wing.min[k]=Math.min(wing.min[k],pos[j+k]);wing.max[k]=Math.max(wing.max[k],pos[j+k]);
+ }
+ for(const j of [a,b,c])for(let k=0;k<3;k++)wing.faces.push(j===a?pos[j+k]:pos[j+k]-pos[a+k]);
+}
+function trianglePicker(wings){
  for(const w of wings)w.faces=Float32Array.from(w.faces);
  return function pick(origin,direction,nearest=Infinity){
   const [dx,dy,dz]=direction;

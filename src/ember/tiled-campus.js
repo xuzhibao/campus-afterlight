@@ -1,4 +1,5 @@
 import {makeRaisedPicker} from './tiled-raised-pick.js';
+import {makeGalleryPicker} from './tiled-gallery-pick.js';
 import {makeObservatory,OBSERVATORY_IDS} from './tiled-look-observatory.js';
 import {makeNursery,NURSERY_IDS} from './tiled-look-nursery.js';
 import {makeSouthTeaching,SOUTH_TEACHING_IDS} from './tiled-look-south-teaching.js';
@@ -452,6 +453,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const exhibits=makeEastExhibits(worldFromPixel,northAsset,options.sprites??[],assets);
   const banners=makeEastBanners(worldFromPixel,northAsset,options.sprites??[],assets);
   groups.push(...exhibits.groups,...banners.groups);
+  const gallery=makeGalleryPicker([...exhibits.fixtures,...banners.fixtures]);
   const crowns=(options.sprites??[]).flatMap(eastTreeCrowns);
   for(const item of crowns){
     if(exhibits.lifted.has(item)||banners.lifted.has(item)||yard?.lifted.has(item)||command?.lifted.has(item)||assets[STAND_A_ART]&&liftedStandAProp(item))continue;
@@ -469,7 +471,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const [x0,z0,x1,z1]=world.bounds;
   const [a,b,c,d]=TILED_DISTRIBUTION_POWER.receiver.pavingBoundsPx;
   const gridReceiver=[...worldFromPixel(a,b),...worldFromPixel(c,d)];
-  const tiledLook={raised,gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART],[...(command?.feet??[]),...(yard?.feet??[]),...exhibits.feet,...banners.feet]),
+  const tiledLook={raised,gallery,gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART],[...(command?.feet??[]),...(yard?.feet??[]),...exhibits.feet,...banners.feet]),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
   if(assets[DORM_PROMENADE_ART])groups.push(makeDormPromenade(worldFromPixel));

@@ -109,17 +109,20 @@ function cloth(front,back,p,image){
 }
 
 export function makeEastBanners(world,north,sprites,images){
-  const groups=[],feet=[],lifted=new Set(),stats={members:0};
+  const groups=[],feet=[],fixtures=[],lifted=new Set(),stats={members:0};
   for(const p of sprites){
     if(!eastBanner(p)||!images[p.file])continue;
     const local=(x,z)=>world(p.footPx[0]+x,p.footPx[1]+z),page=images[p.file];
     const front=structureKit(local,north,palette(p.authoredFootPx),2816,3840,stats);
     const back=structureKit(local,p.file,{},page.width,page.height,stats);
-    frame(front,p,feet);
+    const pads=[];
+    frame(front,p,pads);
     cloth(front,back,p,page);
     const name=k=>'r277-gallery-banner-'+p.id+'-'+k;
-    groups.push(...front.groups(name),...back.groups(k=>name(k)+'-reverse'));
+    const meshes=[...front.groups(name),...back.groups(k=>name(k)+'-reverse')];
+    groups.push(...meshes);feet.push(...pads);
+    fixtures.push({sprite:p,groups:meshes,pads});
     lifted.add(p);
   }
-  return {groups,feet,lifted,stats};
+  return {groups,feet,lifted,fixtures,stats};
 }
