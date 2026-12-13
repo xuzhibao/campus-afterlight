@@ -3,9 +3,13 @@ import {BLOCKED,tiledFootFree,worldFromPixel} from './tiled-campus.js';
 // R277: two one-tile-deep light wells have their own walkable bottoms,
 // but no connection to the campus. Never route a roof click into them.
 // Four public viewing points: stepped south wall, north gap, west and east walks.
-const pads=[[1520,1430.4],[1488,976],[1072,1168],[1968,1264]].map(([u,v])=>{
+const survey=points=>points.map(([u,v])=>{
  const [x,z]=worldFromPixel(u,v);return [x,3.25,z];
 });
+const pads=survey([[1520,1430.4],[1488,976],[1072,1168],[1968,1264]]);
+// The nursery's U-shaped glasshouse surrounds an eight-cell sealed bench.
+// Its rear roof must share the outside wall walks, never the covered bed.
+const nurseryPads=survey([[2320,592],[2352,112],[2064,368],[2608,368]]);
 const index=(nav,x,z)=>Math.floor((z-nav.origin[1])/nav.cell)*nav.width+Math.floor((x-nav.origin[0])/nav.cell);
 const yards=new WeakMap();
 function publicCells(nav){
@@ -25,13 +29,14 @@ function publicCells(nav){
 }
 
 export function buildingWalkTarget(nav,b,player){
- if(b.clusterId!=='teaching-south'||b.playableInterior)return b.entrance;
+ const stops=b.clusterId==='teaching-south'?pads:b.clusterId==='northeast-nursery'?nurseryPads:null;
+ if(!stops||b.playableInterior)return b.entrance;
  const open=publicCells(nav);
  if(!open[index(nav,player.x,player.z)])return null;
  const [x,,z]=b.entrance;
  if(open[index(nav,x,z)])return b.entrance;
  const distance=([x,,z])=>(x-player.x)**2+(z-player.z)**2;
- return pads.filter(([x,,z])=>open[index(nav,x,z)]&&tiledFootFree(nav,x,z))
+ return stops.filter(([x,,z])=>open[index(nav,x,z)]&&tiledFootFree(nav,x,z))
   .reduce((best,p)=>!best||distance(p)<distance(best)?p:best,null);
 }
 
@@ -45,6 +50,20 @@ export function southTeachingWalk(world,p){
  if(!building||building.playableInterior)return;
  const wall=(i,j)=>i>=33&&i<=60&&j>=31&&j<=44&&grid[j*width+i]===BLOCKED;
  const side=z<=32&&wall(x,z+1)?'北侧':z>=42&&wall(x,z-1)?'南侧':
+  wall(x+1,z)?'西侧':wall(x-1,z)?'东侧':'';
+ if(side)return {building,label:building.name+' · '+side};
+}
+
+// Only the public cell sharing a face with the native stepped footprint;
+// neither the sorting apron, trial rows nor the old service road is a door.
+export function nurseryWalk(world,p){
+ const {nav}=world,{origin,cell,width,grid}=nav;
+ const x=Math.floor((p.x-origin[0])/cell),z=Math.floor((p.z-origin[1])/cell);
+ if(x<64||x>81||z<3||z>18||!tiledFootFree(nav,p.x,p.z)||!publicCells(nav)[z*width+x])return;
+ const building=world.getBuilding('r277-visual-northeast-nursery-rear-1');
+ if(!building||building.playableInterior)return;
+ const wall=(i,j)=>i>=65&&i<=80&&j>=4&&j<=17&&grid[j*width+i]===BLOCKED;
+ const side=z<=6&&wall(x,z+1)?'北侧':z>=15&&wall(x,z-1)?'南侧':
   wall(x+1,z)?'西侧':wall(x-1,z)?'东侧':'';
  if(side)return {building,label:building.name+' · '+side};
 }

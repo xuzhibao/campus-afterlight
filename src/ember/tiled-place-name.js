@@ -1,4 +1,4 @@
-import {southTeachingWalk} from './tiled-south-approach.js';
+import {southTeachingWalk,nurseryWalk} from './tiled-south-approach.js';
 import {tiledFootFree,tiledLineClear,tiledNavClass,WALK,BLOCKED,worldFromPixel} from './tiled-campus.js';
 import {WEST_RELAY_NOTE} from './tiled-field-note.js';
 import {WEST_STAND_AID} from './tiled-aid-cache.js';
@@ -114,7 +114,7 @@ function observatoryWalk(world,{x,z}){
 // boundary and two blocked rows. Its centre lies exactly 2.5 cells back.
 const rearRow=[worldFromPixel(0,96)[1],worldFromPixel(0,128)[1]];
 function besideWall(world,p){
- const fringe=observatoryWalk(world,p)??southTeachingWalk(world,p);
+ const fringe=observatoryWalk(world,p)??southTeachingWalk(world,p)??nurseryWalk(world,p);
  if(fringe)return fringe;
  const cell=world.nav.cell;
  let closest=null,best=Infinity;
@@ -138,7 +138,7 @@ function besideWall(world,p){
 // Closed academic landmarks answer only after all real interactions.
 export function teachingWallNotice(world,p){
  const wall=besideWall(world,p);
- if(wall&&['teaching-north','teaching-south','west-observatory'].includes(wall.building.clusterId)&&!wall.building.playableInterior)
+ if(wall&&['teaching-north','teaching-south','west-observatory','northeast-nursery'].includes(wall.building.clusterId)&&!wall.building.playableInterior)
   return wall.label+'｜楼门封闭，沿外墙巡察';
 }
 export function tiledFootPlace(world,p,atStudyPorch=false){
