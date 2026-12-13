@@ -37,7 +37,8 @@ function weatheredSoil(x,s){
  return [1,2,3].map(i=>k*(a[i]+t*(b[i]-a[i])));
 }
 
-// West and north meet at these exact surveyed shoulder stations.
+// The side returns meet both the outer lip and the surveyed shoulder.
+export const NORTH_RETURN=[12,25,40,58,85,119,170,240,355,561,990,1720,3100];
 export function northShoulder(x,north,skirt,t){
    const wave=sin(x*.098+t*4)*.71+cos(x*.201-t*3)*.29;
    const u=t+wave*t*(1-t)*.51;
@@ -80,7 +81,7 @@ export function makeNorthVerge([west,north,east]){
  const {face,cub,limb,meshes}=vergeMesh('north',tint);
  const random=rng(0x7a1b04);
  const point=(x,s,lift=0)=>[x,ground(x,s)+lift,north-s];
- const beyond=[12,25,40,58,85,119,170,240,355,561,990,1720,3100];
+ const beyond=NORTH_RETURN;
  const xs=beyond.map(d=>west-d).reverse();
  for(let x=west;x<east;x+=7.8)xs.push(x);
  xs.push(east,...beyond.map(d=>east+d));

@@ -26,6 +26,7 @@ function marks(w,e){
 // blocked row. Both sides share every station through the drainage bed.
 export const westGardenZ=edge=>edge-(3840-SOUTH_MATTE_PX[1][1])*.2;
 export const westGardenProfile=west=>bands.map(d=>[d,level(west-d,d)]);
+export const eastGardenProfile=east=>bands.map(d=>[d,level(east+d,d)]);
 export function makeSouthVerge(bounds){
  const [west,,east,edge]=bounds,random=rng(0x18a57f9),{face,cub,limb,meshes}=vergeMesh('south');
  const sideDistance=x=>Math.max(west-x,0,x-east);
@@ -46,14 +47,14 @@ export function makeSouthVerge(bounds){
  // Return the bank round those two corners, without opening the north campus.
  for(const sign of [-1,1]){
   const margin=sign===1?east:west;
-  const zs=[edge-570,edge-400,edge-280,...Array.from({length:16},(_,j)=>edge-(15-j)*14)];
-  // The west fan now owns the long stretched return north of these beds.
-  if(sign<0)zs[2]=westGardenZ(edge);
-  for(let k=sign<0?2:0;k<zs.length-1;k++)for(let j=0;j<bands.length-1;j++){
+  // Both side verges now meet this first barred row. Retain the existing
+  // garden stones and texture variations on every course below the seam.
+  const zs=[westGardenZ(edge),...Array.from({length:16},(_,j)=>edge-(15-j)*14)];
+  for(let k=0;k<zs.length-1;k++)for(let j=0;j<bands.length-1;j++){
    const z0=zs[k],z1=zs[k+1],a=bands[j],b=bands[j+1];
    const loc=(s,z)=>{const x=margin+s*sign;return[x,land(x,z),z]};
-   const v=(a+b)/2,p=strip(v,j,k);let q=[loc(a,z0),loc(a,z1),loc(b,z1),loc(b,z0)];
-   if(sign<0)q=q.reverse();face(q,p,false,(k+j)&3);
+   const v=(a+b)/2,p=strip(v,j,k+2);let q=[loc(a,z0),loc(a,z1),loc(b,z1),loc(b,z0)];
+   if(sign<0)q=q.reverse();face(q,p,false,(k+2+j)&3);
   }
  }
  // The authored Tiled rectangle includes a literal drafting matte. Do
