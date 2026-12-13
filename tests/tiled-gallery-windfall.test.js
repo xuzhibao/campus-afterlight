@@ -36,16 +36,17 @@ test('six low forked sections stay on the old two-ink cut; the path under the br
   }
   assert.deepEqual(tones,new Set([15.5,17.5]));
   // Every physical edge has a return face, including both splinter ends.
-  const edges=new Map();
+  const edges=new Map(),uses=new Map();
   for(let i=0;i<group.idx.length;i+=3){
     const tri=[...group.idx.subarray(i,i+3)].map(n=>group.pos.subarray(3*n,3*n+3).join(':'));
     for(let j=0;j<3;j++){
       const a=tri[j],b=tri[(j+1)%3];assert.notEqual(a,b);
       const key=[a,b].sort().join('|');
       edges.set(key,(edges.get(key)??0)+(a<b?1:-1));
+      uses.set(key,(uses.get(key)??0)+1);
     }
   }
-  for(const balance of edges.values())assert.equal(balance,0);
+  for(const [edge,balance] of edges){assert.equal(balance,0);assert.equal(uses.get(edge),2);}
   assert.ok(tiledFootFree(world.nav,...worldFromPixel(...item.footPx)));
   assert.ok(tiledLineClear(world.nav,worldFromPixel(2064,1392),worldFromPixel(2064,1525)));
   assert.deepEqual([...world.nav.grid],manifest.navigation.cells);
@@ -58,6 +59,11 @@ test('shipping model retires exactly one card; contact stays local and the nativ
   const cards=m=>m.groups.filter(g=>g.billboard).reduce((n,g)=>n+g.idx.length/6,0);
   assert.equal(cards(before)-cards(after),1);
   assert.equal(after.sourceSpriteCount,668);
+  // A mode-2 sprite batch on this same atlas must not eat the vertex colours.
+  const timber=after.groups.filter(g=>g.tiledAsset===item.file&&g.tiledTextureMode===3&&g.tiledMaterial===5);
+  assert.equal(timber.length,1);
+  assert.equal(timber[0].color.length,timber[0].pos.length);
+  assert.deepEqual(timber[0].color,group.color);
   const plate=m=>m.groups.filter(g=>g.tiledView==='north');
   assert.deepEqual(plate(before),plate(after));
   const prev=before.tiledLook.contact,now=after.tiledLook.contact;
@@ -68,4 +74,27 @@ test('shipping model retires exactly one card; contact stays local and the nativ
     change++;
   }
   assert.ok(change>0);
+});
+
+test('weathered rind, recessed split and exposed fibres share the six original feet lines',()=>{
+  assert.equal(feet.length,10);
+  assert.equal(group.tiledTextureMode,3);
+  assert.equal(group.color.length,group.pos.length);
+  const seam=[],joint=[],top=[],end=[];
+  for(let i=0;i<group.pos.length;i+=3){
+    const [x,h,z]=group.pos.subarray(i,i+3),[a,b]=pixelFromWorld(x,z);
+    const [r,g,blue]=group.color.subarray(i,i+3);
+    assert.ok(r>=g&&g>=blue&&blue>0&&r<1.5);
+    if(h===3)joint.push(r);
+    if(h>=3.09)top.push(r);
+    if(b>1522&&h>3.06&&a<2074){
+      end.push(r);
+      if(a>2070&&a<2072.5&&h>3.10&&h<3.11)seam.push(b);
+    }
+  }
+  assert.ok(Math.max(...joint)<.45);
+  assert.ok(Math.min(...top)<.2&&Math.max(...top)>1);
+  assert.ok(Math.min(...end)<.3&&Math.max(...end)>1.3);
+  assert.ok(Math.min(...seam)<1523.1);
+  assert.ok(Math.abs(Math.max(...group.pos.filter((v,i)=>i%3===1))-3.16)<1e-5);
 });
