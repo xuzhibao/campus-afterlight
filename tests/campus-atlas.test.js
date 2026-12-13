@@ -70,3 +70,16 @@ test('short field shutters preserve the survivor and the 135° lens after consul
   assert.ok(foot.x>260&&foot.x<w-260&&foot.y>0&&foot.y<h);
  }
 });
+
+test('the 24px warning strip below a handheld atlas clears every map tile and both side rails',()=>{
+ const [,z0,,z1]=TILED_BOUNDS;
+ for(let w=640;w<=720;w++){
+  for(let h=360;h<=435;h++){
+   const {height,gutter}=campusAtlasFrame(TILED_BOUNDS,{clientWidth:w,clientHeight:h},260);
+   const south=h/2+(z1-z0)*h/(2*height);
+   assert.ok(south<h-30,'the lowest tile must clear even the active order gutter');
+   assert.ok(264>=gutter&&w-264<=w-gutter);
+   assert.ok(w-gutter*2-8>=112,'room for a full field warning between the two rails');
+  }
+ }
+});

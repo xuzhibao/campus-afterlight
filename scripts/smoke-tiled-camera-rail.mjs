@@ -31,7 +31,10 @@ const measure=(p,selectors,sweep=[])=>p.evaluate(({selectors,sweep})=>Object.fro
 const barriers=['#location','#clock','#toolrail','#views','#camera-angles','#bottomhud','#causal-hud','#quest-tracker'];
 async function guideClearance(p) {
  const keys=['#tutorial-hud','.watch-hint .tut-step span:first-child','.watch-hint .tut-step span+span','#tut-skip-btn'];
- const rect=await measure(p,[...keys,...barriers]);
+ const short=p.viewportSize().height<=435;
+ const tabs=['#toolrail [data-tool=schedule]','#toolrail [data-tool=expedition]'];
+ const badge='#moodlerail .moodle-badge:first-child';
+ const rect=await measure(p,[...keys,...barriers,...(short?[...tabs,badge,'#moodlerail','#footer']:[])]);
  const slip=rect['#tutorial-hud'];
  for(const k of barriers){
   const box=rect[k];
@@ -42,6 +45,16 @@ async function guideClearance(p) {
   assert.ok(box.left>=slip.left&&box.right<=slip.right&&box.top>=slip.top&&box.bottom<=slip.bottom&&box.centerHit,'clipped guide: '+k);
  }
  assert.ok(rect['#camera-angles'].bottom<rect['#bottomhud'].top,'camera over survivor');
+ if(short){
+  const tools=rect['#toolrail'],rail=rect['#moodlerail'],first=rect[badge];
+  assert.ok(tools.bottom<rect['#bottomhud'].top,'tool loop over survivor');
+  for(const t of tabs)assert.ok(rect[t].bottom<tools.bottom&&rect[t].centerHit,'cut key: '+t);
+  assert.ok(first.left>=rail.left&&first.right<=rail.right&&first.top>=rail.top&&first.bottom<=rail.bottom&&first.centerHit,'cut field warning');
+  for(const sel of ['#bottomhud','#quest-tracker','#footer']){
+   const box=rect[sel];
+   assert.ok(rail.right<=box.left||box.right<=rail.left||rail.bottom<=box.top||box.bottom<=rail.top,'warning over '+sel);
+  }
+ }
  return rect;
 }
 async function click(p,selector){const r=(await measure(p,[selector]))[selector];assert.equal(r.centerHit,true,selector);await p.mouse.click(r.x,r.y);return r;}
