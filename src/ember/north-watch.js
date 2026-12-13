@@ -142,7 +142,7 @@ export function northView(n,ctx){
  if(!seen.occupied){
   const lost=n.raid==='lost',action=lost?'夺回枢纽':'接管枢纽';
   if(ctx.atB&&n.hold<HOLD)return task('contest',B,'守住铜盖 · '+((HOLD-n.hold)*STEP).toFixed(1)+' 秒','归序巡员仍在争夺，留在圈内。','',true);
-  return task(lost?'lost':'guard',B,ctx.atB?'[E] '+action:action,lost?'六窗熄灭，撤离队原地等待。':'北楼还有人。点亮六扇窗，接他们回广场。',ctx.atB?action:'',ctx.atB);
+  return task(lost?'lost':'guard',B,ctx.atB?'[E] '+action:action,lost?'六窗熄灭，撤离队原地等待。':'点亮北楼六扇窗，接两人回广场。',ctx.atB?action:'',ctx.atB);
  }
  if(!n.order)return task('order',B,'[M] 派工程班接线','枢纽在手，北楼还没来电。','',true);
  if(n.repair)return task('repair',B,'工程班复联 · '+Math.ceil(n.repair*STEP)+' 秒','灯亮后，撤离队从原地继续走。','',ctx.atB);
@@ -150,7 +150,7 @@ export function northView(n,ctx){
   const t=n.order.tick;
   return task('build',C,'先去北楼南廊',t<MARCH?'工程班行进中 · 距作业点 '+Math.ceil((MARCH-t)*D.s/MARCH)+' 米':'工程班接线 · 还需 '+Math.ceil((TOTAL-t)*STEP)+' 秒','',ctx.atC);
  }
- if(n.escort===null)return task('ready',C,ctx.atC?'[E] 接应撤离队':'赶到北楼南廊','六扇窗亮了。两人等在楼外。',ctx.atC?'接应':'',ctx.atC);
+ if(n.escort===null)return task('ready',C,ctx.atC?'[E] 接应撤离队':'赶到北楼南廊',ctx.atC?'六窗已亮。接到两人立刻回防枢纽。':'六扇窗亮了。两人等在楼外。',ctx.atC?'接应':'',ctx.atC);
  if(n.raid==='advance')return task('defend',B,ctx.atB?'守住铜盖':'抢先回防枢纽','巡员还有 '+Math.ceil(n.rival*STEP)+' 秒抵达。失守会断电。','',ctx.atB);
  if(n.receipt)return task('filed',null,'北楼全员归队','两人回到广场。回单已夹进巡察簿。');
  if(n.escort===WALK)return task('sign',A,ctx.atA?'[E] 清点归队':'到公告栏前清点','两人已抵达，等你签回单。',ctx.atA?'清点':'',ctx.atA);

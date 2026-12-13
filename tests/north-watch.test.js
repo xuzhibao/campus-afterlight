@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {TILED_ID,tiledNavClass,tiledLineClear,prepareTiledWorld,pixelFromWorld} from '../src/ember/tiled-campus.js';
 import {NORTH_KEY,NORTH_ROAD,verifyNorthRoad,seedNorth,fitsNorthSlot,northLegs,northPlace,northContext,northAction,northPower,northView,makeNorthClock,validNorth} from '../src/ember/north-watch.js';
 import {tiledRegisterFolio,latestRegisterReceipt} from '../src/ember/tiled-building-register.js';
+import {northCard} from '../src/ember/north-watch-ui.js';
 import {takeTiledArchive} from '../src/ember/tiled-archive-handoff.js';
 
 const json=s=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+s+'.json',import.meta.url)));
@@ -162,4 +163,19 @@ test('the two R277 ledgers cannot adopt each other or replace legacy/RUN/RESULT;
  fake.northWatch.receipt=null;fake.northWatch.stock=12;
  assert.equal(validNorth(fake.northWatch),false);
  assert.equal(fitsNorthSlot({...s,mapId:'legacy'},true),false);
+});
+
+test('the south corridor warns before E; walking time and patrol arrival are separate readings',()=>{
+ const s=powered(),button={},title={},detail={},panes={};
+ const fields={'.qt-title':title,'.qt-desc':detail,'[data-north-go]':button,'[data-north-lights] b':panes};
+ const card={dataset:{},querySelector:key=>fields[key]};
+ const el={querySelector:()=>card,classList:{remove(){}}};
+ const paint=()=>northCard(el,read(s),s.player,{});
+ paint();assert.match(detail.textContent,/接到两人立刻回防枢纽/);
+ assert.equal(button.textContent,'接应 [E]');
+ assert.ok(act(s));paint();
+ assert.match(detail.textContent,/巡员还有 6 秒抵达/);
+ assert.equal(button.textContent,'回防枢纽 · 约 5 秒');
+ position(s,D);paint();assert.equal(button.textContent,'回防枢纽 · 约 3 秒');
+ position(s,B);paint();assert.ok(button.hidden);assert.equal(title.textContent,'守住铜盖');
 });

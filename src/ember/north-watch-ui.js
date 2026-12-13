@@ -1,5 +1,6 @@
 import {NORTH_ROAD,northLegs} from './north-watch.js';
 import {pixelFromWorld} from './tiled-campus.js';
+import {QUEUED_WALK_MPS} from './tiled-west-retreat.js';
 
 const panes='<svg width="51" height="13" viewBox="0 0 51 13" aria-hidden="true" shape-rendering="crispEdges"><path fill="#0d1a1b" d="M0 0h51v13H0z"/>'+[1,9,17,28,36,44].map(x=>'<path fill="currentColor" transform="translate('+x+' 2)" d="M0 0h6v3H0zm0 4h2v5H0zm3 0h3v5H3z"/>').join('')+'</svg>';
 export function northTab(north,saved){
@@ -33,7 +34,8 @@ export function northCard(el,view,p,handlers){
  else if(walk){
   let d=0,prev=p;
   for(const q of northLegs(p,target)){d+=Math.hypot(q.x-prev.x,q.z-prev.z);prev=q;}
-  text='去'+(target===a?'公告栏':target===b?'枢纽':'南廊')+' · '+Math.ceil(d)+' 米';
+  // The patrol countdown is time to impact, not time left to decide.
+  text=phase==='defend'?'回防枢纽 · 约 '+Math.ceil(d/QUEUED_WALK_MPS)+' 秒':'去'+(target===a?'公告栏':target===b?'枢纽':'南廊')+' · '+Math.ceil(d)+' 米';
  }
  card.dataset.phase=phase;
  card.dataset.lit=String(circuit.connected);
