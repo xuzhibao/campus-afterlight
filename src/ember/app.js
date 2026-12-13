@@ -2069,6 +2069,7 @@ function renderMap(){
 
 function renderTiledMap(){
  const body=ui.windows.map.querySelector('.body'),previous=document.activeElement?.dataset.tacticalPoint;
+ const initial=body.querySelector('.tactical-map-head')?.dataset.sheet;
  body.innerHTML='<div class="weightline tactical-map-head"><span>值守室 · 校园战术图</span><b>N ↑</b></div><div class="tactical-map-stage"><canvas class="mapcanvas" aria-label="校园俯视图"></canvas></div><div class="tactical-map-dock"><div class="tactical-map-caption">只定位镜头</div><div class="tiled-districts" role="group" aria-label="镜头定位"></div></div>';
  const canvas=body.querySelector('canvas'),g=canvas.getContext('2d'),dock=body.querySelector('.tiled-districts');
  canvas.width=352;canvas.height=480;
@@ -2113,7 +2114,7 @@ function renderTiledMap(){
   paintRelayMap=mountNorthOrder(caption,canvas,()=>{
    const view=currentNorth();
    return view&&{view,player:state.player,stock:state.northWatch.stock};
-  },()=>executeNorth('dispatch'));
+  },()=>executeNorth('dispatch'),{image:tiledMapImage,look,initial});
   paintRelayMap();
  }else if(relayRoute){
   const recorded=fieldNoteRecorded(state);
@@ -3161,7 +3162,7 @@ function keyDown(e){
    ui.windows.buildings.querySelector('[data-ind-exit],[data-register-order]')?.focus();
   }
   if(e.code==='KeyM'&&!map.classList.contains('hidden')){
-   const first=map.querySelector('[data-north-order]:enabled')||map.querySelector('[data-tactical-point],[data-dorm-walk]');
+   const first=map.querySelector('[data-north-order]:enabled')||map.querySelector('[data-north-scope][aria-pressed=true]')||map.querySelector('[data-tactical-point],[data-dorm-walk]');
    if(first){
     ui.tacticalMapOpener=previous!==document.body?previous:$('#world');
     first.focus({preventScroll:true});
@@ -3169,7 +3170,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-pulse button,[data-win=bag] button,[data-win=nearby] button,[data-win=nearby] .itemlist,[data-register-order],[data-register-jump],[data-register-return],#register-latest,[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-north-order],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-pulse button,[data-win=bag] button,[data-win=nearby] button,[data-win=nearby] .itemlist,[data-register-order],[data-register-jump],[data-register-return],#register-latest,[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-north-scope],[data-north-site],[data-north-order],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }
