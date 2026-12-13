@@ -34,6 +34,7 @@ import {pitchToSeeDormTread,fitDormFloor,canStandOnDormFloor,dormFloorRoute,appr
 import {drawDormFloorplan} from './tiled-dorm-floorplan.js';
 import {DORM_STUDY,isDormStudy,dormStudySearched,searchDormStudy} from './tiled-dorm-study.js';
 import {tiledBuildingOrders} from './tiled-building-orders.js';
+import {buildingWalkTarget} from './tiled-south-approach.js';
 import {tiledRegisterSites,tiledRegisterFolio,tiledRegisterEntry,frameTiledBuilding} from './tiled-building-register.js';
 import {AID_CACHE_MARKS} from './tiled-aid-cache-marks.js';
 import {WEST_STAND_AID,aidCacheIssued,aidCacheVisit,takeAidCache} from './tiled-aid-cache.js';
@@ -2862,12 +2863,15 @@ function pickWorld(x,y){
  }
  return resolveGroundPick(best,ground,tiledWorld&&!field?.active?tiledWorld.bounds:null);
 }
+function walkToBuildingExterior(b,label){
+ const target=tiledWorld?buildingWalkTarget(nav,b,state.player):b.entrance;
+ if(target)moveTo(target[0],target[2],label);
+}
 function performTiledBuildingOrder(b,order,frame=b){
- const [x,,z]=b.entrance;
  const actions={
   enter:()=>enterBuildingInterior(b.id,1,b.interiorMode),
   door:()=>walkToDormDoor(b),
-  outside:()=>moveTo(x,z,buildingName(b)+'外围'),
+  outside:()=>walkToBuildingExterior(b,buildingName(b)+'外围'),
   focus:()=>focusBuilding(frame),
   search:()=>campusScavengeFloor(b.id),
   brace:()=>enqueueActivity('barricade','bar:'+b.id,'钉装防暴木板',()=>campusBarricadeBuilding(b.id)),
@@ -2957,7 +2961,7 @@ function setupWorld(){
     if(distance(hit.obj)<=reach)interactIndoorProp(hit.obj.id);else walkDormInterior(hit.obj);
    }
    else if(hit.kind==='indoor_prop'){if(distance(hit.obj)<=3.8)interactIndoorProp(hit.obj.id);else moveTo(hit.obj.x,hit.obj.z,hit.obj.name);}
-   else if(hit.kind==='building'){const b=hit.obj;moveTo(b.entrance[0],b.entrance[2],buildingName(b));}
+   else if(hit.kind==='building')walkToBuildingExterior(hit.obj,buildingName(hit.obj));
    else{
     state.player.yaw=Math.atan2(hit.pos[0]-state.player.x,hit.pos[2]-state.player.z);
     moveTo(hit.pos[0],hit.pos[2],tiledWorld&&!field?.active&&!ui.indoor?'选定路点':undefined);
