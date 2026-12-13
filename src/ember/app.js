@@ -1,6 +1,7 @@
 import {NORTH_KEY,NORTH_ROAD,verifyNorthRoad,seedNorth,fitsNorthSlot,northLegs,northPlace,northContext,northAction,northView,makeNorthClock} from './north-watch.js';
 import {northCard,mountNorthOrder} from './north-watch-ui.js';
 import {northActors} from './north-watch-actors.js';
+import {inspectNorthGlass,northPatrolLens} from './north-watch-view.js';
 import {IS_NORTH_WATCH,CAMPUS_SAVE_KEY,IS_TILED_CAMPUS,LEGACY_CAMPUS_SAVE_KEY,legacySaveAvailable,exportCampusSession,exportLegacyCharacter,CAMPUS_IMPORT_LIMITS,parseCampusImport} from './persistence.js';
 import {ARCHIVE_HANDOFF,takeTiledArchive} from './tiled-archive-handoff.js';
 import {prepareCampusRestore} from './campus-restore-state.js';
@@ -2548,11 +2549,11 @@ function followNorth(){
 }
 function inspectNorth(){
  if(!northOnDuty())return;
- const target=NORTH_ROAD[3];
+ const glass=model.groups.find(g=>g.tiledSignal==='north-watch');
+ const atlas=ui.atlasLens;
  endInspection();releaseNorthSheet();
- rig.follow=false;rig.yaw=0;rig.pitch=.42;
- rig.height=Math.max(68,84*innerHeight/Math.max(256,innerWidth-445));
- rig.target=[target.x+6,8,target.z+8];rig.update();
+ const patrol=inspectNorthGlass(rig,glass,$('#camera-angles').getBoundingClientRect(),$('#quest-tracker').getBoundingClientRect(),ui.northLens);
+ ui.northLens=atlas??patrol;
  syncViewButtons('');ui.dirty=true;$('#world').focus({preventScroll:true});
 }
 function renderQuestTracker(){
@@ -2906,10 +2907,12 @@ function releaseNorthSheet(){
 function setView(mode){
  endInspection();
  if(tiledWorld&&!field?.active&&!ui.indoor){
+  const lens=ui.atlasLens??northPatrolLens(rig,ui.northLens);
+  ui.northLens=null;
   if(mode==='full'){
-   ui.atlasLens??=atlasLens(rig,$('#views .active')?.dataset.view);
+   ui.atlasLens=lens??atlasLens(rig,$('#views .active')?.dataset.view);
    frameNorthSheet();
-  }else returnFromAtlas(rig,ui.atlasLens,mode,mode==='south'?tiledWorld.start:state.player);
+  }else returnFromAtlas(rig,lens,mode,mode==='south'?tiledWorld.start:state.player);
   syncViewButtons(mode);
   ui.dirty=true;return;
  }
