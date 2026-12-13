@@ -1,5 +1,6 @@
 import {makeRaisedPicker} from './tiled-raised-pick.js';
 import {makeObservatory,OBSERVATORY_IDS} from './tiled-look-observatory.js';
+import {makeSouthTeaching,SOUTH_TEACHING_IDS} from './tiled-look-south-teaching.js';
 import {makeNorthTeaching,NORTH_TEACHING_IDS} from './tiled-look-north-teaching.js';
 import {makeYardWrecks} from './tiled-look-yard-wrecks.js';
 import {makeWestCommand,WEST_DUTY_FLOOR} from './tiled-look-west-command.js';
@@ -403,16 +404,18 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   if(assets[SOUTH_VERGE_ART]&&assets[art.ground])groups.push(makeNorthLip(worldFromPixel,art.ground));
   const northHall=assets[northAsset]&&NORTH_TEACHING_IDS.every(id=>world.buildings.some(b=>b.id===id));
   if(northHall)groups.push(...makeNorthTeaching(worldFromPixel,northAsset,world.buildings).groups);
-  const observatory=assets[northAsset]&&OBSERVATORY_IDS.every(id=>world.buildings.some(b=>b.id===id));
-  let raised;
-  if(observatory){
-    const wings=OBSERVATORY_IDS.map(id=>world.getBuilding(id));
-    const roof=makeObservatory(worldFromPixel,northAsset,wings).groups;
-    raised={tiledView:'angled',pick:makeRaisedPicker(roof,wings)};
-    groups.push(...roof);
+  const clusters=[[OBSERVATORY_IDS,makeObservatory],[SOUTH_TEACHING_IDS,makeSouthTeaching]];
+  const elevated=[],specific=new Set();
+  for(const [ids,build] of clusters){
+    if(!assets[northAsset]||!ids.every(id=>world.getBuilding(id)))continue;
+    const wings=ids.map(id=>world.getBuilding(id)),roof=build(worldFromPixel,northAsset,wings).groups;
+    for(const id of ids)specific.add(id);
+    elevated.push(...roof);
   }
+  const raised=elevated.length?{tiledView:'angled',pick:makeRaisedPicker(elevated,[...specific].map(id=>world.getBuilding(id)))}:undefined;
+  groups.push(...elevated);
   for(const b of world.buildings){
-    if(observatory&&OBSERVATORY_IDS.includes(b.id))continue;
+    if(specific.has(b.id))continue;
     if(northHall&&NORTH_TEACHING_IDS.includes(b.id))continue;
     if(b.id===STAND_A_ID&&assets[STAND_A_ART]){
       groups.push(...makeWestStandA(worldFromPixel).groups);continue;
