@@ -2822,6 +2822,8 @@ function setupWorld(){
  ui.cancelWorldPointer=()=>{if(drag&&c.hasPointerCapture(drag.id))c.releasePointerCapture(drag.id);drag=null;suppress=false;};
  c.onpointerdown=e=>{
   if(!ready)return;c.focus();closeMenu();hideTooltip();
+  // A contextmenu can arrive before or after pointerup, but belongs to this press only.
+  suppress=false;
   ui.mouseWorld=rig.ground(e.clientX,e.clientY);
   if(e.button===2){
    ui.rmbDown=true;ui.rmbDownAt=performance.now();ui.rmbAimUsed=false;ui.aiming=true;
@@ -2867,9 +2869,9 @@ function setupWorld(){
   drag.lastX=e.clientX;drag.lastY=e.clientY;
  };
  c.onpointerup=e=>{
+  suppress=!!drag?.moved;
   if(e.button===2){ui.rmbDown=false;const held=performance.now()-(ui.rmbDownAt||0);if(held>180||ui.rmbAimUsed)suppress=true;ui.aiming=false;}
   if(!drag)return;
-  suppress=drag.moved;
   if(!drag.moved&&drag.button===0){
    if(ui.aiming&&!field?.active){
     ui.rmbAimUsed=true;
@@ -2900,8 +2902,8 @@ function setupWorld(){
   }
   drag=null;
  };
- c.onpointercancel=()=>{drag=null;ui.rmbDown=false;};
- c.oncontextmenu=e=>{e.preventDefault();if(!suppress)worldMenu(e);suppress=false;};
+ c.onpointercancel=()=>{drag=null;suppress=false;ui.rmbDown=false;};
+ c.oncontextmenu=e=>{e.preventDefault();if(!suppress&&!drag?.moved)worldMenu(e);suppress=false;};
  c.addEventListener('wheel',e=>{e.preventDefault();releaseNorthSheet();rig.height=Math.max(22,Math.min(1500,rig.height*Math.exp(e.deltaY*.001)));rig.update();ui.dirty=true;},{passive:false});
 }
 function keyDown(e){
