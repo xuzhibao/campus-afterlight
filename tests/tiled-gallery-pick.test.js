@@ -77,6 +77,7 @@ test('nearby walk and roof orders, nearer actors, empty ground and off-map play 
     click(x,y,0);click(x,y,2);
     const menu=menus.pop();assert.equal(menu.list[0].name,'步行前往');menu.list[0].run();
     assert.equal(orders.length,2);assert.deepEqual(orders[0],orders[1]);
+    assert.equal(orders[0].name,'步行前往 / 选定路点');assert.equal(orders[0].eastLeg,undefined);
     assert.deepEqual([orders[0].x,orders[0].z],[hit.pos[0],hit.pos[2]]);orders.length=0;
   }
   click(841,109,2);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {prepareTiledWorld,tiledNavClass,worldFromPixel,WALK,SLOW,BLOCKED} from '../src/ember/tiled-campus.js';
+import {prepareTiledWorld,tiledNavClass,tiledLineClear,tiledDoorReachable,worldFromPixel,WALK,SLOW,BLOCKED} from '../src/ember/tiled-campus.js';
 import {tiledFootPlace,teachingWallNotice} from '../src/ember/tiled-place-name.js';
 
 const read=name=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+name+'.json',import.meta.url)));
@@ -9,6 +9,41 @@ const world=prepareTiledWorld(read('r277-world'),read('buildings'),read('game-bi
 const foot=(u,v)=>{const [x,z]=worldFromPixel(u,v);return {x,z}};
 const place=(u,v)=>tiledFootPlace(world,foot(u,v));
 const label='东沿步道';
+const gallery='东展廊西侧';
+
+test('the west exhibition recess follows the actual walking feet in both directions, never the active order',()=>{
+ const start=worldFromPixel(2096,1616),end=worldFromPixel(2095.876354212,1551.773799965);
+ const station=world.point(352);
+ for(const [a,b] of [[start,end],[end,start]]){
+  assert.ok(tiledLineClear(world.nav,a,b,true));
+  const steps=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.1);
+  for(let i=0;i<=steps;i++){
+   const p={x:a[0]+(b[0]-a[0])*i/steps,z:a[1]+(b[1]-a[1])*i/steps};
+   assert.equal(tiledFootPlace(world,p),gallery);
+   assert.equal(tiledFootPlace(world,{...p,target:station,mode:'north'}),gallery);
+   assert.equal(teachingWallNotice(world,p),undefined);
+   assert.ok(!world.buildings.some(b=>tiledDoorReachable(world.nav,b,p)));
+  }
+ }
+ assert.equal(tiledFootPlace(world,{...station,target:foot(2096,1616)}),station.name);
+});
+
+test('the gallery name stops at the trial bed, exhibition stonework and original blocked stands',()=>{
+ const source=id=>world.manifest.authoredObjects.find(o=>o.id===id);
+ const hall=world.manifest.buildings.find(b=>b.id==='east-exhibition');
+ assert.deepEqual(hall.boundedCells.filter(([j])=>j>=47&&j<=51).map(([,i])=>i),[65,66,66,66,66]);
+ assert.equal(source(1362).footOpaquePx[1],1660);
+ for(const v of [1536,1552,1584,1616,1648,1659.99]){
+  for(const u of [2088,2096,2111.99])assert.equal(place(u,v),gallery);
+  for(const u of [2087.99,2112])assert.notEqual(place(u,v),gallery);
+ }
+ for(const v of [1535.99,1660,1680,1712,1744])assert.notEqual(place(2096,v),gallery);
+ for(const id of [884,885,576,577,578,579,580,581,705,706,707])
+  assert.notEqual(place(...source(id).footOpaquePx),gallery);
+ const grid=world.nav.grid.slice();
+ grid[50*world.nav.width+65]=BLOCKED;
+ assert.notEqual(tiledFootPlace({...world,nav:{...world.nav,grid}},foot(2096,1616)),gallery);
+});
 
 test('the two East bank walks keep their own location, not a distant pin, camera or order',()=>{
  for(const [a,b] of [[[2736,1952],[2750.11,2166.17]],[[2736,2304],[2749.57,2517.78]]]){
