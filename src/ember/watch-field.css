@@ -109,7 +109,14 @@
  border:1px solid #c29957;background:#4d3d27;color:#ffe3ad;font-size:12px;
 }
 .tiled-campus [data-register-jump]::after {content:" ↓";}
-.tiled-campus #register-latest {display:flex;align-items:center;gap:5px;justify-content:space-between;}
+/* Leave the last ticket above the transient radio confirmation. */
+.tiled-campus [data-register-receipts]:has(#register-latest) {
+ --tail:min(20vh,96px);padding-bottom:var(--tail);
+}
+.tiled-campus #register-latest {
+ display:flex;align-items:center;gap:5px;justify-content:space-between;
+ scroll-margin-bottom:var(--tail);
+}
 .tiled-campus #register-latest:focus {outline:1px solid #e7b76d;outline-offset:-2px;}
 .tiled-campus [data-register-jump]:hover,.tiled-campus .register-row [data-register-return]:hover {background:#755232;color:#fff5d4;}
 .tiled-campus :is([data-register-jump],[data-register-return]):focus-visible {outline:2px solid #efc881;outline-offset:1px;}
