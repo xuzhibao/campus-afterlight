@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CameraRig} from '../src/ember/camera-rig.js';
-import {syncCameraBearing} from '../src/ember/camera-bearing.js';
+import {compassRotation,syncCameraBearing} from '../src/ember/camera-bearing.js';
 import {worldFromPixel} from '../src/ember/tiled-campus.js';
 
 function cameraRail(clientWidth=1160,clientHeight=650){
@@ -67,4 +67,37 @@ test('自由观察：跨过零点取整回绕，正顶偏转仍读水平朝向',
   check('270°','自由',/方位 270 度$/);
   rig.yaw=2*Math.PI;
   check('正北','俯瞰',/方位 0 度$/);
+});
+
+test('屏上指北与世界正北十米的真实投影重合：四斜角、俯仰、回绕及全图',()=>{
+  for(const size of [[720,405],[1160,650]]){
+    const {rig}=cameraRail(...size),[x,,z]=rig.target;
+    rig.setAnglePreset('north');
+    assert.equal(compassRotation(rig),0);
+    for(const yaw of [45,135,225,315,0,-90,360,721,114.3735]){
+      for(const pitch of [.35,Math.PI/6,Math.PI/6+132*.005,Math.PI/2]){
+        rig.yaw=yaw*Math.PI/180;rig.pitch=pitch;rig.update();
+        const a=rig.project([x,3.25,z]),b=rig.project([x,3.25,z-10]);
+        const expected=Math.atan2(b.x-a.x,a.y-b.y);
+        const needle=compassRotation(rig);
+        assert.notEqual(needle,null);
+        assert.ok(Math.abs(Math.sin((needle-expected)/2))<1e-6);
+      }
+    }
+  }
+});
+
+test('北向几乎平行视线时收针；水平横看仍能准确指北',()=>{
+  const {rig}=cameraRail();
+  for(const pitch of [0,1e-10]){
+    rig.pitch=pitch;
+    for(const yaw of [0,Math.PI,2*Math.PI]){
+      rig.yaw=yaw;rig.update();
+      assert.equal(compassRotation(rig),null);
+    }
+    rig.yaw=Math.PI/2;rig.update();
+    assert.equal(compassRotation(rig),Math.PI/2);
+  }
+  rig.setAnglePreset('north');
+  assert.equal(compassRotation(rig),0);
 });

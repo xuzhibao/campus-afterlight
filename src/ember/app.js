@@ -16,7 +16,7 @@ import ICONS from './icons.json';
 import {V3,CameraRig,mapLayerVisible,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree} from './renderer.js';
 import {LEGACY_RECOVERY_CAMP,campusRunTitle,clearCasualtyOrders,resolveCampusKnockout} from './campus-recovery.js';
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
-import {syncCameraBearing} from './camera-bearing.js';
+import {compassRotation,syncCameraBearing} from './camera-bearing.js';
 import {buildingWatch,returnKey} from './tiled-inspection-watch.js';
 import './tiled-inspection-watch.css';
 import {attachFolioPulse,receiptWatchCue,firstBleedingSite} from './folio-pulse.js';
@@ -2927,6 +2927,9 @@ function setView(mode){
  rig.follow=mode==='follow';if(field?.active){const p=mode==='south'?field.simulation._initial.spawn:mode==='full'?{x:0,z:0}:state.player;rig.target=[p.x,4,p.z];rig.height=mode==='full'?(field.isDungeon?220:125):(field.isDungeon?65:86);rig.pitch=.91;}else if(mode==='full'){rig.target=[0,5,0];rig.height=1200;rig.yaw=0;rig.pitch=1.21}else if(mode==='south'){rig.target=[25,5,417];rig.height=295;rig.yaw=.22;rig.pitch=.91}else{rig.target=[state.player.x,4,state.player.z];rig.height=86;rig.pitch=.91}rig.update();syncViewButtons(mode);ui.dirty=true}
 function syncCameraAngles(){
  const active=syncCameraBearing(rig,$('#camera-quarter-turn'),$('#camera-bearing'),$('#camera-step'));
+ const compass=$('#compass'),angle=compassRotation(rig);
+ compass.style.visibility=angle===null?'hidden':'';
+ if(angle!==null)compass.style.transform=`rotate(${angle}rad)`;
  for(const button of $$('#camera-angles [data-angle]')){
   const pressed=String(button.dataset.angle===active);
   if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
@@ -3308,7 +3311,7 @@ function updateLabels(){
   marker.style.display='';marker.style.translate='';
   marker.style.left=pin.x+'px';marker.style.top=pin.y+'px';
   $('#worldlabels').style.display='none';
-  $('#compass').style.transform='rotate(0rad)';return;
+  return;
  }
  if(!tags)marker.style.translate='';
  const placedRects=[];
@@ -3337,7 +3340,7 @@ function updateLabels(){
   placedRects.push({x:tx,y:ty,w,h});
   el.style.left=tx+'px';el.style.top=ty+'px';el.style.display='';
  };
- const holder=$('#worldlabels');if(field?.active){const events=field.stories.events().filter(event=>!event.resolved),key=field.zone+':'+events.map(event=>event.id).join(',');if(holder.dataset.scene!==key){holder.dataset.scene=key;holder.innerHTML=events.map(event=>'<div class="worldlabel" data-story="'+esc(event.id)+'"><img alt="" src="'+ICONS.book+'" width="16" height="16" style="vertical-align:middle"> '+esc(event.name)+'</div>').join('');}holder.style.display=state.options.labels&&rig.height<200?'':'none';for(const el of holder.children){const event=events.find(event=>event.id===el.dataset.story);if(event)place(el,[event.x,5.4,event.z]);}if(rig.height<20){$('#playerlabel').style.display='none';}else{place($('#playerlabel'),[state.player.x,6.35,state.player.z],3);}$('#compass').style.transform=`rotate(${-rig.yaw}rad)`;return;}if(ui.indoor){
+ const holder=$('#worldlabels');if(field?.active){const events=field.stories.events().filter(event=>!event.resolved),key=field.zone+':'+events.map(event=>event.id).join(',');if(holder.dataset.scene!==key){holder.dataset.scene=key;holder.innerHTML=events.map(event=>'<div class="worldlabel" data-story="'+esc(event.id)+'"><img alt="" src="'+ICONS.book+'" width="16" height="16" style="vertical-align:middle"> '+esc(event.name)+'</div>').join('');}holder.style.display=state.options.labels&&rig.height<200?'':'none';for(const el of holder.children){const event=events.find(event=>event.id===el.dataset.story);if(event)place(el,[event.x,5.4,event.z]);}if(rig.height<20){$('#playerlabel').style.display='none';}else{place($('#playerlabel'),[state.player.x,6.35,state.player.z],3);}return;}if(ui.indoor){
   const ind=ui.indoor,tv=ind.props.find(p=>p.id==='valutech-tv');
   const iKey='indoor:'+ind.buildingId+':'+ind.floor+':'+ind.roomMode+':'+(tv?.power!==false?tv?.broadcastText:'off');
   if(holder.dataset.scene!==iKey){
@@ -3348,14 +3351,14 @@ function updateLabels(){
   for(const el of holder.children){
    if(el.dataset.tvSub&&tv)place(el,[tv.x,5.25,tv.z-0.3]);
   }
-  $('#playerlabel').style.display='none';$('#compass').style.transform=`rotate(${-rig.yaw}rad)`;return;
+  $('#playerlabel').style.display='none';return;
  }
  $('#playerlabel').style.display='';
  const pz=ensurePzState(state,LAYOUT.buildings),px0=state.player.x,pz0=state.player.z,liveZeds=pz.zombies.filter(z=>z.hp>0&&(z.state==='chase'||z.state==='alert'||z.hp<z.maxHp||(z.knockedDown||0)>0||Math.hypot(z.x-px0,z.z-pz0)<14)).sort((a,b)=>Math.hypot(a.x-px0,a.z-pz0)-Math.hypot(b.x-px0,b.z-pz0)).slice(0,6),liveDrops=(pz.airdrops||[]).filter(d=>!d.looted),nearPortals=MAP_EDGE_PORTALS.filter(pt=>Math.hypot(pt.x-px0,pt.z-pz0)<36),nearLms=OUTDOOR_LANDMARKS.filter(lm=>Math.hypot(lm.x-px0,lm.z-pz0)<45),nearBlds=LAYOUT.buildings.filter(b=>rig.height>110||Math.hypot(b.x-px0,b.z-pz0)<55),cKey='campus:'+liveZeds.map(z=>z.id+':'+z.state+':'+Math.ceil(z.hp)).join(',')+':'+nearPortals.map(x=>x.id).join(',')+':'+(tiledWorld?nearBlds.map(b=>b.id).join(','):nearBlds.length)+':'+(pz.rivalAgents||[]).map(a=>a.id+':'+a.kills+':'+a.diplomacy).join(',');
  if(holder.dataset.scene!==cKey){holder.dataset.scene=cKey;holder.innerHTML=nearBlds.map(b=>`<div class="worldlabel" data-b="${b.id}"${tiledWorld&&b.clusterId&&b.type!=='grandstand'?' data-venue="'+b.clusterId+'"':''}>${buildingName(b)} <span class="muted">${tiledWorld?tiledBuildingBadge(b):b.floors+'F'}</span></div>`).join('')+Object.values(SERVICE_POINTS).filter(sp=>Math.hypot(sp.x-px0,sp.z-pz0)<50).map(p=>`<div class="worldlabel" data-service="${p.id}">${esc(p.npc)}<span> · ${esc(p.service)}</span></div>`).join('')+liveZeds.map(z=>`<div class="worldlabel zedlabel" data-zed="${z.id}">${SVG_HUD_ICONS.zedSkull} ${esc(z.name)} · ${Math.ceil(z.hp)}HP</div>`).join('')+(pz.rivalAgents||[]).filter(a=>Math.hypot(a.x-px0,a.z-pz0)<45).map(a=>`<div class="worldlabel agentlabel" data-agent="${a.id}">${SVG_HUD_ICONS.agentBadge} ${esc(a.name)}</div>`).join('')+liveDrops.map(d=>`<div class="worldlabel" data-service="airdrop" data-drop="${d.id}">${SVG_HUD_ICONS.airdrop} ${esc(d.name)}</div>`).join('')+(pz.vehicles||[]).filter(v=>Math.hypot(v.x-px0,v.z-pz0)<50).map(v=>`<div class="worldlabel" data-agent="veh" data-veh="${v.id}">${SVG_HUD_ICONS.vehicle}<span> ${esc(vehicleCallsign(v))}</span></div>`).join('')+nearLms.map(lm=>`<div class="worldlabel" data-service="lm" data-lm="${lm.id}">${esc(lm.name)}</div>`).join('')+nearPortals.map(pt=>`<div class="worldlabel edge-portal" data-pt="${pt.id}">${esc(pt.name)}</div>`).join('');}
  holder.style.display=state.options.labels&&rig.height<600?'':'none';
  if(holder.style.display!=='none')for(const el of holder.children){if(el.dataset.pt){const pt=MAP_EDGE_PORTALS.find(x=>x.id===el.dataset.pt);if(pt)place(el,[pt.x,5.0,pt.z],2);continue;}if(el.dataset.lm){const lm=OUTDOOR_LANDMARKS.find(x=>x.id===el.dataset.lm);if(lm)place(el,[lm.x,8.2,lm.z]);continue;}if(el.dataset.veh){const v=(pz.vehicles||[]).find(x=>x.id===el.dataset.veh);if(v)place(el,[v.x,6.3,v.z]);continue;}if(el.dataset.drop){const dr=liveDrops.find(x=>x.id===el.dataset.drop);if(dr)place(el,[dr.x,7.2,dr.z]);continue;}const p=SERVICE_POINTS[el.dataset.service];if(p){place(el,[p.x,7.8,p.z],2);continue;}const z=liveZeds.find(x=>x.id===el.dataset.zed);if(z){place(el,[z.x,6.2,z.z],3);continue;}const ag=(pz.rivalAgents||[]).find(x=>x.id===el.dataset.agent);if(ag){place(el,[ag.x,6.4,ag.z]);continue;}const b=LAYOUT.buildings.find(b=>b.id===el.dataset.b);if(b)place(el,[b.x,b.h+7,b.z]);}
- if(rig.height<20){$('#playerlabel').style.display='none';}else{place($('#playerlabel'),[state.player.x,6.35,state.player.z],3);}$('#compass').style.transform=`rotate(${-rig.yaw}rad)`;
+ if(rig.height<20){$('#playerlabel').style.display='none';}else{place($('#playerlabel'),[state.player.x,6.35,state.player.z],3);}
  if(tags){
   // Reserve only the five lit glass faces. The actual tag can move up
   // without shifting the survivor, walk target or camera framing.
