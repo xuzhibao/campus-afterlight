@@ -5,6 +5,13 @@
  font:600 12px/20px var(--font);font-variant-numeric:tabular-nums;letter-spacing:0;
 }
 .tiled-campus .win > header .folio-pulse svg {color:#94c4a2;}
+.tiled-campus .win > header .folio-pulse[data-signal="tense"] {
+ background:#342f22;border-color:#a59561;color:#f3dfac;
+}
+.tiled-campus .win > header .folio-pulse[data-signal="approach"] {
+ background:#472d18;border-color:#e7a455;color:#ffda9d;
+}
+.tiled-campus .win > header .folio-pulse:is([data-signal="tense"],[data-signal="approach"]) svg {color:currentColor;}
 .tiled-campus .win > header .folio-pulse:is([data-signal="hit"],[data-signal="bleed"]) {
  background:#4c231d; border-color:#d08a67;color:#ffe3c4;
 }

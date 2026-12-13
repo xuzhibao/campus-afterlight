@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {folioWatch,receiptWatchCue,firstBleedingSite} from '../src/ember/folio-pulse.js';
-import {createInitialPzState, tickPzCampus} from '../src/ember/pz-survival.js';
+import {createInitialPzState, tickPzCampus, computeMoodles, computeThreatCausalSummary} from '../src/ember/pz-survival.js';
 
 const fresh=()=>({hp:86,pz:{clockMinutes:1002.2,parts:{leftArm:{wound:'scratch',bandaged:true}}}});
 test('watch shows a real clock, not a saved hit, unseen enemies or generic HP loss',()=>{
@@ -102,4 +102,79 @@ test('C reads the current wound at the folio tick, before the chest refresh and 
  pz.parts.rightLeg.bandaged=true;
  assert.equal(firstBleedingSite(pz),undefined);
  assert.equal(view().wrap,null);
+});
+
+test('B distinguishes field tension from the live HUD tally without reading positions, identity or damage history',()=>{
+ const book=folioWatch({register:true}),map=folioWatch(),input=fresh(),{pz}=input;
+ const actor=(state,hp=10)=>Object.freeze({state,hp,
+  get name(){assert.fail('identity');},get x(){assert.fail('x');},get z(){assert.fail('z');}
+ });
+ pz.zombies=[actor('idle'),actor('chase',0)];
+ pz.lastDamageAt=100;pz.lastHitAmount=12;
+ const calm={signal:'watch',text:'16:42 · 仍会遇袭'};
+ pz.panic=24.999;
+ assert.deepEqual(book.read(input),calm);
+ pz.panic=25;
+ assert.deepEqual(book.read(input),{signal:'tense',text:'16:42 · 神经紧绷 · 逼近 0 只'});
+ pz.panic=60;
+ assert.equal(book.read(input).text,'16:42 · 极度恐慌 · 逼近 0 只');
+ pz.zombies.push(actor('chase'),actor('alert'));
+ assert.deepEqual(book.read(input),{signal:'approach',text:'16:42 · 极度恐慌 · 逼近 2 只'});
+ assert.deepEqual(map.read(input),calm);
+ pz.panic=0;
+ assert.equal(book.read(input).text,'16:42 · 逼近 2 只');
+ pz.zombies=[];
+ assert.deepEqual(book.read(input),calm);
+});
+
+test('B matches both field indicators through a real idle, chase, contact and recovery tick',()=>{
+ const pz=createInitialPzState([]),state={player:{x:61,z:375,health:86},pz,bag:[]};
+ const core={hp:86,maxHp:100,energy:90,maxEnergy:100},rpg={game:{state:core,getCombatStats:()=>({damageReduction:.15})}};
+ const book=folioWatch({register:true}),read=(extra={})=>book.read({pz,hp:core.hp,...extra});
+ const step=()=>read({contact:tickPzCampus(state,rpg,.12,false,()=>true),dt:.12});
+ pz.clockMinutes=1013;pz.zombies.length=2;
+ for(const [i,z] of pz.zombies.entries()){
+  const x=i?73:49;
+  Object.assign(z,{x,z:375,yaw:i?Math.PI/2:-Math.PI/2,state:'idle',wanderTimer:10,wanderX:x,wanderZ:375});
+ }
+ for(let i=0;i<6;i++)step();
+ assert.equal(computeMoodles(state).find(m=>m.id==='panic-low').title,'神经紧绷');
+ assert.equal(computeThreatCausalSummary(state).approachingCount,0);
+ assert.equal(read().text,'16:53 · 神经紧绷 · 逼近 0 只');
+ assert.equal(core.hp,86);
+ Object.assign(pz.zombies[0],{x:64,attackCooldown:0});
+ assert.equal(step().text,'16:53 · 神经紧绷 · 逼近 1 只');
+ assert.equal(computeThreatCausalSummary(state).approachingCount,1);
+ let hit;
+ for(let i=0;i<12&&core.hp===86;i++)hit=step();
+ assert.ok(core.hp<86);
+ assert.equal(hit.signal,'hit');assert.ok(hit.text.startsWith('受击 HP'+Math.ceil(core.hp)));
+ assert.equal(hit.action,'回身');
+ assert.equal(read({paused:true,dt:5}).signal,'held');
+ assert.equal(read({dt:3.99}).signal,'hit');
+ assert.notEqual(read({dt:.02}).signal,'hit');
+ assert.ok(pz.clockMinutes>1013);
+ book.close();
+ // A contact while the book was shut cannot renew the four-second mark.
+ pz.zombies[0].attackCooldown=0;
+ assert.equal(tickPzCampus(state,rpg,.12,false,()=>true),true);
+ assert.notEqual(read().signal,'hit');
+ assert.equal(read({remote:true}).action,'回身 U');
+ assert.notEqual(read({remote:false}).signal,'hit');
+});
+
+test('B gives first aid and wound focus priority over tension and a live alert',()=>{
+ const book=folioWatch({register:true}),input=fresh();
+ input.pz.panic=63;
+ input.pz.zombies=[{hp:10,state:'alert'}];
+ input.dressing={qty:1,type:'bandage'};
+ input.pz.parts.leftArm.bandaged=false;
+ const wound=book.read(input);
+ assert.equal(wound.signal,'bleed');assert.equal(wound.action,'伤情 C');
+ assert.equal(wound.wrap.part,'leftArm');
+ const hit=book.read({...input,contact:true,hp:74});
+ assert.equal(hit.text,'受击 HP74 · 左臂流血');assert.equal(hit.wrap.part,'leftArm');
+ assert.equal(book.read({...input,dt:4}).signal,'bleed');
+ input.pz.parts.leftArm.bandaged=true;
+ assert.equal(book.read(input).signal,'approach');
 });
