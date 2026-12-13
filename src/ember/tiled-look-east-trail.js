@@ -11,6 +11,13 @@ const cutouts=[
   [2072,[16,16,16,32,48,49,33,36,20,30,14,23,53,36,36]],
   [2425,[8,8,8,16,56,56,16,50,42,47,7,43,26,18,18,32]],
 ];
+// Adjacent bank surveyed at x=2752. These are the two profile breaks on
+// the existing triangulated rim, not the smooth curve behind its vertices.
+// The last course continues at the south garden's constant 7.4 cm lip.
+const southRim=[
+  [2560,.018],[2650.752045,.018],[2679.936615,.031520605],
+  [2752,.074],[3808,.074],
+];
 
 export function makeEastTrail(worldFromPixel,groundAsset){
   const pos=[],normal=[],uv=[],idx=[],random=rng(0xe231232);
@@ -30,19 +37,21 @@ export function makeEastTrail(worldFromPixel,groundAsset){
 
   // Carry the paint beside each cross-section around a damp, shallow
   // runner. The bottom borrows moss from the deep shadow of the east wing.
-  function section(y){
+  function section(y,rim){
     const a=2.8+.71*Math.sin(y*.063)+.29*Math.cos(y*.22);
     return [[0,y,.003,2745.9,y],[a,y,.027,2745.9-a,y],
-            [a+1,y,.010,2740.9,y],[WIDTH,y,.018,2738.9,y]];
+            [a+1,y,.010,2740.9,y],[WIDTH,y,rim,2738.9,y]];
   }
-  function shoulder(start,end){
-    let prev=section(start);
+  function shoulder(start,end,low=.018,high=low){
+    let prev=section(start,low);
     for(let y=start;y<end;){
       const len=Math.min(end-y,6+random()*10);
-      const next=section(y+len);
+      const next=section(y+len,low+(high-low)*(y+len-start)/(end-start));
       for(let i=0;i<3;i++){
         const p=[prev[i],next[i],next[i+1],prev[i+1]];
-        if(i===2){
+        // Beyond the reed bed the garden side picks up the grass beside
+        // each course, including the damp rushes on the slow row.
+        if(i===2&&start<southRim[0][0]){
           const z=1927+random()*33;
           for(let j=0;j<p.length;j++)p[j]=[...p[j].slice(0,3),j<2?2744.8:2741.2,z+p[j][1]-y];
         }
@@ -61,7 +70,7 @@ export function makeEastTrail(worldFromPixel,groundAsset){
       y+=len;prev=next;
     }
   }
-  let start=1104; // Leave the northern canopy and southern reed stand intact.
+  let start=1104; // Leave the northern canopy and the reed prints intact.
   for(const [top,masks] of cutouts){
     shoulder(start,top);
     for(const [row,bits] of masks.entries()){
@@ -74,7 +83,13 @@ export function makeEastTrail(worldFromPixel,groundAsset){
     }
     start=top+masks.length;
   }
-  shoulder(start,2560);
+  shoulder(start,southRim[0][0]);
+  // Stop at the last passable cell. The blocked southern end and the
+  // outside bank have their own terrain; keep the survey view untouched.
+  for(let i=1;i<southRim.length;i++){
+    const [a,h]=southRim[i-1],[b,k]=southRim[i];
+    shoulder(a,b,h,k);
+  }
   return {name:'r277-east-trail-shoulder',pos:new Float32Array(pos),normal:new Float32Array(normal),
     uv:new Float32Array(uv),idx:new Uint32Array(idx),color:[1,1,1],tiledAsset:groundAsset,
     tiledMaterial:R277_MATERIAL.ground,tiledTextureMode:2,tiledView:'angled',tiledCastShadow:false};
