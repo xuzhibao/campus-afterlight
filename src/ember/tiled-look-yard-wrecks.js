@@ -1,17 +1,21 @@
-// R277 • the two remains on the approaches to DEP 05. Eight bottom rows
-// of GID 14495 are a translucent cast shadow. Keep that pivot in the TMX
-// but put the axles on the original two occupied cells, nose to the west.
+// R277 • DEP 05 and the west shoulder of the East Exhibition Hall. Eight
+// bottom rows of GID 14495 are a translucent cast shadow. Keep that pivot
+// in the TMX but put each vehicle on its own occupied cell, nose west.
 import {structureKit,mat,chamfer} from './tiled-structure-kit.js';
 
 const surveyed = new Map([
   [83, {foot:[679.5,1038], centre:[686.8,1031.4], soil:[695,1026], grit:[673,1037]}],
   [53, {foot:[869.5,803], centre:[878.8,790], soil:[865,781], grit:[868,790]}],
+  // #113: the alpha-85 shadow ends on the lane at y1448. The two opaque
+  // tyre marks end at y1439. Seat each contact wholly inside (63,44).
+  [113,{foot:[2044.5,1448], centre:[2033.2,1433.4], soil:[2025,1435], grit:[2038,1437]}],
 ]);
 export function yardWreck(p){
   const row=surveyed.get(p.id);
   return !!row && p.role==='prop' && p.sourceLayerId===4 &&
     p.source?.file==='art/source/aftermath.png' && p.source.gid===14495 &&
-    p.footPx[0]===row.foot[0] && p.footPx[1]===row.foot[1];
+    p.footPx[0]===row.foot[0] && p.footPx[1]===row.foot[1] &&
+    p.pixelRect[2]===57 && p.pixelRect[3]===35 && p.crop[2]===57 && p.crop[3]===35;
 }
 
 const chips=record=>Object.fromEntries(Object.entries(record).map(([k,[x,z]])=>[k,[x+.5,z+.5,x+.5,z+.5]]));
@@ -26,7 +30,7 @@ const enamel=chips({
 // The rubble beside the cars used to face the camera as a second card.
 // Lay the original 50 × 24 cut on the ground, then bring up the broken
 // masonry. Fragments on the footpath are always low enough to step over.
-const scatter=new Map([[56,[900,817]],[86,[710,1052]]]);
+const scatter=new Map([[56,[900,817]],[86,[710,1052]],[118,[2075,1462]]]);
 function addScatter(p,image,world,north,stats){
   const [x,z,w,h]=p.pixelRect, [u,v]=p.crop;
   const local=(a,b)=>world(x+a,z+b);
@@ -34,7 +38,7 @@ function addScatter(p,image,world,north,stats){
   print.face([[0,0,.013],[0,h,.013],[w,h,.013],[w,0,.013]],'ink',0);
   const stone=structureKit(local,north,chips({
     dark:[690,1028], clay:[708,1028], pale:[707,1029], sand:[689,1028],
-    flint:[709,1035]
+    flint:[709,1035], rust:[2066,1447]
   }),2816,3840,stats);
   const fragments=[
     [4.1,4.5,3.2,2.6,'clay'],[10,7,2.2,1.5,'sand'],[6.8,12.2,2.9,1.65,'flint'],
@@ -54,14 +58,40 @@ function addScatter(p,image,world,north,stats){
       stone.face([base[i],cap[j],cap[i]],edge,mat.stone);
     }
   }
+  if(p.id===118){
+    // The thin dogleg running through the original rust-red texels.
+    // It rests in the grit; neither end becomes a post on the walking lane.
+    const crease=[[9.5,15.5,.022],[15.5,9.5,.031],[26.5,9.5,.024]];
+    for(let i=1;i<crease.length;i++)stone.bar(crease[i-1],crease[i],.103,.038,'rust');
+  }
   return [...print.groups(()=> 'r277-masonry-print'),...stone.groups(()=> 'r277-broken-masonry')];
+}
+
+// #113's eastern panel folds up out of the dark lip. The old diagonal rust
+// stripe in the plan follows the pinch, not a flat mark projected onto air.
+function foldedDeck({face,bar,box}){
+  const {metal}=mat;
+  box(7.77,-4.71,12.89,4.71,1.02,1.078,'slate',metal,'tyre');
+  const rim=[[7.8,-4.58,1.13],[7.8,-.17,1.29],[7.8,4.55,1.14],
+    [12.36,4.55,1.18],[12.97,3.55,1.53],[12.73,-3.98,1.18],[12.08,-4.58,1.14]];
+  const kink=[10.49,1.16,1.47];
+  const back=([x,z,h])=>[x,z,h-.065];
+  for(let i=0;i<rim.length;i++){
+    const a=rim[i],b=rim[(i+1)%rim.length];
+    face([a,b,kink],i===3?'rust':'ochre',metal);
+    face([back(b),back(a),back(kink)],'iron',metal);
+    face([back(a),back(b),b,a],'brown',metal);
+  }
+  bar(rim[1],kink,.148,.03,'rust');
+  bar(kink,rim[4],.12,.032,'rust');
+  bar(rim[4],rim[5],.088,.06,'iron');
 }
 
 export function makeYardWrecks(world,north,ground,sprites,images){
   const lifted=new Set(sprites.filter(yardWreck)), groups=[],feet=[],stats={members:0};
   const {metal,glass,stone}=mat;
   for(const p of lifted){
-    const {centre:[cx,cz],soil,grit}=surveyed.get(p.id), yard=p.id===83;
+    const {centre:[cx,cz],soil,grit}=surveyed.get(p.id), yard=p.id===83, gallery=p.id===113;
     const local=(x,z)=>world(cx+x,cz+z);
     const body=structureKit(local,north,enamel,2816,3840,stats);
     const dirt=structureKit(local,ground,chips({soil,grit}),2816,3840,stats);
@@ -143,9 +173,12 @@ export function makeYardWrecks(world,north,ground,sprites,images){
     plate(13,-2.08,13.19,2.08,.63,.85,'iron');
     bar([-13.39,-4.65,.52],[-13.92,4.58,yard ? .3 : .5],.19,.16,'iron');
     plate(12.86,-4.6,13.65,4.6,.37,.54,'slate');
-    panel(chamfer(7.06,-4.83,12.92,4.83,.65),1.01,1.12,'iron','ochre');
-    bar([7.43,-.13,1.13],[10.41,1.17,1.13],.19,.046,'rust');
-    bar([10.14,1.04,1.13],[11.96,2.67,1.13],.15,.046,'rust');
+    if(gallery)foldedDeck(body);
+    else{
+      panel(chamfer(7.06,-4.83,12.92,4.83,.65),1.01,1.12,'iron','ochre');
+      bar([7.43,-.13,1.13],[10.41,1.17,1.13],.19,.046,'rust');
+      bar([10.14,1.04,1.13],[11.96,2.67,1.13],.15,.046,'rust');
+    }
 
     // One sloping all-round glass shell between weather strip and folded
     // zinc roof. The split windscreen leans west; the backlight leans east.
@@ -171,7 +204,7 @@ export function makeYardWrecks(world,north,ground,sprites,images){
     for(const z of [-4.08,4.08])plate(-3.8,z-.13,5.34,z+.13,1.99,2.059,'brown');
     const split=[[-.4,-2.42],[-2,-.47],[-.86,.13],[-1.42,2.3],[-2.6,3.79]];
     for(let i=1;i<split.length;i++)bar([...split[i-1],2.016],[...split[i],2.016],.084,.029,'tyre');
-    if(!yard){
+    if(p.id===53){
       for(const z of [-3.25,3.25])plate(.63,z-.27,4.74,z+.27,2.003,2.057,'rust');
       plate(1.42,-3.37,1.89,3.37,2.046,2.129,'iron');
     }
@@ -180,7 +213,8 @@ export function makeYardWrecks(world,north,ground,sprites,images){
   for(const p of sprites){
     const anchor=scatter.get(p.id);
     if(anchor&&p.sourceLayerId===4&&p.role==='prop'&&p.source?.gid===14497&&
-       p.source.file==='art/source/aftermath.png'&&p.footPx[0]===anchor[0]&&p.footPx[1]===anchor[1]&&images[p.file]){
+       p.source.file==='art/source/aftermath.png'&&p.footPx[0]===anchor[0]&&p.footPx[1]===anchor[1]&&
+       p.pixelRect[2]===50&&p.pixelRect[3]===24&&p.crop[2]===50&&p.crop[3]===24&&images[p.file]){
       lifted.add(p);
       groups.push(...addScatter(p,images[p.file],world,north,stats));
     }
