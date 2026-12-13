@@ -9,6 +9,7 @@ import {makeEastExhibits} from '../src/ember/tiled-look-east-exhibits.js';
 import {makeGalleryPicker} from '../src/ember/tiled-gallery-pick.js';
 import {resolveGroundPick} from '../src/ember/world-ground-pick.js';
 import {buildingWalkTarget} from '../src/ember/tiled-south-approach.js';
+import {frameTiledBuilding} from '../src/ember/tiled-building-register.js';
 import {tiledBuildingOrders} from '../src/ember/tiled-building-orders.js';
 
 const read=id=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+id+'.json',import.meta.url)));
@@ -19,6 +20,7 @@ const fixtures=items=>[makeEastExhibits,makeEastBanners].flatMap(build=>build(wo
 const records=fixtures(sprites),gallery=makeGalleryPicker(records);
 const app=readFileSync(new URL('../src/ember/app.js',import.meta.url),'utf8');
 const input=app.slice(app.indexOf('function moveTo('),app.indexOf('\nfunction fieldInput('))+
+  app.slice(app.indexOf('function focusBuilding('),app.indexOf('\nfunction fieldTargets('))+
   app.slice(app.indexOf('function pickWorld('),app.indexOf('\nfunction keyDown('));
 const noop=()=>{};
 const point=(u,v,y=3.25)=>{const [x,z]=worldFromPixel(u,v);return [x,y,z];};
@@ -31,6 +33,7 @@ function scene(){
   const orders=[],menus=[],notes=[],state={player:{...world.start}},containers=[];
   const ctx={ui,state,model:{tiledLook:{gallery}},ready:true,rig,V3,field:null,LAYOUT:world,tiledWorld:world,
     nav:world.nav,tiledNavClass,BLOCKED,pixelFromWorld,mapLayerVisible,resolveGroundPick,tiledBuildingOrders,
+    inspection:{begin:noop},updateInspectionInjury:noop,syncViewButtons:noop,frameTiledBuilding,
     buildingWalkTarget,buildingName:b=>b.name,rpg:{visibleContainers:()=>containers},SERVICE_POINTS:{},
     MAP_EDGE_PORTALS:[],fieldTargets:()=>[],performance:{now:()=>42},$:()=>canvas,closeMenu:noop,hideTooltip:noop,
     stopActions:()=>{ui.queue.current=null;ui.path=[];},enqueue:job=>orders.push(job),notify:s=>notes.push(s),
@@ -111,4 +114,20 @@ test('raised faces use their actual double-sided triangles; near depth, native g
   assert.equal(gallery.foot(2175,1570,false),undefined);
   assert.equal(fixtures(sprites.map(p=>({...p,sourceLayerId:-1}))).length,0);
   assert.deepEqual([...world.nav.grid],manifest.navigation.cells);
+});
+
+test('primary tap on the closed north exhibition roof frames it just like the one menu action',()=>{
+  const hall=world.getBuilding('r277-visual-east-exhibition-north-hall-1');
+  assert.equal(tiledNavClass(world.nav,hall.entrance[0],hall.entrance[2]),BLOCKED);
+  const frames=[];
+  for(const button of [0,2]){
+    const {ctx,click,rig,route,menus,orders}=scene(),before=route();
+    assert.equal(ctx.pickWorld(841,109).obj,hall);
+    click(841,109,button);
+    if(button===2)menus.pop().list[0].run();
+    assert.equal(orders.length,0);assert.equal(route(),before);
+    assert.deepEqual(rig.target,[hall.x,3.25+hall.h/2,hall.z]);
+    frames.push([rig.target,rig.height,rig.follow]);
+  }
+  assert.deepEqual(frames[0],frames[1]);
 });

@@ -2909,6 +2909,12 @@ function pickWorld(x,y){
  return resolveGroundPick(best,ground,tiledWorld&&!field?.active?tiledWorld.bounds:null);
 }
 function walkToBuildingExterior(b,label){
+ // The north exhibition joint is closed. Its registered point is not a
+ // step outside: primary click must match its sole right-click action.
+ if(tiledWorld&&b.id==='r277-visual-east-exhibition-north-hall-1'){
+  const orders=tiledBuildingOrders(nav,b,state.player);
+  if(orders.length===1&&orders[0][0]==='focus')return focusBuilding(b);
+ }
  const target=tiledWorld?buildingWalkTarget(nav,b,state.player):b.entrance;
  if(target)moveTo(target[0],target[2],label);
 }
