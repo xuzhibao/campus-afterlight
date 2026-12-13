@@ -120,6 +120,47 @@
  .watch-start button {font-size:13px;}
 }
 
+/* Keep the bound print and the ledger side by side on a short landscape.
+   The paper between the mast and the signatures can roll independently:
+   extra text never pushes a start/continue control below the first fold. */
+@media (min-width:520px) and (max-width:720px) and (orientation:landscape),
+       (min-width:721px) and (max-height:460px) {
+ .watch-layout {
+  height:100%; grid-template-columns:minmax(0,1fr) clamp(318px,54vw,398px);
+  grid-template-rows:minmax(0,1fr);
+ }
+ .watch-imprint {top:7%; left:7%;}
+ .watch-imprint h1 {font-size:clamp(30px,6vw,48px);}
+ .watch-caption {left:7%; bottom:5%;}
+ .watch-caption span,.watch-en {display:none;}
+ .watch-layout .watch-print #btn-north-watch {bottom:23%; padding-block:6px; min-height:48px;}
+ .watch-layout #btn-north-watch strong {font-size:14px;}
+ .watch-layout #btn-north-watch kbd {top:12px;}
+ .watch-desk {min-height:0; padding:6px 6%;}
+ .watch-folio {display:flex; flex-direction:column; max-height:100%; min-width:0;}
+ .watch-mast,.watch-start,.watch-foot {flex:none;}
+ .watch-mast {padding-bottom:4px;}
+ .watch-mast b {font-size:19px; line-height:1.3;}
+ .watch-sheet {
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  scrollbar-color:#a49263 #172829; margin-inline:-4px; padding:0 4px 4px;
+ }
+ .watch-brief {margin-top:6px;padding:6px 10px 6px 19px;font-size:13px;line-height:1.45;}
+ .watch-folio h2 {font-size:11.5px; line-height:1.25; margin:4px 0 2px;}
+ .watch-roster button,.watch-difficulty button {min-height:44px; padding:4px 24px 4px 10px; font-size:13px;}
+ .watch-folio small {font-size:11.5px; margin-top:1px;}
+ .watch-start {margin-top:4px; gap:8px;}
+ .watch-start button {min-height:44px; padding:7px 4px; font-size:14px; letter-spacing:.05em;}
+ .watch-start .lead::after {margin-left:7px;}
+ .watch-foot {padding-top:1px;}
+ .watch-foot button {padding-block:4px;}
+}
+
+@media (min-width:520px) and (max-height:380px) {
+ .watch-sheet .north-roll {padding-bottom:10px;}
+ .watch-sheet .north-roll b {margin-top:10px;}
+}
+
 /* Only the settings or the saved-run confirmation may overlap the title. */
 .tiled-campus:has(#start-screen:not(.hidden)) :is(#queue,#world,#tooltip,#menu),
 .tiled-campus #hud:has(#start-screen:not(.hidden)) > :not(#start-screen),

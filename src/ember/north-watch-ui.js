@@ -9,8 +9,8 @@ export function northTab(north,saved){
 }
 export function northBriefing(hasSave,day,fallen){
  return '<div class="watch-mast"><b>北楼归灯</b><span>独立值守簿'+(hasSave?' · 第 '+day+' 日'+(fallen?' · 阵亡':''):'')+'</span></div>'+
-  '<p class="watch-brief">“周砺，我们还在南廊。楼里最后的灯也灭了。你能让我们看清回广场的路吗？”</p>'+
-  '<h2>中央广播站　／　归灯工单</h2><div class="north-roll"><b>一　接管广场枢纽</b><small>站稳铜盖，按 E 接管。M 调工程班接线。</small><b>二　接应北楼两人</b><small>六扇窗点亮后，在南廊按 E 接应。</small><b>三　护送归队</b><small>守住枢纽。若灯熄灭，撤离队会原地等待。</small></div>'+
+  '<div class="watch-sheet"><p class="watch-brief">“周砺，我们还在南廊。楼里最后的灯也灭了。你能让我们看清回广场的路吗？”</p>'+
+  '<h2>中央广播站　／　归灯工单</h2><div class="north-roll"><b>一　接管广场枢纽</b><small>站稳铜盖，按 E 接管。M 调工程班接线。</small><b>二　接应北楼两人</b><small>六扇窗点亮后，在南廊按 E 接应。</small><b>三　护送归队</b><small>守住枢纽。若灯熄灭，撤离队会原地等待。</small></div></div>'+
   '<div class="watch-start">'+(hasSave?'<button id="btn-continue" class="lead">继续北楼值守</button>':'')+'<button id="btn-newgame" class="'+(hasSave?'':'lead')+'">'+(hasSave?'重开北楼值守':'开始北楼值守')+'</button></div>'+
   '<div class="watch-foot"><button id="btn-start-opt">画面与音频设置</button><span>周砺　／　机修班</span></div>';
 }

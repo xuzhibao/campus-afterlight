@@ -27,11 +27,13 @@ export function watchFront({site,hasSave,legacyFound,classes,diff,sClass,day,fal
   <section class="watch-desk" aria-label="值守登记">
    <div class="watch-folio">
     ${north?northBriefing(hasSave,day,fallen):`<div class="watch-mast"><b>值守登记簿</b><span>${hasSave?'存档 · 第 '+String(day).padStart(2,'0')+' 日'+(fallen?' · 阵亡':''):'南区 · 首班'}</span></div>
+    <div class="watch-sheet">
     <p class="watch-brief">西侧旧中继压着一张巡检条。抄下它，去西看台取补给，再回中继接通值守台。</p>
     <h2>新档难度</h2>
     <div class="watch-difficulty" role="group" aria-label="新档难度">${difficulties.map(([id,name,note])=>`<button data-diff="${id}" aria-pressed="${diff===id}"><b>${name}</b><small>${note}</small></button>`).join('')}</div>
     <h2>新档身份</h2>
     <div class="watch-roster" role="group" aria-label="新档身份">${classes.map(c=>`<button data-sclass="${c.id}" aria-pressed="${sClass===c.id}">${stamp(c.id)}<span><b>${c.name}</b><small>${specialty[c.id]}</small></span></button>`).join('')}</div>
+    </div>
     <div class="watch-start">${hasSave?'<button id="btn-continue" class="lead">继续求生档案</button>':''}<button id="btn-newgame" class="${hasSave?'':'lead'}">开始新游戏</button></div>
     <div class="watch-foot"><button id="btn-start-opt">画面与音频设置</button>${!CAMPUS_PLAY&&legacyFound?'<button id="btn-legacy-campus">打开旧版校园档案</button>':'<span>WASD 移动　E 交互</span>'}</div>`}
    </div>
@@ -50,7 +52,7 @@ export function watchTitleKeys(e,title,settings,dialog,closeSettings){
   if(modal===settings)closeSettings(settings);
   if(modal===dialog){dialog.classList.add('hidden');title.querySelector('#btn-newgame')?.focus();}
  }else if(e.code==='Tab'){
-  const fields=[...modal.querySelectorAll('button:not(:disabled),input:not(:disabled),select,summary')].filter(el=>el.getClientRects().length);
+  const fields=[...modal.querySelectorAll('button:not(:disabled),input:not(:disabled),select,summary,.watch-sheet:focus')].filter(el=>el.getClientRects().length);
   const i=fields.indexOf(document.activeElement);
   if(fields.length&&(i<0||(e.shiftKey?i===0:i===fields.length-1))){
    e.preventDefault();fields[e.shiftKey?fields.length-1:0].focus();
