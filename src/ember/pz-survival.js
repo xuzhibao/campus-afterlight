@@ -520,6 +520,14 @@ export function getNightGameplayMods(state) {
   return { isNight, flashlightOn, powerOutage, zombieDetectMult, playerRangeMult, playerAimMult };
 }
 
+export function panicMoodle(pz) {
+  if ((pz.panic || 0) >= 60) {
+    return { id: 'panic-high', level: 'danger', severity: 4, icon: '👁️', svg: SVG_MOODLE_ICONS.panic, title: '极度恐慌', short: '心率飙升', desc: '周围尸群逼近！心跳剧烈加速，暴击率与命中稳定性下降。' };
+  } else if ((pz.panic || 0) >= 25) {
+    return { id: 'panic-low', level: 'warn', severity: 2, icon: '👁️', svg: SVG_MOODLE_ICONS.panic, title: '神经紧绷', short: '察觉威胁', desc: '察觉到附近感染体气息，保持潜行或拉开距离。' };
+  }
+}
+
 export function computeMoodles(state, carryWeight = 0, maxWeight = 25) {
   const p = state.player || {};
   const pz = ensurePzState(state);
@@ -588,11 +596,8 @@ export function computeMoodles(state, carryWeight = 0, maxWeight = 25) {
   }
 
   // 6. Panic check
-  if ((pz.panic || 0) >= 60) {
-    moodles.push({ id: 'panic-high', level: 'danger', severity: 4, icon: '👁️', svg: SVG_MOODLE_ICONS.panic, title: '极度恐慌', short: '心率飙升', desc: '周围尸群逼近！心跳剧烈加速，暴击率与命中稳定性下降。' });
-  } else if ((pz.panic || 0) >= 25) {
-    moodles.push({ id: 'panic-low', level: 'warn', severity: 2, icon: '👁️', svg: SVG_MOODLE_ICONS.panic, title: '神经紧绷', short: '察觉威胁', desc: '察觉到附近感染体气息，保持潜行或拉开距离。' });
-  }
+  const panic = panicMoodle(pz);
+  if (panic) moodles.push(panic);
 
   // 7. Fatigue check
   if ((pz.fatigue || 0) >= 70) {
@@ -1065,6 +1070,16 @@ export function consumeSafehouseDaily(state, days = 1) {
   return { ok: true, waterReserve: sh.waterReserve, foodReserve: sh.foodReserve, generatorFuel: sh.generatorFuel, powerOutage: !!sh.powerOutage, waterOutage: !!sh.waterOutage, shortage };
 }
 
+// The register shares the HUD tally, not the position or distance of an actor.
+export function countApproaching(pz) {
+  let count = 0;
+  for (const z of pz.zombies || []) {
+    if (z.hp <= 0) continue;
+    if (z.state === 'chase' || z.state === 'alert') count++;
+  }
+  return count;
+}
+
 // 第5轮 (1)：可读性“威胁与因果”面板数据汇总
 export function computeThreatCausalSummary(state) {
   const pz = ensurePzState(state);
@@ -1073,18 +1088,16 @@ export function computeThreatCausalSummary(state) {
   const lastNoise = lastRipple
     ? { label: lastRipple.label || '声响', radius: Math.round(lastRipple.radius || 0) }
     : { label: '平静', radius: Math.round(pz.noiseLevel || 0) };
-  let approachingCount = 0;
   let nearest = Infinity;
   for (const z of pz.zombies || []) {
     if (z.hp <= 0) continue;
     const d = Math.hypot((z.x ?? 0) - (p.x ?? 0), (z.z ?? 0) - (p.z ?? 0));
     if (d < nearest) nearest = d;
-    if (z.state === 'chase' || z.state === 'alert') approachingCount++;
   }
   const woundCount = Object.values(pz.parts || {}).filter(pt => pt.wound && pt.wound !== 'none').length;
   return {
     lastNoise,
-    approachingCount,
+    approachingCount: countApproaching(pz),
     nearestZombieDist: Number.isFinite(nearest) ? Math.round(nearest * 10) / 10 : null,
     woundCount,
     infection: Math.round(p.infection || 0),
