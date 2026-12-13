@@ -2,9 +2,13 @@ import {worldFromPixel,pixelFromWorld} from './tiled-campus.js';
 import {isDormCrosscourtOccupiedPixel} from './tiled-dorm-crosscourt-mask.js';
 import {NORTH_MATTE_PX} from './tiled-north-matte.js';
 import {WEST_MATTE_PX} from './tiled-west-matte.js';
+import {EAST_BANK_BANDS} from './tiled-east-bank-mask.js';
 import {SOUTH_MATTE_PX} from './tiled-south-matte.js';
 
-const backdropMargins=[NORTH_MATTE_PX,WEST_MATTE_PX,...SOUTH_MATTE_PX].map(([l,t,r,b])=>[...worldFromPixel(l,t),...worldFromPixel(r,b)]);
+// The two notches expose native ink, not footholds. Ground orders
+// stop at the inner edge of the bank for the full length of its blocked strip.
+const eastBank=[...EAST_BANK_BANDS[0].slice(0,2),...EAST_BANK_BANDS.at(-1).slice(2)];
+const backdropMargins=[NORTH_MATTE_PX,WEST_MATTE_PX,eastBank,...SOUTH_MATTE_PX].map(([l,t,r,b])=>[...worldFromPixel(l,t),...worldFromPixel(r,b)]);
 
 // A ray may hit a real building above the map edge. Its empty ground
 // projection alone cannot create an order in the scenery outside campus.

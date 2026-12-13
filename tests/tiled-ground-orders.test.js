@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {EAST_BANK_BANDS} from '../src/ember/tiled-east-bank-mask.js';
 import {resolveGroundPick} from '../src/ember/world-ground-pick.js';
 import {TILED_BOUNDS,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {CameraRig} from '../src/ember/camera-rig.js';
@@ -8,10 +10,50 @@ const point = (x,y) => { const [wx,wz] = worldFromPixel(x,y); return [wx,3.25,wz
 const pick = pos => resolveGroundPick(null,pos,TILED_BOUNDS);
 
 test('empty ground hits obey the half-open authored campus, independently of the drawing extent',()=>{
- for(const px of [[64,96],[2815.999,96],[64,2751.999],[2576,3792],[2320,3792]])
+ for(const px of [[64,96],[2751.999,96],[64,2751.999],[2576,3792],[2320,3792]])
   assert.deepEqual(pick(point(...px)),{kind:'ground',pos:point(...px)});
- for(const px of [[-.01,96],[0,-.01],[0,0],[2815.999,0],[2816,96],[0,96],[0,2751.999],[63.999,96],[43,2751],[1,3840],[2576,3864],[1200,3856]])
+ for(const px of [[-.01,96],[0,-.01],[0,0],[2815.999,0],[2815.999,96],[2816,96],[0,96],[0,2751.999],[63.999,96],[43,2751],[1,3840],[2576,3864],[1200,3856]])
   assert.equal(pick(point(...px)),null);
+});
+
+test('the east bank preserves the full path and its two slow cells; paint notches are not destinations',()=>{
+ const {navigation:nav}=JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/r277-world.json',import.meta.url)));
+ const slow=[];
+ for(let row=3;row<=85;row++){
+  const [lane,a,b]=nav.cells.slice(row*nav.width+85,row*nav.width+88);
+  assert.deepEqual([a,b],[2,2]);
+  if(lane===1)slow.push(row);else assert.equal(lane,0);
+  for(const y of [row*32,row*32+31.999]){
+   for(const x of [2736,2746,2751.999]){
+    const pos=point(x,y);
+    assert.deepEqual(pick(pos),{kind:'ground',pos});
+   }
+   for(const x of [2752,2784,2815.999,2816])assert.equal(pick(point(x,y)),null);
+  }
+ }
+ assert.deepEqual(slow,[9,34]);
+ for(const [left,top,right,bottom] of EAST_BANK_BANDS){
+  for(const y of [top,bottom-.001])for(const x of [2752,left-.001,left,right-.001]){
+   const pos=point(x,y);
+   assert.equal(Boolean(pick(pos)),x<2752);
+  }
+ }
+});
+
+test('low oblique east clicks keep the adjacent legal ray, reject both recessed margins and preserve real objects',()=>{
+ const rig=new CameraRig({clientWidth:854,clientHeight:480}),hit={kind:'building',obj:{id:'east'}};
+ for(const yaw of [45,135,225,315])for(const pitch of [20,30])for(const y of [2079,2431]){
+  Object.assign(rig,{target:point(2752,y),height:26,yaw:yaw*Math.PI/180,pitch:pitch*Math.PI/180});
+  rig.update();
+  for(const x of [2751,2753,2757,2784,2820]){
+   const p=rig.project(point(x,y));
+   assert.ok(p.x>0&&p.x<854&&p.y>0&&p.y<480);
+   const ray=rig.ground(Math.round(p.x),Math.round(p.y));
+   assert.equal(Boolean(pick(ray)),x<2752);
+   assert.equal(resolveGroundPick(hit,ray,TILED_BOUNDS),hit);
+   assert.deepEqual(resolveGroundPick(null,ray,null),{kind:'ground',pos:ray});
+  }
+ }
 });
 
 test('the three southern verge masks are inert; surveyed obstacles one pixel inside retain their usual picks',()=>{
