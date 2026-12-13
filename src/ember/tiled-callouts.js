@@ -22,7 +22,9 @@ export function calloutSlot({x,y,width,height,rank,venue,aside},occupied,screen)
  // Keep the action, danger and survivor pins inside their own columns.
  const half=width/2,side=aside?half+12:rank?Math.min(54,half-3):venue?Math.min(16,half-3):0;
  // When orbiting past a site, the survivor also clears the head reserve.
- const rise=rank?height*2+GAP*(rank===5?5:3):0;
+ // A short name that would need to float two rows above its owner
+ // yields its space. An explicit selection still uses the full plate.
+ const rise=aside?height:rank?height*2+GAP*(rank===5?5:3):0;
  const xs=[x],ys=[y];
  // Only compare nearby edges. Do not float a sign under its actor, into
  // another street, or to the edge of the screen when its anchor goes away.
@@ -60,6 +62,7 @@ export function arrangeTiledCallouts(tags,rig,player,protectedLamp=null){
   if(!tag.kind)continue;
   const folded=foldCallout(tag,tags,rig.follow,tag.el.hasAttribute('data-folded'));
   tag.el.toggleAttribute('data-folded',folded);
+  tag.folded=folded;
   tag.aside=folded&&tag.kind==='service';
  }
  // One measure phase after text, font size and projected anchors have been
@@ -75,8 +78,21 @@ export function arrangeTiledCallouts(tags,rig,player,protectedLamp=null){
  occupied.push({left:foot.x-radius,right:foot.x+radius,top:head.y-radius,bottom:foot.y+radius});
  for(const tag of tags){
   const box=tag.el.getBoundingClientRect();
-  tag.width=box.width;tag.height=box.height;
+  tag.width=box.width;tag.height=box.height;tag.venue=tag.el.dataset.venue;
  }
+ placeTiledCallouts(tags,occupied,screen);
+ for(const {el,slot,width,height} of tags){
+  if(!width||!height)continue;
+  if(!slot){el.style.display='none';continue;}
+  el.style.translate=slot.dx||slot.dy?slot.dx+'px '+slot.dy+'px':'';
+ }
+}
+
+export function placeTiledCallouts(tags,occupied,screen){
+ // A relay seen from behind can project onto the survivor. If the site
+ // still fits, keep the chevron pointing at the head, not at the sign.
+ const hero=tags.find(t=>t.kind==='survivor'&&t.folded&&t.width&&t.height);
+ const tip=hero&&calloutSlot(hero,occupied,screen);
  // Exact action sites first, then the survivor and immediate threats;
  // services and vehicles may take a nearby open lane. General landmarks
  // stay at the survey position or yield to more important instructions.
@@ -84,13 +100,13 @@ export function arrangeTiledCallouts(tags,rig,player,protectedLamp=null){
  // The separate A/B grandstand plates have their own identities.
  const printed=new Set();
  for(const tag of tags.sort((a,b)=>b.rank-a.rank)){
-  if(!tag.width||!tag.height)continue;
-  const venue=tag.el.dataset.venue;
-  if(venue&&printed.has(venue)){tag.el.style.display='none';continue;}
-  const slot=calloutSlot({...tag,venue},occupied,screen);
-  if(!slot){tag.el.style.display='none';continue;}
-  if(venue)printed.add(venue);
-  occupied.push(slot.box);
-  tag.el.style.translate=slot.dx||slot.dy?slot.dx+'px '+slot.dy+'px':'';
+  tag.slot=null;
+  if(!tag.width||!tag.height||(tag.venue&&printed.has(tag.venue)))continue;
+  const keepTip=tip&&tag.rank===6;
+  tag.slot=keepTip?calloutSlot(tag,[...occupied,tip.box],screen):null;
+  tag.slot??=calloutSlot(tag,occupied,screen);
+  if(!tag.slot)continue;
+  if(tag.venue)printed.add(tag.venue);
+  occupied.push(tag.slot.box);
  }
 }
