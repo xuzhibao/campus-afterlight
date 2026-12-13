@@ -38,7 +38,7 @@ export function calloutSlot({x,y,width,height,rank,venue},occupied,screen){
 const obstacles='#brand,#location,#toolrail,#clock,#views,#camera-angles,#tutorial-hud,#compass,#moodlerail,#quest-tracker,#causal-hud,#bottomhud,#footer,#queue,#edge-prompt,#toast.show,#world-hover,.win:not(.hidden)';
 const sites='#grid-site-label:not(.hidden),#aid-site-label:not(.hidden),#field-note-label:not(.hidden)';
 
-export function arrangeTiledCallouts(tags,rig,player){
+export function arrangeTiledCallouts(tags,rig,player,protectedLamp=null){
  for(const el of document.querySelectorAll(sites)){
   el.style.display='';
   tags.push({el,x:parseFloat(el.style.left),y:parseFloat(el.style.top),rank:6});
@@ -46,7 +46,7 @@ export function arrangeTiledCallouts(tags,rig,player){
  if(!tags.length)return;
  // One measure phase after text, font size and projected anchors have been
  // updated. This includes badge icons, borders and multi-scale CJK glyphs.
- const occupied=[];
+ const occupied=protectedLamp?[protectedLamp]:[];
  for(const el of document.querySelectorAll(obstacles)){
   const box=el.getBoundingClientRect();
   if(box.width&&box.height&&getComputedStyle(el).visibility==='visible')occupied.push(box);

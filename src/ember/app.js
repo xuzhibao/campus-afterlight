@@ -48,6 +48,8 @@ import './watch-front.css';
 import './watch-field.css';
 import './campus-atlas.css';
 import './west-march.css';
+import {EAST_LAMP,eastReceipt,keepEastReceipt,eastVisit,eastOrder,eastEntry,signEastWatch} from './tiled-east-watch.js';
+import './tiled-east-watch.css';
 import {campusAtlasFrame,atlasLens,returnFromAtlas} from './campus-atlas.js';
 import {WEST_RELAY_NOTE,fieldNoteRecorded,fieldNoteVisit,recordFieldNote} from './tiled-field-note.js';
 import {canInspectGridLamp,lampHeadBounds,lampSightPan} from './tiled-grid-inspect.js';
@@ -73,7 +75,7 @@ import {ALL_SCENES_ATLAS,MAP_EDGE_PORTALS as LEGACY_PORTALS,OUTDOOR_LANDMARKS as
 import {SURVIVOR_CLASSES,applySurvivorClass,getDifficultyMods,getConsumableEffectiveness,canSafehouseRest,canUseSafehouseWater,computeThreatCausalSummary,advanceNpcQuestScavenge,deliverNpcQuestSupply,adjustFactionReputation,getFactionTradeModifiers,STANCES,WEATHER_PRESETS,SURVIVAL_SKILLS,SURVIVOR_TRAITS,CRAFT_RECIPES,SVG_HUD_ICONS,ensurePzState,formatPzClock,computeMoodles,emitNoiseRipple,bandagePart,disinfectOrSplintPart,craftSurvivalRecipe,triggerCampusMetaEvent,lootAirdropCrate,barricadeBuilding,scavengeBuildingFloor,tickPzCampus,performCampusMeleeSwing,performCampusShoveOrStomp,performCampusDodgeRoll,getAimedZombie,toggleCampusDoor,lerpAngle,DEFAULT_WORLD_DOORS,fireCampusWeapon,interactCampusVehicle,tendCampusCrop,handleZombieCorpse,createMcpBridge} from './pz-survival.js';
 
 'use strict';
-let LAYOUT=LEGACY_LAYOUT,MAP_EDGE_PORTALS=LEGACY_PORTALS,OUTDOOR_LANDMARKS=LEGACY_LANDMARKS,tiledWorld=null,tiledMapImage=null,distributionSite=null,westRelaySite=null,aidCacheSite=null,patrolTrace=null;
+let LAYOUT=LEGACY_LAYOUT,MAP_EDGE_PORTALS=LEGACY_PORTALS,OUTDOOR_LANDMARKS=LEGACY_LANDMARKS,tiledWorld=null,tiledMapImage=null,distributionSite=null,eastLamp=null,westRelaySite=null,aidCacheSite=null,patrolTrace=null;
 const TXT={title:'\u4f59\u70ec\u6821\u56ed',district:'\u5357\u751f\u6d3b\u533a',bag:'\u968f\u8eab\u80cc\u5305',nearby:'\u9644\u8fd1\u5bb9\u5668',character:'\u4eba\u7269',map:'\u6821\u56ed\u5730\u56fe',buildings:'\u5efa\u7b51\u7d22\u5f15',log:'\u884c\u52a8\u65e5\u5fd7',settings:'\u8bbe\u7f6e',health:'\u5065\u5eb7',equipment:'\u88c5\u5907',attributes:'\u5c5e\u6027',skills:'\u6280\u80fd',close:'\u5173\u95ed',minimize:'\u6700\u5c0f\u5316',quantity:'\u6570\u91cf',weight:'\u8d1f\u91cd',name:'\u7269\u54c1',category:'\u5206\u7c7b',condition:'\u72b6\u6001',transfer:'\u8f6c\u79fb',transferSelected:'\u8f6c\u79fb\u6240\u9009',takeAll:'\u62ff\u53d6\u5168\u90e8',selected:'\u5df2\u9009',search:'\u641c\u7d22\u7269\u54c1...',empty:'\u6ca1\u6709\u7b26\u5408\u6761\u4ef6\u7684\u7269\u54c1',used:'\u4f7f\u7528',equip:'\u88c5\u5907',unequip:'\u5378\u4e0b\u88c5\u5907',equipped:'\u5df2\u88c5\u5907',split:'\u62c6\u5206\u5806\u53e0',drop:'\u4e22\u5f03\u5230\u5730\u9762',inspect:'\u67e5\u770b\u8be6\u60c5',cancel:'\u53d6\u6d88',confirm:'\u786e\u5b9a',pause:'\u6682\u505c',resume:'\u7ee7\u7eed',stop:'\u505c\u6b62',action:'\u884c\u52a8\u961f\u5217',open:'\u6253\u5f00\u5bb9\u5668',approach:'\u9760\u8fd1\u5e76\u6253\u5f00',focus:'\u67e5\u770b',walk:'\u524d\u5f80',distance:'\u8ddd\u79bb',dining:'\u5357\u533a\u98df\u5802',dorm:'\u5bbf\u820d',floor:'\u5c42',full:'\u5168\u6821',south:'\u751f\u6d3b\u533a',follow:'\u8ddf\u968f',move:'\u6b65\u884c\u524d\u5f80',completed:'\u5df2\u5b8c\u6210',interrupted:'\u5df2\u4e2d\u65ad',tooFar:'\u8ddd\u79bb\u8fc7\u8fdc\uff0c\u8bf7\u5148\u9760\u8fd1\u5bb9\u5668',fullBag:'\u76ee\u6807\u5bb9\u5668\u5269\u4f59\u8d1f\u91cd\u4e0d\u8db3',missing:'\u7269\u54c1\u6570\u91cf\u5df2\u53d8\u5316',equippedError:'\u8bf7\u5148\u5378\u4e0b\u5df2\u88c5\u5907\u7684\u7269\u54c1',noPath:'\u627e\u4e0d\u5230\u53ef\u901a\u884c\u8def\u7ebf',defaultHint:'I \u80cc\u5305 / C \u4eba\u7269 / B \u5efa\u7b51 / \u53f3\u952e\u4ea4\u4e92',save:'\u672c\u5730\u5b58\u6863',saved:'\u5df2\u4fdd\u5b58\u5230\u6b64\u6d4f\u89c8\u5668',notSaved:'\u6d4f\u89c8\u5668\u7981\u6b62\u672c\u5730\u5b58\u6863\uff0c\u5f53\u524d\u4f1a\u8bdd\u4ecd\u53ef\u6e38\u73a9',reset:'\u91cd\u7f6e\u53c2\u8003\u5b58\u6863',restoreLayout:'\u91cd\u7f6e\u7a97\u53e3\u5e03\u5c40',normal:'\u826f\u597d',buildingInfo:'一楼门窗已被木板封死，可在建筑入口集结或搜寻外围物资箱',survivor:'\u6821\u56ed\u5e78\u5b58\u8005',supply:'\u503c\u5b88\u70b9\u50a8\u7269\u67dc',medical:'\u533b\u7597\u8865\u7ed9\u7bb1',workshop:'\u7ef4\u4fee\u5de5\u5177\u67dc',ground:'\u5730\u9762\u7269\u54c1',mark:'\u6807\u8bb0\u4f4d\u7f6e',toolMissing:'\u7f3a\u5c11\u64ac\u9501\u5de5\u5177',lockpick:'\u64ac\u9501',tools:'\u5de5\u5177',food:'\u98df\u54c1',medicine:'\u533b\u7597',material:'\u6750\u6599',clothing:'\u8863\u7269',knowledge:'\u8d44\u6599'};
 TXT.notSaved='本机值守簿写入失败。';TXT.services='营地电台';TXT.schedule='巡逻计划';TXT.expedition='废墟出征';TXT.craft='手工与改装';TXT.pzskills='专长';TXT.defaultHint='左键移动/挥砍 · 按住右键瞄准 · [Space]翻滚/推搡 · [E]交互 · [I]背包 · [T]电台任务';TXT.reset='重置求生档案';TXT.tooFar='够不着该储物箱，请走近至 3 米内再翻找。';
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -137,7 +139,7 @@ function authorStillHoldsArchive(){
  try{return readCampusEpoch(JSON.parse(localStorage.getItem(CAMPUS_SAVE_KEY)))===pageCampusEpoch||holdTransferredArchive();}
  catch{return false;}
 }
-function writeCampusState(next,{requireUnissuedAid=false,requireUnsearchedDorm=false,resetFixtures=false,issueRelay=false}={}){
+function writeCampusState(next,{requireUnissuedAid=false,requireUnsearchedDorm=false,resetFixtures=false,issueRelay=false,eastAction=null}={}){
  if(!playOwner||!rpg||loadFailure||!ready||restoreTransition)return false;
  try{
   if(pageCampusEpoch)next.campusEpoch=pageCampusEpoch;
@@ -152,6 +154,7 @@ function writeCampusState(next,{requireUnissuedAid=false,requireUnsearchedDorm=f
   if(IS_TILED_CAMPUS&&dormStudySearched(current)&&(requireUnsearchedDorm||(!resetFixtures&&!dormStudySearched(next)))){
    loadFailure='08 号宿舍物资已在另一页登记。请重新载入当前校园档案。';ready=false;return false;
   }
+  if(IS_TILED_CAMPUS&&!resetFixtures&&!keepEastReceipt(next,current,eastAction))return false;
   if(IS_TILED_CAMPUS&&!reconcileRelaySave(next,current,relayRoute,{newOrder:issueRelay,reset:resetFixtures}))return false;
   const disk=tiledWorld&&ui.indoor&&ui.outdoorReturnPos?{
    ...next,player:{...next.player,...ui.outdoorReturnPos},
@@ -676,6 +679,11 @@ function campusContextInteract(){
  if(tiledWorld&&!ui.indoor&&!field?.active){
   if(!isWorldPaused()){
    if(currentGridVisit()?.near)return connectGridSite();
+   const east=currentEastVisit();
+   if(east?.action)return submitEast(east.action);
+   if(east?.here==='lamp'&&east.record){
+    const message=eastEntry(east.record);notify(message);return {ok:true,message};
+   }
    if(currentFieldNote()?.near)return ['tune','filed'].includes(westPhase(state))?openWestWatch():checkFieldNote();
    if(currentAidVisit()?.near)return collectStandAid();
   }
@@ -745,6 +753,7 @@ function inheritSameWorldNewSurvivor(){
  // A new survivor inherits the same R277 world and its consumed fixture stock.
  if(tiledWorld){
   if(gridRestored(state))fresh.gridService=state.gridService;
+  if(eastReceipt(state))fresh.eastWatch=state.eastWatch;
   if(fieldNoteRecorded(state))fresh.fieldNote=state.fieldNote;
   if(westWatchLinked(state))fresh.westWatch=state.westWatch;
   if(state.relayDispatch)fresh.relayDispatch={...state.relayDispatch};
@@ -1182,9 +1191,11 @@ function liftDormView(){
 }
 function updateTiledDistrict(door=tiledWorld.buildings.find(b=>tiledDoorReachable(nav,b,state.player))){
  const p=state.player,porch=dormApproachInSightline(nav,tiledWorld.getBuilding('dorm-08'),p);
- const location=tiledFootPlace(tiledWorld,p,porch),look=porch?dormLookContext():null;
+ const east=currentEastVisit();
+ const location=east?.here==='lamp'?'东站检修步道':east?.here==='desk'?'周衡工坊':tiledFootPlace(tiledWorld,p,porch),look=porch?dormLookContext():null;
  const relay=currentFieldNote();
  const action=(!look&&rpg&&!isWorldPaused())?(
+  east?.action==='sign'?'验灯':east?.action==='hand'?'交纸单':
   relay?.near&&westPhase(state)==='tune'?'校音':patrolAction(currentGridVisit(),relay,currentAidVisit(),door)):'';
  const key=location+(look?(look.pitch?'|below':'|clear'):'|'+action);
  if(ui.lastDistrictName!==key){
@@ -1628,7 +1639,7 @@ function renderRegisterReceipts(receipts){
   (receipts.length?receipts.map(([id,place,entry])=>`<div class="buildingrow register-row" data-register-receipt="${id}"><span><b>${esc(place)}</b><small>${esc(entry)}</small></span></div>`).join(''):'<div class="buildingrow register-row"><span class="muted">回条夹 · 空</span></div>')+'</section>';
 }
 function tiledRegisterDoorState(){
- return tiledWorld.buildings.filter(b=>b.playableInterior).map(b=>Number(tiledDoorReachable(nav,b,state.player))).join('')+[dormStudySearched,fieldNoteRecorded,aidCacheIssued,gridRestored,westWatchLinked].map(has=>Number(has(state))).join('');
+ return tiledWorld.buildings.filter(b=>b.playableInterior).map(b=>Number(tiledDoorReachable(nav,b,state.player))).join('')+[dormStudySearched,fieldNoteRecorded,aidCacheIssued,gridRestored,westWatchLinked].map(has=>Number(has(state))).join('')+(eastReceipt(state)?.stage||'');
 }
 function renderBuildings(){
  if(field?.active){ui.windows.buildings.querySelector('.body').innerHTML='<div class="sheet"><p class="muted">当前身处校外危险区。按 [V] 查看战地设施，安全返校后可加固校园楼宇或入室搜刮。</p></div>';return;}
@@ -2161,6 +2172,48 @@ function persistFixtureRecord(key,record){
  if(previous===undefined)delete state[key];else state[key]=previous;
  return false;
 }
+function eastContext(){
+ const at=(site,reach)=>localFixtureContext(site,reach).walkable;
+ return {
+  atLamp:at(eastLamp,EAST_LAMP.reach),atDesk:at(servicePoint('workshop'),EAST_LAMP.deskReach),
+  locked:!!rpg.inventoryReason(),
+  active:ready&&playOwner&&!field?.active&&!ui.indoor&&!restoreTransition&&!isWorldPaused()&&
+   !ui.queue.paused&&!rpg.suspendedSave&&rpg.game.state.hp>0
+ };
+}
+function currentEastVisit(){
+ if(!eastLamp||!gridRestored(state)||!rpg||ui.indoor||field?.active)return null;
+ return eastVisit(state,eastContext());
+}
+function submitEast(action){
+ const result=signEastWatch(state,action,eastContext(),persist);
+ if(result==='not-saved'){
+  rpg.capture();notify(loadFailure||'回单留在原处，稍后再签。',true);return {ok:false,result};
+ }
+ if(result==='unavailable')return {ok:false,result};
+ if(action==='radio'){rpg.refresh();renderInventories();renderHotbar();updateHUD();}
+ const message=action==='sign'?'灯罩里亮着暖光。验灯时间已写上纸单。':
+  action==='radio'?'西台收报：「看见灯了，回程认这条路。」电池 −1':'周衡收下纸单，盖上工坊印。';
+ say(message);updateTiledDistrict();renderQuestTracker();ui.dirty=true;
+ return {ok:true,message};
+}
+function walkEastSlip(){
+ const current=currentEastVisit();
+ if(!current||!eastOrder(current).walk||isWorldPaused())return;
+ const lamp=current.stage==='fed',point=lamp?eastLamp.paver:servicePoint('workshop');
+ moveTo(point.x,point.z,lamp?'检修步道 · 验灯':'周衡工坊 · 交纸单');
+ setView('follow');$('#world').focus({preventScroll:true});
+}
+function sendEastSlip(){
+ if(!currentEastVisit()?.radio||isWorldPaused())return;
+ ui.keys.clear();closeMenu();
+ infoDialog('东巡 02 · 回电西台','通用电池 ×1。西台收到验灯时间后，纸单就地归档。',()=>{
+  submitEast('radio');$('#world').focus({preventScroll:true});
+ });
+ const ok=$('#dialogok'),cancel=$('#dialogcancel');
+ ok.dataset.eastConfirm='';ok.textContent='耗一节电池发报';
+ cancel.textContent='留着纸单';cancel.focus();
+}
 function currentFieldNote(){
  return westRelaySite?fieldNoteVisit(state,westRelaySite,localFixtureContext(westRelaySite,WEST_RELAY_NOTE.reach)):null;
 }
@@ -2301,7 +2354,7 @@ function inspectGridLamp(){
 function renderGridGoal(el,visit){
  let card=el.querySelector('#grid-task');
  if(!card){
-  el.innerHTML='<section id="grid-task"><div class="qt-head"><span>当前主线目标</span><b data-grid-status aria-live="polite"></b></div><div class="qt-title grid-task-title"><span data-grid-mark></span><span data-grid-title></span></div><div class="qt-desc" data-grid-desc></div><div class="qt-actions"><button type="button" data-grid-goal>步行前往</button><button type="button" data-grid-lamp hidden>查看路灯</button><button type="button" data-grid-radio>电台任务 [T]</button></div><div id="field-note" hidden><span data-field-note-icon></span><span class="field-note-copy"><small>顺路可选</small><b data-field-note-status aria-live="polite"></b></span><button type="button" data-field-note-goal>前往</button><button type="button" data-field-note-map>战术图 [M]</button><button type="button" data-echo-read hidden>查看回执</button></div><div id="aid-stop" hidden><span data-aid-icon></span><span class="field-note-copy"><small>顺路补给</small><b data-aid-status aria-live="polite"></b></span><button type="button" data-aid-goal>前往</button></div></section>';
+  el.innerHTML='<section id="grid-task"><div class="qt-head"><span>当前主线目标</span><b data-grid-status aria-live="polite"></b></div><div class="qt-title grid-task-title"><span data-grid-mark></span><span data-grid-title></span></div><div class="qt-desc" data-grid-desc></div><div class="qt-actions"><button type="button" data-grid-goal>步行前往</button><button type="button" data-grid-lamp hidden>查看路灯</button><button type="button" data-east-walk hidden>走到灯下</button><button type="button" data-east-radio hidden>回电西台</button><button type="button" data-grid-radio>电台任务 [T]</button></div><div id="field-note" hidden><span data-field-note-icon></span><span class="field-note-copy"><small>顺路可选</small><b data-field-note-status aria-live="polite"></b></span><button type="button" data-field-note-goal>前往</button><button type="button" data-field-note-map>战术图 [M]</button><button type="button" data-echo-read hidden>查看回执</button></div><div id="aid-stop" hidden><span data-aid-icon></span><span class="field-note-copy"><small>顺路补给</small><b data-aid-status aria-live="polite"></b></span><button type="button" data-aid-goal>前往</button></div></section>';
   card=el.querySelector('#grid-task');
   card.querySelector('[data-grid-goal]').onclick=()=>{
    const now=currentGridVisit();
@@ -2311,6 +2364,8 @@ function renderGridGoal(el,visit){
   };
   card.querySelector('[data-grid-lamp]').onclick=inspectGridLamp;
   card.querySelector('[data-grid-radio]').onclick=()=>show('services');
+  card.querySelector('[data-east-walk]').onclick=walkEastSlip;
+  card.querySelector('[data-east-radio]').onclick=sendEastSlip;
   card.querySelector('[data-field-note-goal]').onclick=()=>{
    const now=currentFieldNote();
    if(!now||now.near||!['slip','tune'].includes(westPhase(state))||isWorldPaused())return;
@@ -2326,10 +2381,12 @@ function renderGridGoal(el,visit){
    setView('follow');$('#world').focus({preventScroll:true});
   };
  }
- const restored=visit.phase==='restored',near=visit.phase==='near',order=eastGridWorkOrder(visit);
+ const restored=visit.phase==='restored',near=visit.phase==='near',east=currentEastVisit();
  const phase=westPhase(state),relay=currentFieldNote(),aid=currentAidVisit();
- const brief=visit.near?null:westBrief(phase,relay,aid);
- const stamp=[phase,visit.phase,relay?.near,aid?.phase,visit.near].join(':');
+ const local=east&&(visit.dist<=90||phase==='filed'),slip=east&&eastOrder(east);
+ const brief=visit.near||local?null:westBrief(phase,relay,aid);
+ const order=slip||eastGridWorkOrder(visit);
+ const stamp=[phase,visit.phase,relay?.near,aid?.phase,visit.near,!!local,east?.stage,east?.here,east?.radio,order.title].join(':');
  if(card.dataset.stage!==stamp){
   card.dataset.stage=stamp;card.dataset.phase=visit.phase;card.dataset.westPhase=phase;
   // Keep reading order, Tab and the physical route in step. The long east
@@ -2342,12 +2399,18 @@ function renderGridGoal(el,visit){
    else if(front==='tin')card.append(tin,west,grid);
    else card.append(west,tin,grid);
   }
-  card.querySelector('.qt-head span').textContent=brief?'第一章 · 孤岛残响':'东站 · 检修步道';
+  if(local)card.dataset.east=east.stage;else delete card.dataset.east;
+  card.querySelector('.qt-head span').textContent=brief?'第一章 · 孤岛残响':local?'东巡 02 · 灯下回单':'东站 · 检修步道';
   card.querySelector('[data-grid-status]').textContent=brief?brief[0]:order.status;
   card.querySelector('[data-grid-mark]').innerHTML=brief?FIELD_NOTE_MARKS.idle:restored?GRID_TASK_MARKS.restored:GRID_TASK_MARKS.idle;
   card.querySelector('[data-grid-title]').textContent=brief?brief[1]:order.title;
   card.querySelector('[data-grid-goal]').hidden=restored||near;
-  card.querySelector('[data-grid-radio]').hidden=!restored;
+  const walk=card.querySelector('[data-east-walk]');
+  walk.hidden=!slip?.walk;
+  if(!walk.hidden)walk.textContent=slip.walk;
+  card.querySelector('[data-east-radio]').hidden=!east?.radio;
+  const radio=card.querySelector('[data-grid-radio]');
+  radio.hidden=!restored;radio.textContent=local?'电台 [T]':'电台任务 [T]';
  }
  card.querySelector('[data-grid-lamp]').hidden=!canInspectGridLamp(visit);
  const line=card.querySelector('[data-grid-desc]');
@@ -3121,7 +3184,13 @@ function updateLabels(){
  holder.style.display=state.options.labels&&rig.height<600?'':'none';
  for(const el of holder.children){if(el.dataset.pt){const pt=MAP_EDGE_PORTALS.find(x=>x.id===el.dataset.pt);if(pt)place(el,[pt.x,5.0,pt.z],2);continue;}if(el.dataset.lm){const lm=OUTDOOR_LANDMARKS.find(x=>x.id===el.dataset.lm);if(lm)place(el,[lm.x,8.2,lm.z]);continue;}if(el.dataset.veh){const v=(pz.vehicles||[]).find(x=>x.id===el.dataset.veh);if(v)place(el,[v.x,6.3,v.z]);continue;}if(el.dataset.drop){const dr=liveDrops.find(x=>x.id===el.dataset.drop);if(dr)place(el,[dr.x,7.2,dr.z]);continue;}const p=SERVICE_POINTS[el.dataset.service];if(p){place(el,[p.x,7.8,p.z],2);continue;}const z=liveZeds.find(x=>x.id===el.dataset.zed);if(z){place(el,[z.x,6.2,z.z],3);continue;}const ag=(pz.rivalAgents||[]).find(x=>x.id===el.dataset.agent);if(ag){place(el,[ag.x,6.4,ag.z]);continue;}const b=LAYOUT.buildings.find(b=>b.id===el.dataset.b);if(b)place(el,[b.x,b.h+7,b.z]);}
  if(rig.height<20){$('#playerlabel').style.display='none';}else{place($('#playerlabel'),[state.player.x,6.35,state.player.z],3);}$('#compass').style.transform=`rotate(${-rig.yaw}rad)`;
- if(tags)arrangeTiledCallouts(tags,rig,state.player);
+ if(tags){
+  // Reserve only the five lit glass faces. The actual tag can move up
+  // without shifting the survivor, walk target or camera framing.
+  const glass=eastLamp&&gridRestored(state)&&rig.anglePreset!=='north'&&distance(eastLamp)<70
+   ?lampHeadBounds(p=>rig.project(p),worldFromPixel):null;
+  arrangeTiledCallouts(tags,rig,state.player,glass);
+ }
 }
 let lastDynamicUpload=0;
 function computeDaylight(mins){
@@ -3209,6 +3278,10 @@ async function boot(){
   const [x,z]=worldFromPixel(...EAST_DISTRIBUTION.approachPx),pin=tiledWorld.point(EAST_DISTRIBUTION.pointId);
   if(pin&&EAST_DISTRIBUTION.pinPx.every((v,i)=>pin.pixel[i]===v)&&tiledNavClass(tiledWorld.nav,x,z)===0)
    distributionSite={x,z};
+  const lamp=tiledWorld.manifest.authoredObjects.find(o=>o.id===EAST_LAMP.id&&o.layerId===EAST_LAMP.layer&&o.asset?.gid===EAST_LAMP.gid&&o.visible);
+  const paver=worldFromPixel(...EAST_LAMP.paverPx),foot=worldFromPixel(...EAST_LAMP.footPx);
+  if(distributionSite&&lamp&&EAST_LAMP.footPx.every((v,i)=>lamp.footOpaquePx[i]===v)&&tiledNavClass(nav,...paver)===0&&tiledLineClear(nav,paver,foot))
+   eastLamp={x:foot[0],z:foot[1],paver:{x:paver[0],z:paver[1]}};
   const relay=tiledWorld.manifest.authoredObjects.find(o=>o.id===WEST_RELAY_NOTE.objectId&&o.layerId===WEST_RELAY_NOTE.layerId&&o.asset?.gid===WEST_RELAY_NOTE.gid&&o.visible);
   const [rx,rz]=worldFromPixel(...WEST_RELAY_NOTE.approachPx);
   if(relay&&distributionSite&&tiledNavClass(nav,rx,rz)===0){

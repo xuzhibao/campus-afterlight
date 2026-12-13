@@ -12,6 +12,7 @@
 // rebuilt, trimmed or renamed, so unknown compatibility fields survive.
 import {PORTABLE_FORMAT} from '../rpg-save.js';
 import {westWatchLinked} from './tiled-west-watch.js';
+import {eastReceipt} from './tiled-east-watch.js';
 import {gridRestored} from './tiled-grid-service.js';
 import {dormStudySearched} from './tiled-dorm-study.js';
 import {aidCacheIssued} from './tiled-aid-cache.js';
@@ -37,7 +38,7 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const WORLD_KEYS = new Set([
   'version', 'player', 'bag', 'containers', 'logs', 'options', 'layouts', 'rpg',
   'activeField', 'activeDungeon', 'dungeonRun', 'dungeon', 'fieldStory',
-  'campusReturn', 'scheduleAdapterVersion', 'pausedRpgActivity', 'gridService', 'fieldNote', 'aidCache', 'dormStudy', 'westWatch',
+  'campusReturn', 'scheduleAdapterVersion', 'pausedRpgActivity', 'gridService', 'fieldNote', 'aidCache', 'dormStudy', 'westWatch', 'eastWatch',
 ]);
 const ENVELOPE_KEYS = new Set(['format', 'version', 'createdAt', 'state']);
 const encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
@@ -477,6 +478,8 @@ function readWorld(state, ctx) {
     fail('invalid_field_note','西侧巡检记录与当前校园档案不一致。','state.fieldNote');
   if (has(state,'aidCache')&&!aidCacheIssued(state))
     fail('invalid_aid_cache','看台补给记录与当前校园档案不一致。','state.aidCache');
+  if (has(state,'eastWatch')&&!eastReceipt(state))
+    fail('invalid_east_watch','灯下回单与本次巡检不符。','state.eastWatch');
   if (has(state,'westWatch')&&!westWatchLinked(state))
     fail('invalid_west_watch','西台回执与巡检记录不一致。','state.westWatch');
   if (has(state,'dormStudy')&&!dormStudySearched(state))
