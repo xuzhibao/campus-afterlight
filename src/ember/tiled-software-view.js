@@ -37,6 +37,20 @@ function intersects(boxes,k,m){
   return true;
 }
 
+// Cover runs are measured from the original first index. A clipped view
+// may start halfway through a mixed roof/ground batch.
+function sliceBatch(g,start,end){
+  const slice={...g,idx:g.idx.subarray(start,end)};
+  if(g.tiledCoverRuns){
+    slice.tiledCoverRuns=[];
+    for(const [first,count,mark] of g.tiledCoverRuns){
+      const lo=Math.max(start,first),hi=Math.min(end,first+count);
+      if(lo<hi)slice.tiledCoverRuns.push([lo-start,hi-lo,mark]);
+    }
+  }
+  return slice;
+}
+
 export function tiledSoftwareView(source,m,previous){
   if(previous?.source===source&&previous.matrix.every((v,i)=>v===m[i]))return previous;
   const groups=[];
@@ -51,11 +65,11 @@ export function tiledSoftwareView(source,m,previous){
       if(intersects(boxes,k,m)){
         if(start<0)start=i;
       }else if(start>=0){
-        groups.push({...g,idx:g.idx.subarray(start,i)});
+        groups.push(sliceBatch(g,start,i));
         start=-1;
       }
     }
-    if(start>=0)groups.push(start===0?g:{...g,idx:g.idx.subarray(start)});
+    if(start>=0)groups.push(start===0?g:sliceBatch(g,start,g.idx.length));
   }
   return {source,matrix:m.slice(),groups};
 }
