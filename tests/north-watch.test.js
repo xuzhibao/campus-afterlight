@@ -179,3 +179,14 @@ test('the south corridor warns before E; walking time and patrol arrival are sep
  position(s,D);paint();assert.equal(button.textContent,'回防枢纽 · 约 3 秒');
  position(s,B);paint();assert.ok(button.hidden);assert.equal(title.textContent,'守住铜盖');
 });
+
+test('at the south corridor the tag confirms arrival without claiming power or calling for a second walk',()=>{
+ const s=occupied();
+ assert.ok(act(s,'dispatch'));assert.equal(read(s).title,'先去北楼南廊');
+ position(s,C);live(s,105);
+ const waiting=read(s);assert.equal(waiting.title,'已到南廊 · 等待送电');
+ assert.equal(waiting.atSite,true);assert.equal(waiting.action,'');assert.equal(waiting.circuit.connected,false);
+ assert.match(waiting.detail,/工程班行进中/);assert.equal(act(s),false);
+ position(s,D);assert.equal(read(s).title,'先去北楼南廊');
+ position(s,C);live(s,240);assert.equal(read(s).phase,'ready');assert.equal(read(s).action,'接应');
+});
