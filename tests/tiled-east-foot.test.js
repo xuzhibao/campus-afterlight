@@ -10,6 +10,50 @@ const foot=(u,v)=>{const [x,z]=worldFromPixel(u,v);return {x,z}};
 const place=(u,v)=>tiledFootPlace(world,foot(u,v));
 const label='东沿步道';
 const gallery='东展廊西侧';
+const shoulder='东展廊西肩';
+
+test('the west shoulder joins the recess at the real turn in both directions',()=>{
+ const route=[[2096,1616],[2096,1552],[2064,1552],[2064,1456]];
+ for(const path of [route,[...route].reverse()]){
+  for(let i=1;i<path.length;i++){
+   const [a,b]=[path[i-1],path[i]];
+   assert.ok(tiledLineClear(world.nav,worldFromPixel(...a),worldFromPixel(...b),true));
+   const steps=Math.hypot(a[0]-b[0],a[1]-b[1])*4;
+   for(let k=0;k<=steps;k++){
+    const [u,v]=a.map((x,j)=>x+(b[j]-x)*k/steps),p=foot(u,v);
+    const name=u<2088?shoulder:gallery;
+    assert.equal(tiledFootPlace(world,p),name);
+    assert.equal(tiledFootPlace(world,{...p,mode:'full',target:world.point(352)}),name);
+    assert.equal(teachingWallNotice(world,p),undefined);
+   }
+  }
+ }
+});
+
+test('only the five WALK centres beside the old car and the short row 48 elbow take the shoulder label',()=>{
+ const hits=[],recess=[],trail=[];
+ const {width,height,grid}=world.nav;
+ assert.equal(width*height,10560);
+ for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+  const name=place(32*i+16,32*j+16);
+  if(name===shoulder)hits.push([i,j,grid[j*width+i]]);
+  if(name===gallery)recess.push([i,j]);
+  if(name===label)trail.push([i,j]);
+ }
+ assert.deepEqual(hits,[44,45,46,47,48].map(j=>[64,j,WALK]));
+ assert.deepEqual(recess,[48,49,50,51].map(j=>[65,j]));
+ assert.deepEqual(trail,Array.from({length:46},(_,k)=>[85,k+34]));
+ assert.equal(grid[44*width+63],BLOCKED); // #113
+ assert.equal(place(2075,1462),shoulder); // #118
+ for(const px of [[2048,1408],[2079.99,1535.99],[2080,1536],[2087.99,1567.99]])
+  assert.equal(place(...px),shoulder);
+ for(const px of [[2047.99,1456],[2064,1407.99],[2080,1535.99],[2088,1536],[2064,1568],[2052,1665]])
+  assert.notEqual(place(...px),shoulder);
+ for(const kind of [BLOCKED,SLOW]){
+  const nav={...world.nav,grid:grid.slice()};nav.grid[45*width+64]=kind;
+  assert.equal(tiledFootPlace({...world,nav},foot(2064,1456)),world.point(352).name);
+ }
+});
 
 test('the west exhibition recess follows the actual walking feet in both directions, never the active order',()=>{
  const start=worldFromPixel(2096,1616),end=worldFromPixel(2095.876354212,1551.773799965);
