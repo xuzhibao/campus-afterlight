@@ -1,3 +1,4 @@
+import {makeRaisedPicker} from './tiled-raised-pick.js';
 import {makeObservatory,OBSERVATORY_IDS} from './tiled-look-observatory.js';
 import {makeNorthTeaching,NORTH_TEACHING_IDS} from './tiled-look-north-teaching.js';
 import {makeWestCommand,WEST_DUTY_FLOOR} from './tiled-look-west-command.js';
@@ -402,7 +403,13 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const northHall=assets[northAsset]&&NORTH_TEACHING_IDS.every(id=>world.buildings.some(b=>b.id===id));
   if(northHall)groups.push(...makeNorthTeaching(worldFromPixel,northAsset,world.buildings).groups);
   const observatory=assets[northAsset]&&OBSERVATORY_IDS.every(id=>world.buildings.some(b=>b.id===id));
-  if(observatory)groups.push(...makeObservatory(worldFromPixel,northAsset,world.buildings).groups);
+  let raised;
+  if(observatory){
+    const wings=OBSERVATORY_IDS.map(id=>world.getBuilding(id));
+    const roof=makeObservatory(worldFromPixel,northAsset,wings).groups;
+    raised={tiledView:'angled',pick:makeRaisedPicker(roof,wings)};
+    groups.push(...roof);
+  }
   for(const b of world.buildings){
     if(observatory&&OBSERVATORY_IDS.includes(b.id))continue;
     if(northHall&&NORTH_TEACHING_IDS.includes(b.id))continue;
@@ -447,7 +454,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const [x0,z0,x1,z1]=world.bounds;
   const [a,b,c,d]=TILED_DISTRIBUTION_POWER.receiver.pavingBoundsPx;
   const gridReceiver=[...worldFromPixel(a,b),...worldFromPixel(c,d)];
-  const tiledLook={gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART],command?.feet),
+  const tiledLook={raised,gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART],command?.feet),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
   if(assets[DORM_PROMENADE_ART])groups.push(makeDormPromenade(worldFromPixel));

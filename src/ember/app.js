@@ -8,7 +8,7 @@ import {chartMarkup,rescueSlip,chartDock} from './wound-chart.js';
 import './wound-chart.css';
 import LEGACY_LAYOUT from './campus-layout.json';
 import ICONS from './icons.json';
-import {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree} from './renderer.js';
+import {V3,CameraRig,mapLayerVisible,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree} from './renderer.js';
 import {LEGACY_RECOVERY_CAMP,campusRunTitle,clearCasualtyOrders,resolveCampusKnockout} from './campus-recovery.js';
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
 import {buildingWatch,returnKey} from './tiled-inspection-watch.js';
@@ -2792,6 +2792,11 @@ function pickWorld(x,y){
  for(const target of fieldTargets()){const o=target.obj;screenCandidate(target.kind,o,5);boxes.push({...target,min:[o.x-.8,3.25,o.z-.8],max:[o.x+.8,6.3,o.z+.8]});}
  if(screenHit)return screenHit;
  for(const box of boxes){let t0=0,t1=Infinity;for(let k=0;k<3;k++){if(Math.abs(direction[k])<1e-6){if(origin[k]<box.min[k]||origin[k]>box.max[k]){t1=-1;break;}}else{const a=(box.min[k]-origin[k])/direction[k],b=(box.max[k]-origin[k])/direction[k];t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}}if(t1>=t0&&t0<bestT){bestT=t0;best=box;}}
+ const roof=tiledWorld&&!field?.active&&model.tiledLook.raised;
+ if(roof&&mapLayerVisible(roof,rig)){
+  const obj=roof.pick(origin,direction,bestT);
+  if(obj)return {kind:'building',obj};
+ }
  return resolveGroundPick(best,ground,tiledWorld&&!field?.active?tiledWorld.bounds:null);
 }
 function performTiledBuildingOrder(b,order,frame=b){
