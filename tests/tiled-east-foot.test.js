@@ -30,7 +30,7 @@ test('the west shoulder joins the recess at the real turn in both directions',()
  }
 });
 
-test('only the five WALK centres beside the old car and the short row 48 elbow take the shoulder label',()=>{
+test('the shoulder follows the straight exhibition wall, both ends of the old car and the short row 48 elbow',()=>{
  const hits=[],recess=[],trail=[];
  const {width,height,grid}=world.nav;
  assert.equal(width*height,10560);
@@ -40,19 +40,41 @@ test('only the five WALK centres beside the old car and the short row 48 elbow t
   if(name===gallery)recess.push([i,j]);
   if(name===label)trail.push([i,j]);
  }
- assert.deepEqual(hits,[44,45,46,47,48].map(j=>[64,j,WALK]));
+ const hall=world.manifest.buildings.find(b=>b.id==='east-exhibition');
+ const straight=hall.boundedCells.filter(([j,i])=>i===65&&j<48).map(([j])=>j);
+ assert.deepEqual(straight,Array.from({length:12},(_,k)=>36+k));
+ const expected=straight.flatMap(j=>(j===43||j===45?[63,64]:[64]).map(i=>[i,j,WALK]));
+ assert.deepEqual(hits,[...expected,[64,48,WALK]]);
  assert.deepEqual(recess,[48,49,50,51].map(j=>[65,j]));
  assert.deepEqual(trail,Array.from({length:46},(_,k)=>[85,k+34]));
  assert.equal(grid[44*width+63],BLOCKED); // #113
  assert.equal(place(2075,1462),shoulder); // #118
- for(const px of [[2048,1408],[2079.99,1535.99],[2080,1536],[2087.99,1567.99]])
+ for(const px of [[2048,1152],[2016,1376],[2047.99,1456],[2064,1407.99],[2016,1471.99],[2048,1408],[2079.99,1535.99],[2080,1536],[2087.99,1567.99]])
   assert.equal(place(...px),shoulder);
- for(const px of [[2047.99,1456],[2064,1407.99],[2080,1535.99],[2088,1536],[2064,1568],[2052,1665]])
+ for(const px of [[2064,1151.99],[2015.99,1456],[2032,1375.99],[2032,1472],[2032,1424],[2080,1535.99],[2088,1536],[2064,1568],[2052,1665]])
   assert.notEqual(place(...px),shoulder);
- for(const kind of [BLOCKED,SLOW]){
-  const nav={...world.nav,grid:grid.slice()};nav.grid[45*width+64]=kind;
-  assert.equal(tiledFootPlace({...world,nav},foot(2064,1456)),world.point(352).name);
+ for(const [i,j] of [[64,45],[64,43],[63,45],[63,43]])for(const kind of [BLOCKED,SLOW]){
+  const nav={...world.nav,grid:grid.slice()};nav.grid[j*width+i]=kind;
+  assert.equal(tiledFootPlace({...world,nav},foot(32*i+16,32*j+16)),world.point(352).name);
  }
+});
+
+test('the old-car shadow and the north bend share the shoulder without a shortcut through the vehicle',()=>{
+ const source=id=>world.manifest.authoredObjects.find(o=>o.id===id);
+ const shadow=source(113).footOpaquePx;
+ assert.deepEqual(shadow,[2044.5,1448]);
+ const origin=[2064,1456],north=[2064,1392];
+ assert.equal(tiledLineClear(world.nav,worldFromPixel(...shadow),worldFromPixel(...north)),false);
+ for(const [a,b] of [[origin,shadow],[shadow,origin],[origin,north],[north,[2032,1392]],[north,[2064,1168]]]){
+  assert.ok(tiledLineClear(world.nav,worldFromPixel(...a),worldFromPixel(...b),true));
+  const steps=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])*4);
+  for(let k=0;k<=steps;k++){
+   const p=foot(...a.map((u,j)=>u+(b[j]-u)*k/steps));
+   assert.equal(tiledFootPlace(world,{...p,target:world.point(352)}),shoulder);
+   assert.equal(teachingWallNotice(world,p),undefined);
+  }
+ }
+ for(const id of [115,1299,1300,1301])assert.notEqual(place(...source(id).footOpaquePx),shoulder);
 });
 
 test('the west exhibition recess follows the actual walking feet in both directions, never the active order',()=>{

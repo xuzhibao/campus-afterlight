@@ -89,11 +89,20 @@ const [trailEast,trailSouth]=worldFromPixel(2752,2560);
 // south lip of the #1362 plinth. Neither the exhibits nor a door are here.
 const [galleryWest,galleryNorth]=worldFromPixel(2088,1536);
 const [galleryEast,gallerySouth]=worldFromPixel(2112,1660);
-// One WALK column between wreck #113 and the hall. At the row 48
-// setback it turns 8px farther east to meet the recess, stopping before
-// the exhibition boards (#576–581) and the trial beds to their west.
-const [shoulderWest,shoulderNorth]=worldFromPixel(2048,1408);
+// The west wall holds column 65 from row 36 until the row 48 setback.
+// Follow its outer WALK column, then the short elbow into the recess.
+// Wreck #113 occupies (63,44); its north and south walk-around cells
+// include the shadow at [2044.5,1448], not the geology bank farther west.
+const [shoulderWest,shoulderNorth]=worldFromPixel(2048,1152);
 const [shoulderEast,shoulderSouth]=worldFromPixel(2080,1568);
+const [wreckWest,wreckNorth]=worldFromPixel(2016,1376);
+const wreckSouth=worldFromPixel(2016,1472)[1];
+function onGalleryShoulder(nav,{x,z}){
+ if(z<shoulderNorth||z>=shoulderSouth)return false;
+ const west=z>=wreckNorth&&z<wreckSouth?wreckWest:shoulderWest;
+ const east=z<galleryNorth?shoulderEast:galleryWest;
+ return x>=west&&x<east&&tiledNavClass(nav,x,z)===WALK&&tiledFootFree(nav,x,z);
+}
 const courtSigns=new WeakMap();
 function eastWalkSign(world,p){
  let signs=courtSigns.get(world.manifest);
@@ -165,8 +174,7 @@ export function tiledFootPlace(world,p,atStudyPorch=false){
  if(sign)return sign;
  if(p.x>=trailWest&&p.x<trailEast&&p.z>=trailNorth&&p.z<trailSouth&&tiledFootFree(world.nav,p.x,p.z))return '东沿步道';
  if(p.x>=galleryWest&&p.x<galleryEast&&p.z>=galleryNorth&&p.z<gallerySouth&&tiledFootFree(world.nav,p.x,p.z))return '东展廊西侧';
- if(p.z>=shoulderNorth&&p.z<shoulderSouth&&p.x>=shoulderWest&&p.x<(p.z<galleryNorth?shoulderEast:galleryWest)
-    &&tiledNavClass(world.nav,p.x,p.z)===WALK&&tiledFootFree(world.nav,p.x,p.z))return '东展廊西肩';
+ if(onGalleryShoulder(world.nav,p))return '东展廊西肩';
  const nearest=world.tactical.reduce((a,b)=>(b.x-p.x)**2+(b.z-p.z)**2<(a.x-p.x)**2+(a.z-p.z)**2?b:a);
  const westStop=nearest.id===351&&westStopAt(world.nav,p);
  if(westStop)return westStop;
