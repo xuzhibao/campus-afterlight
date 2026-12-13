@@ -49,6 +49,39 @@ test('paired lids stay within the old #1134 stone patch and sit on walkable pavi
   close(base,3);close(top,3.027);
 });
 
+test('the two copper castings have three non-emitting ferrules each and separate recessed grips',()=>{
+  // Intersect actual triangles from above, not the assembly bounds. Both
+  // halves must retain their grip well below the worn metal lifting lip.
+  function surface(u,v){
+    const [x,z]=worldFromPixel(1504+u,720+v),{pos:p,idx,normal,uv}=hatch;
+    let hit;
+    for(let i=0;i<idx.length;i+=3){
+      const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
+      if(normal[a+1]<.99)continue;
+      const dx=x-p[a],dz=z-p[a+2],bx=p[b]-p[a],bz=p[b+2]-p[a+2],cx=p[c]-p[a],cz=p[c+2]-p[a+2];
+      const det=bx*cz-bz*cx,r=(dx*cz-dz*cx)/det,s=(dz*bx-dx*bz)/det;
+      if(r<0||s<0||r+s>1)continue;
+      const y=p[a+1]*(1-r-s)+p[b+1]*r+p[c+1]*s;
+      if(!hit||hit.y<y)hit={y,chip:[Math.floor(uv[idx[i]*2]*2816),Math.floor(uv[idx[i]*2+1]*3840)]};
+    }
+    return hit;
+  }
+  for(const side of [-1,1]){
+    const x=side*3.38,grip=x+side*.51;
+    for(const dx of [-1.62,0,1.62]){
+      const ferrule=surface(x+dx,-1.2);
+      close(ferrule.y,3.027);
+      assert.deepEqual(ferrule.chip,[741,1664]);
+      close(surface(x+dx,-.5).y,3.024);
+    }
+    close(surface(grip,.75).y,3.022);
+    close(surface(grip,1.2).y,3.027);
+    close(surface(grip,1.65).y,3.025);
+  }
+  close(surface(0,0).y,3.015);
+  assert.equal(hatch.tiledSignal,undefined);
+});
+
 test('independent outdoor observations gate east, hatch and glass, including loss of power and a map change',()=>{
   const model={tiledLook:{}},renderer={model,outdoorModel:model,rig:{pitch:Math.PI/6}};
   const east={tiledView:'angled',tiledSignal:'east-distribution'};

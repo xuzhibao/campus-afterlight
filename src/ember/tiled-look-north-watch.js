@@ -12,29 +12,37 @@ function cover(world,north){
     joint:chip(1463,531),iron:chip(1485,503),edge:chip(1462,521),
     rail:chip(1453,516),oxide:chip(1487,484),bone:chip(1864,157),
     zinc:chip(1471,230,1505,241),copper:chip(1509,170,1515,176),
-    repair:chip(1474,176,1476,185)
+    repair:chip(1474,176,1476,185),
+    worn:chip(846,784),brass:chip(741,1664),patina:chip(1564,525)
   };
   const {slab,box,groups}=structureKit((x,z)=>world(1504+x,720+z),north,pigment,2816,3840,{members:0});
   const plate=(l,t,r,b,y,h,col)=>box(l,t,r,b,y,h,'iron',mat.metal,col,false);
+  // A broad dark rebate and a rolled brass rim survive the 16 x 8 px
+  // plan's foreshortening. The two worn handles sit outboard of the boots.
   slab(chamfer(-7.96,-3.96,7.96,3.96,.93),0,.005,'joint',mat.metal,'joint',false);
-  slab(chamfer(-7.63,-3.63,7.63,3.63,.73),.005,.011,'iron',mat.metal,'copper',false);
-  slab(chamfer(-7.12,-3.12,7.12,3.12,.53),.011,.015,'rail',mat.metal,'joint',false);
+  slab(chamfer(-7.47,-3.47,7.47,3.47,.84),.005,.011,'iron',mat.metal,'worn',false);
+  slab(chamfer(-6.79,-2.79,6.79,2.79,.55),.011,.015,'rail',mat.metal,'joint',false);
   for(const side of [-1,1]){
-    const x=side*3.45;
-    slab(chamfer(x-3.18,-2.85,x+3.18,2.85,.42),.015,.019,'iron',mat.metal,side<0?'oxide':'zinc',false);
-    // Three brass ferrules, their rebates and a return lip in each casting.
-    plate(x-2.46,-1.98,x+2.46,-.12,.019,.021,'rail');
-    for(const u of [-1.55,0,1.55]){
-      plate(x+u-.56,-1.79,x+u+.56,-.31,.021,.024,'joint');
-      plate(x+u-.36,-1.54,x+u+.36,-.94,.024,.027,'copper');
+    const x=side*3.38;
+    const lid=side<0?'patina':'zinc';
+    slab(chamfer(x-2.93,-2.37,x+2.93,2.37,.42),.015,.019,'iron',mat.metal,lid,false);
+    // The paired rows of three echo the six classroom panes. These
+    // are unlit metal, so neither the ferrules nor the rim imply power.
+    plate(x-2.54,-2.06,x+2.54,-.14,.019,.021,'iron');
+    for(const u of [-1.62,0,1.62]){
+      plate(x+u-.61,-1.88,x+u+.61,-.28,.021,.024,'joint');
+      plate(x+u-.46,-1.79,x+u+.46,-.75,.024,.027,'brass');
     }
-    plate(x-1.45,.65,x+1.45,1.64,.019,.022,'iron');
-    plate(x-1.07,1.28,x+1.07,1.63,.022,.025,side<0?'edge':'bone');
-    for(const z of [-2.41,1.92])plate(x-2.87,z,x-2.37,z+.49,.019,.025,'bone');
-    const u=x+side*3.2;
-    for(const z of [-2.8,1.53])plate(u-.45,z,u+.45,z+1.27,.011,.025,'copper');
+    const grip=x+side*.51;
+    plate(grip-1.92,.26,grip+1.92,2.06,.019,.022,'joint');
+    plate(grip-1.69,1.04,grip+1.69,1.91,.022,.025,'copper');
+    plate(grip-1.4,1.04,grip+1.4,1.42,.025,.027,'bone');
+    const u=side*6.84;
+    for(const z of [-2.17,.64])plate(u-.52,z,u+.52,z+1.53,.011,.025,'brass');
   }
-  plate(-6.2,1.18,-4.81,1.75,.019,.023,'repair');
+  // One bent repair strip on the west rim and a cold seam on the east.
+  plate(-5.42,2.62,-2.68,3.39,.011,.017,'repair');
+  plate(2.81,-3.39,4.43,-2.62,.011,.017,'edge');
   const [mesh]=groups(()=>'r277-north-watch-hatch');
   return {...mesh,tiledScenario:'north-watch',tiledCastShadow:false,tiledStructure:false};
 }
