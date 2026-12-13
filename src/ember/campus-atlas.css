@@ -117,7 +117,7 @@
 /* On short watches, pin the two-line route slip beside the place plate.
    It must never become a third row over the survivor's chest. */
 @media (min-width:640px) and (max-width:1000px) and (max-height:435px) and (orientation:landscape) {
-  .tiled-campus #hud #camera-station > #tutorial-hud:has(.watch-hint) {
+  .tiled-campus #hud #camera-station > #tutorial-hud:not(.hidden):has(.watch-hint) {
     position:fixed; left:152px; top:15px; width:202px; min-height:54px;
     padding:8px 9px;
   }
