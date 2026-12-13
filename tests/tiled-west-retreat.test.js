@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {prepareTiledWorld,TILED_ID,worldFromPixel,tiledNavClass,tiledLineClear,WALK} from '../src/ember/tiled-campus.js';
-import {WEST_EXITS,measureWestWalk,westWalkChoices,bindWestWalk} from '../src/ember/tiled-west-retreat.js';
+import {WEST_EXITS,westWalkPin,measureWestWalk,westWalkChoices,bindWestWalk} from '../src/ember/tiled-west-retreat.js';
 
 const {nav,manifest}=prepareTiledWorld(JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/r277-world.json',import.meta.url))));
 const relay=worldFromPixel(386,2858),stand=worldFromPixel(438,2704);
@@ -74,5 +74,16 @@ test('The selected short retreat keeps the same order on its pin, route card and
   for(const button of nodes.values()){assert.equal(button.hidden,false);button.onclick();}
   assert.deepEqual(queued,['短撤 · '+name,'北撤 · A区岔口']);
   assert.deepEqual([...nodes.values()].map(b=>b.title.split('　')[0]),queued);
+ }
+});
+
+test('Only a named withdrawal receives the march strip and its arrival call',()=>{
+ assert.equal(westWalkPin(null),undefined);
+ for(const pin of Object.values(WEST_EXITS)){
+  const [x,z]=pin.point;
+  const walk={kind:'move',x,z,name:'步行前往 / '+pin.order};
+  assert.equal(westWalkPin(walk),pin);
+  for(const other of [{name:'步行前往 / 选定路点'},{x:x+.01},{z:z+.01},{kind:'activity'},{open:'supply'}])
+   assert.equal(westWalkPin({...walk,...other}),undefined);
  }
 });

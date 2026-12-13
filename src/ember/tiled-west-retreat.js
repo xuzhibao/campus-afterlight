@@ -15,6 +15,13 @@ export const WEST_EXITS=Object.freeze({
 });
 export const QUEUED_WALK_MPS=6.5;
 
+// Match the signed order as well as its exact destination. A free map click
+// on the same tile must neither change the field rig nor announce arrival.
+export function westWalkPin(job){
+ if(job?.kind!=='move'||job.open)return;
+ return Object.values(WEST_EXITS).find(p=>job.x===p.point[0]&&job.z===p.point[1]&&job.name.endsWith(p.order));
+}
+
 export function measureWestWalk(nav,from,target,route){
  if(!route?.length)return null;
  let prev=from,metres=0;
