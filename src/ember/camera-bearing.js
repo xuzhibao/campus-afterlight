@@ -18,3 +18,12 @@ export function syncCameraBearing(rig,turn,bearing,step){
   }
   return preset;
 }
+
+// North is world −Z. Its projection onto screen right/up sets a clockwise
+// angle from ↑. At a level, due-north or due-south view it has no direction.
+export function compassRotation(rig){
+  const right=-rig.right[2],up=-rig.up[2];
+  if(Math.hypot(right,up)<1e-6)return null;
+  const angle=Math.atan2(right,up);
+  return Math.abs(angle)<1e-9?0:angle;
+}
