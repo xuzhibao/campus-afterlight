@@ -88,8 +88,9 @@ export function watchKey(e,dialog) {
  if(e.ctrlKey||e.metaKey||e.code==='F5')return true;
  const key=e.code;
  if(key==='Tab'){
-  const buttons=[...dialog.querySelectorAll('button:not(:disabled)')];
-  const i=buttons.indexOf(document.activeElement);
+  // Past the short stop only the north walk remains in the receipt.
+  const buttons=[...dialog.querySelectorAll('button')].filter(b=>!b.disabled&&!b.hidden);
+  const i=buttons.indexOf(dialog.ownerDocument.activeElement);
   focus(buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length]);
  }else if(key==='Escape'){
   if(!e.repeat)dialog.querySelector('[data-echo-continue],[data-echo-back]').click();

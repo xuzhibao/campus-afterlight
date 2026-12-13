@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {prepareTiledWorld,TILED_ID,worldFromPixel,tiledNavClass,tiledLineClear,WALK} from '../src/ember/tiled-campus.js';
 import {WEST_EXITS,westWalkPin,measureWestWalk,westWalkChoices,bindWestWalk} from '../src/ember/tiled-west-retreat.js';
+import {watchKey} from '../src/ember/west-watch-panel.js';
 
 const {nav,manifest}=prepareTiledWorld(JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/r277-world.json',import.meta.url))));
 const relay=worldFromPixel(386,2858),stand=worldFromPixel(438,2704);
@@ -86,4 +87,39 @@ test('Only a named withdrawal receives the march strip and its arrival call',()=
   for(const other of [{name:'步行前往 / 选定路点'},{x:x+.01},{z:z+.01},{kind:'activity'},{open:'supply'}])
    assert.equal(westWalkPin({...walk,...other}),undefined);
  }
+});
+
+test('The two west order slips show the queued distance and seconds on a separate line',()=>{
+ const nodes=new Map([['[data-west-hop]',{}],['[data-west-retreat]',{}]]);
+ const strip={querySelector:key=>nodes.get(key)};
+ const host={querySelector:()=>strip,lastElementChild:strip};
+ for(const button of nodes.values())button.setAttribute=(key,value)=>button[key]=value;
+ for(const [from,eta] of [[relay,['20 米 / 4 秒','93 米 / 15 秒']],[stand,['19 米 / 3 秒','63 米 / 10 秒']]]){
+  const routes=get(survivor(from));
+  bindWestWalk(host,routes,()=>assert.fail('reading an order must not start a walk'));
+  for(const [i,b] of [...nodes.values()].entries()){
+   const route=i?routes.far:routes.near;
+   assert.equal(b.innerHTML,'<b>'+route.order+'</b><small>'+eta[i]+'</small>');
+   assert.equal(b['aria-label'],b.title);
+   assert.ok(b.title.startsWith(route.order+'　'+eta[i]));
+  }
+ }
+});
+
+test('Receipt Tab in both directions skips a passed short stop and locked tone keys',()=>{
+ const ownerDocument={};
+ const key=()=>({focus(){ownerDocument.activeElement=this;}});
+ const [near,far,replay,resume]=[key(),key(),key(),key()];
+ const dialog={ownerDocument,querySelectorAll:()=>[near,far,replay,resume]};
+ const tab=(start,goal,shiftKey=false)=>{
+  start.focus();
+  let trapped=false;
+  watchKey({code:'Tab',shiftKey,preventDefault(){trapped=true;}},dialog);
+  assert.ok(trapped);assert.equal(ownerDocument.activeElement,goal);
+ };
+ tab(resume,near);tab(near,far);tab(far,near,true);
+ near.hidden=!get(survivor(WEST_EXITS.ditch.point)).near;
+ tab(resume,far);tab(far,resume,true);
+ replay.disabled=true;
+ tab(far,resume);tab(resume,far,true);
 });
