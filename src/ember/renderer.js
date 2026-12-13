@@ -2,6 +2,7 @@ import {localSurvivorRange,friendlyCoverRuns} from './survivor-cover.js';
 import * as THREE from 'three';
 import {CameraRig,V3,M4} from './camera-rig.js';
 import {R277_SUN,R277_MATERIAL} from './tiled-light.js';
+import {tiledSoftwareView} from './tiled-software-view.js';
 import {GROUND_HEIGHT_BAND,GROUND_UP,groundSurfaceName,groundTexel,groundTriangle} from './ground-material.js';
 
 /* Renderer adapter v6.0:
@@ -759,7 +760,13 @@ class SoftwareRenderer{
   const X=new Float64Array(3),Y=new Float64Array(3),Z=new Float64Array(3);
   const S=new Float64Array(3),T=new Float64Array(3),D=new Float64Array(3);
   const ramps=new Map();
-  let faces=0;const localTerrain=!depthOnly&&groups===this.groups&&this.model===this.outdoorModel?this.terrain:null;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){
+  const outdoor=!depthOnly&&groups===this.groups&&this.model===this.outdoorModel;
+  const localTerrain=outdoor?this.terrain:null;
+  if(outdoor&&this.model.tiledLook&&this.rig.anglePreset!=='north'){
+    this.screenView=tiledSoftwareView(groups,m,this.screenView);
+    groups=this.screenView.groups;
+  }
+  let faces=0;const back=depthOnly?V3.unit([-360,647,240]):this.rig.back,sm=this.lightVP,ss=this.shadowSize,sd=this.shadow,px=this.playerPos[0],pz=this.playerPos[2],fx=this.facing[0],fz=this.facing[1];for(const g of groups){
   if(depthOnly?(g.tiledSignal||(g.tiledAsset&&!g.tiledCastShadow)||g.tiledView==='north'):!sceneLayerVisible(g,this))continue;
   const image=this.model.tiledAssets?.[g.tiledAsset],map=image?this.mapTextureFor(image):null;
   const p=g.pos,n=g.normal,ix=g.idx,col=g.color,uv=g.uv;
@@ -793,11 +800,11 @@ class SoftwareRenderer{
     if(vd>5.2){const al=(vx*fx+vz*fz)/(vd*(Math.hypot(fx,fz)||1));if(al<-0.1)coneMult=0.68;}
   }
   const luminous=g.tiledSignal==='north-watch';
-  const light=(luminous?.94:(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness)*coneMult,pack=(f,src=baseCol)=>{const rgb=src.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly?0:pack(1),shade=depthOnly||luminous?lit:pack(.71);
+  const light=(luminous?.94:(.68+.12*Math.max(ny,0)+.65*Math.max(0,nx*-.48+ny*.82+nz*.31))*this.lightness)*coneMult,pack=(f,src=baseCol)=>{const rgb=src.map(v=>Math.round(Math.min(1,Math.pow(Math.max(0,v*light*f),1/2.2))*255));return(255<<24)|(rgb[2]<<16)|(rgb[1]<<8)|rgb[0]},lit=depthOnly||map?0:pack(1),shade=depthOnly||map||luminous?lit:pack(.71);
   let ramp;
-  if(!depthOnly&&map&&g.tiledTextureMode===2&&(x1-x0+1)*(y1-y0+1)>=1024){
+  if(!depthOnly&&map&&g.tiledTextureMode===2){
     ramp=ramps.get(light);
-    if(!ramp){ramp=surfaceRamp(light);ramps.set(light,ramp);}
+    if(!ramp&&(x1-x0+1)*(y1-y0+1)>=1024){ramp=surfaceRamp(light);ramps.set(light,ramp);}
   }
   for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;
     let mapSample=-1;
