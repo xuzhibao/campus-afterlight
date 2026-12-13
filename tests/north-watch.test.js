@@ -74,6 +74,7 @@ test('entrance and surrender need boots on B, a full stay and E; a work order co
  assert.ok(act(s));assert.equal(act(s),false);assert.equal(northPower(s.northWatch),false);
  const captured=raw(s);
  assert.equal(act(s,'dispatch',()=>false),false);assert.deepEqual(s,captured);
+ assert.throws(()=>act(s,'dispatch',()=>{throw Error('quota');}),/quota/);assert.deepEqual(s,captured);
  assert.ok(act(s,'dispatch'));assert.equal(act(s,'dispatch'),false);assert.equal(s.northWatch.stock,9);
  assert.equal(s.gridService,undefined);assert.equal(s.westWatch,undefined);assert.deepEqual(s.bag,old.bag);
 });
@@ -104,6 +105,8 @@ test('patrol steals an unguarded site; dark stops the party across reload; recov
  assert.ok(act(s));assert.equal(act(s),false);assert.equal(read(s).phase,'defend');
  const seen=read(s).units.find(u=>u.role==='inspector');
  assert.ok(seen.moving);
+ assert.ok(Math.hypot(seen.x-F.x,seen.z-F.z)>3.6);
+ assert.equal(tiledNavClass(nav,seen.x,seen.z),0);
  const trace=[];live(s,123,()=>trace.push(read(s).units.find(u=>u.role==='inspector')));
  assert.ok(trace.every((u,i)=>!i||Math.hypot(u.x-B.x,u.z-B.z)<=Math.hypot(trace[i-1].x-B.x,trace[i-1].z-B.z)+1e-8));
  assert.equal(s.northWatch.raid,'lost');assert.equal(northPower(s.northWatch),false);

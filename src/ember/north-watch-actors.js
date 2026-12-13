@@ -2,7 +2,7 @@ import {makeBox} from './renderer.js';
 import {stampTemplate} from './pz-interiors.js';
 import {NORTH_ROAD} from './north-watch.js';
 
-// Held on the same 3.32 m sole plane as the survivor. Bake once per gait
+// Feet follow the highest original prop plane (3.045 m). Bake once per gait
 // frame, not per camera turn. School colours stay on the coat, not a badge UI.
 const cache=new Map();
 const palette={
@@ -65,16 +65,17 @@ export function northActors(view,parts,ring,now){
  const {target,phase}=view;
  if(target){
   const r=target===NORTH_ROAD[2]?3.25:2.4;
-  ring(target.x,3.35,target.z,r-.12,r,phase==='lost'?[233,114,71]:[234,186,103],32);
+  ring(target.x,3.061,target.z,r-.12,r,phase==='lost'?[233,114,71]:[234,186,103],32);
  }
  for(const u of view.units){
   const add=(role,offset,scale,phase)=>{
    const frame=u.moving?1+(Math.floor(now/104)+phase)%8:0;
-   const m=stampTemplate(pose(role,frame),u.x+offset,3.32,u.z,u.yaw,scale);
+   ring(u.x+offset,3.048,u.z,.01,.37,[44,50,44],12);
+   const m=stampTemplate(pose(role,frame),u.x+offset,3.05,u.z,u.yaw,scale);
    m.friendlyCover=role!=='inspector';parts.push(m);
   };
   if(u.role==='evacuation'){add('reader',-.94,.94,0);add('monitor',.94,.99,3);}
   if(u.role==='engineer')add('engineer',-2.05,1.03,2);
-  if(u.role==='inspector')add('inspector',2.05,1.04,1);
+  if(u.role==='inspector')add('inspector',0,1.04,1);
  }
 }

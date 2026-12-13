@@ -24,11 +24,14 @@ export const NORTH_ROAD=Object.freeze(path);
 const [A,F,B,D,C]=path;
 const HOLD=30,STEP=.05,BUILD=44,REPAIR=46,MARCH=Math.ceil(D.s/(4.5*STEP)),WALK=Math.ceil(C.s/(3.7*STEP));
 const ORDER='CJ-01:chain',TOTAL=MARCH+BUILD;
-const [rx,rz]=worldFromPixel(1429,750);
-const post={x:rx,z:rz},COUNTER=Math.ceil(dist(post,B)/(2.8*STEP));
+// Keep the supervisor's feet clear of the turn even as the pair files past.
+// Observation, the contact ring, and the drawn figure share this position.
+const [rx,rz]=worldFromPixel(1419,750);
+const post={x:rx,z:rz},station={x:B.x-1.4,z:B.z+1.8};
+const COUNTER=Math.ceil(dist(post,station)/(2.8*STEP));
 
 export function verifyNorthRoad(world){
- if(world.nav.mapId!==TILED_ID||!line(world.nav,B,post,true))return false;
+ if(world.nav.mapId!==TILED_ID||!line(world.nav,station,post,true))return false;
  return path.every((p,i)=>tiledNavClass(world.nav,p.x,p.z)===0&&
   (!i||line(world.nav,path[i-1],p,true))&&world.manifest.authoredObjects.some(o=>
    o.id===p.id&&o.layerId===p.layerId&&o.asset?.gid===p.gid&&o.visible));
@@ -88,6 +91,7 @@ export function validNorth(n){
  if(n.owner!=='bureau'&&!occupied||occupied&&n.hold!==0)return false;
  if(n.order===null?n.stock!==12:n.order?.id!==ORDER||!inside(n.order.tick,TOTAL)||n.stock!==9)return false;
  if(n.escort===null){
+  if(n.order&&n.rival<Math.min(n.order.tick,COUNTER))return false;
   if(n.receipt!==null||n.repair!==0||n.raid!==(occupied?'back':'guard')||!occupied&&(n.order!==null||n.rival!==0))return false;
  }else{
   if(!inside(n.escort,WALK)||n.order?.tick!==TOTAL)return false;
@@ -95,7 +99,7 @@ export function validNorth(n){
   if(occupied&&!(n.raid==='clear'||n.raid==='advance'&&n.rival>0&&n.repair===0))return false;
   if(n.receipt!==null&&(n.escort!==WALK||!northPower(n)||n.raid!=='clear'||!inside(n.receipt?.minute,1439)||!inside(n.receipt?.day,1e6)))return false;
  }
- return n.last===null||typeof n.last?.connected==='boolean'&&typeof n.last.occupied==='boolean';
+ return n.last===null||typeof n.last?.connected==='boolean'&&typeof n.last.occupied==='boolean'&&(!n.last.connected||n.last.occupied&&n.order?.tick===TOTAL);
 }
 export function fitsNorthSlot(row,north){
  return north?row?.mapId===TILED_ID&&validNorth(row.northWatch):row!=null&&!Object.hasOwn(row,'northWatch');
@@ -109,7 +113,7 @@ function evacuation(n){
  return {...at((WALK-t)/WALK*C.s,true),moving:n.escort!==null&&t<WALK&&northPower(n)};
 }
 function inspector(n){
- return {...segment(B,post,n.rival/COUNTER,n.raid==='advance'||n.raid==='lost'),moving:n.raid==='advance'||n.owner==='campus'&&n.rival<COUNTER};
+ return {...segment(station,post,n.rival/COUNTER,n.raid==='advance'||n.raid==='lost'),moving:n.raid==='advance'||n.owner==='campus'&&n.rival<COUNTER};
 }
 
 export function northContext(world,nav,{outdoor,hp}){
@@ -177,8 +181,9 @@ export function northAction(world,ctx,kind,commit){
  next.last=observed(next);
  if(!validNorth(next))return false;
  world.northWatch=next;
- if(!commit()){world.northWatch=n;return false;}
- return text;
+ let saved=false;
+ try{saved=commit();return saved?text:false;}
+ finally{if(!saved)world.northWatch=n;}
 }
 function advance(n,ctx){
  if(n.owner==='bureau')n.hold=ctx.atB?Math.min(HOLD,n.hold+1):0;

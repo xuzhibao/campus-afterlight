@@ -692,6 +692,9 @@ function campusContextInteract(){
    if(IS_NORTH_WATCH){
     const v=currentNorth();
     if(v?.action)return executeNorth('field');
+    if(v?.phase==='filed'&&northSituation().atA){
+     const message='两人已经归队。按 [B] 翻回单。';notify(message);return {ok:true,message};
+    }
     if(v?.atSite){notify(v.title+' · '+v.detail);return {ok:false,message:v.detail};}
    }
    if(currentGridVisit()?.near)return connectGridSite();
