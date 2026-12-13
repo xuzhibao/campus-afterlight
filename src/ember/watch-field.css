@@ -102,6 +102,8 @@
 
 /* A brass filing tab in the existing title strip, not a second receipt. */
 .tiled-campus .weightline:has([data-register-jump]) {padding:3px 7px;gap:4px;flex-wrap:wrap;}
+.tiled-campus .weightline:has([data-register-jump]) b {padding-inline:3px;}
+.tiled-campus .weightline [data-register-jump] {padding-inline:5px;letter-spacing:normal;}
 .tiled-campus [data-register-jump],.tiled-campus .register-row [data-register-return] {
  min-height:29px;padding:3px 7px;white-space:nowrap;
  border:1px solid #c29957;background:#4d3d27;color:#ffe3ad;font-size:12px;
