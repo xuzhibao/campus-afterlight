@@ -87,3 +87,5 @@
  .qt-desc {margin:0;justify-self:end;color:#cadbd1;font:600 12px/16px var(--font);font-variant-numeric:tabular-nums}
  .qt-actions,#aid-stop,#field-note {display:none}
 }
+/* A new notice replaces the toast class. Only the opening west call folds. */
+.tiled-campus:has(#grid-task[data-east-order]) #toast.west-brief {display:none}

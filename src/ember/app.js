@@ -2549,7 +2549,8 @@ function showStartScreen(){
    currentCampusRun.begin();el.classList.add('hidden');setView('follow');
    applyUiPrefs();renderInventories();renderHotbar();updateHUD();renderTutorialHud();renderQuestTracker();
    persist();ui.dirty=true;
-   say(tiledWorld?'第一章 · 孤岛残响　[B] 查巡察簿，走近目标按 [E]。':'封锁第 7 日清晨：先移动 3 米熟悉走位，再按 [I] 打开背包检查物资！');
+   say(tiledWorld?'第一章 · 孤岛残响　先去西侧旧中继，按 [E] 抄巡检条。':'封锁第 7 日清晨：先移动 3 米熟悉走位，再按 [I] 打开背包检查物资！');
+   if(tiledWorld)$('#toast').classList.add('west-brief');
   };
   el.querySelector('#btn-newgame').onclick=()=>{
    if(hasSave){
