@@ -80,6 +80,10 @@ function westGroundAt(nav,{x,z}){
   return name;
  }
 }
+// East of the exhibition artwork and R232 meadow, from the north end of
+// #1111 to the reed row (#603). Keep the slow north entrance walkable.
+const [trailWest,trailNorth]=worldFromPixel(2725,1088);
+const [trailEast,trailSouth]=worldFromPixel(2752,2560);
 const courtSigns=new WeakMap();
 function eastWalkSign(world,p){
  let signs=courtSigns.get(world.manifest);
@@ -149,6 +153,7 @@ export function tiledFootPlace(world,p,atStudyPorch=false){
  if(wall)return wall.label;
  const sign=eastWalkSign(world,p);
  if(sign)return sign;
+ if(p.x>=trailWest&&p.x<trailEast&&p.z>=trailNorth&&p.z<trailSouth&&tiledFootFree(world.nav,p.x,p.z))return '东沿步道';
  const nearest=world.tactical.reduce((a,b)=>(b.x-p.x)**2+(b.z-p.z)**2<(a.x-p.x)**2+(a.z-p.z)**2?b:a);
  const westStop=nearest.id===351&&westStopAt(world.nav,p);
  if(westStop)return westStop;
