@@ -37,13 +37,17 @@ test('R53 roof artwork survives on the original north sheet; only its two false 
  assert.deepEqual(marks.map(s=>[s.id,s.source.gid]),[[775,15210],[776,15209]]);
  assert.equal(createHash('sha256').update(read(world.manifest.art.northReference)).digest('hex'),'5a047d0f11820743cdf871b48357d2b536c4e3ac6313c0e4ac1ad5b3c2b806a7');
  const model=buildTiledModel(world,bitmaps,makeBox,{sprites:atlas.sprites});
- // Match the six registered R19 objects without excluding their entire
- // layer, a shared lectern crop, or any surviving R39 flags.
+ // Match only the registered R19 and R39 objects, never a whole layer
+ // or a shared crop used by a different prop.
  const exhibits=atlas.sprites.filter(s=>s.sourceLayerId===43&&s.source.file==='art/source/r19_east_gallery.png'&&
   [576,577,578,579,580,581].includes(s.id));
  assert.deepEqual(exhibits.map(s=>[s.id,s.source.gid]).sort((a,b)=>a[0]-b[0]),
   [[576,15046],[577,15047],[578,15048],[579,15049],[580,15050],[581,15050]]);
- const excluded=new Set([61,536,537,775,776,...exhibits.map(s=>s.id)]);
+ const banners=atlas.sprites.filter(s=>s.sourceLayerId===83&&s.source.file==='art/source/r39_gallery_banners.png'&&
+  [705,706,707].includes(s.id));
+ assert.deepEqual(banners.map(s=>[s.id,s.source.gid,...s.footPx]).sort((a,b)=>a[0]-b[0]),
+  [[705,15147,2170,1511],[706,15148,2273,1511],[707,15149,2387,1509]]);
+ const excluded=new Set([61,536,537,775,776,...exhibits.map(s=>s.id),...banners.map(s=>s.id)]);
  assert.equal(model.sourceSpriteCount,668);
  assert.deepEqual(instances(model),atlas.sprites.filter(s=>!excluded.has(s.id)).flatMap(sourceKeys).sort());
  assert.equal(model.groups.find(g=>g.tiledView==='north').tiledAsset,world.manifest.art.northReference);

@@ -3,6 +3,7 @@ import {makeObservatory,OBSERVATORY_IDS} from './tiled-look-observatory.js';
 import {makeNursery,NURSERY_IDS} from './tiled-look-nursery.js';
 import {makeSouthTeaching,SOUTH_TEACHING_IDS} from './tiled-look-south-teaching.js';
 import {makeNorthTeaching,NORTH_TEACHING_IDS} from './tiled-look-north-teaching.js';
+import {makeEastBanners} from './tiled-look-east-banners.js';
 import {makeEastExhibits} from './tiled-look-east-exhibits.js';
 import {makeYardWrecks} from './tiled-look-yard-wrecks.js';
 import {makeWestCommand,WEST_DUTY_FLOOR} from './tiled-look-west-command.js';
@@ -449,10 +450,11 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const yard=assets[northAsset]&&assets[art.ground]&&makeYardWrecks(worldFromPixel,northAsset,art.ground,options.sprites??[],assets);
   if(yard)groups.push(...yard.groups);
   const exhibits=makeEastExhibits(worldFromPixel,northAsset,options.sprites??[],assets);
-  groups.push(...exhibits.groups);
+  const banners=makeEastBanners(worldFromPixel,northAsset,options.sprites??[],assets);
+  groups.push(...exhibits.groups,...banners.groups);
   const crowns=(options.sprites??[]).flatMap(eastTreeCrowns);
   for(const item of crowns){
-    if(exhibits.lifted.has(item)||yard?.lifted.has(item)||command?.lifted.has(item)||assets[STAND_A_ART]&&liftedStandAProp(item))continue;
+    if(exhibits.lifted.has(item)||banners.lifted.has(item)||yard?.lifted.has(item)||command?.lifted.has(item)||assets[STAND_A_ART]&&liftedStandAProp(item))continue;
     const bitmap=assets[item.file];if(assets[STAND_B_ART]&&isWestStandCase(item))continue;
     if(bitmap&&!replacedStationSprites.has(item.id)&&!r53RoofPlanMark(item))groups.push(scenery(item,bitmap));
   }
@@ -467,7 +469,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const [x0,z0,x1,z1]=world.bounds;
   const [a,b,c,d]=TILED_DISTRIBUTION_POWER.receiver.pavingBoundsPx;
   const gridReceiver=[...worldFromPixel(a,b),...worldFromPixel(c,d)];
-  const tiledLook={raised,gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART],[...(command?.feet??[]),...(yard?.feet??[]),...exhibits.feet]),
+  const tiledLook={raised,gridReceiver,contact:makeTiledContactField(world,options.sprites??[],worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART],[...(command?.feet??[]),...(yard?.feet??[]),...exhibits.feet,...banners.feet]),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
   if(assets[DORM_PROMENADE_ART])groups.push(makeDormPromenade(worldFromPixel));
