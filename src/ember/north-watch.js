@@ -210,7 +210,10 @@ export function makeNorthClock(){
   while(carry+1e-9>=STEP){advance(n,ctx);carry-=STEP;}
   if(!ctx.live)return;
   n.last=observed(n);
-  if(last&&!last.connected&&n.last.connected)return n.escort===null?'北楼六扇窗亮了。去南廊接人。':'灯亮了，撤离队继续走。';
+  if(last&&!last.connected&&n.last.connected){
+   if(n.escort!==null)return '灯亮了，撤离队继续走。';
+   return ctx.atC?'北楼六扇窗亮了。按 [E] 接应两人。':'北楼六扇窗亮了。去南廊接人。';
+  }
   if(last?.connected&&!n.last.connected)return '枢纽失守，北楼断电！撤离队已停步。';
   if(previous==='advance'&&n.raid==='clear')return '守住了！陪撤离队走回广场。';
   if(!home&&n.escort===WALK)return '撤离队到了公告栏前场。';

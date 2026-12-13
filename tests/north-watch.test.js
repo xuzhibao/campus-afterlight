@@ -190,3 +190,13 @@ test('at the south corridor the tag confirms arrival without claiming power or c
  position(s,D);assert.equal(read(s).title,'先去北楼南廊');
  position(s,C);live(s,240);assert.equal(read(s).phase,'ready');assert.equal(read(s).action,'接应');
 });
+
+test('the first light notice asks for E only at the south corridor, once per circuit',()=>{
+ for(const [point,notice] of [[B,'北楼六扇窗亮了。去南廊接人。'],[C,'北楼六扇窗亮了。按 [E] 接应两人。']]){
+  const s=occupied(),notices=[];
+  assert.ok(act(s,'dispatch'));position(s,point);
+  live(s,360,(_,text)=>{if(text)notices.push(text);});
+  assert.deepEqual(notices,[notice]);
+  assert.equal(!!act(s),point===C);
+ }
+});
