@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {TILED_ID,tiledNavClass,tiledLineClear,prepareTiledWorld,pixelFromWorld} from '../src/ember/tiled-campus.js';
 import {NORTH_KEY,NORTH_ROAD,verifyNorthRoad,seedNorth,fitsNorthSlot,northLegs,northPlace,northContext,northAction,northPower,northView,makeNorthClock,validNorth} from '../src/ember/north-watch.js';
 import {tiledRegisterFolio,latestRegisterReceipt} from '../src/ember/tiled-building-register.js';
-import {northCard} from '../src/ember/north-watch-ui.js';
+import {northCard,northGuardReadout} from '../src/ember/north-watch-ui.js';
+import {NORTH_FRAMES,northSheetReport,northSheetPosition} from '../src/ember/north-watch-map.js';
 import {takeTiledArchive} from '../src/ember/tiled-archive-handoff.js';
 
 const json=s=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+s+'.json',import.meta.url)));
@@ -198,5 +199,58 @@ test('the first light notice asks for E only at the south corridor, once per cir
   live(s,360,(_,text)=>{if(text)notices.push(text);});
   assert.deepEqual(notices,[notice]);
   assert.equal(!!act(s),point===C);
+ }
+});
+
+test('M pairs observed arrival with the actual return, then clears both numbers on holding or loss',()=>{
+ const s=powered();
+ const pair=()=>northGuardReadout(read(s),s.player);
+ assert.equal(pair(),null);
+ assert.ok(act(s));
+ assert.deepEqual(pair(),{arrival:'巡员 6 秒抵达',response:'回防枢纽 · 约 5 秒'});
+ live(s,19);assert.equal(s.northWatch.rival,97);
+ assert.deepEqual(pair(),{arrival:'巡员 5 秒抵达',response:'回防枢纽 · 约 5 秒'});
+ position(s,D);assert.equal(pair().response,'回防枢纽 · 约 3 秒');
+ position(s,B);assert.equal(pair().response,'守住铜盖');
+ const hold=raw(s);
+ live(hold,97);assert.equal(read(hold).phase,'escort');
+ assert.equal(northGuardReadout(read(hold),hold.player),null);
+ position(s,C);live(s,96);assert.equal(pair().arrival,'巡员 1 秒抵达');
+ live(s,1,(_,message)=>assert.equal(message,'枢纽失守！北楼断电，队伍停步。'));
+ assert.equal(pair(),null);assert.equal(northSheetReport(read(s)).line,'撤离队停步');
+ position(s,B);live(s,30);assert.ok(act(s));assert.equal(pair(),null);
+ live(s,46);assert.equal(pair(),null);assert.equal(northSheetReport(read(s)).line,'护送返程');
+});
+
+test('the chart cannot time an unseen patrol or a remembered grid from live state',()=>{
+ const s=powered();assert.ok(act(s));
+ const ctx=here(s);
+ for(const sight of [{...ctx,live:false,sees:()=>false},{...ctx,sees:()=>false}]){
+  const blind=northView(s.northWatch,sight);
+  const later=northView({...s.northWatch,rival:1},sight);
+  assert.deepEqual(blind,later);
+  assert.equal(northGuardReadout(blind,s.player),null);
+  assert.equal(northGuardReadout(later,s.player),null);
+ }
+});
+
+test('observing local and campus sheets at equal simulation ticks changes neither the order nor the contest',()=>{
+ for(const guard of [false,true]){
+  const open=powered();assert.ok(act(open));
+  const closed=raw(open);
+  const advance=makeNorthClock(),control=makeNorthClock();
+  for(let k=0;k<124;k++){
+   if(guard&&k===95){position(open,B);position(closed,B);}
+   const view=read(open);
+   for(const frame of [NORTH_FRAMES.local,NORTH_FRAMES.campus,NORTH_FRAMES.local]){
+    northSheetPosition(frame,open.player);northSheetReport(view);
+    assert.deepEqual(northGuardReadout(view,open.player),northGuardReadout(read(closed),closed.player));
+   }
+   assert.equal(advance(open,nav,here(open),.05),control(closed,nav,here(closed),.05));
+   assert.deepEqual(open,closed);
+  }
+  assert.equal(open.northWatch.stock,9);
+  assert.equal(open.northWatch.raid,guard?'clear':'lost');
+  assert.equal(open.northWatch.escort,guard?124:115);
  }
 });

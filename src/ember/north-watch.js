@@ -151,7 +151,13 @@ export function northView(n,ctx){
   return task('build',C,ctx.atC?'已到南廊 · 等待送电':'先去北楼南廊',t<MARCH?'工程班行进中 · 距作业点 '+Math.ceil((MARCH-t)*D.s/MARCH)+' 米':'工程班接线 · 还需 '+Math.ceil((TOTAL-t)*STEP)+' 秒','',ctx.atC);
  }
  if(n.escort===null)return task('ready',C,ctx.atC?'[E] 接应撤离队':'赶到北楼南廊',ctx.atC?'六窗已亮。接到两人立刻回防枢纽。':'六扇窗亮了。两人等在楼外。',ctx.atC?'接应':'',ctx.atC);
- if(n.raid==='advance')return task('defend',B,ctx.atB?'守住铜盖':'抢先回防枢纽','巡员还有 '+Math.ceil(n.rival*STEP)+' 秒抵达。失守会断电。','',ctx.atB);
+ if(n.raid==='advance'){
+  // The card and the fold-out sheet share this one observed clock. A view
+  // with sight on the junction alone cannot time an unseen patrol.
+  const arrivalSeconds=units.some(u=>u.role==='inspector')?Math.ceil(n.rival*STEP):null;
+  const detail=arrivalSeconds?'巡员还有 '+arrivalSeconds+' 秒抵达。失守会断电。':'守住枢纽，别让北楼断电。';
+  return {...task('defend',B,ctx.atB?'守住铜盖':'抢先回防枢纽',detail,'',ctx.atB),arrivalSeconds};
+ }
  if(n.receipt)return task('filed',null,'北楼全员归队','两人回到广场。回单已夹进巡察簿。');
  if(n.escort===WALK)return task('sign',A,ctx.atA?'[E] 清点归队':'到公告栏前清点','两人已抵达，等你签回单。',ctx.atA?'清点':'',ctx.atA);
  return task('escort',A,'护送回公告栏前场','两人正赶回广场 · 还剩 '+Math.ceil((WALK-n.escort)*C.s/WALK)+' 米','',ctx.atA);
@@ -214,7 +220,7 @@ export function makeNorthClock(){
    if(n.escort!==null)return '灯亮了，撤离队继续走。';
    return ctx.atC?'北楼六扇窗亮了。按 [E] 接应两人。':'北楼六扇窗亮了。去南廊接人。';
   }
-  if(last?.connected&&!n.last.connected)return '枢纽失守，北楼断电！撤离队已停步。';
+  if(last?.connected&&!n.last.connected)return '枢纽失守！北楼断电，队伍停步。';
   if(previous==='advance'&&n.raid==='clear')return '守住了！陪撤离队走回广场。';
   if(!home&&n.escort===WALK)return '撤离队到了公告栏前场。';
  };

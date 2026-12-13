@@ -2114,7 +2114,9 @@ function renderTiledMap(){
   paintRelayMap=mountNorthOrder(caption,canvas,()=>{
    const view=currentNorth();
    return view&&{view,player:state.player,stock:state.northWatch.stock};
-  },()=>executeNorth('dispatch'),{image:tiledMapImage,look,initial});
+  },()=>executeNorth('dispatch'),{image:tiledMapImage,look,initial,returnToField(){
+   hideWindow(ui.windows.map);$('#world').focus({preventScroll:true});
+  }});
   paintRelayMap();
  }else if(relayRoute){
   const recorded=fieldNoteRecorded(state);
@@ -3170,7 +3172,7 @@ function keyDown(e){
   }
   return;
  }
- if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-pulse button,[data-win=bag] button,[data-win=nearby] button,[data-win=nearby] .itemlist,[data-register-order],[data-register-jump],[data-register-return],#register-latest,[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-north-scope],[data-north-site],[data-north-order],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
+ if((e.code==='Space'||e.code==='Enter')&&e.target?.closest?.('#camera-station button,#toolrail button,#pzactions button,.folio-pulse button,[data-win=bag] button,[data-win=nearby] button,[data-win=nearby] .itemlist,[data-register-order],[data-register-jump],[data-register-return],#register-latest,[data-ind-exit],[data-ind-floor],[data-tactical-point],[data-dorm-walk],[data-north-scope],[data-north-site],[data-north-order],[data-north-return],[data-relay-dispatch],[data-grid-lamp],#dorm-look-up,#wound-notice,#remote-injury-return,#wound-chart button,#quest-tracker button,#queue button')){
   if(e.repeat)e.preventDefault();
   return; // native control activation must never trigger an avatar action
  }

@@ -15,6 +15,22 @@ export function northBriefing(hasSave,day,fallen){
   '<div class="watch-foot"><button id="btn-start-opt">画面与音频设置</button><span>周砺　／　机修班</span></div>';
 }
 
+// Estimate the actual queued legs, never the screen distance to the pin.
+// In particular, the patrol's arrival is not a free decision timer.
+function walkMetres(p,target){
+ let d=0,prev=p;
+ for(const q of northLegs(p,target)){d+=Math.hypot(q.x-prev.x,q.z-prev.z);prev=q;}
+ return d;
+}
+const returnWalk=(p,target)=>'回防枢纽 · 约 '+Math.ceil(walkMetres(p,target)/QUEUED_WALK_MPS)+' 秒';
+export function northGuardReadout(view,p){
+ if(view.phase!=='defend'||!view.arrivalSeconds)return null;
+ return {
+  arrival:'巡员 '+view.arrivalSeconds+' 秒抵达',
+  response:view.atSite?'守住铜盖':returnWalk(p,view.target)
+ };
+}
+
 export function northCard(el,view,p,handlers){
  let card=el.querySelector('#north-card');
  if(!card){
@@ -32,10 +48,7 @@ export function northCard(el,view,p,handlers){
  else if(phase==='filed')text='翻回单 [B]';
  else if(action)text=action+' [E]';
  else if(walk){
-  let d=0,prev=p;
-  for(const q of northLegs(p,target)){d+=Math.hypot(q.x-prev.x,q.z-prev.z);prev=q;}
-  // The patrol countdown is time to impact, not time left to decide.
-  text=phase==='defend'?'回防枢纽 · 约 '+Math.ceil(d/QUEUED_WALK_MPS)+' 秒':'去'+(target===a?'公告栏':target===b?'枢纽':'南廊')+' · '+Math.ceil(d)+' 米';
+  text=phase==='defend'?returnWalk(p,target):'去'+(target===a?'公告栏':target===b?'枢纽':'南廊')+' · '+Math.ceil(walkMetres(p,target))+' 米';
  }
  card.dataset.phase=phase;
  card.dataset.lit=String(circuit.connected);
@@ -50,11 +63,12 @@ export function northCard(el,view,p,handlers){
 
 // The six original pins keep their camera-only behavior. Orders live on the
 // separate CJ-01 work slip; no map click issues a job or grants intel.
-export function mountNorthOrder(caption,canvas,read,issue,{image,look,initial}){
+export function mountNorthOrder(caption,canvas,read,issue,{image,look,initial,returnToField}){
  const body=caption.closest('.tiled-map-body'),head=body.querySelector('.tactical-map-head');
  const districts=body.querySelector('.tiled-districts');
  head.innerHTML='<div role="group" aria-label="图幅"><button type="button" data-north-scope="local">本班路段</button><button type="button" data-north-scope="campus">全校</button></div>'+
-  '<span data-north-power>'+panes+'<strong></strong></span><span data-north-line></span><b>N ↑</b>';
+  '<span data-north-power>'+panes+'<strong></strong></span>'+
+  '<span data-north-line><span data-north-step></span><strong data-north-arrival></strong><span data-north-return-time></span></span><b>N ↑</b>';
  const index=document.createElement('aside');
  index.className='north-index';
  index.innerHTML='<div role="group" aria-label="只定位镜头"><small>地标 · 只定位镜头</small>'+
@@ -63,12 +77,15 @@ export function mountNorthOrder(caption,canvas,read,issue,{image,look,initial}){
  for(const [key,,,p] of NORTH_SITES)index.querySelector('[data-north-site="'+key+'"]').onclick=()=>look(p.x,p.z);
  canvas.parentElement.after(index);
  districts.after(caption);
- caption.innerHTML='<span data-north-report></span><button type="button" data-north-order>派工程班接线 · 3 份</button>';
- const report=caption.firstChild,button=caption.lastChild;
+ caption.innerHTML='<span data-north-report></span><button type="button" data-north-order>派工程班接线 · 3 份</button>'+
+  '<button type="button" data-north-return aria-keyshortcuts="M" hidden>回现场 [M]</button>';
+ const report=caption.firstChild,button=caption.querySelector('[data-north-order]'),back=caption.lastChild;
  button.onclick=issue;
+ back.onclick=returnToField;
  const chart=northChart(canvas,image,look);
  const tabs=head.querySelectorAll('[data-north-scope]'),power=head.querySelector('[data-north-power]');
  const line=head.querySelector('[data-north-line]'),key=index.querySelectorAll('[data-north-unit]');
+ const step=line.querySelector('[data-north-step]'),arrival=line.querySelector('[data-north-arrival]'),response=line.querySelector('[data-north-return-time]');
  const update=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
  function paint(){
   const current=read();
@@ -78,10 +95,16 @@ export function mountNorthOrder(caption,canvas,read,issue,{image,look,initial}){
   const data=northSheetReport(view);
   power.dataset.signal=data.tone;
   update(power.lastChild,data.power);
-  update(line,scope==='local'&&!northSheetPosition(NORTH_FRAMES.local,player)?'周砺在图外 · 看全校':data.line);
+  const clock=northGuardReadout(view,player),outside=scope==='local'&&!northSheetPosition(NORTH_FRAMES.local,player);
+  line.toggleAttribute('data-timed',!!clock);
+  update(step,clock?'':outside?'周砺在图外 · 看全校':data.line);
+  update(arrival,clock?.arrival||'');
+  update(response,clock?.response||'');
   for(const tag of key)tag.hidden=tag.dataset.northUnit!=='player'&&!view.units.some(u=>u.role===tag.dataset.northUnit);
-  update(report,'工料 '+stock+' 份 · '+(sent?'CJ-01':ready?'连锁':view.phase==='away'?'查验枢纽':'先接管枢纽'));
+  const work=sent?'CJ-01':ready?'连锁':view.phase==='away'?'查验枢纽':'先接管枢纽';
+  update(report,'工料 '+stock+' 份 · '+work+(clock&&outside?' · 周砺在图外，看全校':''));
   button.disabled=!ready;
+  back.hidden=!sent;
   update(button,sent?'工程班已领单':'派工程班接线 · 3 份');
   chart(scope,view,player);
  }
