@@ -8,8 +8,8 @@ const cache=new Map();
 const palette={
  engineer:[0xc38439,0xf9d06c,0x414d46,0xf3b440],
  inspector:[0x43566a,0xd06b51,0x2d373e,0x34404a],
- reader:[0x47766c,0xd5e6d8,0x323839,0x472f26],
- monitor:[0x983f37,0xf2c9a3,0x293740,0x26292a],
+ reader:[0x428f88,0xc1e0d0,0x323839,0x472f26],
+ monitor:[0xc74f44,0xecdaba,0x293740,0x26292a],
 };
 function pose(role,frame){
  const key=role+frame;
@@ -52,11 +52,33 @@ function pose(role,frame){
    cube(.43,.78+bob,.055,.244,.31,.459,0x61442e);
    cube(.43,.858+bob,.055,.252,.074,.47,0xe9b358);
   }else cube(0,1.942+bob,.239,.472,.115,.047,0x253744);
+ }else if(role==='reader'){
+  // The library raincoat reads from above: folded sea-glass hood, deep
+  // hem and a square canvas book bag. Keep the face open from the south.
+  const seam=0x295c58,hood=0x87c8b9;
+  cube(0,2.131+bob,-.021,.583,.214,.568,hood);
+  cube(0,2.264+bob,-.064,.438,.077,.41,trim);
+  cube(0,1.914+bob,-.244,.57,.383,.182,coat);
+  for(const s of [-1,1])cube(s*.247,1.924+bob,-.016,.092,.323,.408,hood);
+  cube(0,1.72+bob,0,.676,.143,.516,hood);
+  cube(0,.992+bob,0,.634,.258,.491,coat);
+  cube(0,.879+bob,0,.647,.07,.504,seam);
+  cube(0,1.277+bob,-.348,.484,.472,.254,0x675a44);
+  cube(0,1.441+bob,-.391,.505,.164,.248,0xb8a583);
+  cube(.11,1.357+bob,-.519,.081,.152,.024,seam);
  }else{
-  cube(0,1.3+bob,-.315,.424,.462,.23,0x685442);
-  cube(0,1.404+bob,-.447,.45,.135,.08,0xa48d6a);
-  cube(.142,1.33+bob,-.49,.09,.145,.015,trim);
-  if(role==='reader')cube(.162,1.87+bob,-.28,.2,.264,.168,hair);
+  // Red track jacket with a pale yoke. The rolled field blanket is
+  // strapped across the shoulders, not a screen-facing unit marker.
+  const binding=0x734039;
+  cube(0,2.055+bob,0,.537,.105,.481,coat);
+  cube(0,1.581+bob,0,.617,.154,.443,trim);
+  cube(0,1.31+bob,-.314,.432,.421,.242,binding);
+  cube(0,1.326+bob,-.42,.397,.204,.087,coat);
+  cube(0,1.612+bob,-.381,.803,.223,.274,trim);
+  for(const s of [-1,1]){
+   cube(s*.221,1.612+bob,-.381,.073,.239,.288,binding);
+   cube(s*.405,1.612+bob,-.381,.025,.135,.181,0xb29774);
+  }
  }
  const tpl={pos:Float32Array.from(pos),normal:Float32Array.from(normal),color:Float32Array.from(color),count:pos.length/3};
  cache.set(key,tpl);return tpl;
