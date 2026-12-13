@@ -742,6 +742,20 @@ function surfaceRamp(light){
   return ramp;
 }
 
+// Canvas equivalent of TRACE_FS. Low bit: the final depth winner accepts
+// ink. High bit: the local mesh covered this sample. Iterate its small
+// footprint only, not the whole screen and not a second actor draw.
+function inkSurvivor(pixels,marks,samples,w,h){
+  for(const i of samples){
+    if(marks[i]!==3)continue;
+    const x=i%w,y=h-1-Math.floor(i/w),a=((x+2*y)&3)===0?.28:.65;
+    const old=pixels[i],r=Math.round((old&255)*(1-a)+.76*255*a);
+    const g=Math.round(((old>>>8)&255)*(1-a)+.85*255*a);
+    const b=Math.round(((old>>>16)&255)*(1-a)+.72*255*a);
+    pixels[i]=(255<<24)|(b<<16)|(g<<8)|r;
+  }
+}
+
 class SoftwareRenderer{
   constructor(canvas,model,rig){this.name='Canvas 3D / compatibility';this.mapPixels=new WeakMap();this.outdoorModel=model;this.model=model;this.canvas=canvas;this.rig=rig;this.ctx=canvas.getContext('2d',{alpha:false});this.groups=model.groups;this.shadows=true;this.lightness=1;this.dynamic=[];this.key='';this.error=0;this.staticPaints=0;this.faceCount=0;this.lightVP=lightMatrix(model);this.shadowSize=768;this.shadow=new Float32Array(this.shadowSize*this.shadowSize).fill(Infinity);this.atlasData=decodeCaizhiAtlas();this.playerPos=[61,3.5,375];this.facing=[0,-1];this.visionActive=true;this.walls=[];this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true)}
   setModel(model){if(this.model===model)return;this.model=model;this.groups=model.groups;this.lightVP=lightMatrix(model);this.key='';this.shadow.fill(Infinity);this.raster(this.groups,this.lightVP,this.shadowSize,this.shadowSize,this.shadow,null,true);}
@@ -755,8 +769,8 @@ class SoftwareRenderer{
     return texture;
   }
   setGroundMaterial(terrain){this.terrain=terrain;this.key=''}
-  setDynamic(parts){this.dynamic=parts}
-  raster(groups,m,w,h,zbuf,pixels,depthOnly=false){
+  setDynamic(parts){this.dynamic=parts;this.localSurvivor=parts.find(g=>g.localSurvivor)}
+  raster(groups,m,w,h,zbuf,pixels,depthOnly=false,marks=null,samples=null){
   const X=new Float64Array(3),Y=new Float64Array(3),Z=new Float64Array(3);
   const S=new Float64Array(3),T=new Float64Array(3),D=new Float64Array(3);
   const ramps=new Map();
@@ -772,7 +786,11 @@ class SoftwareRenderer{
   const p=g.pos,n=g.normal,ix=g.idx,col=g.color,uv=g.uv;
   // Rings and fans supply a triangle list; map meshes can reuse vertices.
   const count=ix?ix.length:p.length/3;
+  const hero=samples&&g===this.localSurvivor;
+  const runs=marks&&g.tiledCoverRuns;
+  let run=0,receiver=outdoor?+receivesLocalTrace(g):+(!!g.friendlyCover&&!hero);
   for(let k=0;k<count;k+=3){
+  if(runs&&k===runs[run]?.[0])receiver=runs[run++][2];
   const ia=ix?ix[k]:k,ib=ix?ix[k+1]:k+1,ic=ix?ix[k+2]:k+2;
   const a=ia*3,b=ib*3,c=ic*3,nx=n[a],ny=n[a+1],nz=n[a+2];
   if(!g.billboard&&nx*back[0]+ny*back[1]+nz*back[2]<-.0001)continue;
@@ -806,7 +824,7 @@ class SoftwareRenderer{
     ramp=ramps.get(light);
     if(!ramp&&(x1-x0+1)*(y1-y0+1)>=1024){ramp=surfaceRamp(light);ramps.set(light,ramp);}
   }
-  for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i])continue;
+  for(let y=y0;y<=y1;y++,wa+=ay,wb+=by){let a0=wa,b0=wb;for(let x=x0;x<=x1;x++,a0+=ax,b0+=bx){const cc=1-a0-b0;if(a0<-.000001||b0<-.000001||cc<-.000001)continue;const z=a0*Z[0]+b0*Z[1]+cc*Z[2],i=y*w+x;if(z>=zbuf[i]&&!hero)continue;
     let mapSample=-1;
     if(map){
       const ta=ia*2,tb=ib*2,tc=ic*2;
@@ -815,6 +833,12 @@ class SoftwareRenderer{
       mapSample=(sy*map.width+sx)*4;
       if(map.rgba[mapSample+3]<128)continue;
     }
+    if(hero){
+      // Honour alpha holes, equal-depth ties and visible front faces.
+      if(z!==zbuf[i]&&!(marks[i]&2)){samples.push(i);marks[i]|=2}
+      if(z>=zbuf[i])continue;
+    }
+    if(marks)marks[i]=(marks[i]&2)|receiver;
     zbuf[i]=z;if(depthOnly)continue;let shadowed=false;if(this.shadows){const sx=(a0*S[0]+b0*S[1]+cc*S[2])|0,sy=(a0*T[0]+b0*T[1]+cc*T[2])|0;if(sx>=0&&sx<ss&&sy>=0&&sy<ss&&a0*D[0]+b0*D[1]+cc*D[2]-.0017>sd[sy*ss+sx])shadowed=true}let color=shadowed?shade:lit;
     if(mapSample>=0){
       if(g.tiledTextureMode===1)color=(255<<24)|(map.rgba[mapSample+2]<<16)|(map.rgba[mapSample+1]<<8)|map.rgba[mapSample];
@@ -833,7 +857,30 @@ class SoftwareRenderer{
     }
     pixels[i]=color}}
   }}if(!depthOnly)this.faceCount=faces}
-  render(){const c=this.canvas,w=c.clientWidth,h=Math.max(1,c.clientHeight);if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update();this.key=''}const key=[w,h,...this.rig.target,this.rig.yaw,this.rig.pitch,this.rig.height,this.lightness,this.shadows,!!this.gridRestored,northWatchStage(this)].join('|');if(key!==this.key){this.baseDepth=new Float32Array(w*h).fill(Infinity);this.baseImage=new ImageData(w,h);this.basePixels=new Uint32Array(this.baseImage.data.buffer);this.basePixels.fill(0xff2e3329);this.raster(this.groups,this.rig.vp,w,h,this.baseDepth,this.basePixels);this.key=key;this.staticPaints++}const pixels=new Uint32Array(this.basePixels),depth=new Float32Array(this.baseDepth);this.raster(this.dynamic,this.rig.vp,w,h,depth,pixels);this.ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),w,h),0,0)}
+  render(){
+    const c=this.canvas,w=c.clientWidth,h=Math.max(1,c.clientHeight);
+    if(c.width!==w||c.height!==h){c.width=w;c.height=h;this.rig.update();this.key=''}
+    const key=[w,h,...this.rig.target,this.rig.yaw,this.rig.pitch,this.rig.height,this.lightness,this.shadows,!!this.gridRestored,northWatchStage(this)].join('|');
+    if(key!==this.key){
+      this.baseDepth=new Float32Array(w*h).fill(Infinity);
+      this.baseImage=new ImageData(w,h);
+      this.basePixels=new Uint32Array(this.baseImage.data.buffer);
+      this.basePixels.fill(0xff2e3329);
+      const cover=this.model===this.outdoorModel&&this.model.tiledLook&&
+        Math.abs(this.rig.pitch-Math.PI/2)>=1e-7&&this.rig.height<480;
+      if(!cover)this.cover=null;
+      else if(this.cover?.base.length===w*h)this.cover.base.fill(0);
+      else this.cover={base:new Uint8Array(w*h),frame:new Uint8Array(w*h),samples:[]};
+      this.raster(this.groups,this.rig.vp,w,h,this.baseDepth,this.basePixels,false,this.cover?.base);
+      this.key=key;this.staticPaints++;
+    }
+    const pixels=new Uint32Array(this.basePixels),depth=new Float32Array(this.baseDepth);
+    const trace=this.localSurvivor&&this.cover;
+    if(trace){trace.frame.set(trace.base);trace.samples.length=0}
+    this.raster(this.dynamic,this.rig.vp,w,h,depth,pixels,false,trace?.frame,trace?.samples);
+    if(trace)inkSurvivor(pixels,trace.frame,trace.samples,w,h);
+    this.ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),w,h),0,0);
+  }
 }
 
 export {V3,CameraRig,makeBox,parseModel,OfflineRenderer,ThreeRenderer,SoftwareRenderer,preferThree};
