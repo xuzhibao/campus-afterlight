@@ -1,5 +1,6 @@
 import {makeRaisedPicker} from './tiled-raised-pick.js';
 import {makeObservatory,OBSERVATORY_IDS} from './tiled-look-observatory.js';
+import {makeNursery,NURSERY_IDS} from './tiled-look-nursery.js';
 import {makeSouthTeaching,SOUTH_TEACHING_IDS} from './tiled-look-south-teaching.js';
 import {makeNorthTeaching,NORTH_TEACHING_IDS} from './tiled-look-north-teaching.js';
 import {makeYardWrecks} from './tiled-look-yard-wrecks.js';
@@ -404,7 +405,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   if(assets[SOUTH_VERGE_ART]&&assets[art.ground])groups.push(makeNorthLip(worldFromPixel,art.ground));
   const northHall=assets[northAsset]&&NORTH_TEACHING_IDS.every(id=>world.buildings.some(b=>b.id===id));
   if(northHall)groups.push(...makeNorthTeaching(worldFromPixel,northAsset,world.buildings).groups);
-  const clusters=[[OBSERVATORY_IDS,makeObservatory],[SOUTH_TEACHING_IDS,makeSouthTeaching]];
+  const clusters=[[OBSERVATORY_IDS,makeObservatory],[SOUTH_TEACHING_IDS,makeSouthTeaching],[NURSERY_IDS,makeNursery]];
   const elevated=[],specific=new Set();
   for(const [ids,build] of clusters){
     if(!assets[northAsset]||!ids.every(id=>world.getBuilding(id)))continue;
