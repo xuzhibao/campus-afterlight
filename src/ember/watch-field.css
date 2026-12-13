@@ -100,6 +100,19 @@
 .tiled-campus .register-controls :is([data-register-order=door],[data-register-order=enter]):hover {background:#805d37;}
 .tiled-campus .register-controls button:active{background:#172520;transform:translateY(1px);}
 
+/* A brass filing tab in the existing title strip, not a second receipt. */
+.tiled-campus .weightline:has([data-register-jump]) {padding:3px 7px;gap:4px;flex-wrap:wrap;}
+.tiled-campus [data-register-jump],.tiled-campus .register-row [data-register-return] {
+ min-height:29px;padding:3px 7px;white-space:nowrap;
+ border:1px solid #c29957;background:#4d3d27;color:#ffe3ad;font-size:12px;
+}
+.tiled-campus [data-register-jump]::after {content:" ↓";}
+.tiled-campus #register-latest {display:flex;align-items:center;gap:5px;justify-content:space-between;}
+.tiled-campus #register-latest:focus {outline:1px solid #e7b76d;outline-offset:-2px;}
+.tiled-campus [data-register-jump]:hover,.tiled-campus .register-row [data-register-return]:hover {background:#755232;color:#fff5d4;}
+.tiled-campus :is([data-register-jump],[data-register-return]):focus-visible {outline:2px solid #efc881;outline-offset:1px;}
+.tiled-campus [data-register-jump]:active,.tiled-campus .register-row [data-register-return]:active {background:#30291c;}
+
 /* Health and movement slips use the clear lane between belt and action queue.
    Keep alerts ahead of normal gait, accessible by scrolling on a long watch. */
 .tiled-campus #moodlerail {

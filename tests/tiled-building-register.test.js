@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {prepareTiledWorld,tiledDoorReachable} from '../src/ember/tiled-campus.js';
 import {tiledBuildingOrders} from '../src/ember/tiled-building-orders.js';
 import {CameraRig} from '../src/ember/camera-rig.js';
-import {tiledRegisterSites,tiledRegisterFolio,tiledRegisterEntry,frameTiledBuilding} from '../src/ember/tiled-building-register.js';
+import {tiledRegisterSites,tiledRegisterFolio,latestRegisterReceipt,tiledRegisterEntry,frameTiledBuilding} from '../src/ember/tiled-building-register.js';
 
 const read=id=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+id+'.json',import.meta.url)));
 const world=prepareTiledWorld(read('r277-world'),read('buildings'),read('game-bindings'));
@@ -103,4 +103,46 @@ test('a single B lookup for each compound records its actual outdoor status, ret
    assert.deepEqual(keys(row),inside?[]:['focus']);
   }
  }
+});
+
+test('the brass tab appears only for an actual filed shift, not for restored power or an unsigned visit',()=>{
+ const s={mapId:'ember-campus-r277'};
+ const latest=()=>latestRegisterReceipt(s);
+ assert.equal(latest(),null);
+ s.gridService={site:'east-distribution',state:'restored'};
+ assert.equal(latest(),null);
+ s.eastWatch={lamp:627,stage:'sighted',day:1,minute:970};
+ assert.equal(latest(),null);
+ Object.assign(s.eastWatch,{stage:'filed',via:'hand',filed:{day:1,minute:977}});
+ assert.equal(latest(),'east');
+ const reopened=JSON.parse(JSON.stringify(s));
+ assert.equal(latestRegisterReceipt(reopened),'east');
+ assert.deepEqual(tiledRegisterFolio(sites,reopened).receipts.map(r=>r[0]),['feeder','east']);
+ assert.deepEqual(reopened,s);
+ s.eastWatch.via='radio'; // no linked western receiver
+ assert.equal(latest(),null);
+ s.eastWatch.via='hand';s.eastWatch.filed.minute=969;
+ assert.equal(latest(),null);
+});
+
+test('receipt shortcut uses the latest validated day and signing minute independently of book order',()=>{
+ const s={mapId:'ember-campus-r277',fieldNote:{site:'west-relay-255',state:'recorded'},
+  aidCache:{site:'west-stand-aid',state:'issued'},
+  westWatch:{site:'west-relay-255',state:'linked',day:1,minute:1312}};
+ assert.equal(latestRegisterReceipt(s),'watch');
+ s.gridService={site:'east-distribution',state:'restored'};
+ s.eastWatch={lamp:627,stage:'sighted',day:1,minute:1320};
+ assert.equal(latestRegisterReceipt(s),'watch');
+ Object.assign(s.eastWatch,{stage:'filed',via:'radio',filed:{day:1,minute:1320}});
+ assert.equal(latestRegisterReceipt(s),'east');
+ const order=()=>tiledRegisterFolio(sites,s).receipts.map(r=>r[0]);
+ assert.deepEqual(order(),['relay','stand','watch','feeder','east']);
+ s.eastWatch.via='hand';
+ s.westWatch.minute=1321;
+ assert.equal(latestRegisterReceipt(s),'watch');
+ assert.deepEqual(order(),['relay','stand','watch','feeder','east']);
+ s.eastWatch.filed={day:2,minute:10};
+ assert.equal(latestRegisterReceipt(s),'east');
+ s.mapId='other-campus';
+ assert.equal(latestRegisterReceipt(s),null);
 });

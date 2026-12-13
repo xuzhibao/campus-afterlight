@@ -37,6 +37,16 @@ export function tiledRegisterFolio(sites,state){
  return {places:sites.length,open:sites.filter(s=>s.b.playableInterior).length,receipts};
 }
 
+// A lamp inspection in hand is not a signed return. Compare filing times,
+// not the order of the printed rows or when the survivor first saw the lamp.
+export function latestRegisterReceipt(state){
+ const west=westWatchLinked(state)?state.westWatch:null;
+ const east=eastReceipt(state)?.filed;
+ if(!east)return west?'watch':null;
+ if(!west||east.day>west.day||east.day===west.day&&east.minute>=west.minute)return 'east';
+ return 'watch';
+}
+
 export function tiledRegisterEntry(nav,site,player,{inside=false,searched=false,barricade}={}){
  const {b,compound}=site;
  let note;
