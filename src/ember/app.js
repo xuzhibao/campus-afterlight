@@ -2950,7 +2950,7 @@ function setupWorld(){
   }else if(!drag&&!ui.path.length&&!ui.keys.size){
    const lookYaw=Math.atan2(ui.mouseWorld[0]-state.player.x,ui.mouseWorld[2]-state.player.z);
    state.player.yaw=lerpAngle(state.player.yaw??0,lookYaw,0.18);
-   const hov=$('#world-hover');if(hov&&performance.now()-(ui.lastHoverAt||0)>90){ui.lastHoverAt=performance.now();const hh=pickWorld(e.clientX,e.clientY);if(hh&&hh.kind!=='ground'&&hh.obj){const nm=hh.obj.name||buildingName(hh.obj);const tip=hh.kind==='zed'?'按住右键瞄准 + 左键挥砍':hh.kind==='container'?'左键走近 / [E] 搜刮':hh.kind==='portal'?'走近按 [E] 穿过边界':'右键菜单 / 左键交互';hov.innerHTML=`<b>${esc(nm)}</b><span>${tip}</span>`;hov.style.left=(e.clientX+14)+'px';hov.style.top=(e.clientY+14)+'px';hov.classList.remove('hidden');}else hov.classList.add('hidden');}
+   const hov=$('#world-hover');if(hov&&performance.now()-(ui.lastHoverAt||0)>90){ui.lastHoverAt=performance.now();const hh=pickWorld(e.clientX,e.clientY);if(hh&&hh.kind!=='ground'&&hh.obj){const nm=tiledWorld&&hh.kind==='vehicle'?vehicleCallsign(hh.obj):hh.obj.name||buildingName(hh.obj);const tip=hh.kind==='zed'?'按住右键瞄准 + 左键挥砍':hh.kind==='container'?'左键走近 / [E] 搜刮':hh.kind==='portal'?'走近按 [E] 穿过边界':'右键菜单 / 左键交互';hov.innerHTML=`<b>${esc(nm)}</b><span>${tip}</span>`;hov.style.left=(e.clientX+14)+'px';hov.style.top=(e.clientY+14)+'px';hov.classList.remove('hidden');}else hov.classList.add('hidden');}
    ui.dirty=true;
   }
   if(!drag)return;
@@ -3171,11 +3171,13 @@ function dynamicParts(){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v
   parts.push(crate);
  }
  if(!field?.active&&!ui.indoor){if(tiledWorld&&rig.height<480)for(const point of tiledWorld.tactical){makeRing(point.x,3.344,point.z,.85,1.1,[171,141,94],4);}for(const pt of MAP_EDGE_PORTALS){const c=pt.kind==='edge'?[82,209,184]:[235,178,72];box(pt.x,3.36,pt.z,3.2,0.08,3.2,c);box(pt.x-1.5,4.1,pt.z,0.22,1.5,0.22,c);box(pt.x+1.5,4.1,pt.z,0.22,1.5,0.22,c);}}if(ui.mark){const[x,y,z]=ui.mark;box(x,3.35,z,1.8,.08,.12,[211,208,154]);box(x,3.35,z,.12,.08,1.8,[211,208,154])}for(const v of ui.path.slice(0,20))box(v[0],3.35,v[1],.55,.06,.55,[154,172,130]);if(field?.active)parts.push(...field.parts());return parts}
+const vehicleCallsign=v=>v.name+' · 油'+Math.round(v.fuel)+'%';
 function updateLabels(){
  renderGridSiteLabel();renderFieldNoteSite();renderAidSite();
  const tags=tiledWorld&&!field?.active&&!ui.indoor?[]:null;
  const marker=$('#playerlabel'),sheet=!!(tags&&ui.atlasLens);
  marker.classList.toggle('atlas-pin',sheet);
+ if(!tags||sheet)marker.removeAttribute('data-folded');
  if(sheet){
   const pin=rig.project([state.player.x,3.25,state.player.z]);
   marker.style.display='';marker.style.translate='';
@@ -3194,9 +3196,12 @@ function updateLabels(){
       !tiledLineClear(tiledWorld.nav,[state.player.x,state.player.z],[p[0],p[2]]))){
      el.style.display='none';return;
    }
-   const rank=el.id==='playerlabel'?5:d.zed?4:pri===2?3:d.veh?2:d.agent?1:0;
+   const kind=el===marker?'survivor':d.veh?'vehicle':pri===2&&d.service?'service':null;
+   const active=(kind==='service'||kind==='vehicle')&&
+    ((ui.mark?.[0]===p[0]&&ui.mark[2]===p[2])||(d.veh&&d.veh===state.pz.drivingVehicleId));
+   const rank=el===marker?5:d.zed?4:active?3.5:pri===2?3:d.veh?2:d.agent?1:0;
    el.style.display='';el.style.left=s.x+'px';el.style.top=s.y+'px';
-   tags.push({el,x:s.x,y:s.y,rank});return;
+   tags.push({el,x:s.x,y:s.y,rank,kind,active});return;
   }
   let tx=s.x,ty=s.y;const w=Math.max(76,Math.min(176,(el.textContent?.length||6)*11+18)),h=24;
   for(let k=0;k<3;k++){
@@ -3222,9 +3227,9 @@ function updateLabels(){
  }
  $('#playerlabel').style.display='';
  const pz=ensurePzState(state,LAYOUT.buildings),px0=state.player.x,pz0=state.player.z,liveZeds=pz.zombies.filter(z=>z.hp>0&&(z.state==='chase'||z.state==='alert'||z.hp<z.maxHp||(z.knockedDown||0)>0||Math.hypot(z.x-px0,z.z-pz0)<14)).sort((a,b)=>Math.hypot(a.x-px0,a.z-pz0)-Math.hypot(b.x-px0,b.z-pz0)).slice(0,6),liveDrops=(pz.airdrops||[]).filter(d=>!d.looted),nearPortals=MAP_EDGE_PORTALS.filter(pt=>Math.hypot(pt.x-px0,pt.z-pz0)<36),nearLms=OUTDOOR_LANDMARKS.filter(lm=>Math.hypot(lm.x-px0,lm.z-pz0)<45),nearBlds=LAYOUT.buildings.filter(b=>rig.height>110||Math.hypot(b.x-px0,b.z-pz0)<55),cKey='campus:'+liveZeds.map(z=>z.id+':'+z.state+':'+Math.ceil(z.hp)).join(',')+':'+nearPortals.map(x=>x.id).join(',')+':'+(tiledWorld?nearBlds.map(b=>b.id).join(','):nearBlds.length)+':'+(pz.rivalAgents||[]).map(a=>a.id+':'+a.kills+':'+a.diplomacy).join(',');
- if(holder.dataset.scene!==cKey){holder.dataset.scene=cKey;holder.innerHTML=nearBlds.map(b=>`<div class="worldlabel" data-b="${b.id}"${tiledWorld&&b.clusterId&&b.type!=='grandstand'?' data-venue="'+b.clusterId+'"':''}>${buildingName(b)} <span class="muted">${tiledWorld?tiledBuildingBadge(b):b.floors+'F'}</span></div>`).join('')+Object.values(SERVICE_POINTS).filter(sp=>Math.hypot(sp.x-px0,sp.z-pz0)<50).map(p=>`<div class="worldlabel" data-service="${p.id}">${esc(p.name)}</div>`).join('')+liveZeds.map(z=>`<div class="worldlabel zedlabel" data-zed="${z.id}">${SVG_HUD_ICONS.zedSkull} ${esc(z.name)} · ${Math.ceil(z.hp)}HP</div>`).join('')+(pz.rivalAgents||[]).filter(a=>Math.hypot(a.x-px0,a.z-pz0)<45).map(a=>`<div class="worldlabel agentlabel" data-agent="${a.id}">${SVG_HUD_ICONS.agentBadge} ${esc(a.name)}</div>`).join('')+liveDrops.map(d=>`<div class="worldlabel" data-service="airdrop" data-drop="${d.id}">${SVG_HUD_ICONS.airdrop} ${esc(d.name)}</div>`).join('')+(pz.vehicles||[]).filter(v=>Math.hypot(v.x-px0,v.z-pz0)<50).map(v=>`<div class="worldlabel" data-agent="veh" data-veh="${v.id}">${SVG_HUD_ICONS.vehicle} ${esc(v.name)} · 油${Math.round(v.fuel)}%</div>`).join('')+nearLms.map(lm=>`<div class="worldlabel" data-service="lm" data-lm="${lm.id}">${esc(lm.name)}</div>`).join('')+nearPortals.map(pt=>`<div class="worldlabel edge-portal" data-pt="${pt.id}">${esc(pt.name)}</div>`).join('');}
+ if(holder.dataset.scene!==cKey){holder.dataset.scene=cKey;holder.innerHTML=nearBlds.map(b=>`<div class="worldlabel" data-b="${b.id}"${tiledWorld&&b.clusterId&&b.type!=='grandstand'?' data-venue="'+b.clusterId+'"':''}>${buildingName(b)} <span class="muted">${tiledWorld?tiledBuildingBadge(b):b.floors+'F'}</span></div>`).join('')+Object.values(SERVICE_POINTS).filter(sp=>Math.hypot(sp.x-px0,sp.z-pz0)<50).map(p=>`<div class="worldlabel" data-service="${p.id}">${esc(p.npc)}<span> · ${esc(p.service)}</span></div>`).join('')+liveZeds.map(z=>`<div class="worldlabel zedlabel" data-zed="${z.id}">${SVG_HUD_ICONS.zedSkull} ${esc(z.name)} · ${Math.ceil(z.hp)}HP</div>`).join('')+(pz.rivalAgents||[]).filter(a=>Math.hypot(a.x-px0,a.z-pz0)<45).map(a=>`<div class="worldlabel agentlabel" data-agent="${a.id}">${SVG_HUD_ICONS.agentBadge} ${esc(a.name)}</div>`).join('')+liveDrops.map(d=>`<div class="worldlabel" data-service="airdrop" data-drop="${d.id}">${SVG_HUD_ICONS.airdrop} ${esc(d.name)}</div>`).join('')+(pz.vehicles||[]).filter(v=>Math.hypot(v.x-px0,v.z-pz0)<50).map(v=>`<div class="worldlabel" data-agent="veh" data-veh="${v.id}">${SVG_HUD_ICONS.vehicle}<span> ${esc(vehicleCallsign(v))}</span></div>`).join('')+nearLms.map(lm=>`<div class="worldlabel" data-service="lm" data-lm="${lm.id}">${esc(lm.name)}</div>`).join('')+nearPortals.map(pt=>`<div class="worldlabel edge-portal" data-pt="${pt.id}">${esc(pt.name)}</div>`).join('');}
  holder.style.display=state.options.labels&&rig.height<600?'':'none';
- for(const el of holder.children){if(el.dataset.pt){const pt=MAP_EDGE_PORTALS.find(x=>x.id===el.dataset.pt);if(pt)place(el,[pt.x,5.0,pt.z],2);continue;}if(el.dataset.lm){const lm=OUTDOOR_LANDMARKS.find(x=>x.id===el.dataset.lm);if(lm)place(el,[lm.x,8.2,lm.z]);continue;}if(el.dataset.veh){const v=(pz.vehicles||[]).find(x=>x.id===el.dataset.veh);if(v)place(el,[v.x,6.3,v.z]);continue;}if(el.dataset.drop){const dr=liveDrops.find(x=>x.id===el.dataset.drop);if(dr)place(el,[dr.x,7.2,dr.z]);continue;}const p=SERVICE_POINTS[el.dataset.service];if(p){place(el,[p.x,7.8,p.z],2);continue;}const z=liveZeds.find(x=>x.id===el.dataset.zed);if(z){place(el,[z.x,6.2,z.z],3);continue;}const ag=(pz.rivalAgents||[]).find(x=>x.id===el.dataset.agent);if(ag){place(el,[ag.x,6.4,ag.z]);continue;}const b=LAYOUT.buildings.find(b=>b.id===el.dataset.b);if(b)place(el,[b.x,b.h+7,b.z]);}
+ if(holder.style.display!=='none')for(const el of holder.children){if(el.dataset.pt){const pt=MAP_EDGE_PORTALS.find(x=>x.id===el.dataset.pt);if(pt)place(el,[pt.x,5.0,pt.z],2);continue;}if(el.dataset.lm){const lm=OUTDOOR_LANDMARKS.find(x=>x.id===el.dataset.lm);if(lm)place(el,[lm.x,8.2,lm.z]);continue;}if(el.dataset.veh){const v=(pz.vehicles||[]).find(x=>x.id===el.dataset.veh);if(v)place(el,[v.x,6.3,v.z]);continue;}if(el.dataset.drop){const dr=liveDrops.find(x=>x.id===el.dataset.drop);if(dr)place(el,[dr.x,7.2,dr.z]);continue;}const p=SERVICE_POINTS[el.dataset.service];if(p){place(el,[p.x,7.8,p.z],2);continue;}const z=liveZeds.find(x=>x.id===el.dataset.zed);if(z){place(el,[z.x,6.2,z.z],3);continue;}const ag=(pz.rivalAgents||[]).find(x=>x.id===el.dataset.agent);if(ag){place(el,[ag.x,6.4,ag.z]);continue;}const b=LAYOUT.buildings.find(b=>b.id===el.dataset.b);if(b)place(el,[b.x,b.h+7,b.z]);}
  if(rig.height<20){$('#playerlabel').style.display='none';}else{place($('#playerlabel'),[state.player.x,6.35,state.player.z],3);}$('#compass').style.transform=`rotate(${-rig.yaw}rad)`;
  if(tags){
   // Reserve only the five lit glass faces. The actual tag can move up

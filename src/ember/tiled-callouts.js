@@ -5,10 +5,22 @@ const GAP=4;
 const hits=(box,r)=>box.left<r.right+GAP&&box.right>r.left-GAP&&
  box.top<r.bottom+GAP&&box.bottom>r.top-GAP;
 
-export function calloutSlot({x,y,width,height,rank,venue},occupied,screen){
+// Test projected anchors, not last frame's moving box. An extra 12px on
+// release stops a step, small wheel tick or camera sway from pulsing labels.
+export function foldCallout(tag,neighbours,follow,folded){
+ if(!tag.kind||tag.active)return false;
+ if(tag.kind==='survivor'&&follow)return true;
+ const slack=folded?12:0;
+ return neighbours.some(n=>n!==tag&&(n.rank>=4||n.kind)&&
+  Math.abs(n.x-tag.x)<156+slack&&Math.abs(n.y-tag.y)<68+slack);
+}
+
+export function calloutSlot({x,y,width,height,rank,venue,aside},occupied,screen){
  // At compact widths, an access stamp can clear the camera rack by up
  // to one glyph horizontally. Keep its measured baseline and roof anchor.
- const half=width/2,side=rank?Math.min(54,half-3):venue?Math.min(16,half-3):0;
+ // A short service name may tuck beside the chevron by one glyph.
+ // Keep the action, danger and survivor pins inside their own columns.
+ const half=width/2,side=aside?half+12:rank?Math.min(54,half-3):venue?Math.min(16,half-3):0;
  // When orbiting past a site, the survivor also clears the head reserve.
  const rise=rank?height*2+GAP*(rank===5?5:3):0;
  const xs=[x],ys=[y];
@@ -24,7 +36,7 @@ export function calloutSlot({x,y,width,height,rank,venue},occupied,screen){
  }
  let best=null,cost=Infinity;
  for(const bottom of ys)for(const cx of xs){
-  const dx=cx-x,dy=bottom-y,d2=dx*dx+dy*dy;
+  const dx=cx-x,dy=bottom-y,d2=dx*dx+dy*dy*(aside?2:1);
   if(d2>=cost)continue;
   const box={left:cx-half,right:cx+half,top:bottom-height,bottom};
   if(box.left<GAP||box.right>screen.width-GAP||box.top<GAP||box.bottom>screen.height-GAP||
@@ -44,6 +56,12 @@ export function arrangeTiledCallouts(tags,rig,player,protectedLamp=null){
   tags.push({el,x:parseFloat(el.style.left),y:parseFloat(el.style.top),rank:6});
  }
  if(!tags.length)return;
+ for(const tag of tags){
+  if(!tag.kind)continue;
+  const folded=foldCallout(tag,tags,rig.follow,tag.el.hasAttribute('data-folded'));
+  tag.el.toggleAttribute('data-folded',folded);
+  tag.aside=folded&&tag.kind==='service';
+ }
  // One measure phase after text, font size and projected anchors have been
  // updated. This includes badge icons, borders and multi-scale CJK glyphs.
  const occupied=protectedLamp?[protectedLamp]:[];

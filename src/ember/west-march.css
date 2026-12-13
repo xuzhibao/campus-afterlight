@@ -1,19 +1,27 @@
+/* One call sign on the chest, an enamel chevron over the survivor.
+   Compact tags are still inert; full names remain on the real objects. */
+.tiled-campus #playerlabel[data-folded] {
+ width:18px;height:12px;padding:0;border:0;overflow:hidden;text-indent:100%;
+ background:#102522;box-shadow:none;
+ clip-path:polygon(0 0,50% 31%,100% 0,100% 42%,50% 100%,0 42%);
+ &::before {
+  content:"";position:absolute;inset:2px;background:#9af0cd;
+  clip-path:polygon(0 0,50% 31%,100% 0,100% 40%,50% 100%,0 40%);
+ }
+}
+.tiled-campus #worldlabels .worldlabel[data-folded] {
+ padding:1px 5px;font:600 11px/15px var(--font);
+ box-shadow:0 1px 3px #10140e88;
+ span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
+ &[data-veh] {padding:1px 4px}
+ &[data-veh] svg {display:block;width:16px;height:16px}
+}
+
 /* Fold the western watch slip while a signed withdrawal is in the queue.
    Keep the map's own gutters and the journal's order dock independent. */
 @media (min-width:720px) and (max-width:1000px) and (max-height:560px) and (orientation:landscape) {
  .tiled-campus.west-march #aid-stop[data-phase=issued] {display:none}
  .tiled-campus.west-march #hud:not(:has([data-view=full][aria-pressed=true])) {
-  /* One call sign on the chest, a small enamel chevron over the survivor.
-     The projected head anchor and the full accessible name stay in place. */
-  &:has([data-view=follow][aria-pressed=true]) #playerlabel {
-   width:18px;height:12px;padding:0;border:0;overflow:hidden;text-indent:100%;
-   background:#102522;box-shadow:none;
-   clip-path:polygon(0 0,50% 31%,100% 0,100% 42%,50% 100%,0 42%);
-  }
-  &:has([data-view=follow][aria-pressed=true]) #playerlabel::before {
-   content:"";position:absolute;inset:2px;background:#9af0cd;
-   clip-path:polygon(0 0,50% 31%,100% 0,100% 40%,50% 100%,0 40%);
-  }
   #toolrail {max-height:none}
   @media (max-height:435px) {
    &:not(:has(#tutorial-hud:not(.hidden))) #toolrail {
