@@ -37,7 +37,8 @@ test('all six closed south roofs route to the outdoor campus, never either seale
    }
   }else assert.equal(target,b.entrance);
  }
- for(const b of world.buildings.filter(b=>b.clusterId!=='teaching-south'&&b.id!=='r277-visual-northeast-nursery-rear-1'))assert.equal(pick(b,p),b.entrance);
+ const reseated=['r277-visual-northeast-nursery-rear-1','r277-visual-teaching-north-rear-1'];
+ for(const b of world.buildings.filter(b=>b.clusterId!=='teaching-south'&&!reseated.includes(b.id)))assert.equal(pick(b,p),b.entrance);
 });
 
 test('an isolated foot cannot issue an outside order through a sealed wall from any courtyard',()=>{
@@ -99,4 +100,39 @@ test('nursery wall labels require a shared external face; preserve the trial row
  assert.equal(sides.size,4);
  for(const [u,v] of [[2320,848],[2448,656],[2672,400],[2336,624],[2032,944]])assert.equal(teachingWallNotice(world,foot(u,v)),undefined);
  assert.deepEqual(nav.grid,before);
+});
+
+test('north rear roof never walks into either sealed light well and preserves the original wing approaches',()=>{
+ const north=world.getBuilding('r277-visual-teaching-north-rear-1');
+ const before=nav.grid.slice();
+ assert.deepEqual(px(north.entrance),[1392,336]);
+ for(const u of [1392,1616]){
+  const well=foot(u,336);
+  assert.ok(tiledFootFree(nav,well.x,well.z)&&!reachable.has(cell([well.x,well.z])));
+  assert.deepEqual(tiledBuildingOrders(nav,north,well),[['focus','查看楼体']]);
+ }
+ for(const [from,to,side] of [
+  [[1504,720],[1504,566.4],'南侧'],[[1560,112],[1504,112],'北侧'],
+  [[1008,368],[1072,368],'西侧'],[[2000,368],[1968,368],'东侧'],
+ ]){
+  const p=foot(...from),target=pick(north,p),[x,,z]=target;
+  assert.deepEqual(px(target),to);
+  assert.ok(reachable.has(cell([x,z]))&&tiledFootFree(nav,x,z)&&tiledLineClear(nav,[p.x,p.z],[x,z]));
+  assert.deepEqual(tiledBuildingOrders(nav,north,p).map(x=>x[0]),['outside','focus']);
+  assert.equal(teachingWallNotice(world,{x,z}),north.name+' · '+side+'｜楼门封闭，沿外墙巡察');
+ }
+ assert.deepEqual(nav.grid,before);
+});
+
+test('the blocked north exhibition joint remains look-only; every offered exterior order is on the 6448-cell campus',()=>{
+ const hall=world.getBuilding('r277-visual-east-exhibition-north-hall-1');
+ assert.equal(tiledNavClass(nav,hall.entrance[0],hall.entrance[2]),2);
+ assert.deepEqual(tiledBuildingOrders(nav,hall,foot(2400,880)),[['focus','查看楼体']]);
+ assert.equal(world.buildings.length,33);
+ for(const from of world.tactical)for(const b of world.buildings){
+  const actions=tiledBuildingOrders(nav,b,from);
+  if(!actions.some(([key])=>key==='outside'||key==='door'))continue;
+  const [x,,z]=pick(b,from);
+  assert.ok(reachable.has(cell([x,z]))&&tiledFootFree(nav,x,z),b.id);
+ }
 });

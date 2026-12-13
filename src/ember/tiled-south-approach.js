@@ -10,6 +10,9 @@ const pads=survey([[1520,1430.4],[1488,976],[1072,1168],[1968,1264]]);
 // The nursery's U-shaped glasshouse surrounds an eight-cell sealed bench.
 // Its rear roof must share the outside wall walks, never the covered bed.
 const nurseryPads=survey([[2320,592],[2352,112],[2064,368],[2608,368]]);
+// The rear roof of North Teaching faces a pair of sealed light wells.
+// Use the connected forecourt and the three existing exterior walks.
+const northPads=survey([[1504,566.4],[1504,112],[1072,368],[1968,368]]);
 const index=(nav,x,z)=>Math.floor((z-nav.origin[1])/nav.cell)*nav.width+Math.floor((x-nav.origin[0])/nav.cell);
 const yards=new WeakMap();
 function publicCells(nav){
@@ -29,7 +32,9 @@ function publicCells(nav){
 }
 
 export function buildingWalkTarget(nav,b,player){
- const stops=b.clusterId==='teaching-south'?pads:b.clusterId==='northeast-nursery'?nurseryPads:null;
+ const stops=b.clusterId==='teaching-south'?pads:
+  b.clusterId==='northeast-nursery'?nurseryPads:
+  b.id==='r277-visual-teaching-north-rear-1'?northPads:null;
  if(!stops||b.playableInterior)return b.entrance;
  const open=publicCells(nav);
  if(!open[index(nav,player.x,player.z)])return null;
