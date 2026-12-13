@@ -1,3 +1,4 @@
+import {makeObservatory,OBSERVATORY_IDS} from './tiled-look-observatory.js';
 import {makeNorthTeaching,NORTH_TEACHING_IDS} from './tiled-look-north-teaching.js';
 import {makeWestCommand,WEST_DUTY_FLOOR} from './tiled-look-west-command.js';
 import {STAND_A_ID,STAND_A_ART,makeWestStandA,liftedStandAProp} from './tiled-look-stand-a.js';
@@ -400,7 +401,10 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   if(assets[SOUTH_VERGE_ART]&&assets[art.ground])groups.push(makeNorthLip(worldFromPixel,art.ground));
   const northHall=assets[northAsset]&&NORTH_TEACHING_IDS.every(id=>world.buildings.some(b=>b.id===id));
   if(northHall)groups.push(...makeNorthTeaching(worldFromPixel,northAsset,world.buildings).groups);
+  const observatory=assets[northAsset]&&OBSERVATORY_IDS.every(id=>world.buildings.some(b=>b.id===id));
+  if(observatory)groups.push(...makeObservatory(worldFromPixel,northAsset,world.buildings).groups);
   for(const b of world.buildings){
+    if(observatory&&OBSERVATORY_IDS.includes(b.id))continue;
     if(northHall&&NORTH_TEACHING_IDS.includes(b.id))continue;
     if(b.id===STAND_A_ID&&assets[STAND_A_ART]){
       groups.push(...makeWestStandA(worldFromPixel).groups);continue;
