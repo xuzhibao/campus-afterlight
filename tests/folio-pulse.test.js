@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {folioWatch,receiptWatchCue} from '../src/ember/folio-pulse.js';
+import {folioWatch,receiptWatchCue,firstBleedingSite} from '../src/ember/folio-pulse.js';
 import {createInitialPzState, tickPzCampus} from '../src/ember/pz-survival.js';
 
 const fresh=()=>({hp:86,pz:{clockMinutes:1002.2,parts:{leftArm:{wound:'scratch',bandaged:true}}}});
@@ -86,4 +86,20 @@ test('a reopened receipt reports the live survivor, only suggesting available re
  state.bag=[];assert.match(cue(),/寻找绷带/);
  state.pz.parts.rightLeg.bandaged=true;core.hp=100;
  assert.equal(cue(),'合上回执，时间继续 · HP 100/100');
+});
+
+test('C reads the current wound at the folio tick, before the chest refresh and after dressing',()=>{
+ const pz=createInitialPzState([]),watch=folioWatch();
+ const view=()=>watch.read({pz,hp:65,contact:true,dressing:{type:'bandage',qty:2}});
+ assert.equal(firstBleedingSite(pz),undefined);
+ Object.assign(pz.parts.rightLeg,{wound:'scratch',bandaged:false});
+ assert.equal(firstBleedingSite(pz),'rightLeg');
+ Object.assign(pz.parts.torso,{wound:'scratch',bandaged:false});
+ assert.equal(firstBleedingSite(pz),view().wrap.part);
+ assert.equal(firstBleedingSite(pz),'torso');
+ pz.parts.torso.bandaged=true;
+ assert.equal(firstBleedingSite(pz),'rightLeg');
+ pz.parts.rightLeg.bandaged=true;
+ assert.equal(firstBleedingSite(pz),undefined);
+ assert.equal(view().wrap,null);
 });

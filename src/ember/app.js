@@ -13,7 +13,7 @@ import {LEGACY_RECOVERY_CAMP,campusRunTitle,clearCasualtyOrders,resolveCampusKno
 import {CAMERA_ANGLE_ICONS} from './camera-angle-icons.js';
 import {buildingWatch,returnKey} from './tiled-inspection-watch.js';
 import './tiled-inspection-watch.css';
-import {attachFolioPulse,receiptWatchCue} from './folio-pulse.js';
+import {attachFolioPulse,receiptWatchCue,firstBleedingSite} from './folio-pulse.js';
 import './folio-pulse.css';
 import {arrangeTiledCallouts} from './tiled-callouts.js';
 import {tiledBuildingBadge,tiledFootPlace,teachingWallNotice} from './tiled-place-name.js';
@@ -1526,8 +1526,12 @@ function campusScavengeFloor(buildingId){
  ui.dirty=true;saveSoon();return res;
 }
 function openWoundChart(){
- const notice=$('#wound-notice');
- if(!notice.hidden)focusWoundChart(notice.dataset.part);
+ // The folio reports a hit before the periodic chest HUD refreshes.
+ if(!tiledWorld||field?.active)return false;
+ const site=firstBleedingSite(state.pz);
+ if(!site)return false;
+ focusWoundChart(site);
+ return true;
 }
 function focusWoundChart(partId){
  ui.charTab='health';show('character');
@@ -3030,8 +3034,8 @@ function keyDown(e){
  if(shortcuts[e.code]&&!e.repeat){
   e.preventDefault();
   const previous=document.activeElement,map=ui.windows.map;
-  if(e.code==='KeyC'&&!$('#wound-notice').hidden&&(ui.windows.character.classList.contains('hidden')||ui.charTab!=='health'))openWoundChart();
-  else toggle(shortcuts[e.code]);
+  if(e.code==='KeyC'&&(ui.windows.character.classList.contains('hidden')||ui.charTab!=='health')&&openWoundChart())return;
+  toggle(shortcuts[e.code]);
   if(e.code==='KeyB'&&tiledWorld&&!ui.windows.buildings.classList.contains('hidden')){
    ui.buildingRegisterOpener=previous!==document.body?previous:$('#world');
    ui.windows.buildings.querySelector('[data-ind-exit],[data-register-order]')?.focus();

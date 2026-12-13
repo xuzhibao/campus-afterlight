@@ -6,6 +6,9 @@ function bleedingSites(pz){
   return part&&part.wound!=='none'&&!part.bandaged;
  });
 }
+export function firstBleedingSite(pz){
+ return bleedingSites(pz)[0]?.id;
+}
 function bleedingLabel(wounds){
  return wounds.length>1?wounds.length+'处流血':wounds.length?wounds[0].short+'流血':'';
 }
