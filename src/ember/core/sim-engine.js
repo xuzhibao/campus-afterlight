@@ -6,6 +6,7 @@ import { findBlueprint, tickBlueprints } from './blueprint-system.js';
 import { updateEvents } from './campaign-events.js';
 import { tickBursts } from './hero-skills.js';
 import { tickOrders } from './unit-orders.js';
+import { rivalTurn, rivalOrder } from './local-rival.js';
 import { updateFog, factionView } from './fog-of-war.js';
 
 export const FIXED_DT = 0.05;
@@ -15,12 +16,17 @@ export class SimEngine {
   #nav;
   #events;
   #queue;
+  #rival;
 
   constructor(options) {
     this.#nav=structuredClone(options.map.nav);
     this.#events=immutable(options.map.events??[]);
     this.#state=new WorldState(options);
-    this.#queue=new CommandQueue(this.#state);
+    if (options.localRival) {
+      const id=Object.keys(this.#state.factions).find(id=>this.#state.factions[id].type==='local_ai');
+      if (id) this.#rival=Object.freeze({id});
+    }
+    this.#queue=new CommandQueue(this.#state,this.#rival);
     for (const b of Object.values(this.#state.entities.structures)) {
       if (b.blueprintId && !b.blueprint) b.blueprint=structuredClone(findBlueprint(this.#state.factions[b.factionId],b.blueprintId));
     }
@@ -34,6 +40,10 @@ export class SimEngine {
   step(dt=FIXED_DT) {
     if(dt!==FIXED_DT) throw new RangeError('模拟每步固定为 50 毫秒');
     const state=this.#state;
+    if (this.#rival && !state.meta.paused && rivalTurn(state.meta.tick)) {
+      const order=rivalOrder(this.snapshot(this.#rival.id));
+      if (order) this.#queue.enqueue(order,this.#rival);
+    }
     const results=resolveCommands(state,this.#nav,()=>{
       if(state.beacon.cooldownTicks>0) state.beacon.cooldownTicks--;
       beginCombatTick(state,this.#nav,dt);

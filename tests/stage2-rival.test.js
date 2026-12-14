@@ -120,3 +120,62 @@ for (const seat of seats) {
     assert.deepEqual(snap(rival).campaign.choicesMade,{});
   });
 }
+
+for (const seat of seats) {
+  test(seat+': a simultaneous race is contested; the rival withdraws by its live injury threshold',()=>{
+    const {rival,actor,objective,snap,send,step}=session(seat);
+    step(200);
+    assert.ok(send(1,'UNIT_ORDER',{order:'capture',unitIds:[actor(seat)],targetId:objective.id}).ok);
+    const race=step();
+    assert.equal(race.results.length,2);
+    assert.ok(race.results.every(r=>r.seq===1&&r.ok));
+    step(423);
+    assert.equal(snap().map.zones[objective.id].ownerFactionId,null);
+    assert.equal(snap(rival).map.zones[objective.id].captureProgress,0);
+    assert.equal(snap(rival).campaign.activeEvents.length,0);
+    const before=snap(rival).entities.units[actor(rival)];
+    assert.ok(before.hp<before.maxHp);
+    let withdrawal;
+    for(let t=625;t<=780;t++) {
+      const r=step();
+      if (r.results.length) {withdrawal=r;break;}
+    }
+    assert.ok(withdrawal.results[0].ok);
+    assert.equal(withdrawal.results[0].factionId,rival);
+    const unit=snap(rival).entities.units[actor(rival)];
+    assert.ok(unit.hp>0 && unit.hp<unit.maxHp*.35);
+    assert.equal(unit.orders[0].order,'retreat');
+    step(1200-withdrawal.tick);
+    assert.equal(snap().map.zones[objective.id].ownerFactionId,seat);
+    assert.equal(snap().campaign.activeEvents.length,1);
+  });
+
+  test(seat+': the rival sees no difference until contact and can counter a visible approach to its own feeder',()=>{
+    const match=session(seat),quiet=session(seat);
+    const {map,rival,snap,send,step}=match;
+    const {x,z}=map.powerGraph.nodes.find(n=>n.factionId===rival&&n.home);
+    const own=map.factions[seat].heroEntityId, opponent=map.factions[rival].heroEntityId;
+    assert.ok(send(1,'UNIT_ORDER',{unitIds:[own],order:'move',targetPos:{x,z}},own).ok);
+    step(400); quiet.step(400);
+    assert.equal(snap(rival).entities.units[own],undefined);
+    assert.deepEqual(snap(rival),quiet.snap(rival));
+    let contact;
+    for (let i=0;i<25;i++) {
+      const prior=snap(rival);
+      const turn=step();
+      if(turn.results.length) {
+        contact=turn.results[0];
+        assert.equal(contact.factionId,rival);
+        assert.ok(contact.ok);
+        assert.ok(prior.entities.units[own].hp>0);
+        assert.equal(prior.entities.units[own].orders,undefined);
+        const dispatch=snap(rival).entities.units[opponent].orders[0];
+        assert.equal(dispatch.order,'attack_move');
+        assert.equal(dispatch.targetId,own);
+        break;
+      }
+      step(19);
+    }
+    assert.ok(contact);
+  });
+}
