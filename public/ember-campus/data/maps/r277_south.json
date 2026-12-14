@@ -69,11 +69,11 @@
     "spawns":[
       {
         "id":"south-plaza-post","factionId":"ironhearth","zoneId":"south-gate",
-        "formation":{"hero":[1380,1544],"vanguard":[1424,1520],"engineer":[1510,1519],"logistics":[1400,1520]}
+        "formation":{"hero":[1384,1552],"vanguard":[1424,1520],"engineer":[1510,1519],"logistics":[1400,1520]}
       },
       {
         "id":"west-axis-post","factionId":"freeband","zoneId":"distribution",
-        "formation":{"hero":[1279,897],"vanguard":[1279,815],"engineer":[1210,932],"logistics":[1297,926]}
+        "formation":{"hero":[1276,906],"vanguard":[1279,815],"engineer":[1200,940],"logistics":[1297,926]}
       }
     ],
     "powerNodes":[

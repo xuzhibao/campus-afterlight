@@ -57,7 +57,7 @@ test('both R277 posts start powered with local terrain visible, neither sees the
 
 // Run each public order from its real spawn. Equal elapsed ticks include the
 // 60-tick on-site hold, not just a distance estimate or the navigation result.
-for (const [role,decisiveTick] of [['hero',345],['vanguard',424],['logistics',378]]) {
+for (const [role,decisiveTick] of [['hero',349],['vanguard',424],['logistics',378]]) {
   test(role+' can dispute the library link before either side can finish an uncontested claim', () => {
     for (const side of sides) {
       const engine = race([side],role);
