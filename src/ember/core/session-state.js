@@ -1,7 +1,8 @@
 import {CommandQueue} from './command-queue.js';
-import {BLUEPRINTS,blueprintStats,retrofitCost} from './blueprint-system.js';
+import {BLUEPRINTS,blueprintStats,retrofitCost,constructionEta} from './blueprint-system.js';
 import {TEAM_LOG_LIMIT,readTeamChat} from './team-log.js';
-import {updateFog} from './fog-of-war.js';
+import {updateFog,factionView} from './fog-of-war.js';
+import {rivalOrder,rivalTurn} from './local-rival.js';
 import {refreshPowerGraph,DISCONNECT_TICKS} from './power-graph.js';
 import {updateEvents} from './campaign-events.js';
 import {navigationFor} from './obstacles.js';
@@ -27,12 +28,25 @@ function commands({meta,factions}) {
   // A queued order can have an older sequence than a pause already settled.
   // Re-parse into an empty reservation book rather than cancelling that order.
   const book={pending:[],lastSeq:Object.create(null)};
-  const queue=new CommandQueue({meta:{tick:meta.tick,commands:book}});
+  const queue=new CommandQueue({factions,meta:{tick:meta.tick,commands:book}});
   for(const cmd of pending) {
     check(Object.hasOwn(factions,cmd.factionId) && queue.enqueue(cmd).ok);
     check(equal(cmd,book.pending.at(-1)));
   }
   meta.commands.lastSeq=Object.assign(Object.create(null),lastSeq);
+}
+
+// A paused rival can reserve only its own decision for the next tick.
+// The rival cannot receive orders from a host-authored file.
+function checkRival(state,nav) {
+  const {meta,factions}=state;
+  const id=Object.keys(factions).find(key=>factions[key].type==='local_ai');
+  check(id);
+  const pending=meta.commands.pending.filter(cmd=>cmd.factionId===id);
+  const intent=meta.paused && rivalTurn(meta.tick) && rivalOrder(factionView(state,nav,id));
+  const book={pending:[],lastSeq:Object.create(null)};
+  if(intent) new CommandQueue({factions,meta:{tick:meta.tick,commands:book}}).enqueue(intent);
+  check(equal(book.pending,pending));
 }
 
 function blueprint(spec) {
@@ -58,14 +72,17 @@ function team(state,id,side,map) {
   check(Array.isArray(fogGrid) && fogGrid.length===map.nav.width*map.nav.height &&
     fogGrid.every(n=>n===0||n===1||n===2));
   side.fogGrid=Uint8Array.from(fogGrid);
-  check(record(side.barrierMemory) && record(side.lastSeenStructures));
+  check(record(side.barrierMemory) && record(side.lastSeenStructures) &&
+    Object.keys(state.map.barriers).every(key=>Object.hasOwn(side.barrierMemory,key)));
   for(const [key,b] of Object.entries(side.barrierMemory)) {
-    check(map.barriers[key] && matches(b,map.barriers[key]) &&
-      Number.isSafeInteger(b.lastSeenTick) && b.lastSeenTick>=-1 && b.lastSeenTick<=state.meta.tick);
+    const {lastSeenTick,...site}=b;
+    check(equal(site,map.barriers[key]) && Number.isSafeInteger(lastSeenTick) &&
+      lastSeenTick>=-1 && lastSeenTick<=state.meta.tick);
   }
   for(const [key,b] of Object.entries(side.lastSeenStructures)) {
     check(key===b.id && point(b) && b.factionId!==id && Object.hasOwn(state.factions,b.factionId) &&
       b.hp>0 && count(b.lastSeenTick) && b.lastSeenTick<=state.meta.tick &&
+      (!b.construction || (keys(b.construction,{progress:0}) && [0,.25,.5,.75].includes(b.construction.progress))) &&
       Object.keys(b).every(k=>['id','kind','x','z','hp','maxHp','shield','factionId','powered','lastSeenTick','construction'].includes(k)));
   }
   check(Array.isArray(eventLog) && eventLog.length<=TEAM_LOG_LIMIT);
@@ -117,7 +134,7 @@ function units(state,map,nav) {
 
 function sites(state,map,nav) {
   const {structures,units}=state.entities;
-  const busy=new Set(),nodes=new Map();
+  const busy=new Set(),nodes=new Map(),installed=new Map(map.powerGraph.nodes.map(n=>[n.id,n]));
   check(record(structures) && Array.isArray(state.map.powerGraph.nodes));
   for(const n of state.map.powerGraph.nodes) {
     const parent=n.zoneId?state.map.zones[n.zoneId]:structures[n.structureId];
@@ -125,7 +142,13 @@ function sites(state,map,nav) {
       typeof n.root==='boolean' && amount(n.production) && amount(n.load));
     if(n.zoneId) check(n.id==='zone:'+n.zoneId && n.root && !n.load && n.production===parent.production &&
       n.factionId===parent.ownerFactionId);
-    else check(n.id===n.structureId && n.factionId===parent.factionId);
+    else {
+      const baseline=installed.get(n.id);
+      check(n.id===n.structureId && n.factionId===parent.factionId &&
+        n.root===(baseline?.root??false) && n.home===baseline?.home);
+      if(!n.root) check(n.production===0);
+      if(!parent.blueprint) check(n.load===baseline.load);
+    }
     nodes.set(n.id,n);
   }
   for(const [key,b] of Object.entries(structures)) {
@@ -133,7 +156,8 @@ function sites(state,map,nav) {
     check(b.id===key && Object.hasOwn(state.factions,b.factionId) && point(b) && amount(b.scrapCost??0) &&
       Number.isFinite(b.hp) && b.hp>0 && b.hp<=(b.maxHp??original?.hp) && amount(b.shield??0) &&
       count(b.holdTicks??0) && (b.holdTicks??0)<=DISCONNECT_TICKS);
-    if(original) check(matches(b,original,['hp','shield','scrapCost','blueprint','powered']));
+    if(original) check(matches(b,original,['hp','shield','scrapCost','blueprint','powered']) &&
+      !b.construction && !!node===installed.has(key));
     else check(key.startsWith(b.factionId+'-built-') && tiledFootFree(nav,b.x,b.z) && b.blueprint);
     if(b.blueprint) {
       const stats=blueprint(b.blueprint);
@@ -149,7 +173,9 @@ function sites(state,map,nav) {
     if(b.construction) check(!b.powered && !b.retrofit && !node &&
       share(job.progress) && job.progress<1 && job.totalTicks===BLUEPRINTS.buildTicks &&
       (job.stalled ? ['NO_LINK','NO_ENGINEER'].includes(job.stalled) && job.rate===0 && job.remainingTicks===null :
-        job.rate>0 && count(job.remainingTicks) && job.remainingTicks>0 && nodes.get(job.linkId)?.connected));
+        job.rate>0 && count(job.remainingTicks) && job.remainingTicks>0 &&
+        job.remainingTicks===constructionEta((1-job.progress)*job.totalTicks,job.rate) &&
+        nodes.get(job.linkId)?.connected && nodes.get(job.linkId).factionId===b.factionId));
     else {
       blueprint(job.blueprint);
       check(job.totalTicks===BLUEPRINTS.retrofitTicks && count(job.remainingTicks) &&
@@ -158,13 +184,56 @@ function sites(state,map,nav) {
   }
 }
 
+// Every recovered or spent box has exactly one source: ground, vehicle or
+// population capacity. Paid pads and their crews cannot mint material by
+// moving through a file. Losses and demolition may reduce this upper bound.
+function ledger(state,map) {
+  const cargo=new Set();
+  for(const unit of Object.values(state.entities.units)) {
+    const box=unit.transport?.cargo;
+    if(!box) continue;
+    check(!cargo.has(box.zoneId));
+    cargo.add(box.zoneId);
+  }
+  let scrap=0,cores=0,rations=0;
+  for(const [id,side] of Object.entries(state.factions)) {
+    const start=map.factions[id].resources??{},now=side.resources;
+    scrap+=(start.scrap??0)-now.scrap;
+    cores+=(start.emberCore??0)-now.emberCore;
+    rations+=(start.rationsCap??0)-now.rationsCap;
+    check(now.rationsUsed===(start.rationsUsed??0));
+  }
+  for(const b of Object.values(map.structures)) scrap+=b.scrapCost??0;
+  for(const b of Object.values(state.entities.structures)) scrap-=b.scrapCost??0;
+  for(const b of Object.values(map.barriers??{})) if(!state.map.barriers[b.id]) scrap+=b.salvageScrap;
+  for(const zone of Object.values(map.zones??{})) {
+    if(!zone.supplyCache || state.map.zones[zone.id].supplyCache || cargo.has(zone.id)) continue;
+    scrap+=zone.supplyCache.scrap;
+    rations+=zone.supplyCache.rations;
+  }
+  const production=new Map();
+  for(const [id,choice] of Object.entries(state.campaign.choicesMade)) {
+    const event=map.events.find(e=>e.id===id);
+    const effects=event.choices.find(c=>c.id===choice).effects;
+    scrap+=effects.scrap??0;
+    cores+=effects.emberCore??0;
+    const owner=state.campaign.choiceOwners[id];
+    production.set(owner,(production.get(owner)??0)+effects.production);
+  }
+  for(const root of state.map.powerGraph.nodes.filter(n=>n.home)) {
+    const base=map.powerGraph.nodes.find(n=>n.id===root.id);
+    check(root.production===base.production+(production.get(root.factionId)??0));
+  }
+  check(rations===0 && scrap>=-1e-8 && cores>=0);
+}
+
 // Validate a detached candidate, never a faction projection or an existing
 // match. Restore typed fog and derive navigation from surviving barriers first.
 export function validateSessionState(state,map,localRival) {
   const {beacon,campaign,factions}=state, {zones,barriers}=state.map;
   check(keys(factions,map.factions) && keys(zones,map.zones??{}) && record(barriers) &&
-    equal(state.map.surfaces,map.surfaces??[]) && map.factions[state.meta.hostFactionId]?.type==='human');
-  if(localRival) check(Object.values(map.factions).some(f=>f.type==='local_ai'));
+    equal(state.map.surfaces,map.surfaces??[]) &&
+    Object.keys(map.factions).find(id=>map.factions[id].type==='human')===state.meta.hostFactionId);
   for(const [id,b] of Object.entries(barriers)) check(equal(b,map.barriers?.[id]));
   for(const [id,z] of Object.entries(zones)) {
     check(matches(z,map.zones[id],['ownerFactionId','captureProgress','powered','supplyCache']) &&
@@ -186,11 +255,23 @@ export function validateSessionState(state,map,localRival) {
     check(Object.hasOwn(factions,campaign.choiceOwners[id]) &&
       map.events.some(e=>e.id===id && e.choices.some(c=>c.id===choice)));
   }
+  ledger(state,map);
+  if(localRival) checkRival(state,nav);
   // Independently apply the same graph, sight and event rules to a private
   // copy. A modified grid or an extra powered root cannot become live.
   const checkWorld=structuredClone(state);
   refreshPowerGraph(checkWorld,nav);
   updateEvents(checkWorld,map.events);
+  // A current sighting must be reproducible from live observers; only
+  // older shroud records are permitted to survive without fresh contact.
+  for(const faction of Object.values(checkWorld.factions)) {
+    for(const b of Object.values(faction.lastSeenStructures)) {
+      if(b.lastSeenTick===state.meta.tick) delete faction.lastSeenStructures[b.id];
+    }
+    for(const b of Object.values(faction.barrierMemory)) {
+      if(b.lastSeenTick===state.meta.tick) b.lastSeenTick=-1;
+    }
+  }
   updateFog(checkWorld,nav);
   check(equal(state.map,checkWorld.map) && equal(state.entities,checkWorld.entities) &&
     equal(state.campaign,checkWorld.campaign) && equal(state.factions,checkWorld.factions));

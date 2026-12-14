@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {MapLoader} from '../src/ember/core/map-loader.js';
 import {SimEngine,FIXED_DT} from '../src/ember/core/sim-engine.js';
 import {CommandQueue} from '../src/ember/core/command-queue.js';
-import {sessionInfo} from '../src/ember/core/persistence.js';
+import {encodeSession,sessionInfo} from '../src/ember/core/persistence.js';
 import {worldFromPixel} from '../src/ember/tiled-campus.js';
 
 const read=path=>JSON.parse(readFileSync(new URL('../public/'+path,import.meta.url)));
@@ -169,4 +169,65 @@ test('a malformed, foreign or truncated archive never changes the current sessio
   assert.ok(live.submit(iron,'SET_PAUSED',{paused:false}).ok);
   assert.equal(live.step().tick,1);
   assert.equal(live.snapshot(iron).factions[iron].eventLog.at(-1).text,'坚守配电站。');
+});
+
+
+test('a fresh file stamp cannot override the survey, slot ownership, shroud or the rules of an unfinished site',()=>{
+  const map=load(iron),live=new SimEngine({map,seed:919,localRival:true});
+  run(live,180);
+  assert.ok(live.submit(iron,'BUILD_BLUEPRINT',{blueprintId:'turret',rotation:0,pos:pos(1488,1520)}).ok);
+  const [{structureId}]=live.step().results;
+  run(live,19);
+  const original=live.freezeSession();
+  const {scenario}=JSON.parse(original);
+  const command={seq:7,tick:201,factionId:iron,actorId:iron+'-hero',type:'SET_PAUSED',payload:{paused:false}};
+  const patches=[
+    s=>s.factions[iron].fogGrid.pop(),
+    s=>s.factions[iron].fogGrid[0]=2,
+    s=>s.factions[iron].resources.scrap=-1,
+    s=>s.factions[iron].resources.scrap=90000,
+    s=>s.factions[iron].resources.rationsCap++,
+    s=>s.factions[iron].eventLog[0].tick=202,
+    s=>s.factions[iron].barrierMemory['courtyard-blockade'].salvageScrap++,
+    s=>s.factions[iron].heroEntityId=band+'-hero',
+    s=>s.factions[iron].lastSeenStructures['freeband-supply']={...pos(1262,905),id:'freeband-supply',
+      factionId:band,kind:'substation',hp:260,lastSeenTick:200},
+    s=>s.factions[iron].barrierMemory['courtyard-blockade'].lastSeenTick=200,
+    s=>s.beacon.alloc.beacon++,
+    s=>s.entities.units[band+'-hero'].skills.R.damage++,
+    s=>s.entities.structures[structureId].construction.engineerId=band+'-engineer',
+    s=>s.entities.structures[structureId].construction.remainingTicks=1,
+    s=>s.entities.structures[structureId].powered=true,
+    s=>s.entities.structures[structureId].blueprint.trigger='phantom',
+    s=>s.map.powerGraph.edges.pop(),
+    s=>s.map.powerGraph.nodes[1].root=true,
+    s=>s.map.powerGraph.nodes[1].home=true,
+    s=>s.map.zones['south-gate'].supplyCache.scrap++,
+    s=>s.meta.commands.pending.push(command,command),
+    s=>s.meta.commands.pending.push({...command,tick:200}),
+    s=>s.meta.commands.pending[0].payload.targetId='distribution',
+    s=>s.meta.commands.pending.push({...command,factionId:band,actorId:band+'-hero'}),
+    s=>s.campaign.choicesMade['evening-study']='publish'
+  ];
+  for(const edit of patches) {
+    const state=structuredClone(live.snapshot());
+    edit(state);
+    const sealed=encodeSession(state,scenario,true);
+    assert.ok(sessionInfo(sealed).ok);
+    const result=SimEngine.importSession(sealed,{map});
+    assert.equal(result.ok,false,String(edit));
+    assert.equal(result.engine,undefined);
+    assert.equal(live.exportSession(),original);
+  }
+});
+
+test('a non-existent channel cannot pollute the last-sequence book or prevent a later freeze',()=>{
+  const map=load(iron),sim=new SimEngine({map});
+  for (const factionId of ['unknown','__proto__','constructor']) {
+    const bad=sim.queue.enqueue({seq:1,tick:1,factionId,actorId:iron+'-hero',type:'SET_PAUSED',payload:{paused:true}});
+    assert.equal(bad.code,'NO_AUTHORITY');
+  }
+  assert.equal(sim.queue.size,0);
+  sim.freezeSession();
+  restore(sim,map);
 });

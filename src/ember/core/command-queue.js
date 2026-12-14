@@ -73,8 +73,9 @@ const bySequence = (a,b) => a.seq - b.seq || (a.factionId < b.factionId ? -1 : 1
 // are monotone per faction; arrivals within one tick can be out of order.
 export class CommandQueue {
   #meta;
+  #factions;
   #rival;
-  constructor(world,rival) { this.#meta = world.meta; this.#rival=rival; }
+  constructor(world,rival) { this.#meta=world.meta; this.#factions=world.factions; this.#rival=rival; }
 
   enqueue(command,seat) {
     const meta = this.#meta;
@@ -86,7 +87,7 @@ export class CommandQueue {
     }
     if (command.tick <= meta.tick) return fail('STALE_TICK','行动时刻已过，请重发。');
     const {seq,tick,actorId,factionId,type} = command;
-    if (this.#rival?.id===factionId && seat!==this.#rival) {
+    if (!Object.hasOwn(this.#factions,factionId) || (this.#rival?.id===factionId && seat!==this.#rival)) {
       return fail('NO_AUTHORITY','此呼号属于对方阵营，请切回己方频道。');
     }
     const {pending,lastSeq} = meta.commands;

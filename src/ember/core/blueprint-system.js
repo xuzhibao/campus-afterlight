@@ -7,7 +7,7 @@ import { LINK_RANGE, linkable, refreshPowerGraph, beaconOutput } from './power-g
 import { canObserve } from './fog-of-war.js';
 import { tiledFootFree, tiledLineClear } from '../tiled-campus.js';
 
-export { engineerAssignment, demolitionRefund };
+export { engineerAssignment, demolitionRefund, eta as constructionEta };
 export const BLUEPRINTS = immutable(catalog);
 const {standards,chassis,triggers,effects,deliveries,engineerRange,retrofitRange,retrofitTicks,buildTicks} = BLUEPRINTS;
 const widestFoot = Math.max(...Object.values(chassis).map(base=>base.footprint));
