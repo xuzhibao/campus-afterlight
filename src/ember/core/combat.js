@@ -50,7 +50,13 @@ export function damage(state,nav,source,target,spec) {
   const hit=resolveDamage(source,target,{...spec,frontCover:protectedFront(state,source,target)});
   target.hp=hit.hp;
   target.shield=hit.shield;
-  if (target.temporaryShield) target.temporaryShield=Math.max(0,target.temporaryShield-hit.shieldDamage);
+  // The short hero pulse is spent first, then the grid layer, then passive
+  // protection. A later expiry may withdraw only its own unspent remainder.
+  const pulse=target.temporaryShield??0;
+  if (pulse) target.temporaryShield=Math.max(0,pulse-hit.shieldDamage);
+  if (target.industrialShield) {
+    target.industrialShield=Math.max(0,target.industrialShield-Math.max(0,hit.shieldDamage-pulse));
+  }
   if (target.hp>0) return;
   if (Object.hasOwn(state.entities.structures,target.id)) {
     removeStructure(state,nav,target);
@@ -106,7 +112,7 @@ export function beginCombatTick(state,nav,dt) {
     const faction=state.factions[b.factionId];
     if (b.attackCooldown>0) b.attackCooldown=Math.max(0,b.attackCooldown-(b.overdriveRate??1));
     if (b.cooldownTicks>0 && b.powered) {
-      const rate=faction.powerRate*(b.overdriveRate??1)*(b.gridRate??1);
+      const rate=faction.powerRate*(b.overdriveRate??1)*(b.gridRate??1)*(b.industrialRate??1);
       b.cooldownTicks=Math.max(0,b.cooldownTicks-rate);
     }
   }

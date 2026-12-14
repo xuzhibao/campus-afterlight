@@ -4,14 +4,14 @@ const feet=({x,z})=>[x,z];
 const health=u=>u.hp/u.maxHp;
 const closest=origin=>(a,b)=>metres(origin,a)-metres(origin,b);
 
-// A truck may hand over its manifest only at a live home substation. A
+// Manifest delivery and medical care require a live home substation. A
 // captured district is a power root too, but never a receiving depot.
-function home(state,truck) {
+export function home(state,unit) {
   return state.map.powerGraph.nodes.filter(node=>{
     const b=state.entities.structures[node.structureId];
-    return node.home && node.root && node.connected && node.factionId===truck.factionId &&
-      b?.kind==='substation' && b.factionId===truck.factionId && b.hp>0 && b.powered;
-  }).sort(closest(truck))[0];
+    return node.home && node.root && node.connected && node.factionId===unit.factionId &&
+      b?.kind==='substation' && b.factionId===unit.factionId && b.hp>0 && b.powered;
+  }).sort(closest(unit))[0];
 }
 
 function support(state,nav,truck,team) {

@@ -124,6 +124,8 @@ export function factionView(state, nav, id) {
   const {commands,...meta} = state.meta;
   const {barrierMemory,...side}=faction;
   const barriers=observedBarriers(barrierMemory);
-  return {...state, meta, campaign, factions:{[id]:side}, map:{...state.map,zones,barriers,powerGraph:{nodes,edges}},
+  const {ownerFactionId}=state.beacon;
+  const beacon=ownerFactionId===id ? state.beacon : {ownerFactionId};
+  return {...state, meta, campaign, beacon, factions:{[id]:side}, map:{...state.map,zones,barriers,powerGraph:{nodes,edges}},
     entities:{...state.entities,units,structures,effects}};
 }

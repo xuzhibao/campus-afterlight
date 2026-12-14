@@ -2,6 +2,7 @@ import { resolveEvent } from './campaign-events.js';
 import { readBlueprintPayload, executeBlueprint } from './blueprint-system.js';
 import { controlHero, orderUnits, quickOrder, route } from './unit-orders.js';
 import { removeStructure } from './combat.js';
+import { settlePower } from './power-graph.js';
 import { startClearance } from './obstacles.js';
 
 const fail = (code, message, missing) => missing === undefined
@@ -114,7 +115,8 @@ function demolish(state,nav,cmd) {
   return {ok:true,refund};
 }
 
-function allocate({beacon},{factionId,payload}) {
+function allocate(state,{factionId,payload}) {
+  const {beacon}=state;
   if(beacon.ownerFactionId!==factionId) return fail('NOT_OWNER','校核灯塔尚未授权，请先取得调度权。');
   const channels=Object.values(payload);
   if(channels.some(n=>n<0||n%10!==0) || channels.reduce((a,b)=>a+b,0)!==beacon.totalCompute) {
@@ -123,6 +125,7 @@ function allocate({beacon},{factionId,payload}) {
   if(beacon.cooldownTicks>0) return fail('COOLDOWN','回路尚在冷却，请等候重新合闸。',{ticks:beacon.cooldownTicks});
   beacon.alloc=payload;
   beacon.cooldownTicks=600;
+  settlePower(state);
   return ok();
 }
 

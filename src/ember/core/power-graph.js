@@ -4,6 +4,70 @@ export const LINK_RANGE = 16;
 export const DISCONNECT_TICKS = 100;
 export const powerRate = ({powerUsed, powerProduced}) => powerUsed > powerProduced ? 0.6 : 1;
 
+// The panel may pass an uncommitted split for a forecast. Neither a preview
+// nor an observer without dispatch rights can alter or inspect the live split.
+export function beaconOutput(state,id,alloc=state.beacon.alloc) {
+  const policy=state.beacon.ownerFactionId===id && state.beacon.policy;
+  const lowLife=!!policy && alloc.lifeSupport<policy.lifeSupport.lowBelow;
+  const highDrive=!!policy && alloc.overdrive>policy.overdrive.highAbove;
+  const highSignal=!!policy && alloc.beacon>policy.beacon.highAbove;
+  const online=!!policy && state.map.powerGraph.nodes.some(n=>{
+    if (n.factionId!==id || !n.root || !n.connected || !n.production) return false;
+    if (n.zoneId) {
+      const zone=state.map.zones[n.zoneId];
+      return zone.ownerFactionId===id && zone.powered;
+    }
+    const plant=state.entities.structures[n.structureId];
+    return plant?.factionId===id && plant.hp>0 && plant.powered;
+  });
+  const drive=online && highDrive && policy.overdrive;
+  return {online,lowLife,highDrive,highSignal,
+    bonusPower:drive ? drive.bonusPower : 0, turretRate:drive ? drive.turretRate : 1,
+    turretShield:drive ? drive.turretShield : 0, careRate:lowLife ? policy.lifeSupport.lowRate : 1};
+}
+
+// Recalculation never refills spent protection. A cut line parks the remaining
+// charge; lowering the channel releases it without touching base or hero shields.
+function tuneTurret(tower,connected,output) {
+  if (connected && output.turretShield) {
+    if (tower.industrialRate===undefined) {
+      tower.industrialShield=tower.parkedShield??output.turretShield;
+      tower.shield=(tower.shield??0)+tower.industrialShield;
+      tower.industrialRate=output.turretRate;
+      delete tower.parkedShield;
+    }
+  } else {
+    if (tower.industrialRate!==undefined) {
+      tower.shield=Math.max(0,tower.shield-tower.industrialShield);
+      tower.parkedShield=tower.industrialShield;
+      delete tower.industrialShield;
+      delete tower.industrialRate;
+    }
+    if (!output.highDrive) delete tower.parkedShield;
+  }
+}
+
+// Settle one bonus per owner, not one per generator. An allocation changes
+// capacity and tower output, not the survey, power paths or disconnect timers.
+export function settlePower(state) {
+  const outputs=new Map();
+  for (const [id,{resources}] of Object.entries(state.factions)) {
+    const output=beaconOutput(state,id);
+    outputs.set(id,output);
+    resources.powerProduced=output.bonusPower;
+    resources.powerUsed=0;
+  }
+  for (const node of state.map.powerGraph.nodes) {
+    const tower=state.entities.structures[node.structureId];
+    if (tower?.kind==='turret') tuneTurret(tower,node.connected,outputs.get(node.factionId));
+    if (!node.connected) continue;
+    const {resources}=state.factions[node.factionId];
+    resources.powerProduced+=node.production;
+    resources.powerUsed+=node.load;
+  }
+  for (const side of Object.values(state.factions)) side.powerRate=powerRate(side.resources);
+}
+
 // R277 world conversion can turn exactly 80px into 16.00000000000003m.
 export function linkable(nav, a, b) {
   return a.factionId === b.factionId && Math.hypot(a.x - b.x, a.z - b.z) <= LINK_RANGE + 1e-10 &&
@@ -37,9 +101,6 @@ export function refreshPowerGraph(state, nav) {
     }
   }
 
-  for (const {resources} of Object.values(state.factions)) {
-    resources.powerProduced = resources.powerUsed = 0;
-  }
   for (const zone of Object.values(state.map.zones)) zone.powered = false;
   for (const n of nodes) {
     n.connected = reached.has(n);
@@ -58,13 +119,9 @@ export function refreshPowerGraph(state, nav) {
         structure.holdTicks = DISCONNECT_TICKS;
       } else if (!structure.holdTicks) structure.powered = false;
     }
-    if (!n.connected) continue;
-    if (n.zoneId) state.map.zones[n.zoneId].powered = true;
-    const {resources} = state.factions[n.factionId];
-    resources.powerProduced += n.production;
-    resources.powerUsed += n.load;
+    if (n.connected && n.zoneId) state.map.zones[n.zoneId].powered = true;
   }
-  for (const faction of Object.values(state.factions)) faction.powerRate = powerRate(faction.resources);
+  settlePower(state);
 }
 
 export function tickPower(state) {
