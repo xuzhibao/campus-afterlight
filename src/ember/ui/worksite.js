@@ -2,11 +2,13 @@ import {FIXED_DT} from '../core/sim-engine.js';
 import {demolitionRefund,engineerAssignment} from '../core/blueprint-system.js';
 
 const amount = value=>Number(value.toFixed(2));
-export function buildQuote(spec,stats,quote) {
+export function buildQuote(spec,stats,quote,plan) {
   if (!quote.ok) return quote.message;
   const {scrap,emberCore} = quote.cost;
+  const outlook = plan ? ' · 完工 '+plan.powerUsed+'/'+plan.powerProduced+
+    (plan.powerRate<1 ? ' · 后续欠电' : '') : '';
   return spec.name+' · 建材 '+scrap+(emberCore ? ' · 核 '+emberCore : '')+
-    ' · 完工负载 '+stats.power+' · '+amount(quote.remainingTicks*FIXED_DT)+'s · 左键开工';
+    ' · 完工负载 '+stats.power+' · '+amount(quote.remainingTicks*FIXED_DT)+'s'+outlook+' · 左键开工';
 }
 
 // A site and its assigned engineer share the same work slip. Never turn

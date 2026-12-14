@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {MapLoader} from '../src/ember/core/map-loader.js';
 import {CommandQueue} from '../src/ember/core/command-queue.js';
 import {SimEngine,FIXED_DT} from '../src/ember/core/sim-engine.js';
-import {BLUEPRINTS,previewBuild} from '../src/ember/core/blueprint-system.js';
+import {BLUEPRINTS,blueprintStats,previewBuild} from '../src/ember/core/blueprint-system.js';
+import {buildQuote} from '../src/ember/ui/worksite.js';
 import {forecastLoad} from '../src/ember/core/load-forecast.js';
 import {worldFromPixel} from '../src/ember/tiled-campus.js';
 
@@ -36,9 +37,12 @@ for(const [id,[u,v,last]] of Object.entries(points)) {
     send('ALLOCATE_BEACON',{lifeSupport:20,overdrive:70,beacon:10});steps(1);
     const before=view(), r=ledger();
     assert.deepEqual([r.powerUsed,r.powerProduced,r.scrap],[85,100,60]);
-    assert.ok(previewBuild(before,id,'turret',pad(u,last),map.nav).ok);
+    const quote=previewBuild(before,id,'turret',pad(u,last),map.nav);
+    assert.ok(quote.ok);
     const plan=forecastLoad(before,id,BLUEPRINTS.standards.turret);
     assert.deepEqual(plan,{present:85,pending:0,added:25,powerUsed:110,powerProduced:100,powerRate:.6});
+    const spec=BLUEPRINTS.standards.turret;
+    assert.match(buildQuote(spec,blueprintStats(spec),quote,plan),/25.*2.5s · 完工 110\/100 · 后续欠电/);
     assert.deepEqual(view(),before);
     build(last);
     assert.deepEqual(ledger(),r);

@@ -1,5 +1,6 @@
 import './field.css';
 import {blueprintStats,findBlueprint,previewBuild} from '../core/blueprint-system.js';
+import {forecastLoad} from '../core/load-forecast.js';
 import {syncCameraBearing} from '../camera-bearing.js';
 import {get,write,visible,printStamps} from './primitives.js';
 import {movement,commandPort} from './orders.js';
@@ -166,7 +167,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
       const stats = blueprintStats(spec);
       const result = previewBuild(frame,factionId,placement,pos,nav);
       preview = {pos,result,stats};
-      write(get('build-hint'),buildQuote(spec,stats,result));
+      write(get('build-hint'),buildQuote(spec,stats,result,result.ok && forecastLoad(frame,factionId,spec)));
     } else {
       preview = null;
       write(get('build-hint'),message);
