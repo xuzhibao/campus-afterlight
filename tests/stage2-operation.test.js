@@ -203,3 +203,47 @@ test('an unresolved relay transfers to its new controller; an offline home canno
   assert.equal(end.map.powerGraph.nodes.find(n=>n.zoneId==='distribution').production,80);
   assert.deepEqual(end.campaign.choicesMade,{[eventId]:'maintain'});
 });
+
+test('R277 two-seat engagement: Zhou Li marches from the south gate, Lin Xian reaches beyond direct range via the west relay',()=>{
+  function play() {
+    const {send,step,map,view}=opening(band);
+    const targetId=map.factions[iron].heroEntityId;
+    const singerId=map.factions[band].heroEntityId;
+    const [x,z]=worldFromPixel(1235,815);
+    const targetPos={x,z};
+    const start=view(iron).entities.units[targetId];
+    assert.equal(view(band).entities.units[targetId],undefined);
+    assert.ok(send(iron,'UNIT_ORDER',{order:'move',unitIds:[targetId],targetPos}).ok);
+    assert.ok(send(band,'HERO_CONTROL',{moveVec:{x:0,z:0}}).ok);
+    assert.deepEqual(step().map(r=>r.ok),[true,true]);
+    const path=view(iron).entities.units[targetId].path;
+    let from=[start.x,start.z],length=0;
+    for (const to of path) {
+      assert.ok(tiledLineClear(map.nav,from,to));
+      length+=Math.hypot(to[0]-from[0],to[1]-from[1]);from=to;
+    }
+    assert.deepEqual(from,[x,z]);
+    step(Math.ceil(length/(start.speed*FIXED_DT))-1);
+    const before=view(band),victim=before.entities.units[targetId],caster=before.entities.units[singerId];
+    const relay=Object.values(before.entities.structures).find(b=>b.kind==='relay');
+    assert.deepEqual([victim.x,victim.z],[x,z]);
+    assert.ok(victim.shield<start.shield);
+    assert.ok(relay.powered);
+    assert.ok(Math.hypot(x-caster.x,z-caster.z)>caster.skills.R.range);
+    assert.ok(Math.hypot(x-relay.x,z-relay.z)<=caster.skills.R.range);
+    assert.ok(send(band,'HERO_CONTROL',{castSlot:'R',aimPos:targetPos}).ok);
+    assert.ok(step()[0].ok);
+    const after=view(band),pulse=after.entities.effects.filter(e=>e.kind==='sonic_wave'&&e.remainingTicks===e.totalTicks);
+    assert.deepEqual(pulse.map(e=>[e.from.x,e.from.z,e.x,e.z]),[
+      [caster.x,caster.z,relay.x,relay.z],[relay.x,relay.z,x,z]
+    ]);
+    const hit=view(iron).entities.units[targetId];
+    assert.equal(hit.slowTicks,caster.skills.R.durationTicks);
+    assert.ok(hit.hp<victim.hp);
+    assert.equal(after.entities.units[singerId].cooldowns.R,caster.skills.R.cooldownTicks);
+    assert.equal(after.entities.units[singerId].energy,caster.maxEnergy-caster.skills.R.cost);
+    assert.equal(view(iron).entities.units[singerId].orders,undefined);
+    return [after.meta.tick,hit.hp,hit.shield,hit.slowTicks,pulse];
+  }
+  assert.deepEqual(play(),play());
+});
