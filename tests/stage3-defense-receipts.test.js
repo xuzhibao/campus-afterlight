@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {MapLoader} from '../src/ember/core/map-loader.js';
 import {SimEngine,FIXED_DT} from '../src/ember/core/sim-engine.js';
+import {encodeSession} from '../src/ember/core/persistence.js';
 import {createMcpAdapter} from '../src/ember/core/mcp-adapter.js';
 import {previewDefense} from '../src/ember/core/defense-preview.js';
 import {worldFromPixel} from '../src/ember/tiled-campus.js';
@@ -34,7 +35,7 @@ function field(id,text) {
     for(let i=0;i<n;i++) receipt=engine.step(FIXED_DT);
     return receipt.results.filter(r=>r.factionId===id);
   }
-  return {id,engine,get,call,log,row,frame,ledger,put,ask,build,dispatch,reply,step};
+  return {id,map,engine,get,call,log,row,frame,ledger,put,ask,build,dispatch,reply,step};
 }
 
 for(const id of Object.keys(pads)) {
@@ -247,3 +248,49 @@ for(const id of Object.keys(pads)) {
     assert.equal(original.engine.exportSession(),restored.engine.exportSession());
   });
 }
+
+test('the archive signs real dispatch receipts, not a projection, duplicated tickets or a second material ledger',()=>{
+  const id='ironhearth',f=field(id),req=f.ask();
+  f.step();
+  const ticket=f.build(req);
+  f.step();
+  assert.ok(f.reply(req,'主站工事开工。').ok);
+  f.step();
+  const sealed=f.engine.freezeSession(),{scenario}=JSON.parse(sealed);
+  assert.equal(field(id,sealed).engine.exportSession(),sealed);
+  const patches=[
+    (l,s)=>s.factions[id].pendingAdjutantSeq=req,
+    l=>l[0].dispatch={status:'accepted',seq:ticket.seq},
+    l=>l[0].reply={status:'pending',seq:ticket.seq},
+    l=>l[0].superseded=true,
+    l=>l[0].kind='report',
+    l=>l[0].targetAgentId='player',
+    l=>l[1].requestSeq=ticket.seq,
+    l=>l[1].structureId='freeband-supply',
+    l=>l[1].spent.scrap--,
+    l=>l[1].pos.z++,
+    l=>l[2].tick=l[1].tick,
+    l=>l[2].seq=l[1].seq,
+    l=>l[2].targetAgentId='adjutant',
+    l=>l[2].kind='player',
+    (l,s)=>l.push({...l.at(-1),seq:s.meta.commands.lastSeq[id]}),
+    (l,s)=>s.meta.commands.pending.push({seq:ticket.seq,tick:s.meta.tick+1,factionId:id,actorId:id+'-hero',
+      type:'SEND_TEAM_CHAT',payload:{text:'迟报'}})
+  ];
+  for(const edit of patches) {
+    const state=structuredClone(f.engine.snapshot());
+    edit(state.factions[id].eventLog,state);
+    const result=SimEngine.importSession(encodeSession(state,scenario,true),{map:f.map,localRival:true});
+    assert.equal(result.code,'INVALID_SESSION',String(edit));
+    assert.equal(f.engine.exportSession(),sealed);
+  }
+  // Forty real lines may legitimately retain the ticket after the source
+  // has rolled away. It must survive archival without gaining new authority.
+  f.put('SET_PAUSED',{paused:false});
+  for(let i=0;i<38;i++) f.put('SEND_TEAM_CHAT',{text:'岗哨换班 '+i});
+  f.step();
+  assert.equal(f.log()[0].seq,ticket.seq);
+  const restored=field(id,f.engine.exportSession());
+  assert.equal(restored.build(req).code,'STALE_REQUEST');
+  assert.equal(restored.engine.exportSession(),f.engine.exportSession());
+});

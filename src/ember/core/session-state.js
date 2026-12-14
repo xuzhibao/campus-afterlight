@@ -1,6 +1,7 @@
 import {CommandQueue} from './command-queue.js';
 import {BLUEPRINTS,blueprintStats,retrofitCost,constructionEta} from './blueprint-system.js';
 import {TEAM_LOG_LIMIT,readTeamChat} from './team-log.js';
+import {teamRequest} from './team-orders.js';
 import {updateFog,factionView} from './fog-of-war.js';
 import {rivalOrder,rivalTurn} from './local-rival.js';
 import {refreshPowerGraph,DISCONNECT_TICKS} from './power-graph.js';
@@ -58,8 +59,54 @@ function blueprint(spec) {
   return blueprintStats(spec);
 }
 
+// The archive contains only raw journal lines and queue reservations. A
+// display claim must always be reconstructed from these, never imported.
+function journal({meta,entities},id,{eventLog:log}) {
+  check(Array.isArray(log) && log.length<=TEAM_LOG_LIMIT);
+  const sequences=new Set(meta.commands.pending.filter(c=>c.factionId===id).map(c=>c.seq));
+  const claims=new Map();
+  for(const e of log) {
+    check(count(e.tick) && e.tick>0 && e.tick<=meta.tick && count(e.seq) &&
+      ['player','report','alert','order'].includes(e.kind) && typeof e.type==='string' &&
+      readTeamChat(e) && (!e.pos || point(e.pos)) && !('dispatch' in e || 'reply' in e));
+    if(e.seq) {
+      check(e.seq<=meta.commands.lastSeq[id] && !sequences.has(e.seq));
+      sequences.add(e.seq);
+    } else check(['COMMISSIONED','ZONE_CAPTURED'].includes(e.type));
+    if('superseded' in e) check(e.superseded===true && teamRequest(e));
+    if(!('requestSeq' in e)) {
+      check(!('spent' in e || 'alert' in e));
+      continue;
+    }
+    const {requestSeq}=e,source=log.find(entry=>entry.seq===requestSeq),prior=claims.get(requestSeq);
+    check(id===meta.hostFactionId && count(requestSeq) && requestSeq>0 && requestSeq<e.seq &&
+      ['BUILD_BLUEPRINT','UNIT_ORDER','SEND_TEAM_CHAT'].includes(e.type));
+    // A full, rolling log may have dropped its oldest player message. Such
+    // a receipt can be read but no longer authorizes a new transmission.
+    if(source) check(teamRequest(source) && source.tick<e.tick && !!source.superseded===(e.code==='CANCELLED'));
+    else check(log.length===TEAM_LOG_LIMIT);
+    if(prior) check(prior.type!=='SEND_TEAM_CHAT' && e.type==='SEND_TEAM_CHAT' &&
+      prior.seq<e.seq && prior.tick<e.tick);
+    claims.set(requestSeq,e);
+    if(e.code) {
+      check(e.kind==='alert' && !('spent' in e || 'structureId' in e));
+    } else if(e.type==='SEND_TEAM_CHAT') {
+      check(e.targetAgentId==='player' && e.kind===(e.alert?'alert':'report'));
+    } else {
+      check(e.kind==='order' && point(e.pos));
+      if(e.type!=='BUILD_BLUEPRINT') continue;
+      check(e.structureId===id+'-built-'+e.seq && keys(e.spent,{scrap:0,emberCore:0}) &&
+        count(e.spent.scrap) && count(e.spent.emberCore));
+      const site=entities.structures[e.structureId];
+      if(site) check(site.factionId===id && e.pos.x===site.x && e.pos.z===site.z);
+      if(site?.construction) check(e.spent.scrap===site.scrapCost &&
+        e.spent.emberCore===blueprintStats(site.blueprint).emberCoreCost);
+    }
+  }
+}
+
 function team(state,id,side,map) {
-  const base=map.factions[id],{resources,fogGrid,eventLog}=side;
+  const base=map.factions[id],{resources,fogGrid}=side;
   check(matches(side,base,['resources','customBlueprints','affinity']) &&
     ['hero','macro'].includes(side.controlMode) && record(side.affinity) && record(side.customBlueprints));
   for(const [key,spec] of Object.entries(side.customBlueprints)) {
@@ -85,10 +132,8 @@ function team(state,id,side,map) {
       (!b.construction || (keys(b.construction,{progress:0}) && [0,.25,.5,.75].includes(b.construction.progress))) &&
       Object.keys(b).every(k=>['id','kind','x','z','hp','maxHp','shield','factionId','powered','lastSeenTick','construction'].includes(k)));
   }
-  check(Array.isArray(eventLog) && eventLog.length<=TEAM_LOG_LIMIT);
-  for(const e of eventLog) check(count(e.tick) && e.tick>0 && e.tick<=state.meta.tick &&
-    count(e.seq) && ['player','report','alert','order'].includes(e.kind) &&
-    typeof e.type==='string' && readTeamChat(e) && (!e.pos || point(e.pos)));
+  check(!('pendingAdjutantSeq' in side));
+  journal(state,id,side);
   if(side.care) check(count(side.care.used) && share(side.care.progress));
 }
 
