@@ -192,3 +192,52 @@ test('R277 preview and command reject the same wall, missing materials, missing 
   assert.equal(run('BUILD_BLUEPRINT',build('relay',point(312,2830))).code,'NO_LINK');
   assert.equal(stock().scrap,20);
 });
+
+test('The two R277 deployments use their own grid, stock and engineer; no cross-seat refits',()=>{
+  const factions=read('ember-campus/data/factions.json'), events=read('ember-campus/data/events.json');
+  const positions={ironhearth:[[1488,1520],[1488,1536],[1488,1552]],freeband:[[1184,912],[1184,928],[1184,944]]};
+  const map=MapLoader.load(config,manifest,buildings,{factions,events});
+  const sim=new SimEngine({map,seed:2042});
+  function enqueue(side,seq,tick,type,payload){
+    const cmd={seq,tick,type,payload,factionId:side,actorId:side+'-hero'};
+    assert.ok(sim.queue.enqueue(cmd).ok);
+  }
+  for (const [side,sites] of Object.entries(positions)) {
+    const before=sim.snapshot(side);
+    for (const [index,id] of ['turret','relay','cover'].entries()) {
+      const pos=point(...sites[index]);
+      const quote=previewBuild(before,side,id,pos,map.nav);
+      assert.equal(quote.engineerId,side+'-engineer');
+      assert.ok(quote.link.id.startsWith(side+'-'));
+      enqueue(side,index+1,1,'BUILD_BLUEPRINT',build(id,pos));
+    }
+    assert.equal(sim.snapshot(side).factions[side].resources.scrap,180);
+  }
+  const settlements=sim.step(FIXED_DT).results;
+  assert.equal(settlements.length,6);
+  assert.ok(settlements.every(r=>r.ok));
+  for (const side of Object.keys(positions)) {
+    const view=sim.snapshot(side), other=side==='ironhearth'?'freeband':'ironhearth';
+    assert.equal(view.factions[side].resources.scrap,90);
+    assert.equal(view.factions[side].resources.powerUsed,50);
+    assert.equal(view.entities.structures[other+'-built-1'],undefined);
+    enqueue(side,4,2,'MODIFY_BLUEPRINT_SLOT',switchSlot('turret',other+'-built-1'));
+    enqueue(side,5,2,'MODIFY_BLUEPRINT_SLOT',switchSlot('relay',side+'-relay'));
+    enqueue(side,6,2,'MODIFY_BLUEPRINT_SLOT',switchSlot('turret',side+'-built-1'));
+  }
+  const commands=sim.step(FIXED_DT).results;
+  for(const side of Object.keys(positions)) {
+    const [cross,own,busy]=commands.filter(c=>c.factionId===side);
+    assert.equal(cross.code,'NOT_OWNER');
+    assert.equal(own.engineerId,side+'-engineer');
+    assert.equal(busy.code,'NO_ENGINEER');
+    assert.equal(sim.snapshot(side).factions[side].resources.scrap,90);
+  }
+  for(let i=0;i<160;i++)sim.step(FIXED_DT);
+  for(const side of Object.keys(positions)){
+    const view=sim.snapshot(side);
+    assert.equal(view.entities.structures[side+'-relay'].blueprint.trigger,'sonic');
+    assert.equal(view.factions[side].resources.scrap,86);
+    assert.equal(view.factions[side].resources.powerUsed,48);
+  }
+});
