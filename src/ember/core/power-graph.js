@@ -22,6 +22,7 @@ export function beaconOutput(state,id,alloc=state.beacon.alloc) {
   });
   const drive=online && highDrive && policy.overdrive;
   return {online,lowLife,highDrive,highSignal,
+    buildRate:drive ? drive.buildRate : 1,
     bonusPower:drive ? drive.bonusPower : 0, turretRate:drive ? drive.turretRate : 1,
     turretShield:drive ? drive.turretShield : 0, careRate:lowLife ? policy.lifeSupport.lowRate : 1};
 }

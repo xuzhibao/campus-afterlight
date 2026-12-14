@@ -1,5 +1,5 @@
 import { resolveEvent } from './campaign-events.js';
-import { readBlueprintPayload, executeBlueprint } from './blueprint-system.js';
+import { readBlueprintPayload, executeBlueprint, cancelConstruction, demolitionRefund } from './blueprint-system.js';
 import { controlHero, orderUnits, quickOrder, route } from './unit-orders.js';
 import { removeStructure } from './combat.js';
 import { settlePower } from './power-graph.js';
@@ -109,8 +109,9 @@ function demolish(state,nav,cmd) {
   }
   const structure = structures[structureId];
   if(structure.kind === 'beacon') return fail('CORE','校核灯塔正在维持主网，请改选外围设施。');
+  if (structure.construction) return {ok:true,refund:cancelConstruction(state,structure)};
   removeStructure(state,nav,structure);
-  const refund = (structure.scrapCost ?? 0) * .75;
+  const refund = demolitionRefund(structure);
   state.factions[factionId].resources.scrap += refund;
   return {ok:true,refund};
 }

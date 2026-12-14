@@ -81,7 +81,11 @@ export function updateFog(state, nav) {
     for (const building of Object.values(state.entities.structures)) {
       if (building.factionId !== id && canSee(nav,fogGrid,observers,building)) {
         const {id:buildingId, kind, x,z,hp,maxHp,shield,factionId,powered} = building;
-        memory[buildingId] = {id:buildingId,kind,x,z,hp,maxHp,shield,factionId,powered,lastSeenTick:state.meta.tick};
+        const seen={id:buildingId,kind,x,z,hp,maxHp,shield,factionId,powered,lastSeenTick:state.meta.tick};
+        // Opponents can recognise the construction phase, never a private
+        // builder, exact production rate, blueprint or live outage in shroud.
+        if (building.construction) seen.construction={progress:Math.floor(building.construction.progress*4)/4};
+        memory[buildingId]=seen;
       }
     }
   }

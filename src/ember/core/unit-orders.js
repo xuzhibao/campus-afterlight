@@ -2,7 +2,7 @@ import { tiledFootFree, tiledLineClear, tiledSubcellRoute } from '../tiled-campu
 import { refreshPowerGraph } from './power-graph.js';
 import { castHero } from './hero-skills.js';
 import { targets, clear as inReach, metres as distance } from './combat.js';
-import { cancelRetrofit, affordable } from './blueprint-system.js';
+import { cancelRetrofit, affordable, cancelConstruction, engineerAssignment } from './blueprint-system.js';
 import { canObserve } from './fog-of-war.js';
 import { tickLogistics } from './logistics.js';
 import { navigationFor, cancelClearance } from './obstacles.js';
@@ -171,7 +171,7 @@ export function orderUnits(state,nav,{factionId,payload}) {
       return ok();
     }
     if (order==='follow' && id===targetId) return fail('SELF','无法跟随自身，请改选友队。');
-    if (order==='repair' && (u.kind!=='engineer' || !(u.repairRate>0) || !(target.hp<target.maxHp))) {
+    if (order==='repair' && (target.construction || u.kind!=='engineer' || !(u.repairRate>0) || !(target.hp<target.maxHp))) {
       return fail('NO_REPAIR','请调工程班组抢修受损的己方工事。');
     }
     const append=queue&&u.orders.length>0;
@@ -181,8 +181,15 @@ export function orderUnits(state,nav,{factionId,payload}) {
     if(!path) return fail('UNREACHABLE','落点被封锁，请改选可通行区域。');
     plans.push({u,path,append,slot});
   }
+  const cancelledSites=[];
+  let refund=0;
   for(const {u,path,append,slot} of plans) {
     if (u.kind==='engineer') {
+      const site=engineerAssignment(state,u.id);
+      if (site?.construction && !queue) {
+        cancelledSites.push(site.id);
+        refund+=cancelConstruction(state,site);
+      }
       cancelRetrofit(state,u.id);
       cancelClearance(u);
     }
@@ -192,7 +199,7 @@ export function orderUnits(state,nav,{factionId,payload}) {
     u.path.push(...path);
     u.orders.push({order,points:path.length,slot,...(targetId?{targetId}:{})});
   }
-  return ok();
+  return cancelledSites.length ? {ok:true,refund,cancelledSites} : ok();
 }
 
 export function quickOrder(state,nav,{factionId,actorId,payload}) {
@@ -315,7 +322,8 @@ function claim(state,nav,zone,factionId) {
 
 function capture(state,nav,zone,units) {
   const here=units.filter(u=>u.hp>0 && inReach(nav,u,zone,zone.captureRadius));
-  const taking=here.find(u=>!direct(state,u)&&u.orders[0]?.order==='capture'&&u.orders[0].targetId===zone.id);
+  const taking=here.find(u=>!direct(state,u)&&u.orders[0]?.order==='capture'&&u.orders[0].targetId===zone.id &&
+    !engineerAssignment(state,u.id)?.construction);
   if (!taking || taking.factionId===zone.ownerFactionId || here.some(u=>u.factionId!==taking.factionId)) {
     zone.captureElapsed=0;
     zone.capturingFactionId=null;
@@ -335,7 +343,7 @@ export function tickOrders(state,nav,dt) {
   tickLogistics(state,nav,route);
   const speed=u=>u.speed*(u.slowTicks>0 ? .5 : 1);
   for(const u of units) {
-    if(!(u.hp>0)) continue;
+    if(!(u.hp>0) || (u.kind==='engineer' && engineerAssignment(state,u.id)?.construction)) continue;
     const partner=state.entities.units[u.escortWith];
     const budget=dt*(partner ? Math.min(speed(u),speed(partner)) : speed(u));
     if (direct(state,u)) directMove(nav,u,budget);

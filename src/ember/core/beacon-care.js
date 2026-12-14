@@ -1,3 +1,4 @@
+import {engineerAssignment} from './engineering.js';
 import {clear} from './combat.js';
 import {home} from './logistics.js';
 import {beaconOutput} from './power-graph.js';
@@ -10,8 +11,7 @@ function admit(state,nav,depot,range,patientId) {
     if (unit.factionId!==depot.factionId || !['vanguard','engineer'].includes(unit.kind) ||
         !(unit.hp>0 && unit.hp<unit.maxHp) || unit.orders.length || unit.path.length ||
         unit.escortWith || unit.clearance) continue;
-    if (unit.kind==='engineer' && Object.values(state.entities.structures)
-      .some(b=>b.retrofit?.engineerId===unit.id)) continue;
+    if (unit.kind==='engineer' && engineerAssignment(state,unit.id)) continue;
     if (!clear(nav,unit,depot,range)) continue;
     if (unit.id===patientId) return unit;
     if (!next || unit.hp/unit.maxHp<next.hp/next.maxHp) next=unit;

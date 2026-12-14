@@ -1,3 +1,4 @@
+import {engineerAssignment} from './engineering.js';
 import {BLOCKED,tiledLineClear} from '../tiled-campus.js';
 
 // The survey is never edited. Overlay only closed cells; once the blockade
@@ -45,8 +46,7 @@ function clearanceBlocker(frame,id,workerId,blockId) {
     return fail('NOT_ENGINEER','清障需要工程班组，请选中己方在场工程师。');
   }
   if (u.clearance) return fail('IN_PROGRESS','工程班组正在清障，请等候交接。');
-  if (u.orders.length || u.path.length || u.escortWith ||
-      Object.values(frame.entities.structures).some(b=>b.retrofit?.engineerId===workerId)) {
+  if (u.orders.length || u.path.length || u.escortWith || engineerAssignment(frame,workerId)) {
     return fail('ENGINEER_BUSY','工程班组正在执行任务，请等候班组停步。');
   }
 }

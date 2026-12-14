@@ -1,5 +1,5 @@
 import { tiledLineClear } from '../tiled-campus.js';
-import { BLUEPRINTS, blueprintStats, cancelRetrofit } from './blueprint-system.js';
+import { BLUEPRINTS, blueprintStats, cancelRetrofit, engineerAssignment } from './blueprint-system.js';
 import { resolveDamage } from './combat-math.js';
 import { canObserve } from './fog-of-war.js';
 import { refreshPowerGraph } from './power-graph.js';
@@ -31,7 +31,7 @@ function protectedFront(state,from,target) {
   const dx=from.x-target.x, dz=from.z-target.z, length=Math.hypot(dx,dz);
   if (!length) return false;
   return Object.values(state.entities.structures).some(cover=>{
-    if (cover.kind!=='cover' || !(cover.hp>0) || metres(cover,target)>3) return false;
+    if (cover.kind!=='cover' || cover.construction || !(cover.hp>0) || metres(cover,target)>3) return false;
     const x=cover.x-target.x, z=cover.z-target.z;
     const along=(x*dx+z*dz)/length;
     return along>0 && along<length && Math.abs(x*dz-z*dx)/length<=BLUEPRINTS.chassis.cover.footprint/2;
@@ -121,6 +121,7 @@ export function beginCombatTick(state,nav,dt) {
 
 function fireUnit(state,nav,u) {
   if (!(u.hp>0 && u.damage>0 && u.range>0) || u.attackCooldown>0 || u.clearance) return;
+  if (u.kind==='engineer' && engineerAssignment(state,u.id)?.construction) return;
   const faction=state.factions[u.factionId];
   const direct=faction.heroEntityId===u.id && faction.controlMode==='hero';
   const job=u.orders[0];

@@ -1,12 +1,14 @@
 import catalog from '../../../public/ember-campus/data/blueprints.json' with {type:'json'};
 import { immutable } from './world-state.js';
 import { navigationFor, observedBarriers } from './obstacles.js';
-import { LINK_RANGE, linkable, refreshPowerGraph } from './power-graph.js';
+import { engineerAssignment, demolitionRefund } from './engineering.js';
+import { LINK_RANGE, linkable, refreshPowerGraph, beaconOutput } from './power-graph.js';
 import { canObserve } from './fog-of-war.js';
 import { tiledFootFree, tiledLineClear } from '../tiled-campus.js';
 
+export { engineerAssignment, demolitionRefund };
 export const BLUEPRINTS = immutable(catalog);
-const {standards,chassis,triggers,effects,deliveries,engineerRange,retrofitRange,retrofitTicks} = BLUEPRINTS;
+const {standards,chassis,triggers,effects,deliveries,engineerRange,retrofitRange,retrofitTicks,buildTicks} = BLUEPRINTS;
 const widestFoot = Math.max(...Object.values(chassis).map(base=>base.footprint));
 const own = (obj,key) => Object.hasOwn(obj,key) ? obj[key] : undefined;
 const fail = (code,message,missing) => missing === undefined ? {ok:false,code,message} : {ok:false,code,message,missing};
@@ -68,9 +70,8 @@ export function readBlueprintPayload(type,input) {
 function structures(state) { return Object.values(state.entities.structures); }
 
 function engineers(state,factionId,pos,engineerId) {
-  const engaged = new Set(structures(state).map(b => b.retrofit?.engineerId));
   return Object.values(state.entities.units).filter(u => u.kind==='engineer' && u.hp>0 && !u.clearance &&
-    u.factionId===factionId && (!engineerId || u.id===engineerId) && !engaged.has(u.id))
+    u.factionId===factionId && (!engineerId || u.id===engineerId) && !u.escortWith && !engineerAssignment(state,u.id))
     .sort((a,b)=>distance(a,pos)-distance(b,pos));
 }
 
@@ -92,6 +93,18 @@ function spend(resources,cost) {
   resources.scrap -= cost.scrap;
   resources.emberCore -= cost.emberCore;
 }
+
+function feeder(state,nav,site) {
+  return state.map.powerGraph.nodes.filter(n=>n.connected && linkable(nav,n,site))
+    .sort((a,b)=>distance(a,site)-distance(b,site))[0];
+}
+
+function workRate(state,id) {
+  const {buildRate}=beaconOutput(state,id);
+  return state.factions[id].powerRate*buildRate;
+}
+
+const eta=(work,rate)=>Math.ceil(work/rate-1e-10);
 
 export function previewBuild(state,factionId,blueprintId,pos,nav,engineerId) {
   const faction = own(state.factions,factionId);
@@ -123,12 +136,14 @@ export function previewBuild(state,factionId,blueprintId,pos,nav,engineerId) {
     }
   }
   const site = {x,z,factionId};
-  const node = state.map.powerGraph.nodes.filter(n=>n.connected && linkable(nav,n,site))
-    .sort((a,b)=>distance(a,pos)-distance(b,pos))[0];
+  const node=feeder(state,nav,site);
   if (!node) return fail('NO_LINK','通电节点超出 '+LINK_RANGE+' 米或线路受阻，请先铺设中继。');
-  const worker = engineers(state,factionId,pos,engineerId).find(u => inReach(u,pos,engineerRange) && visibleLine(nav,u,pos));
+  const worker=engineers(state,factionId,pos,engineerId).find(u=>!u.orders.length && !u.path.length &&
+    inReach(u,pos,engineerRange) && visibleLine(nav,u,pos));
   if (!worker) return fail('NO_ENGINEER','工程班组忙碌或超出 '+engineerRange+' 米，请调至工位附近。');
-  return {ok:true,link:{id:node.id,x:node.x,z:node.z},engineerId:worker.id,cost};
+  const rate=workRate(state,factionId);
+  return {ok:true,link:{id:node.id,x:node.x,z:node.z},engineerId:worker.id,cost,
+    rate,totalTicks:buildTicks,remainingTicks:eta(buildTicks,rate)};
 }
 
 function build(state,nav,{factionId,seq,payload}) {
@@ -142,11 +157,61 @@ function build(state,nav,{factionId,seq,payload}) {
   spend(faction.resources,preview.cost);
   state.entities.structures[id] = {
     id,factionId,kind:stats.kind,...pos,rotation,hp:stats.hp,maxHp:stats.hp,scrapCost:stats.scrapCost,
-    blueprintId,blueprint:{...spec},cooldownTicks:0
+    blueprintId,blueprint:{...spec},powered:false,cooldownTicks:0,
+    construction:{engineerId:preview.engineerId,totalTicks:buildTicks,progress:0,
+      rate:preview.rate,remainingTicks:preview.remainingTicks,stalled:null,linkId:preview.link.id}
   };
-  state.map.powerGraph.nodes.push({id,structureId:id,factionId,...pos,load:stats.power,production:0,root:false});
+  return {ok:true,structureId:id,blueprintId,spent:preview.cost,engineerId:preview.engineerId,
+    totalTicks:buildTicks,rate:preview.rate,remainingTicks:preview.remainingTicks};
+}
+
+// Uncommissioned sites reserve their real footprint but are not grid nodes.
+// A cancellation returns only paid scrap; hostile destruction returns nothing.
+export function cancelConstruction(state,site) {
+  const refund=demolitionRefund(site);
+  delete state.entities.structures[site.id];
+  state.factions[site.factionId].resources.scrap+=refund;
+  return refund;
+}
+
+// All crews earn work against the same pre-handover grid. Waiting sites keep
+// their material and progress. A new reachable feeder resumes the existing job.
+export function tickConstruction(state,nav) {
+  const ready=[];
+  for (const site of structures(state)) {
+    const job=site.construction;
+    if (!job) continue;
+    const worker=state.entities.units[job.engineerId];
+    const link=feeder(state,nav,site);
+    const present=worker?.hp>0 && worker.factionId===site.factionId &&
+      inReach(worker,site,engineerRange) && visibleLine(nav,worker,site);
+    job.linkId=link?.id??null;
+    job.stalled=!present ? 'NO_ENGINEER' : !link ? 'NO_LINK' : null;
+    if (job.stalled) {
+      job.rate=0;
+      job.remainingTicks=null;
+      continue;
+    }
+    job.rate=workRate(state,site.factionId);
+    // Carry fractions of a work tick between power changes. Quantising work
+    // avoids a spurious 101st step when adding 0.6 one hundred times.
+    const done=Math.round((job.progress*job.totalTicks+job.rate)*1e6)/1e6;
+    if (done>=job.totalTicks) ready.push(site);
+    else {
+      job.progress=done/job.totalTicks;
+      job.remainingTicks=eta(job.totalTicks-done,job.rate);
+    }
+  }
+  if (!ready.length) return;
+  for (const site of ready) {
+    const {id,factionId,x,z}=site;
+    delete site.construction;
+    // The site has no shield. A hit may have written zero before commissioning.
+    delete site.shield;
+    state.map.powerGraph.nodes.push({id,structureId:id,factionId,x,z,
+      load:blueprintStats(site.blueprint).power,production:0,root:false});
+  }
   refreshPowerGraph(state,nav);
-  return {ok:true,structureId:id,blueprintId,spent:preview.cost};
 }
 
 function saveVariant(faction,source,after,name) {
@@ -175,6 +240,7 @@ function modify(state,nav,{factionId,payload},route) {
   if (targetStructureId && (target?.factionId!==factionId || !(target.hp>0))) {
     return fail('NOT_OWNER','工事不受调度，请选己方设施。');
   }
+  if (target?.construction) return fail('IN_PROGRESS','工事尚未接通，请等候班组完工。');
   if (target?.retrofit) return fail('IN_PROGRESS','工程班组正在作业，请等候交接。');
   const source = target?.blueprint ?? findBlueprint(faction,blueprintId);
   if (!source || source.id!==blueprintId ||

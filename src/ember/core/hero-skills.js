@@ -35,7 +35,7 @@ function guard(state,nav,hero,skill) {
 
 function overdrive(state,nav,hero,skill,aim) {
   if(!clear(nav,hero,aim,skill.range)) return outOfRange();
-  const team=bodies(state).filter(b=>b.hp>0 && b.factionId===hero.factionId);
+  const team=bodies(state).filter(b=>b.hp>0 && b.factionId===hero.factionId && !b.construction);
   const donors=team.filter(b=>b.powered && !['substation','beacon','turret'].includes(b.kind)
     && clear(nav,hero,b,skill.radius));
   if(!donors.length) return fail('NO_POWER','周围没有可调电源，请靠近通电的外围设施。');

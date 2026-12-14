@@ -90,7 +90,7 @@ for(const id of [iron,band]) {
       assert.equal(at(key).construction,undefined);
       assert.equal(plans.engineerAssignment(view(),worker),undefined);
       assert.equal(at(key).powered,true);
-      assert.equal(at(key).shield,(id===iron?25:0)+(industrial?10:0));
+      assert.equal(at(key).shield??0,(id===iron?25:0)+(industrial?10:0));
       assert.equal(ledger().powerUsed,prior.powerUsed+25);
       assert.equal(ledger().scrap,prior.scrap-40);
       assert.deepEqual(map.nav.grid,world.navigation.cells);

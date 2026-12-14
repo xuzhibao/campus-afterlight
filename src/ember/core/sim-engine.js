@@ -2,7 +2,7 @@ import { WorldState, immutable } from './world-state.js';
 import { CommandQueue, resolveCommands } from './command-queue.js';
 import { refreshPowerGraph, tickPower } from './power-graph.js';
 import { beginCombatTick, tickCombat } from './combat.js';
-import { findBlueprint, tickBlueprints } from './blueprint-system.js';
+import { findBlueprint, tickBlueprints, tickConstruction } from './blueprint-system.js';
 import { updateEvents } from './campaign-events.js';
 import { tickBursts } from './hero-skills.js';
 import { tickOrders } from './unit-orders.js';
@@ -64,6 +64,7 @@ export class SimEngine {
         this.#nav=navigationFor(this.#baseNav,state.map.barriers);
         refreshPowerGraph(state,this.#nav);
       }
+      tickConstruction(state,this.#nav);
       tickBeaconCare(state,this.#nav);
       updateEvents(state,this.#events);
       updateFog(state,this.#nav);
