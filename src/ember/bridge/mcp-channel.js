@@ -3,7 +3,7 @@ import {MCP_VERSION,PREFIX,createMcpEndpoint} from './mcp-rpc.js';
 // One UTF-8 JSON-RPC document per private MessagePort frame. There is no
 // window message handler, broadcast channel, network listener or global engine.
 const encode=new TextEncoder(), decode=new TextDecoder();
-const timeoutMs=2000;
+export const MCP_TIMEOUT_MS=2000;
 
 export function installMCP(sim,port,factionId) {
   const receive=createMcpEndpoint(sim,factionId);
@@ -21,11 +21,13 @@ export function installMCP(sim,port,factionId) {
 
 export function connectMCP(port,release) {
   const pending=new Map();
-  let serial=0, closed=false;
+  let serial=0, closed=false, notify;
+  const disconnected=new Promise(resolve=>{notify=resolve;});
   const failure=(code,message)=>Object.assign(new Error(message),{code});
   function stop(reason) {
     if (closed) return;
     closed=true;
+    notify(reason.code);
     port.removeEventListener('message',accept);
     port.removeEventListener('close',close);
     port.close();
@@ -54,7 +56,7 @@ export function connectMCP(port,release) {
   port.start();
   function send(method,params) {
     if (closed) return Promise.reject(failure('CLOSED','副官线路已关闭'));
-    const id=++serial, expiresAt=Date.now()+timeoutMs;
+    const id=++serial, expiresAt=Date.now()+MCP_TIMEOUT_MS;
     const _meta={
       [PREFIX+'protocolVersion']:MCP_VERSION,
       [PREFIX+'clientCapabilities']:{},
@@ -63,7 +65,7 @@ export function connectMCP(port,release) {
     };
     const frame=encode.encode(JSON.stringify({jsonrpc:'2.0',id,method,params:{...params,_meta}}));
     return new Promise((resolve,reject)=>{
-      pending.set(id,{resolve,reject,timer:setTimeout(expire,timeoutMs),expiresAt});
+      pending.set(id,{resolve,reject,timer:setTimeout(expire,MCP_TIMEOUT_MS),expiresAt});
       port.postMessage(frame);
     });
   }
@@ -78,5 +80,5 @@ export function connectMCP(port,release) {
     await ready;
     return send(method,params);
   }
-  return Object.freeze({ready,request,close});
+  return Object.freeze({ready,request,close,disconnected});
 }
