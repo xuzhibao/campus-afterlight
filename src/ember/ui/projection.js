@@ -157,7 +157,8 @@ export function projection(view,nav,factionId) {
     ctx.globalAlpha = strong ? .92 : .52;
     connections(frame,(a,b)=>stroke(ctx,[point(a),point(b)],cyan,strong?2:1));
     ctx.globalAlpha=1;
-    const bars = unitReadouts(rig,frame.entities.units);
+    const buildings=Object.values(frame.entities.structures);
+    const bars = unitReadouts(rig,frame.entities.units,buildings);
     const headerBottom = header.offsetTop+header.offsetHeight;
     for (const block of Object.values(frame.map.barriers)) {
       if (block.lastSeenTick!==frame.meta.tick) continue;
@@ -175,7 +176,6 @@ export function projection(view,nav,factionId) {
         segments(ctx,Math.round(p.x)-20,Math.round(p.y)-2,job.totalTicks-job.remainingTicks,job.totalTicks,cyan,back);
       }
     }
-    const buildings=Object.values(frame.entities.structures);
     const rails=bars.concat(buildings.filter(b=>b.construction).map(b=>{
       const p=overhead(rig,b,2.5);
       return {x:p.x-20,y:p.y,foot:point(b).y};

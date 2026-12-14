@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Group} from 'three';
+import {Group,Matrix4,Vector3} from 'three';
 import {MapLoader} from '../src/ember/core/map-loader.js';
 import {CommandQueue} from '../src/ember/core/command-queue.js';
 import {SimEngine,FIXED_DT} from '../src/ember/core/sim-engine.js';
@@ -62,7 +62,7 @@ function checkPicks(frame,site,worker) {
         const {x,y}=screen(rig,site,h);
         assert.equal(hitTarget(rig,frame,{x:Math.round(x),y:Math.round(y)}).structure?.id,site.id);
       }
-      const bars=unitReadouts(rig,frame.entities.units);
+      const bars=unitReadouts(rig,frame.entities.units,structures);
       const rails=bars.concat({x:screen(rig,site).x-20,y:overhead(rig,site,2.5).y,foot:screen(rig,site).y});
       const labels=Object.values(frame.map.zones).map(z=>{
         const width=(z.node?.name ?? z.name).length*12+12;
@@ -167,6 +167,43 @@ test('the offline crew ticket holds its exact work and makes no promise of deliv
   assert.equal(slip().refund,15);
   orders.remove(item());advance();
   assert.equal(slip(),null);
+});
+
+test('the south-field crew keeps both meter rows off the real scaffold through every bearing and course',()=>{
+  const {post,advance,own,item,view}=start('ironhearth');
+  for (const row of [1520,1536,1552]) {
+    post('turret',pixel(1488,row));advance(60);
+  }
+  post('turret',pixel(1488,1504));
+  for (const ticks of [5,22,25,24]) {
+    advance(ticks);
+    const site=item(), model=own.getObjectByName(site.id);
+    model.updateMatrixWorld(true);
+    const parts=model.children[0];
+    const vertices=[], matrix=new Matrix4();
+    for (let i=0;i<parts.count;i++) {
+      parts.getMatrixAt(i,matrix);
+      for (const x of [-.5,.5]) for (const y of [-.5,.5]) for (const z of [-.5,.5]) {
+        vertices.push(new Vector3(x,y,z).applyMatrix4(matrix).applyMatrix4(parts.matrixWorld).toArray());
+      }
+    }
+    for (const [clientWidth,clientHeight] of [[854,480],[720,405],[1280,720],[1920,1080]]) {
+      const rig=new CameraRig({clientWidth,clientHeight});
+      rig.target=[site.x,3.25,site.z];
+      rig.height=42;rig.setAnglePreset('dimetric');
+      for(let i=0;i<5;i++) {
+        if (i===4) rig.setAnglePreset('north');
+        const points=vertices.map(v=>rig.project(v)), {units,structures}=view().entities;
+        const xs=points.map(v=>v.x), ys=points.map(v=>v.y);
+        const left=Math.min(...xs), right=Math.max(...xs), top=Math.min(...ys), bottom=Math.max(...ys);
+        for (const b of unitReadouts(rig,units,Object.values(structures))) {
+          assert.ok(b.x+41<=left-3 || b.x-1>=right+3 || b.y+6<=top-3 || b.y-7>=bottom+3,
+            clientWidth+' / '+i+' / '+b.unit.id+' crosses the frame');
+        }
+        rig.turnDimetric();
+      }
+    }
+  }
 });
 
 test('a departing observer keeps a fixed silhouette and cannot target, time or cash out a hidden site',()=>{

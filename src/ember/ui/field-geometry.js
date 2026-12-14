@@ -60,19 +60,30 @@ export function contactMarks(units,factionId,project) {
   return {own,hostile};
 }
 
-export function unitReadouts(rig,units) {
+export function unitReadouts(rig,units,buildings=[]) {
   const bars = Object.values(units).filter(unit=>unit.hp>0).map(unit=>{
     const p = overhead(rig,unit,unit.kind==='hero' ? 2.7 : 2.3);
     return {unit,x:Math.round(p.x)-20,y:Math.round(p.y)-5,foot:screen(rig,unit).y};
   });
   // Keep the patient nearest the shared footpoint even once the escort ends.
   // Sort projected rectangles, never actors; each row reserves both meters.
+  // Reserve the full hoist from the first course, so advancing construction
+  // never slides the crew's two rows back and forth over its foundations.
+  const radius=Math.ceil(1.8*rig.canvas.clientHeight/rig.height);
+  const frames=buildings.filter(b=>b.construction).map(b=>{
+    const {x,y}=screen(rig,b);
+    const top=Math.min(y-radius,screen(rig,b,2.8).y);
+    return {left:x-radius-4,right:x+radius+4,low:Math.floor(top)-10,high:Math.ceil(y+radius)+11};
+  });
   const placed = [];
   bars.sort((a,b)=>b.y-a.y || Number(Boolean(a.unit.transport))-Number(Boolean(b.unit.transport)));
   for (const bar of bars) {
-    const column = placed.filter(other=>Math.abs(other.x-bar.x)<42);
-    for (const other of column.sort((a,b)=>b.y-a.y)) {
-      if (Math.abs(other.y-bar.y)<15) bar.y=other.y-15;
+    const column = frames.filter(f=>bar.x+41>f.left && bar.x-1<f.right);
+    for (const other of placed) if (Math.abs(other.x-bar.x)<42) {
+      column.push({low:other.y-15,high:other.y+15});
+    }
+    for (const {low,high} of column.sort((a,b)=>b.high-a.high)) {
+      if (bar.y>low && bar.y<high) bar.y=low;
     }
     placed.push(bar);
   }
