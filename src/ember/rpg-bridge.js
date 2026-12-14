@@ -1,6 +1,7 @@
 import {recoverRoleLedger} from './campus-recovery.js';
 // Gameplay data only: the archive owns all DOM, input, windows and rendering.
 import {MudGame} from '../mud-engine.js';
+import {campusLogbook} from './campus-journal.js';
 import {ITEMS,SKILLS,ACTIVITIES,ROOMS} from '../mud-data.js';
 import {target as scheduleTarget} from '../rpg-schedule.js';
 import {ZONES} from '../expansion-maps.js';
@@ -34,6 +35,9 @@ export class CampusRpgBridge {
    this.defs[id]={...old,name:item.name,desc:item.description,weight:itemWeight(id),icon:icons[id]||old.icon||(item.slot==='armor'?'coat':item.slot==='weapon'?'knife':'scrap'),cat:item.type==='material'||item.type==='key'?'material':item.slot==='armor'?'clothing':item.slot==='weapon'?'tools':item.type==='tool'?'tools':item.type==='consumable'?(item.heal||item.repair?'medicine':id==='book'?'knowledge':'food'):old.cat||'clothing',slot:item.slot==='armor'?'body':item.slot||old.slot,use:old.use||(item.type==='consumable'?'core':undefined)};
   }
  }
+ _role(save,now=Date.now()){
+  return new MudGame({save,now,logbook:campusLogbook(this.world),scheduleGuard:(t,context)=>this.scheduleTargetReason(t,context)});
+ }
  attach(world,{fresh=false}={}){
   this.world=world;const save=fresh?null:world.rpg;let legacy=null;
   if(save&&![1,2].includes(save.version))throw Error('角色档案版本不受支持，请先导出校园存档。');
@@ -45,7 +49,7 @@ export class CampusRpgBridge {
     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(world));
    }
   }
-  this.game=new MudGame({save:recoverRoleLedger(save,world.pz)||legacy,now:Date.now(),scheduleGuard:(t,context)=>this.scheduleTargetReason(t,context)});
+  this.game=this._role(recoverRoleLedger(save,world.pz)||legacy);
   this.storageMounted=new Set();this.elapsed=0;this.revision=0;this.stamp='';this.suspendedSave=null;this.note='';
   if(!save&&!legacy){
    this.capture(world);this.game.state.hp=Math.max(1,world.player.health);this.game.state.energy=world.player.stamina;this.game.state.xp=Math.floor(world.player.xp||0);
@@ -268,7 +272,7 @@ export class CampusRpgBridge {
  prepareDungeonSave(write){
   if(this.field?.active||this.serviceReason())return fail('请先返回校园运动场集结点。');
   const p=SERVICE_POINTS.stadium;if(Math.hypot(this.world.player.x-p.x,this.world.player.z-p.z)>4.5)return fail('尚未抵达副本服务点，未准备或扣票。');
-  this.capture();const now=this.game._time,candidate=new MudGame({save:this.game.exportSave(now),now,scheduleGuard:(t,context)=>this.scheduleTargetReason(t,context)});
+  this.capture();const now=this.game._time,candidate=this._role(this.game.exportSave(now),now);
   if(candidate.state.schedule.status==='running')candidate.pauseSchedule('进入副本，排程进度保留。');
   candidate.state.roomId='stadium';const result=candidate.prepareDungeon();if(!result.ok)return result;
   try{this._commitDungeonRole(candidate,write,true);}catch(error){return fail(error.message);}
@@ -277,7 +281,7 @@ export class CampusRpgBridge {
  commitDungeonSave(save,write){
   const token=this.game.state.pendingDungeon?.token;
   if(this.field?.active&&!this.field.isDungeon||!token||![1,2].includes(save?.version)||save.pendingDungeon||save.journal?.lastDungeon?.token!==token)throw Error('副本结算与当前校园角色不一致，未保存。');
-  const candidate=new MudGame({save,now:save.savedAt,scheduleGuard:(t,context)=>this.scheduleTargetReason(t,context)});
+  const candidate=this._role(save,save.savedAt);
   if(candidate.state.pendingDungeon||candidate.getDungeonReport()?.token!==token)throw Error('副本结算无法恢复，原凭证保留。');
   this._commitDungeonRole(candidate,write);
  }
@@ -311,7 +315,7 @@ export class CampusRpgBridge {
  }
  resume(){
   if(!this.suspendedSave)return false;
-  this.game=new MudGame({save:this.suspendedSave,now:Date.now(),scheduleGuard:(t,context)=>this.scheduleTargetReason(t,context)});this.suspendedSave=null;
+  this.game=this._role(this.suspendedSave);this.suspendedSave=null;
   if(this.locationsReady)this._restoreSchedulePosition();this.refresh();const restored=this.field?.resume();if(restored&&!restored.ok)throw Error(restored.message);this.refresh();this.revision++;return true;
  }
  interrupt(reason='已改为手动行动，排程暂停。'){

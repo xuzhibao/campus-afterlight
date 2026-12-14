@@ -1,4 +1,5 @@
 import {CAMPUS_PLAY} from './edition.js';
+import {recordAction,journalLine} from './campus-journal.js';
 import {NORTH_KEY,NORTH_ROAD,verifyNorthRoad,seedNorth,fitsNorthSlot,northLegs,northPlace,northContext,northAction,northView,makeNorthClock} from './north-watch.js';
 import {northCard,mountNorthOrder} from './north-watch-ui.js';
 import {northActors} from './north-watch-actors.js';
@@ -196,7 +197,7 @@ function handleStorageEvent(event){
 }
 function sound(ok=true){if(!state.options.sound)return;try{ui.sound ||= new(window.AudioContext||window.webkitAudioContext)();const o=ui.sound.createOscillator(),g=ui.sound.createGain();o.frequency.value=ok?510:220;g.gain.setValueAtTime(.022,ui.sound.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ui.sound.currentTime+.08);o.connect(g);g.connect(ui.sound.destination);o.start();o.stop(ui.sound.currentTime+.09)}catch{}}
 function notify(text,error=false){radio.show(text,error)}
-function log(text,error=false){state.logs.unshift({t:new Date().toLocaleTimeString('zh-CN',{hour12:false}),text,error});state.logs=state.logs.slice(0,80);if(ui.windows.log&&!ui.windows.log.classList.contains('hidden'))renderLog();saveSoon()}function say(text,error=false){notify(text,error);log(text,error)}
+function log(text,error=false){recordAction(state,text,error);if(ui.windows.log&&!ui.windows.log.classList.contains('hidden'))renderLog();saveSoon()}function say(text,error=false){notify(text,error);log(text,error)}
 function owner(id){if(id==='bag')return{id:'bag',name:TXT.bag,items:state.bag,capacity:rpg?.capacity()||25,x:state.player.x,z:state.player.z};const c=state.containers.find(c=>c.id===id);return c?.id==='rpg-depot'?{...c,capacity:Infinity}:c}function ownerFor(side){return owner(side==='bag'?'bag':ui.container)}function weight(items){return items.reduce((s,i)=>s+DEFS[i.type].weight*i.qty,0)}function distance(o){return Math.hypot(o.x-state.player.x,o.z-state.player.z)}function accessible(o){return o&&(o.id==='bag'||(o.zone||'campus')===rpg.zone&&distance(o)<=3)}function currentItem(id,side){return ownerFor(side)?.items.find(i=>i.id===id)}function img(icon){return `<img alt="" src="${ICONS[icon]}">`}function formatWeight(x){return x.toFixed(2)+' kg'}function buildingName(b){if(b.name)return b.name;return b.id==='north-admin'?'北区尚学行政主楼':b.id==='central-lab'?'中区联合实验中心':b.id==='west-stadium'?'西区大型综合体育馆':b.type==='dining'?TXT.dining:TXT.dorm+' '+b.id.slice(-2)}
 function renderHotbar(){
  const hb=$('#hotbar');if(!hb||!state?.bag)return;
@@ -790,10 +791,10 @@ function inheritSameWorldNewSurvivor(){
  }
  fresh.options={...state.options};
  state=fresh;
- if(rpg)rpg.attach(state,{fresh:true});
  const pz=ensurePzState(state,LAYOUT.buildings);
  if(tiledWorld)seedTiledActors(pz,tiledWorld);
  pz.dayNumber=keepDays;pz.clockMinutes=keepClock;
+ if(rpg)rpg.attach(state,{fresh:true});
  if(keepDoors)pz.doors=keepDoors;
  if(keepBar)pz.barricades=keepBar;
  if(keepDecals)pz.bloodDecals=keepDecals;
@@ -1765,7 +1766,15 @@ function renderBuildings(){
   if(e.target.dataset.focus)focusBuilding(b);else moveTo(b.entrance[0],b.entrance[2],buildingName(b));
  };
 }
-function renderLog(){const body=ui.windows.log.querySelector('.body'),scroll=body.querySelector('.sheet')?.scrollTop||0;body.innerHTML='<div class="sheet"><div class="sectionlabel">角色记录</div>'+[...rpg.game.state.logs].reverse().map(l=>`<div class="logentry ${l.kind==='danger'?'warning':''}"><time>${esc(new Date(l.time).toLocaleTimeString('zh-CN',{hour12:false}))}</time>${esc(l.text)}</div>`).join('')+'<div class="sectionlabel">场景与操作</div>'+state.logs.map(l=>`<div class="logentry ${l.error?'warning':''}"><time>${esc(l.t)}</time>${esc(l.text)}</div>`).join('')+'</div>';body.querySelector('.sheet').scrollTop=scroll;}
+function renderLog(){
+ const body=ui.windows.log.querySelector('.body'),scroll=body.querySelector('.sheet')?.scrollTop||0;
+ const line=row=>journalLine(state,row,esc);
+ body.innerHTML='<div class="sheet"><div class="sectionlabel">角色记录</div>'+
+  [...rpg.game.state.logs].reverse().map(line).join('')+
+  '<div class="sectionlabel">场景与操作</div>'+state.logs.map(line).join('')+'</div>';
+ body.querySelector('.sheet').scrollTop=scroll;
+ ui.lastJournalEntry=state.logs[0];
+}
 // In-memory preview survives settings re-render; seq only invalidates on new select, clear or cancel.
 const importPreview={seq:0,status:'idle',file:'',bytes:0,result:null,message:'',prepared:null};
 function importSizeText(bytes){return bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB'}
@@ -2676,9 +2685,10 @@ function showStartScreen(){
    state=initialState();
    for(const key of ['volume','sound','resScale','shadows','labels','uiScale','reduceMotion'])if(prefs[key]!==undefined)state.options[key]=prefs[key];
    state.options.difficulty=diff;
-   if(rpg){rpg.attach(state,{fresh:true});}
    const {pz}=applySurvivorClass(state,sClass,LAYOUT.buildings);
-   if(IS_NORTH_WATCH){rpg.game.state.name='周砺';pz.clockMinutes=18*60+48;}
+   if(IS_NORTH_WATCH)pz.clockMinutes=18*60+48;
+   if(rpg)rpg.attach(state,{fresh:true});
+   if(IS_NORTH_WATCH)rpg.game.state.name='周砺';
    if(tiledWorld)seedTiledActors(pz,tiledWorld);
    if(sClass==='medic'){state.bag.push(stack('medkit',1));}
    else if(sClass==='mechanic'){state.bag.push(stack('wrench',1,92),stack('scrap',4));}
@@ -3460,6 +3470,7 @@ function tick(now){
   if(!paused&&field.active&&now-lastFieldSave>5000){lastFieldSave=now;saveSoon();}
   if(now-lastStats>220){
    if(paused)syncFolioPulses();
+   if(tiledWorld&&ui.lastJournalEntry!==state.logs[0]&&!ui.windows.log.classList.contains('hidden'))renderLog();
    updateHUD();renderHotbar();updateQueue();
    if($('#start-screen')?.classList.contains('hidden'))renderQuestTracker();
    if(field.isDungeon&&ui.charTab==='health'&&!ui.windows.character.classList.contains('hidden'))renderCharacter();

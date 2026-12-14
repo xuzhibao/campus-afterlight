@@ -12,6 +12,8 @@
 
 
 import { getCraftRecipes, getLootTables } from './data-loader.js';
+import { formatPzClock, recordSurvival } from './campus-journal.js';
+export { formatPzClock };
 
 export const SURVIVOR_CLASSES = {
   medic: { id: "medic", name: "校医院实习生", desc: "急救 +2 级 · 携急救包 | 负面：神经紧绷（恐慌 +25%）", dodgeSta: 16, speedMult: 1.0, craftTimeMult: 1.0, healBonus: 12, noiseMult: 1.0, needsMult: 1.0, panicMult: 1.25, negativeTrait: "nervous" },
@@ -496,14 +498,6 @@ export function grantSkillXp(state, skillId, amount = 10) {
     leveled = true;
   }
   return { level: sk.level, xp: sk.xp, leveled };
-}
-
-export function formatPzClock(pz) {
-  const mins = Math.floor(pz?.clockMinutes ?? (16 * 60 + 42)) % 1440;
-  const hh = String(Math.floor(mins / 60)).padStart(2, '0');
-  const mm = String(mins % 60).padStart(2, '0');
-  const isNight = mins >= 20 * 60 || mins < 6 * 60;
-  return { timeStr: `${hh}:${mm}`, isNight, dayNumber: pz?.dayNumber || 7 };
 }
 
 export function getNightGameplayMods(state) {
@@ -999,7 +993,7 @@ export function advanceDailyTimePressure(state, daysAdvanced = 1) {
     (degradedMeds > 0 ? `；${degradedMeds} 份药品过期效用减半` : '') + '。';
   pz.dailyNotice = notice;
   if (Array.isArray(state.logs)) {
-    state.logs.unshift({ at: Date.now(), text: notice });
+    recordSurvival(state, notice);
     if (state.logs.length > 80) state.logs.length = 80;
   }
   return { ok: true, day: mods.day, escalation: mods.escalation, spoiledFood, degradedMeds, message: notice };
@@ -1015,14 +1009,14 @@ export function triggerUtilityOutage(state, kind = 'power') {
     pz.powerGrid = 'outage';
     pz.powerOut = true;
     pz.metaEvent = { kind: 'power_outage', label: '⚡ 安全屋停电（夜间极暗 · 食物加速腐坏 · 需电池+废料修复）', timer: 30 };
-    if (Array.isArray(state.logs)) state.logs.unshift({ at: Date.now(), text: '【停电事件】安全屋发电机燃料耗尽，照明中断且食物腐坏加速，需消耗通用电池×1 + 金属废料×1 修复。' });
+    recordSurvival(state, '【停电事件】安全屋发电机燃料耗尽，照明中断且食物腐坏加速，需消耗通用电池×1 + 金属废料×1 修复。');
     return { ok: true, kind: 'power', powerOutage: true };
   }
   sh.waterReserve = 0;
   sh.waterOutage = true;
   pz.waterGrid = 'dry';
   pz.metaEvent = { kind: 'water_outage', label: '🚰 安全屋停水（净水与水池中断 · 需废料修复管路）', timer: 30 };
-  if (Array.isArray(state.logs)) state.logs.unshift({ at: Date.now(), text: '【停水事件】安全屋储水耗尽、管路干涸，室内净水与灌水暂停，需消耗金属废料×2 修复。' });
+  recordSurvival(state, '【停水事件】安全屋储水耗尽、管路干涸，室内净水与灌水暂停，需消耗金属废料×2 修复。');
   return { ok: true, kind: 'water', waterOutage: true };
 }
 
@@ -1064,8 +1058,8 @@ export function consumeSafehouseDaily(state, days = 1) {
   if (sh.generatorFuel <= 0 && !sh.powerOutage) triggerUtilityOutage(state, 'power');
   if (sh.waterReserve <= 0 && !sh.waterOutage) triggerUtilityOutage(state, 'water');
   const shortage = sh.waterReserve <= 0 || sh.foodReserve <= 0 || sh.generatorFuel <= 0;
-  if (shortage && Array.isArray(state.logs)) {
-    state.logs.unshift({ at: Date.now(), text: `【安全屋告急】储水 ${sh.waterReserve}% / 储粮 ${sh.foodReserve}% / 发电燃料 ${sh.generatorFuel}%，请尽快补给修复！` });
+  if (shortage) {
+    recordSurvival(state, `【安全屋告急】储水 ${sh.waterReserve}% / 储粮 ${sh.foodReserve}% / 发电燃料 ${sh.generatorFuel}%，请尽快补给修复！`);
   }
   return { ok: true, waterReserve: sh.waterReserve, foodReserve: sh.foodReserve, generatorFuel: sh.generatorFuel, powerOutage: !!sh.powerOutage, waterOutage: !!sh.waterOutage, shortage };
 }
@@ -1123,9 +1117,7 @@ export function advanceNpcQuestScavenge(state, delta = 1) {
   if (q.scavengeCount >= q.scavengeTarget) {
     q.step = 2;
     advanced = true;
-    if (Array.isArray(state.logs)) {
-      state.logs.unshift({ at: Date.now(), text: '【委托推进】已完成林澈委托第 1 步（搜刮 3 次），请在白天向林澈交付补给！' });
-    }
+    recordSurvival(state, '【委托推进】已完成林澈委托第 1 步（搜刮 3 次），请在白天向林澈交付补给！');
   }
   return { ok: true, quest: q, advanced };
 }
@@ -1144,9 +1136,7 @@ export function deliverNpcQuestSupply(state, consumeItemFn, grantRewardFn) {
   q.completed = true;
   q.step = 3;
   adjustFactionReputation(state, 'camp', 20, '完成林澈补给委托链');
-  if (Array.isArray(state.logs)) {
-    state.logs.unshift({ at: Date.now(), text: '【委托完成】已向林澈交付补给，获得小型急救包×1、金属废料×3 与营地声望 +20！' });
-  }
+  recordSurvival(state, '【委托完成】已向林澈交付补给，获得小型急救包×1、金属废料×3 与营地声望 +20！');
   return { ok: true, quest: q, message: '已向林澈交付补给，委托链全部完成！获得小型急救包×1、金属废料×3（营地声望 +20）。' };
 }
 
@@ -1191,9 +1181,7 @@ export function migrateCampusHordes(state, days = 1) {
     shiftedCount++;
   }
   pz.worldMigration = { zoneId: zone.id, zoneName: zone.name, lastMigratedDay: day, shiftedCount };
-  if (Array.isArray(state.logs)) {
-    state.logs.unshift({ at: Date.now(), text: `【尸群迁徙】封锁第 ${day} 日，校区 ${shiftedCount} 只感染体正缓慢向「${zone.name}」方向聚集。` });
-  }
+  recordSurvival(state, `【尸群迁徙】封锁第 ${day} 日，校区 ${shiftedCount} 只感染体正缓慢向「${zone.name}」方向聚集。`);
   return { ok: true, ...pz.worldMigration };
 }
 
@@ -1204,8 +1192,8 @@ export function adjustFactionReputation(state, factionId = 'camp', delta = 0, re
   const prev = pz.factionRep[factionId] ?? 0;
   const next = Math.max(-100, Math.min(100, prev + delta));
   pz.factionRep[factionId] = next;
-  if (reason && Array.isArray(state.logs)) {
-    state.logs.unshift({ at: Date.now(), text: `【阵营声望】${factionId === 'camp' ? '校园营地' : factionId}声望 ${delta >= 0 ? '+' : ''}${delta}（当前 ${next}，原因：${reason}）。` });
+  if (reason) {
+    recordSurvival(state, `【阵营声望】${factionId === 'camp' ? '校园营地' : factionId}声望 ${delta >= 0 ? '+' : ''}${delta}（当前 ${next}，原因：${reason}）。`);
   }
   return { ok: true, factionId, prev, value: next };
 }

@@ -8,6 +8,7 @@
 // restored fields and before offline rewards and the trailing rescue step, so
 // it compares the exact normalization the loader applies.
 import {MudGame} from '../mud-engine.js';
+import {campusLogbook} from './campus-journal.js';
 import {ITEMS,SKILLS} from '../mud-data.js';
 import {validateGear} from '../rpg-loot.js';
 import {STORAGE_SEEDS} from '../rpg-storage.js';
@@ -26,7 +27,7 @@ const SKILL_IDS = new Set(SKILLS.map(skill => skill.id));
 const GEAR_KEYS = new Set(['uid','baseId','quality','affixes','enhance','durability','maxDurability']);
 const SESSION_KEYS = new Set(['offlineEfficiency','supplyBlockedReason','offlineActions']);
 const SESSION_ACTION_KEYS = new Set(['combat','recovery','rest']);
-const LOG_KEYS = new Set(['id','time','text','kind']);
+const LOG_KEYS = new Set(['id','time','text','kind','t']);
 const REPORT_KEYS = new Set(['seconds','cycles','actions','supplySpent','efficiency','safeRecovery','fallbackReason','supplyBlockedReason','summary','reason','gains']);
 const REPORT_ACTIONS = new Set(['combat','recovery','rest']);
 const REPORT_ITEM_MAPS = new Set(['items','carriedItems','depotItems','uncollectedItems']);
@@ -95,6 +96,7 @@ function auditRestore(save, state) {
         if (from.text.length > 300) gap('log-text-truncated', '日志文本超过 300 字，载入时被截断。', at + '.text');
         else gap('log-changed', '日志文本在载入时被改写。', at + '.text');
       }
+      if (has(from,'t') && from.t !== to.t) gap('log-stamp-dropped', '日志班次时刻无法原样保存。', at + '.t');
       if (from.time !== undefined && from.time !== to.time) warn('log-time-normalized', '日志时间在载入时按原数值规则规范化。', at + '.time');
       if (from.kind !== undefined && from.kind !== to.kind) warn('log-kind-normalized', '日志类型在载入时按原枚举规则规范化。', at + '.kind');
       if (from.id !== undefined && from.id !== to.id) warn('log-id-renumbered', '日志 ID 由原引擎重新编号，其余字段按路径保留。', at + '.id');
@@ -463,6 +465,7 @@ export function prepareCampusRestore(parsed, {now = Date.now()} = {}) {
   try {
     game = new MudGame({
       save: clone(world.rpg),
+      logbook: campusLogbook(world),
       now,
       scheduleGuard: campusScheduleGuard,
       onBeforeOffline: ({save, state}) => {

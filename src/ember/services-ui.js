@@ -1,3 +1,4 @@
+import {journalLine} from './campus-journal.js';
 import {ITEMS,ROOMS,SKILLS,ACTIVITIES,RECIPES,QUESTS} from '../mud-data.js';
 import {FACILITIES,SPECIALIZATIONS,DISPATCHES} from '../rpg-systems.js';
 import {QUALITIES} from '../rpg-loot.js';
@@ -278,7 +279,7 @@ export class CampusServicesUI {
    if(!gearCollection.length)html+='<p class="muted">尚未收录任何武装图鉴。</p>';
    else for(const entry of gearCollection)html+=this.row(entry.name,'型号 '+entry.id+' · '+(entry.discovered===true?'已收录图鉴':'尚未寻获'));
    html+='<div class="sectionlabel">近期电台与行动手记</div>';
-   for(const entry of [...s.logs].reverse().slice(0,25))html+='<div class="logentry"><time>'+e(new Date(entry.time).toLocaleTimeString('zh-CN',{hour12:false}))+'</time>'+e(entry.text)+'</div>';
+   for(const entry of [...s.logs].reverse().slice(0,25))html+=journalLine(this.bridge.world,entry,e);
   }
   this.element.innerHTML='<div class="tabs">'+tabs.map(([id,name])=>'<button data-rpg-tab="'+id+'" class="'+(id===this.tab?'active':'')+'">'+e(name)+'</button>').join('')+'</div><div class="sheet"><div class="weightline"><span>'+e(s.name)+' · 生存等级 Lv.'+s.level+'</span><b>配给券 '+s.credits+' / 营地声望 '+s.reputation+'</b></div>'+(this.bridge.inventoryReason()?'<p class="warning">'+e(this.bridge.inventoryReason())+'</p>':'')+html+'</div>';
   this.element.querySelector('.sheet').scrollTop=previous;

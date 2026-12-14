@@ -14,7 +14,7 @@ export function ensureDungeonRun(game, storage, now = Date.now()) {
 export function settleDungeonReturn(game, storage, now = Date.now()) {
   const incoming = readJSON(storage, RESULT_KEY);
   if (!incoming) return { ok: false, empty: true, game };
-  const candidate = new MudGame({ save: { ...structuredClone(game.state), savedAt: now }, now });
+  const candidate = new MudGame({ save: { ...structuredClone(game.state), savedAt: now }, now, logbook: game.logbook });
   const result = candidate.resolveDungeon(incoming);
   if (!result.ok) return { ...result, game };
   if (!writeJSON(storage, SAVE_KEY, { ...(readJSON(storage, SAVE_KEY) || {}), ...candidate.exportSave(now) })) return { ok: false, game, message: '副本结算尚未保存，请释放存储空间后重新载入；凭证和进度已保留。' };

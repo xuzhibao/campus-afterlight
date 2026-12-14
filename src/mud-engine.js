@@ -42,18 +42,22 @@ function fresh(now, seed) {
   };
 }
 
+export const MUD_DEPARTURE = '传送已启动。副本期间主城挂机暂停。';
+export const MUD_WELCOME = '欢迎回到校园。与主城 NPC 交谈、训练和补给，再通过传送点前往危险区。';
+
 export class MudGame {
-  constructor({ save = null, now = Date.now(), seed = 20261004, scheduleGuard = null, onBeforeOffline = null } = {}) {
+  constructor({ save = null, now = Date.now(), seed = 20261004, scheduleGuard = null, onBeforeOffline = null, logbook = null } = {}) {
     now = numeric(now, Date.now(), 0, 1e15);
     // Renderer capability guard: return an unavailable reason, or an empty string.
     this._scheduleGuard = typeof scheduleGuard === 'function' ? scheduleGuard : null;
     this._onBeforeOffline = typeof onBeforeOffline === 'function' ? onBeforeOffline : null;
     this._time = now;
     this._logId = 0;
+    this.logbook = logbook;
     this.state = fresh(now, seed);this.state.market=createMarket(now);
     if (typeof save === 'string') { try { save = JSON.parse(save); } catch { save = null; } }
     if (validObject(save) && [1, 2].includes(save.version)) this._load(save, now);
-    if (!this.state.logs.length) this.log('欢迎回到校园。与主城 NPC 交谈、训练和补给，再通过传送点前往危险区。', 'system');
+    if (!this.state.logs.length) this.log(logbook?.welcome ?? MUD_WELCOME, 'system');
   }
 
   _load(save, now) {
@@ -89,7 +93,7 @@ export class MudGame {
     s.trainingSkill = SKILLS.some(k => k.id === save.trainingSkill) ? save.trainingSkill : 'survival';
     s.clock = numeric(save.clock, 0, 0, 1e12); s.rng = integer(save.rng, s.rng, 1, 4294967295);
     s.cooldowns.heal = numeric(save.cooldowns?.heal, 0, 0, 5); s.cooldowns.dungeon = numeric(save.cooldowns?.dungeon, 0, 0, 120);
-    if (Array.isArray(save.logs)) s.logs = save.logs.slice(-100).filter(l => validObject(l) && typeof l.text === 'string').map(l => ({ id: ++this._logId, time: numeric(l.time, now, 0, 1e15), text: l.text.slice(0, 300), kind: ['system', 'success', 'combat', 'danger', 'loot', 'info'].includes(l.kind) ? l.kind : 'info' }));
+    if (Array.isArray(save.logs)) s.logs = save.logs.slice(-100).filter(l => validObject(l) && typeof l.text === 'string').map(l => ({ id: ++this._logId, time: numeric(l.time, now, 0, 1e15), ...(typeof l.t === 'string' && l.t.length <= 64 ? { t: l.t } : {}), text: l.text.slice(0, 300), kind: ['system', 'success', 'combat', 'danger', 'loot', 'info'].includes(l.kind) ? l.kind : 'info' }));
     const pending = save.pendingDungeon;
     if (validObject(pending) && typeof pending.token === 'string' && /^echo-[a-z0-9-]{6,80}$/.test(pending.token)) s.pendingDungeon = { token: pending.token, startedAt: numeric(pending.startedAt, now, 0, 1e15), startClock: numeric(pending.startClock, s.clock, 0, 1e12), roomId: 'stadium' , gearUids: Array.isArray(pending.gearUids) ? [...new Set(pending.gearUids.filter(uid => s.gearBag.some(g => g.uid === uid)))].slice(0, 2) : Object.values(s.equippedGear).filter(Boolean) };
     if(s.pendingDungeon&&s.schedule.status==='running')Schedule.pause(this,'副本进行中，排程已暂停。');
@@ -171,7 +175,12 @@ export class MudGame {
   }
 
   _random() { let x = this.state.rng; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; this.state.rng = x >>> 0 || 1; return this.state.rng / 4294967296; }
-  log(text, kind = 'info') { this.state.logs.push({ id: ++this._logId, time: this._time, text: String(text).slice(0, 300), kind }); if (this.state.logs.length > 100) this.state.logs.splice(0, this.state.logs.length - 100); }
+  log(text, kind = 'info') {
+    const entry = { id: ++this._logId, time: this._time, text: String(text).slice(0, 300), kind };
+    if (this.logbook) entry.t = this.logbook.stamp();
+    this.state.logs.push(entry);
+    if (this.state.logs.length > 100) this.state.logs.splice(0, this.state.logs.length - 100);
+  }
   _result(ok, message, extra = {}) { if (ok) this.log(message, 'success'); return { ok, message, ...extra }; }
   _blocked() { return this.state.pendingDungeon ? { ok: false, message: '副本进行中，请先撤离或完成副本。' } : null; }
   _add(id, count) { return receiveItem(this,id,count); }
@@ -433,7 +442,7 @@ export class MudGame {
     this._remove('access', 1); s.activity = null; s.cooldowns.dungeon = 120;
     const token = `echo-${Math.floor(this._time).toString(36)}-${Math.floor(this._random() * 4294967295).toString(36)}`;
     s.pendingDungeon = { token, startedAt: this._time, startClock: s.clock, roomId: 'stadium', gearUids: Object.values(s.equippedGear).filter(Boolean) };
-    return this._result(true, '传送已启动。副本期间主城挂机暂停。', { token });
+    return this._result(true, this.logbook?.departure ?? MUD_DEPARTURE, { token });
   }
   resolveDungeon({ token, won, kills = 0, time = 0, hp, outcome } = {}) {
     const s = this.state;
