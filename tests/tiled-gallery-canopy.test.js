@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {makeGalleryCanopy} from '../src/ember/tiled-look-gallery-canopy.js';
+import {makeTiledContactField} from '../src/ember/tiled-light.js';
+import {makeGalleryCanopy,makeNorthGalleryCanopy} from '../src/ember/tiled-look-gallery-canopy.js';
 import {makeBox,mapLayerVisible,receivesLocalTrace} from '../src/ember/renderer.js';
 import {worldFromPixel,pixelFromWorld,prepareTiledWorld,tiledNavClass,tiledFootFree,buildTiledModel,SLOW} from '../src/ember/tiled-campus.js';
 
@@ -10,9 +11,11 @@ const manifest=read('r277-world'),world=prepareTiledWorld(manifest,read('buildin
 const {sprites,pages}=read('sprites'),images=Object.fromEntries(pages.map(p=>[p.file,{width:p.size[0],height:p.size[1]}]));
 const grove=parts=>makeGalleryCanopy(worldFromPixel,parts,images);
 const {item,groups,contacts}=grove(sprites);
+const upper=parts=>makeNorthGalleryCanopy(worldFromPixel,parts,images);
+const north=upper(sprites);
 const cuts=sprites.filter(p=>p.sourceComponent===item.sourceComponent);
 
-test('only the surveyed centre cut of layer-3 canopy 117 leaves the old camera-facing atlas',()=>{
+test('the centre cut of layer-3 canopy 117 remains independent of its neighbours',()=>{
   assert.deepEqual(cuts.map(s=>s.id),[1,2,3].map(i=>'canopy-component-117-part-'+i));
   assert.equal(item,cuts[1]);
   assert.equal(item.sourceRgbaSha256,'6c8634acfa829e8e7a9d8741785afdc05bc25e689bb8de6e72f74875d3449d6b');
@@ -22,7 +25,33 @@ test('only the surveyed centre cut of layer-3 canopy 117 leaves the old camera-f
     assert.equal(grove([{...item,...patch}]),undefined);
 });
 
-test('three closed crowns use the original UV cut, retain the player trace and never enter an adjacent strip',()=>{
+test('the north fork uses exactly the original north strip and two visible stems',()=>{
+  assert.equal(north.item,cuts[0]);
+  assert.equal(north.item.sourceRgbaSha256,'88dfe6bb2da2e55ee50d85ebb188c54dfb8e0d93b466e9a445ea55f4d240e70d');
+  assert.deepEqual(north.item.crop,[403,305,29,72]);
+  assert.deepEqual(north.item.pixelRect,[1947,1307,29,72]);
+  assert.equal(upper(sprites.filter(s=>s!==north.item)),undefined);
+  for(const patch of [{sourceLayerId:4},{id:'copy'},{role:'prop'},{pixelRect:[1947,1308,29,72]},{crop:item.crop},{footPx:[1960,1379]}])
+    assert.equal(upper([{...north.item,...patch}]),undefined);
+  assert.deepEqual(north.contacts.map(s=>s.footPx),[[1956.5,1331.5],[1957.5,1376.5]]);
+  for(const s of north.contacts){
+    const pt=worldFromPixel(...s.footPx);
+    assert.equal(tiledNavClass(world.nav,...pt),SLOW);
+    assert.ok(tiledFootFree(world.nav,...pt));
+  }
+  const field=parts=>makeTiledContactField(world,parts,worldFromPixel);
+  const old=field([north.item]),now=field(north.contacts);
+  let changes=0;
+  for(let i=0;i<old.rgba.length;i+=4)if(old.rgba[i]!==now.rgba[i]){
+    const a=i/4%now.width*8+4,b=Math.floor(i/4/now.width)*8+4;
+    assert.ok([north.item,...north.contacts].some(({footPx:[x,z]})=>Math.hypot(a-x,b-z)<13));
+    changes++;
+  }
+  assert.ok(changes>0);
+});
+
+for(const section of [{item,groups},north])test(section.item.id+': closed shells stay in their source strip, with player trace and no new targets',()=>{
+  const {item,groups}=section,[left,top,w,hgt]=item.pixelRect,[u0,v0]=item.crop;
   assert.equal(groups.length,2);
   for(const g of groups){
     assert.equal(g.tiledAsset,item.file);
@@ -34,10 +63,10 @@ test('three closed crowns use the original UV cut, retain the player trace and n
     const edges=new Map();
     for(let i=0;i<g.pos.length;i+=3){
       const [x,h,z]=g.pos.subarray(i,i+3),[a,b]=pixelFromWorld(x,z);
-      assert.ok(a>=1945&&a<1978&&b>=1379&&b<1451&&h>=3&&h<9.64);
+      assert.ok(a>=left&&a<left+w&&b>=top&&b<top+hgt&&h>=3&&h<9.64);
       if(h<=5)assert.equal(tiledNavClass(world.nav,x,z),SLOW);
       const u=g.uv[i/3*2]*1024,v=g.uv[i/3*2+1]*1024;
-      assert.ok(u>=208&&u<241&&v>=305&&v<377);
+      assert.ok(u>=u0&&u<u0+w&&v>=v0&&v<v0+hgt);
     }
     for(let i=0;i<g.idx.length;i+=3){
       const tri=[...g.idx.subarray(i,i+3)].map(j=>g.pos.subarray(j*3,j*3+3).join(':'));
@@ -51,12 +80,24 @@ test('three closed crowns use the original UV cut, retain the player trace and n
   }
 });
 
-test('only three local sockets replace the old single contact; all original ground orders remain valid',()=>{
+test('the two cuts share a single tinted crown bin; centre contacts and all original ground orders remain valid',()=>{
   const build=parts=>buildTiledModel(world,images,makeBox,{sprites:parts});
   const before=build(sprites.map(p=>p===item?{...p,sourceComponent:'archived'}:p)),after=build(sprites);
   const cards=model=>model.groups.filter(g=>g.billboard).reduce((sum,g)=>sum+g.idx.length/6,0);
   assert.equal(cards(before)-cards(after),1);
   assert.equal(after.sourceSpriteCount,668);
+  const canopy=model=>model.groups.filter(g=>g.name==='r277-gallery-crowns');
+  assert.equal(canopy(after).length,1);
+  const [batch]=canopy(after);
+  assert.equal(batch.tiledTextureMode,3);
+  assert.equal(batch.pos.length,batch.color.length);
+  const leaves=list=>list.find(g=>g.name==='r277-gallery-crowns');
+  for(const key of ['pos','normal','uv','color']){
+    const centre=leaves(groups)[key],upper=leaves(north.groups)[key];
+    assert.deepEqual(batch[key].subarray(0,centre.length),centre);
+    assert.deepEqual(batch[key].subarray(centre.length),upper);
+    assert.deepEqual(canopy(before)[0][key],upper);
+  }
   assert.deepEqual(before.groups.filter(g=>g.tiledView==='north'),after.groups.filter(g=>g.tiledView==='north'));
   assert.deepEqual(contacts.map(s=>s.footPx),[[1958.5,1397.5],[1958.5,1423.5],[1957.5,1450.5]]);
   for(const c of [item,...contacts])assert.ok(tiledFootFree(world.nav,...worldFromPixel(...c.footPx)));

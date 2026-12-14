@@ -7,7 +7,7 @@ import {makeNorthWatch} from './tiled-look-north-watch.js';
 import {makeNorthTeaching,NORTH_TEACHING_IDS} from './tiled-look-north-teaching.js';
 import {makeEastBanners} from './tiled-look-east-banners.js';
 import {makeEastExhibits} from './tiled-look-east-exhibits.js';
-import {makeGalleryCanopy} from './tiled-look-gallery-canopy.js';
+import {makeGalleryCanopy,makeNorthGalleryCanopy} from './tiled-look-gallery-canopy.js';
 import {makeGalleryWindfall} from './tiled-look-gallery-windfall.js';
 import {makeYardWrecks} from './tiled-look-yard-wrecks.js';
 import {makeWestCommand,WEST_DUTY_FLOOR} from './tiled-look-west-command.js';
@@ -394,14 +394,18 @@ function combineMeshes(groups){
     const g=list[0],vertices=list.reduce((s,e)=>s+e.pos.length/3,0),indices=list.reduce((s,e)=>s+e.idx.length,0);
     const p=new Float32Array(vertices*3),n=new Float32Array(vertices*3),uv=new Float32Array(vertices*2),
       billboard=g.billboard?new Float32Array(vertices):undefined,idx=new Uint32Array(indices);
+    // Mode 3 multiplies the atlas by a linear colour at every vertex.
+    // The two gallery cuts share a bin; preserve both arrays in vertex order.
+    const color=g.tiledTextureMode===3?new Float32Array(vertices*3):g.color;
     let v=0,i=0;
     for(const item of list){
+      if(g.tiledTextureMode===3)color.set(item.color,v*3);
       p.set(item.pos,v*3);n.set(item.normal,v*3);uv.set(item.uv,v*2);
       if(billboard)billboard.set(item.billboard,v);
       for(const loc of item.idx)idx[i++]=loc+v;
       v+=item.pos.length/3;
     }
-    result.push({...g,pos:p,normal:n,uv,billboard,idx,...structureTags(list,item=>item.idx.length,item=>item.tiledStructure)});
+    result.push({...g,pos:p,normal:n,uv,billboard,idx,color,...structureTags(list,item=>item.idx.length,item=>item.tiledStructure)});
   }
   return result;
 }
@@ -463,11 +467,14 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const banners=makeEastBanners(worldFromPixel,northAsset,options.sprites??[],assets);
   groups.push(...exhibits.groups,...banners.groups);
   const gallery=makeGalleryPicker([...exhibits.fixtures,...banners.fixtures]);
-  const grove=makeGalleryCanopy(worldFromPixel,options.sprites??[],assets);
-  if(grove)groups.push(...grove.groups);
+  const planted=new Map();
+  for(const makeGrove of [makeGalleryCanopy,makeNorthGalleryCanopy]){
+    const grove=makeGrove(worldFromPixel,options.sprites??[],assets);
+    if(grove){groups.push(...grove.groups);planted.set(grove.item,grove.contacts);}
+  }
   const crowns=(options.sprites??[]).flatMap(eastTreeCrowns);
   for(const item of crowns){
-    if(item===grove?.item||item===windfall?.item||exhibits.lifted.has(item)||banners.lifted.has(item)||yard?.lifted.has(item)||command?.lifted.has(item)||assets[STAND_A_ART]&&liftedStandAProp(item))continue;
+    if(planted.has(item)||item===windfall?.item||exhibits.lifted.has(item)||banners.lifted.has(item)||yard?.lifted.has(item)||command?.lifted.has(item)||assets[STAND_A_ART]&&liftedStandAProp(item))continue;
     const bitmap=assets[item.file];if(assets[STAND_B_ART]&&isWestStandCase(item))continue;
     if(bitmap&&!replacedStationSprites.has(item.id)&&!r53RoofPlanMark(item))groups.push(scenery(item,bitmap));
   }
@@ -482,7 +489,7 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   const [x0,z0,x1,z1]=world.bounds;
   const [a,b,c,d]=TILED_DISTRIBUTION_POWER.receiver.pavingBoundsPx;
   const gridReceiver=[...worldFromPixel(a,b),...worldFromPixel(c,d)];
-  const contacts=grove?options.sprites.flatMap(item=>item===grove.item?grove.contacts:[item]):options.sprites??[];
+  const contacts=(options.sprites??[]).flatMap(item=>planted.get(item)??[item]);
   const tiledLook={raised,gallery,gridReceiver,contact:makeTiledContactField(world,contacts,worldFromPixel,!!assets[STAND_B_ART],!!assets[STAND_A_ART],[...(command?.feet??[]),...(yard?.feet??[]),...exhibits.feet,...banners.feet,...(windfall?.feet??[])]),
     details:reliefPatches(options.look,assets,worldFromPixel),weather:facadeWeather(options.look,assets)};
   const paving=makeDormCourtPaving(worldFromPixel,art.ground);
