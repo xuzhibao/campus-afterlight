@@ -29,7 +29,7 @@ function reinforce(frame,id,survey,nav,base,threat,stats) {
 // survey, never WorldState. Last-seen buildings are not evidence of an attack.
 export function caretakerPlan(frame,id,survey) {
   const side=frame.factions[id],duty=side?.presence;
-  if(frame.meta.paused || Object.keys(frame.factions).length!==1 ||
+  if(!frame.meta.started || frame.meta.frozen || frame.meta.paused || Object.keys(frame.factions).length!==1 ||
      duty?.online!==false || !Number.isSafeInteger(duty.offlineTick)) return null;
   const elapsed=frame.meta.tick-duty.offlineTick;
   if(elapsed<0) return null;
@@ -49,7 +49,8 @@ export function caretakerPlan(frame,id,survey) {
   const engineer=available.find(u=>u.kind==='engineer' && !engineerAssignment(frame,u.id));
   const own=Object.values(frame.entities.structures).filter(s=>s.factionId===id && s.hp>0);
   const stats=blueprintStats(BLUEPRINTS.standards.turret);
-  const threat=units.filter(u=>side.diplomacy[u.factionId]==='hostile' && clear(nav,base,u,stats.range))
+  const hostiles=units.filter(u=>side.diplomacy[u.factionId]==='hostile');
+  const threat=hostiles.filter(u=>clear(nav,base,u,stats.range))
     .sort((a,b)=>metres(base,a)-metres(base,b))[0];
 
   // Leave enough uncommitted stock for the returning player to place a
@@ -62,15 +63,16 @@ export function caretakerPlan(frame,id,survey) {
     if(!threat) {
       const damaged=own.filter(b=>!b.construction && !b.retrofit && b.hp<b.maxHp && metres(b,base)<=stats.range)
         .sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp);
-      const repair=damaged.find(b=>route(nav,feet(engineer),feet(b)));
+      const repair=damaged.find(b=>!hostiles.some(enemy=>clear(nav,b,enemy,stats.range)) &&
+        route(nav,feet(engineer),feet(b)));
       if(repair) return order(engineer,'repair',{targetId:repair.id});
     }
   }
 
   // Hold the last *observed point*, never chase a mobile id into shroud.
   // Posted guards already in reach engage using the normal combat tick.
-  const patrol=threat ? available.find(u=>u.kind==='vanguard' || u.kind==='hero') : guard;
   const goal=threat??base;
-  if(!patrol || clear(nav,patrol,goal,patrol.range) || !route(nav,feet(patrol),feet(goal))) return null;
-  return order(patrol,'attack_move',{targetPos:position(goal)});
+  const patrol=[guard,threat && available.find(u=>u.kind==='hero')].find(u=>u &&
+    !clear(nav,u,goal,u.range) && route(nav,feet(u),feet(goal)));
+  return patrol ? order(patrol,'attack_move',{targetPos:position(goal)}) : null;
 }
