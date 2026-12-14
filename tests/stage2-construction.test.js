@@ -240,3 +240,157 @@ test('same tick enemy engineers contest a real visible footprint: one charge, no
   }
   assert.deepEqual(race(false),race(true));
 });
+
+test('restoring capacity midway keeps all work earned at 60% speed; only the remaining half is accelerated',()=>{
+  for(const upgrade of [false,true]) {
+    const {ready,send,step,build,at,view,ledger}=deploy();
+    const first=ready(0); ready(1); ready(2);
+    build(3);
+    const [{structureId}]=step();
+    step(49);
+    assert.equal(view().meta.tick,230);
+    assert.equal(at(structureId).construction.progress,.5);
+    if (upgrade) send('ALLOCATE_BEACON',high);
+    else send('DEMOLISH_STRUCTURE',{structureId:first});
+    assert.ok(step()[0].ok);
+    const remaining=upgrade?24:29;
+    assert.equal(at(structureId).construction.remainingTicks,remaining);
+    step(remaining-1);
+    assert.equal(at(structureId).construction.remainingTicks,1);
+    step();
+    assert.equal(at(structureId).powered,true);
+    assert.equal(view().meta.tick,upgrade?255:260);
+    assert.equal(ledger().scrap,upgrade?20:50);
+  }
+});
+
+test('capturing the distribution hub reconnects the same western worksite without a second charge',()=>{
+  for(const industrial of [true,false]) {
+    const {build,send,step,at,view,ledger}=deploy(band,config,true);
+    build(pos(1158,956));
+    if (industrial) send('ALLOCATE_BEACON',high);
+    const [{structureId}]=step();
+    step(14);
+    const site=()=>at(structureId);
+    assert.equal(site().construction.progress,industrial ? .3 : .25);
+    send('DEMOLISH_STRUCTURE',{structureId:'freeband-relay'});
+    assert.equal(step()[0].refund,15);
+    send('UNIT_ORDER',{unitIds:['freeband-hero'],order:'capture',targetId:'distribution'});
+    step(145);
+    assert.equal(view().meta.tick,161);
+    assert.equal(site().construction.progress,industrial ? .3 : .25);
+    assert.equal(site().construction.stalled,'NO_LINK');
+    assert.equal(ledger().powerUsed,0);
+    step();
+    assert.equal(site().construction.linkId,'zone:distribution');
+    assert.equal(site().construction.remainingTicks,industrial?34:44);
+    step(industrial?34:44);
+    assert.equal(view().meta.tick,industrial?196:206);
+    assert.equal(site().powered,true);
+    assert.equal(ledger().scrap,155);
+    assert.deepEqual([ledger().powerUsed,ledger().powerProduced],[25,industrial?180:160]);
+  }
+});
+
+test('the crew disengages on a direct squad recall, and no second cancellation can return material',()=>{
+  const {build,send,step,at,view,ledger,worker}=deploy();
+  build();
+  const [{structureId}]=step();
+  send('HERO_CONTROL',{moveVec:{x:0,z:0}});
+  send('SQUAD_QUICK_ORDER',{order:'retreat_safe'});
+  send('DEMOLISH_STRUCTURE',{structureId});
+  const [,recall,duplicate]=step();
+  assert.equal(recall.refund,30);
+  assert.deepEqual(recall.cancelledSites,[structureId]);
+  assert.equal(duplicate.ok,false);
+  assert.equal(view().entities.units[worker].orders[0].order,'retreat');
+  assert.equal(at(structureId),undefined);
+  assert.equal(ledger().scrap,170);
+});
+
+test('R277 east approach: a damaged site retains its wounds; losing sight freezes only the visible phase',()=>{
+  for (const retreat of [true,false]) {
+    const {build,step,view,send,pad,at,ledger}=deploy();
+    const mark=pos(1572,1520);
+    send('UNIT_ORDER',{unitIds:['freeband-hero'],order:'move',targetPos:mark},band);
+    step(686);
+    send('HERO_CONTROL',{moveVec:{x:0,z:0}},band);
+    build();
+    const [{structureId}]=step();
+    const seen=()=>view(band).entities.structures[structureId];
+    assert.deepEqual(Object.keys(seen().construction),['progress']);
+    assert.equal(seen().blueprint,undefined);
+    send('HERO_CONTROL',{castSlot:'R',aimPos:pad(0),audioMod:{band:'high',rms:1,beat:true}},band);
+    assert.ok(step()[0].ok);
+    const memory=seen();
+    assert.equal(memory.lastSeenTick,688);
+    assert.equal(memory.hp,186);
+    if (retreat) send('HERO_CONTROL',{castSlot:'Shift',aimPos:pos(1602,1520)},band);
+    send('UNIT_ORDER',{unitIds:['ironhearth-engineer'],order:'repair',targetId:structureId});
+    const denied=step().find(r=>r.factionId===iron);
+    assert.equal(denied.code,'NO_REPAIR');
+    step(3);
+    const hp=retreat?186:172;
+    assert.equal(at(structureId).hp,hp);
+    step(61);
+    const live=at(structureId);
+    assert.equal(live.hp,hp);
+    assert.equal(live.shield,25);
+    assert.equal(live.construction,undefined);
+    assert.equal(ledger().scrap,140);
+    if (retreat) {
+      assert.deepEqual(seen(),memory);
+      send('HERO_CONTROL',{castSlot:'Shift',aimPos:mark},band);
+      assert.ok(step()[0].ok);
+      assert.equal(seen().lastSeenTick,754);
+      assert.equal(seen().construction,undefined);
+    } else {
+      // The observer who stayed for the echo fell before commissioning.
+      assert.equal(view(band).entities.units['freeband-hero'].hp,0);
+      assert.equal(seen().lastSeenTick,737);
+      assert.deepEqual(seen().construction,{progress:.75});
+      assert.equal(seen().powered,false);
+    }
+    assert.equal(seen().hp,hp);
+  }
+});
+
+test('a destroyed relay site yields no salvage; a fallen builder leaves a stalled frame that can be recovered once',()=>{
+  for (const destroy of [true,false]) {
+    const {view,step,worker,at,ledger,send,build}=deploy();
+    const start=pos(1572,1520),site=pos(1520,1520);
+    const engineer=()=>view().entities.units[worker];
+    send('UNIT_ORDER',{unitIds:['freeband-hero'],order:'move',targetPos:start},band);
+    step(686);
+    send('HERO_CONTROL',{moveVec:{x:0,z:0}},band);
+    build(site,'relay');
+    const [{structureId}]=step();
+    const targetId=destroy?structureId:worker;
+    const aimPos=destroy?site:engineer();
+    send('HERO_CONTROL',{castSlot:'E',aimPos:start},band);
+    send('HERO_CONTROL',{castSlot:'R',aimPos},band);
+    send('HERO_CONTROL',{castSlot:'Q',aimPos},band);
+    send('UNIT_ORDER',{unitIds:['freeband-hero'],order:'attack_move',targetId},band);
+    assert.ok(step().every(r=>r.ok));
+    step(destroy?32:49);
+    assert.equal(ledger().scrap,160);
+    assert.equal(ledger().powerUsed,10);
+    if (destroy) {
+      assert.equal(at(structureId),undefined);
+      assert.equal(plans.engineerAssignment(view(),worker),undefined);
+    } else {
+      assert.equal(engineer().hp,0);
+      const job=at(structureId).construction;
+      assert.equal(job.stalled,'NO_ENGINEER');
+      step(60);
+      assert.deepEqual(at(structureId).construction,job);
+      assert.equal(at(structureId).powered,false);
+    }
+    send('DEMOLISH_STRUCTURE',{structureId});
+    send('DEMOLISH_STRUCTURE',{structureId});
+    const [first,repeat]=step();
+    assert.equal(first.ok,!destroy);
+    assert.equal(repeat.ok,false);
+    assert.equal(ledger().scrap,destroy?160:175);
+  }
+});
