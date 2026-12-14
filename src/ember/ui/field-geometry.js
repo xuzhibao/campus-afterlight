@@ -1,20 +1,22 @@
 const ground = 3.25;
 export const screen = (rig,p,h=0) => rig.project([p.x,ground+h,p.z]);
-const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 export function hitTarget(rig,frame,at) {
-  const nearest = (list,height,radius) => Object.values(list)
-    .map(entity => ({entity,distance:Math.min(distance(screen(rig,entity),at),
-      distance(screen(rig,entity,height),at))}))
-    .filter(item => item.distance<=radius)
-    .sort((a,b) => a.distance-b.distance)[0]?.entity;
-  const unit = nearest(Object.values(frame.entities.units).filter(u => u.hp>0),1.2,15);
-  if (unit) return {unit};
-  const structures = Object.values(frame.entities.structures)
-    .filter(b=>b.lastSeenTick===undefined || b.lastSeenTick===frame.meta.tick);
-  const structure = nearest(structures,1.6,18);
-  if (structure) return {structure};
-  const zone = nearest(frame.map.zones,0,15);
-  return zone ? {zone} : {};
+  // Compare actual screen distances to projected spines. A worker close
+  // to a pad must not swallow clicks on the scaffold just behind them.
+  let nearest=Infinity, hit;
+  function consider(entity,height,radius,type) {
+    const foot=screen(rig,entity), top=screen(rig,entity,height);
+    const distance=Math.hypot(at.x-foot.x,Math.max(0,top.y-at.y,at.y-foot.y));
+    if (distance>radius || distance>=nearest) return;
+    nearest=distance;
+    hit=type==='unit' ? {unit:entity} : type==='structure' ? {structure:entity} : {zone:entity};
+  }
+  for (const unit of Object.values(frame.entities.units)) if (unit.hp>0) consider(unit,1.2,15,'unit');
+  for (const b of Object.values(frame.entities.structures)) {
+    if (b.lastSeenTick===undefined || b.lastSeenTick===frame.meta.tick) consider(b,1.6,18,'structure');
+  }
+  if (!hit) for (const zone of Object.values(frame.map.zones)) consider(zone,0,15,'zone');
+  return hit ?? {};
 }
 
 export function rectangleUnits(rig,units,start,end) {
@@ -99,4 +101,38 @@ export function zoneAnchor(rig,zone,width,bars,headerBottom=0) {
     if (clear!==undefined) return {x:clear,y:normal};
   }
   return {x,y};
+}
+
+// Reserve the entire scaffold, including its final lifting frame. The tag
+// stays on one rail as the four courses go up; it never becomes a hitbox.
+export function sitePlates(rig,buildings,bars,zones,top,bottom) {
+  const sites=buildings.filter(b=>b.construction);
+  if (!sites.length) return [];
+  const scale=rig.canvas.clientHeight/rig.height;
+  const occupied=zones.map(({x,y,width})=>[x-width/2,y-18,x+width/2,y+1]);
+  for (const {x,y,foot} of bars) occupied.push([x-13,y-7,x+41,foot+1.52*scale]);
+  for (const b of buildings) {
+    const p=screen(rig,b), head=overhead(rig,b,2.5);
+    const r=Math.ceil(1.6*scale);
+    occupied.push([p.x-r,head.y-4,p.x+r,p.y+r]);
+  }
+  const marks=[];
+  for (const site of sites) {
+    const foot=screen(rig,site);
+    if (foot.x<0 || foot.x>rig.canvas.clientWidth || foot.y<top || foot.y>bottom) continue;
+    const x=Math.round(foot.x), y=Math.round(overhead(rig,site,2.5).y)-14;
+    const shift=Math.ceil(44+1.6*scale);
+    const columns=[x,x-shift,x+shift,x-shift*2,x+shift*2];
+    for (const dy of [0,-32,32,-64,64,-96,96,128]) {
+      const row=y+dy;
+      if (row-22<top || row+10>bottom) continue;
+      const column=columns.find(c=>c>=40 && c+40<=rig.canvas.clientWidth &&
+        occupied.every(([l,t,r,b])=>c+40<=l || c-40>=r || row+10<=t || row-22>=b));
+      if (column===undefined) continue;
+      marks.push({site,x:column,y:row});
+      occupied.push([column-36,row-18,column+36,row+6]);
+      break;
+    }
+  }
+  return marks;
 }

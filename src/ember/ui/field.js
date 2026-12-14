@@ -4,6 +4,7 @@ import {syncCameraBearing} from '../camera-bearing.js';
 import {get,write,visible,printStamps} from './primitives.js';
 import {movement,commandPort} from './orders.js';
 import {barrierAt,clearanceStatus,dispatchClearance} from './clearance.js';
+import {buildQuote,siteStatus,workOrders} from './worksite.js';
 import {projection} from './projection.js';
 import {hitTarget,rectangleUnits,aimedPoint} from './field-geometry.js';
 import {deck} from './deck.js';
@@ -43,6 +44,8 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   }
   const read = () => frame;
   const {request,receive} = commandPort(read,factionId,submit,radio);
+  const works = workOrders(request,radio);
+  const site = () => siteStatus(frame,factionId,selected)?.site;
   const work = id => clearanceStatus(frame,factionId,selected,id);
   function clearRoad(append,id) {
     if (direct() || placement || inPanel() || editable()) return;
@@ -52,7 +55,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   const bind = (kind,id) => {binding[kind]=id;};
   const plans = workshop({faction:side,entities,request,bind,radio,close:closePanels});
   const panels = dispatchPanels({factionId,rosters,frame:read,request,radio,close:closePanels});
-  const tray = deck({factionId,units,hero,select,swap,build,quick,cast});
+  const tray = deck({factionId,units,hero,select,swap,build,quick,cast,pending:works.pending});
 
   function select(ids,add=false) {
     const allowed = ids.filter(id=>(entities().units[id] ?? entities().structures[id])?.factionId===factionId);
@@ -94,7 +97,10 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     const win = get(id), show = win.hidden;
     closePanels();
     if (!show) return;
-    if (win===plans.panel) plans.open(target);
+    if (win===plans.panel) {
+      toast.hidden=true;
+      plans.open(target);
+    }
     else {
       if (id==='beacon-popover') panels.reset();
       win.hidden = false;
@@ -143,7 +149,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     preview = null;
     needsPick = true;
     visible(get('build-hint'),true);
-    write(get('build-hint'),findBlueprint(side(),placement).name+' · 左键部署，右键取消');
+    write(get('build-hint'),findBlueprint(side(),placement).name+' · 左键开工，右键取消');
     canvas.style.cursor = 'cell';
   }
   function pick(at) {
@@ -160,7 +166,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
       const stats = blueprintStats(spec);
       const result = previewBuild(frame,factionId,placement,pos,nav);
       preview = {pos,result,stats};
-      write(get('build-hint'),result.ok ? spec.name+' · 建材 '+stats.scrapCost+' · 负载 '+stats.power+' · 左键部署' : result.message);
+      write(get('build-hint'),buildQuote(spec,stats,result));
     } else {
       preview = null;
       write(get('build-hint'),message);
@@ -170,11 +176,9 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   function deploy(at) {
     const {pos,message} = pick(at);
     if (!pos) return radio(message);
-    request('BUILD_BLUEPRINT',{blueprintId:placement,pos,rotation:0},result => {
-      if (!result.ok) return;
-      select([result.structureId]);
+    works.place(placement,pos,id=>{
+      select([id]);
       cancelPlacement();
-      radio('工事已部署。选中工事可派工程班组现场改装。');
     });
   }
   function updateDial() {
@@ -196,18 +200,29 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     request('SET_PAUSED',{paused:!frame.meta.paused});
   };
   get('blueprint-open').onclick = () => panel('blueprint-workshop');
-  get('retrofit').onclick = () => panel('blueprint-workshop',null,selected[0]);
+  get('retrofit').onclick = () => {
+    if (!site() && !placement && !inPanel()) panel('blueprint-workshop',null,selected[0]);
+  };
   get('clear-road').onclick = event => clearRoad(event.shiftKey);
   get('clear-focus').onclick = () => {
     if (inPanel() || editable() || direct()) return;
     const site = work()?.site;
     if (site) view.focus(site);
   };
-  get('demolish').onclick = () => {
-    request('DEMOLISH_STRUCTURE',{structureId:selected[0]},result => {
-      if (result.ok) radio('工事已拆除，回收建材 '+result.refund+'。');
-    });
+  get('site-focus').onclick = () => {
+    const active=site();
+    if (active && !inPanel() && !editable()) {
+      select([active.id]);
+      view.focus(active);
+    }
   };
+  function removeStructure(unfinished) {
+    if (direct() || inPanel() || editable() || placement) return;
+    const target = unfinished ? site() : entities().structures[selected[0]];
+    if (target && Boolean(target.construction)===unfinished) works.remove(target);
+  }
+  get('site-cancel').onclick = () => removeStructure(true);
+  get('demolish').onclick = () => removeStructure(false);
   get('deployment').onclick = () => panel('deployment-panel','deployment');
   get('beacon-mini').onclick = () => panel('beacon-popover','beacon-mini');
   get('next-zone').onclick = () => {
@@ -272,6 +287,10 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     const {unit,structure,zone} = hitTarget(rig,frame,at);
     const target = unit ?? structure;
     if (target && target.factionId!==factionId) return attack(target,event.shiftKey);
+    if (structure?.construction) {
+      select([structure.id]);
+      return radio('工地已选中。点撤工回收建材，完工后可改装。');
+    }
     if (zone) return command('capture',{targetId:zone.id},event.shiftKey);
     if (structure && structure.hp<structure.maxHp) return command('repair',{targetId:structure.id},event.shiftKey);
     if (unit && !selected.includes(unit.id)) return command('follow',{targetId:unit.id},event.shiftKey);
@@ -367,7 +386,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   });
 
   function project(snapshot,results) {
-    const wasDirect = direct(), priorTick = frame.meta.tick;
+    const wasDirect = direct(), priorTick = frame.meta.tick, previous = primary();
     frame = snapshot;
     if (direct()!==wasDirect) {
       held.clear();
@@ -381,6 +400,10 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     if (!selected.length) selected = units().filter(u=>u.hp>0).slice(0,1).map(u=>u.id);
     receive(results);
     if (frame.meta.tick!==priorTick) {
+      const placed=previous?.construction && entities().structures[previous.id];
+      if (placed && !placed.construction && !direct() && !inPanel() && !placement) {
+        radio(placed.blueprint.name+'已完工 · '+(placed.powered ? '已接电，可现场改装。' : '请恢复供电。'));
+      }
       const done = units().find(u=>u.lastClearance?.tick===frame.meta.tick)?.lastClearance;
       if (done) radio('路障已清除 · 回收建材 +'+done.scrap+'。');
     }

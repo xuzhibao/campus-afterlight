@@ -2,7 +2,7 @@ import {FIXED_DT} from '../core/sim-engine.js';
 import {SHROUD,VISIBLE} from '../core/fog-of-war.js';
 import {get,stamp} from './primitives.js';
 
-import {screen,overhead,unitReadouts,zoneAnchor,contactMarks} from './field-geometry.js';
+import {screen,overhead,unitReadouts,zoneAnchor,contactMarks,sitePlates} from './field-geometry.js';
 
 function stroke(ctx,points,color,width=1) {
   if (!points.length) return;
@@ -44,7 +44,7 @@ function connections(frame,cb) {
 
 export function projection(view,nav,factionId) {
   const canvas = get('field-marks'), plan = get('tactical-minimap');
-  const {rig} = view, header = get('top-bar');
+  const {rig} = view, header = get('top-bar'), deck=get('command-deck');
   const outage = stamp('power_off');
   const styles = getComputedStyle(document.documentElement);
   const token = name => styles.getPropertyValue('--'+name).trim();
@@ -175,16 +175,29 @@ export function projection(view,nav,factionId) {
         segments(ctx,Math.round(p.x)-20,Math.round(p.y)-2,job.totalTicks-job.remainingTicks,job.totalTicks,cyan,back);
       }
     }
+    const buildings=Object.values(frame.entities.structures);
+    const rails=bars.concat(buildings.filter(b=>b.construction).map(b=>{
+      const p=overhead(rig,b,2.5);
+      return {x:p.x-20,y:p.y,foot:point(b).y};
+    }));
+    const plaques=[];
     for (const zone of Object.values(frame.map.zones)) {
       const owned = zone.ownerFactionId===factionId;
       const mark = owned ? green : brass;
       circle(zone,zone.captureRadius,mark);
       const title = zone.node?.name ?? zone.name;
-      tag(zoneAnchor(rig,zone,tagWidth(title),bars,headerBottom),title,mark);
+      const width=tagWidth(title);
+      const at=zoneAnchor(rig,zone,width,rails,headerBottom);
+      plaques.push({...at,width});
+      tag(at,title,mark);
     }
-    for (const entity of Object.values(frame.entities.structures)) {
+    for (const entity of buildings) {
       const p = overhead(rig,entity,2.5);
       if (selected.includes(entity.id)) circle(entity,1.55,signal);
+      if (entity.construction) {
+        if (entity.id===targetId && entity.lastSeenTick===frame.meta.tick) circle(entity,1.55,danger);
+        continue;
+      }
       if (entity.lastSeenTick<frame.meta.tick) {
         tag(p,'上次目击',brass);
         continue;
@@ -202,6 +215,22 @@ export function projection(view,nav,factionId) {
         ctx.fillStyle = cyan;
         ctx.fillRect(Math.round(p.x)-2,Math.round(p.y)-2,4,4);
       }
+    }
+    const works = sitePlates(rig,buildings,bars,plaques,headerBottom,deck.offsetTop);
+    for (const {site,x,y} of works) {
+      const old=site.lastSeenTick<frame.meta.tick;
+      const job=site.construction, local=site.factionId===factionId;
+      const ink=old ? brass : !local ? danger : job.stalled ? amber : cyan;
+      const status=old ? '上次目击' : !local ? '敌方在建' :
+        job.stalled ? '停工' : '施工 '+Math.floor(Number((job.progress*100).toFixed(6)))+'%';
+      const foot=point(site);
+      if (Math.abs(x-foot.x)>2) {
+        ctx.setLineDash([3,4]);
+        stroke(ctx,[{x,y},foot],ink);
+        ctx.setLineDash([]);
+      }
+      tag({x,y},status,!old && !local ? token('text') : ink);
+      if (!old) segments(ctx,x-20,y+1,job.progress,1,ink,back);
     }
     for (const {unit,x,y} of bars) {
       if (unit.id===targetId) circle(unit,1.45,danger);

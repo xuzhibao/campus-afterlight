@@ -35,6 +35,9 @@ export function commandPort(frame,factionId,enqueue,radio) {
       if (!result.ok) radio(result.message);
       replies.get(result.seq)?.(result);
       replies.delete(result.seq);
+      if (result.ok && result.cancelledSites?.length) {
+        radio('工程班组改派，已撤工 · 回收建材 +'+result.refund+'。');
+      }
     }
   }
   return {request,receive};

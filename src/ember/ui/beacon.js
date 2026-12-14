@@ -70,8 +70,9 @@ export function beaconPanel(frame,id,plan=frame.beacon.alloc) {
   const live = '实况　电力 '+resources.powerUsed+'/'+resources.powerProduced+
     ' · 电网效能 '+(applied.online ? percent(powerRate) : '离线')+' · 救护补给 '+supply(care.rate);
   const industry = '增容 +'+applied.bonusPower+' · 联网塔 '+towers.length+
-    (towers.length ? ' · 工业盾余 '+amount(held)+' · 工业射速×'+applied.turretRate : ' · 塔位空闲');
+    (towers.length ? ' · 工业盾余 '+amount(held)+' · 工业射速×'+applied.turretRate : ' · 塔位空闲')+
+    ' · 工业工速×'+applied.buildRate;
   const draft = changed ? '拟调　补给 '+supply(proposed.careRate)+' · 增容 +'+proposed.bonusPower+
-    ' · 每塔盾额 +'+proposed.turretShield+' · 塔速×'+proposed.turretRate : '';
+    ' · 每塔盾额 +'+proposed.turretShield+' · 塔速×'+proposed.turretRate+' · 工业工速×'+proposed.buildRate : '';
   return {applied,proposed,changed,remain,live,industry,draft};
 }

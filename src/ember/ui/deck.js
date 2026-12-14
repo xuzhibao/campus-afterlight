@@ -2,8 +2,9 @@ import {FIXED_DT} from '../core/sim-engine.js';
 import {convoyStatus} from './convoy.js';
 import {clearanceStatus} from './clearance.js';
 import {careReadout,towerReadout} from './beacon.js';
+import {siteStatus} from './worksite.js';
 import {RIVAL_START_TICK} from '../core/local-rival.js';
-import {blueprintStats,findBlueprint} from '../core/blueprint-system.js';
+import {blueprintStats,findBlueprint,demolitionRefund} from '../core/blueprint-system.js';
 import {pixelFromWorld} from '../tiled-campus.js';
 import {get,element,key,stamp,write,visible,disable,pressed,quantity} from './primitives.js';
 
@@ -13,7 +14,7 @@ const duties = {move:'行进',capture:'夺点',repair:'抢修',follow:'跟随',r
 const formats = {substation:'供电站',turret:'守路炮塔',relay:'中继节点',cover:'移动掩体'};
 const shortcuts = ['Q','E','R','Shift'];
 
-export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
+export function deck({factionId,units,hero,select,swap,build,quick,cast,pending}) {
   const hud = get('hud'), roster = get('roster');
   const hotkeys = get('action-grid').querySelectorAll('[data-build]');
   const options = [['bass','重低音破甲'],['high','高频连射'],['sustain','长音护盾']];
@@ -86,17 +87,29 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     }
     const structure = structures[selected[0]], first = team[selected[0]] ?? structure;
     const count = selected.length;
-    write(get('crew-name'),count>1 ? '混编 '+count+' 队' : first?.name ?? formats[structure?.kind] ?? '未选编组');
+    const site = siteStatus(frame,factionId,selected);
+    const focusSite=get('site-focus'), revoke=get('site-cancel');
+    visible(focusSite,!!site);
+    visible(revoke,!!site);
+    write(get('site-progress'),site?.progress ?? '');
+    write(get('site-rate'),site?.rate ?? '');
+    write(get('site-eta'),site?.eta ?? '');
+    write(get('site-refund'),site ? '退'+site.refund : '');
+    const busy = pending(site?.site.id ?? structure?.id) ? '已接令，请等候回执。' :
+      placement ? '请先落地施工或取消选址。' : '';
+    disable(revoke,busy,site?.cancel);
+    disable(focusSite,busy,site?.help);
+    write(get('crew-name'),count>1 ? '混编 '+count+' 队' : first?.name ?? structure?.blueprint?.name ?? formats[structure?.kind] ?? '未选编组');
     const duty = structure ? (structure.retrofit ? '改装中' : structure.powered ? '通电' : '断链') :
       first?.clearance ? (first.clearance.approaching ? '赶赴' : '清障') :
       duties[first?.orders?.[0]?.order] ?? (first?.path.length ? '行进' : '待命');
     const convoy = convoyStatus(frame,factionId,zone,selected);
     const slip = get('convoy-signal');
-    const card = direct || structure ? null : clearanceStatus(frame,factionId,selected);
+    const card = direct || structure || site ? null : clearanceStatus(frame,factionId,selected);
     const focus = get('clear-focus'), clear = get('clear-road');
     const aid = careReadout(frame,factionId,count===1 ? first : null);
-    const tower = structure?.kind==='turret' ? towerReadout(structure) : '';
-    visible(get('field-aid'),Boolean(aid.field));
+    const tower = !site && structure?.kind==='turret' ? towerReadout(structure) : '';
+    visible(get('field-aid'),!site && Boolean(aid.field));
     write(get('field-aid'),aid.field);
     if (get('field-aid').title!==aid.help) get('field-aid').title=aid.help;
     visible(get('field-tower'),Boolean(tower));
@@ -104,19 +117,19 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     const spotlight = Boolean(!aid.field && card && (card.engineerId || !convoy.text));
     visible(focus,spotlight);
     visible(clear,Boolean(card));
-    visible(get('demolish'),!card);
+    visible(get('demolish'),!card && !site);
     write(focus.querySelector('span'),card?.label ?? '');
     write(focus.querySelector('b'),card?.site.salvageScrap ?? '');
     const locate = card ? '定位'+card.help+'楼顶遮挡时，切换正北观察。' : '';
     if (focus.title!==locate) focus.title = locate;
     disable(clear,placement ? '请先完成部署或取消建造。' : card?.reason,
       card ? card.help+'选中工程班组，按 C 清障。' : '');
-    const priority = spotlight || aid.field || tower;
+    const priority = site || spotlight || aid.field || tower;
     visible(slip,Boolean(convoy.text) && !priority);
     visible(get('order-guide'),!convoy.text && !priority);
     write(slip.querySelector('span'),convoy.text);
     if (slip.title!==convoy.detail) slip.title=convoy.detail;
-    write(get('crew-state'),frame.meta.paused ? '暂停' : convoy.duty || duty);
+    write(get('crew-state'),frame.meta.paused ? '暂停' : site?.duty || convoy.duty || duty);
     write(get('crew-position'),first ? position(first) : '');
     const zoneName = zone.node?.name ?? zone.name;
     write(get('focus-zone'),zoneName);
@@ -129,10 +142,11 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     disable(dispatch,owned && !convoy.assist ? '已接管此处，选中运输班组接应或切换节点。' :
       !selected.some(id=>team[id]?.hp>0) ? '请先选中在场班组。' : '',convoy.assist ?
       '派运输班组前往'+zoneName+'，接应重伤队员或运回封箱。' : '命令当前编组前往并占领'+zoneName);
-    disable(get('retrofit'),!structure?.blueprintId ? '请先选择己方已建工事。' :
-      structure.retrofit ? '改装尚未完成，请等待班组交接。' : '', '派工程班组到场改装');
-    disable(get('demolish'),!structure || structure.kind==='substation' ?
-      '请先选择己方外围工事。' : '', '拆除工事，回收 75% 建材');
+    disable(get('retrofit'),site ? '工地尚未交付，请在完工后改装。' :
+      !structure?.blueprintId ? '请先选择己方已建工事。' :
+      structure.retrofit ? '改装尚未完成，请等待班组交接。' : busy, '派工程班组到场改装');
+    disable(get('demolish'),site || !structure || structure.kind==='substation' ?
+      '请先选择己方外围工事。' : busy, structure ? '拆除工事，回收建材 '+demolitionRefund(structure)+'。' : '');
     for (const item of hotkeys) {
       const base = item.dataset.build;
       const spec = findBlueprint(side,binding[base]);

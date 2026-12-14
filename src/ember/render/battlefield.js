@@ -6,6 +6,8 @@ import {mapLayerVisible,attribute} from './scene-data.js';
 import {makeMapMaterials} from './map-material.js';
 import {addUnit,addStructure} from './actors.js';
 import {createRoadblock,setRoadblockMemory,disposeRoadblock} from './field-assets.js';
+import {createWorksite,updateWorksite,disposeWorksite} from './worksite-assets.js';
+import {BLUEPRINTS} from '../core/blueprint-system.js';
 
 async function loadScene(url) {
   const index = await (await fetch(url)).json();
@@ -124,6 +126,48 @@ export function createFieldProps(parent,cell,sun) {
   return {sync};
 }
 
+// Work orders keep their ID through handover. Retire the scaffold in the
+// same projection that installs the final mesh, never from a render timer.
+export function createStructures(sideOf,memory,sun) {
+  const models=new Map();
+  function sync(frame) {
+    const {structures}=frame.entities, {tick}=frame.meta;
+    let changed=false;
+    for (const [id,model] of models) {
+      const next=structures[id];
+      if (next && Boolean(next.construction)===model.scaffold) continue;
+      model.remove();
+      models.delete(id);
+      changed=true;
+    }
+    for (const site of Object.values(structures)) {
+      // The western post's original fixtures already have R277 meshes.
+      if (site.sourceObjectId || !['relay','cover','turret','substation'].includes(site.kind)) continue;
+      const old=site.lastSeenTick<tick, layer=old ? memory : sideOf(site);
+      let model=models.get(site.id);
+      if (!model) {
+        if (site.construction) {
+          const base=createWorksite(site,BLUEPRINTS.chassis[site.kind].footprint,sun,old);
+          layer.add(base);
+          model={base,scaffold:true,remove:()=>disposeWorksite(base)};
+        } else {
+          model={...addStructure(layer,site),scaffold:false};
+        }
+        model.base.name=site.id;
+        models.set(site.id,model);
+        changed=true;
+      }
+      if (model.base.parent!==layer) {
+        layer.add(model.base);
+        changed=true;
+      }
+      if (model.scaffold ? updateWorksite(model.base,site,old) : model.project(site,tick)) changed=true;
+    }
+    return changed;
+  }
+  return {sync};
+}
+
 export async function createBattlefield(canvas,url,nav,actor) {
   const data = await loadScene(url);
   const bounds = data.index.contact.bounds;
@@ -133,11 +177,12 @@ export async function createBattlefield(canvas,url,nav,actor) {
   const terrain = createTerrain(renderer,data,nav);
   const actors = new THREE.Scene();
   const marks = new THREE.Scene();
-  const models = new Map(), structures = new Map();
+  const models = new Map();
   const own = new THREE.Group(), hostile = new THREE.Group(), memory = new THREE.Group();
   actors.add(own,hostile,memory);
   const fieldProps = createFieldProps(memory,nav.cell,data.index.sun);
   const sideOf = entity=>entity.factionId===actor.factionId ? own : hostile;
+  const structures = createStructures(sideOf,memory,data.index.sun);
   const style = getComputedStyle(document.documentElement);
   const tint = name=>new THREE.MeshBasicMaterial({color:style.getPropertyValue('--'+name).trim(),
     depthWrite:false,depthFunc:THREE.GreaterDepth,transparent:true,opacity:.82});
@@ -199,7 +244,7 @@ export async function createBattlefield(canvas,url,nav,actor) {
   }
   let lastFrame;
   function draw(prev,next,alpha,selection) {
-    const {units,structures:buildings} = next.entities;
+    const {units} = next.entities;
     const side = next.factions[actor.factionId];
     let moved = next!==lastFrame && fieldProps.sync(next);
     for (const [id,model] of models) if (!(units[id]?.hp>0)) {
@@ -216,23 +261,7 @@ export async function createBattlefield(canvas,url,nav,actor) {
       const changed = models.get(id).project(prev.entities.units[id] ?? unit,unit,alpha,next.meta.tick,selected,direct);
       if (changed) moved = true;
     }
-    for (const [id,model] of structures) if (!buildings[id]) {
-      model.remove();
-      structures.delete(id);
-      moved = true;
-    }
-    for (const building of Object.values(buildings)) {
-      // Source fixtures already have an authored R277 volume beneath their indicator.
-      if (building.sourceObjectId || !['relay','cover','turret','substation'].includes(building.kind)) continue;
-      const layer = building.lastSeenTick<next.meta.tick ? memory : sideOf(building);
-      if (!structures.has(building.id)) {
-        structures.set(building.id,addStructure(layer,building));
-        moved = true;
-      }
-      const model = structures.get(building.id);
-      if (model.base.parent!==layer) layer.add(model.base);
-      if (model.project(building,next.meta.tick)) moved = true;
-    }
+    if (next!==lastFrame && structures.sync(next)) moved=true;
     const fogChanged = next!==lastFrame && terrain.sync(side.fogGrid);
     lastFrame = next;
     if (!dirty && !moved && !fogChanged) return;
