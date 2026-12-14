@@ -71,15 +71,15 @@ function engineers(state,factionId,pos,engineerId) {
 
 // Work orders reserve the positive difference, without touching the ledger
 // before completion. Changing assignment or demolishing releases it in full.
-function affordable(state,factionId,cost) {
+export function affordable(state,factionId,{scrap:requiredScrap=0,emberCore:requiredCores=0}) {
   const resources = state.factions[factionId].resources;
   let scrap = resources.scrap, emberCore = resources.emberCore;
   for (const b of structures(state)) if (b.factionId===factionId && b.retrofit) {
     scrap -= b.retrofit.cost.scrap;
     emberCore -= b.retrofit.cost.emberCore;
   }
-  if (scrap<cost.scrap) return fail('NO_SCRAP','建材缺 '+(cost.scrap-scrap)+'，请回收旧工事。',{scrap:cost.scrap-scrap});
-  if (emberCore<cost.emberCore) return fail('NO_CORE','余烬核缺 '+(cost.emberCore-emberCore)+'，请改用单体直射。',{emberCore:cost.emberCore-emberCore});
+  if (scrap<requiredScrap) return fail('NO_SCRAP','建材缺 '+(requiredScrap-scrap)+'，请回收旧工事。',{scrap:requiredScrap-scrap});
+  if (emberCore<requiredCores) return fail('NO_CORE','余烬核缺 '+(requiredCores-emberCore)+'，请改用单体直射。',{emberCore:requiredCores-emberCore});
   return null;
 }
 
@@ -127,7 +127,7 @@ function build(state,nav,{factionId,seq,payload}) {
   if (Object.hasOwn(state.entities.structures,id)) return fail('DUPLICATE','该工位已有登记，请重选落点。');
   spend(faction.resources,preview.cost);
   state.entities.structures[id] = {
-    id,factionId,kind:stats.kind,...pos,rotation,hp:stats.hp,scrapCost:stats.scrapCost,
+    id,factionId,kind:stats.kind,...pos,rotation,hp:stats.hp,maxHp:stats.hp,scrapCost:stats.scrapCost,
     blueprintId,blueprint:{...spec},cooldownTicks:0
   };
   state.map.powerGraph.nodes.push({id,structureId:id,factionId,...pos,load:stats.power,production:0,root:false});
