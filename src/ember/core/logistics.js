@@ -114,7 +114,8 @@ function freight(state,nav,truck,depot,route) {
   const back=route(nav,feet(truck),feet(depot));
   if (!back) return;
   // Move one existing sealed cache, never mint a replacement on recapture.
-  t.cargo={zoneId:source.id,...source.supplyCache};
+  const {scrap,rations}=source.supplyCache;
+  t.cargo={zoneId:source.id,scrap,rations};
   delete source.supplyCache;
   delete t.sourceId;
   t.phase='return';
@@ -135,7 +136,7 @@ export function tickLogistics(state,nav,route) {
     if (truck.hp<=0 || truck.orders.length || !depot || recalled || passenger?.hp<=0) {
       if (recalled && !truck.orders.length) t.auto=false;
       stop(truck,passenger,working);
-      if (t.cargo && !depot) t.phase='stranded';
+      if (t.cargo && (!depot || truck.hp<=0)) t.phase='stranded';
       continue;
     }
     const patient=passenger ?? (t.auto && !t.cargo && team.filter(u=>

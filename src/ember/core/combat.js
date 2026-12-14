@@ -58,6 +58,7 @@ export function damage(state,nav,source,target,spec) {
   }
   target.orders=[];
   target.path=[];
+  if (target.transport?.cargo) target.transport.phase='stranded';
   delete target.focusId;
   delete target.pendingPulse;
   cancelRetrofit(state,target.id);

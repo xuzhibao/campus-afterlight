@@ -317,3 +317,123 @@ for (const seat of seats) {
     assert.equal(unit(truck).transport.lastEscort,undefined);
   });
 }
+
+for (const seat of seats) {
+  test(seat+': even an eyewitness cannot see enemy stores or the load; retaking a cleared point mints nothing',()=>{
+    const {map,rival,truck,worker,hero,guard,step,send,order,post,depot,take,snapshot,view}=run(seat,{localRival:false});
+    const observer=rival+'-hero',at=map.zones[post];
+    order(truck,'move',{targetPos:at});
+    take();
+    order(observer,'move',{targetPos:at},rival);
+    step(450);
+    for(let n=0;n<180 && !view(rival).entities.units[truck];n++) step();
+    const seen=view(rival);
+    assert.ok(seen.entities.units[truck].hp>0);
+    assert.equal(seen.map.zones[post].ownerFactionId,seat);
+    assert.deepEqual(snapshot().zone.supplyCache,at.supplyCache);
+    assert.equal(seen.map.zones[post].supplyCache,undefined);
+    take(truck);
+    step(8);
+    assert.equal(snapshot().service.cargo.zoneId,post);
+    const during=view(rival);
+    assert.ok(during.entities.units[truck].hp>0);
+    assert.equal(during.entities.units[truck].transport,undefined);
+    assert.equal(during.factions[seat],undefined);
+    send('UNIT_ORDER',{order:'move',unitIds:[worker,guard,hero],targetPos:depot});
+    order(observer,'capture',{targetId:post},rival);
+    step(240);
+    assert.equal(view(rival).map.zones[post].ownerFactionId,rival);
+    assert.equal(view(rival).map.zones[post].supplyCache,undefined);
+    assert.equal(view(rival).entities.units[rival+'-logistics'].transport.phase,'idle');
+    assert.equal(view(rival).factions[rival].resources.scrap,180);
+    assert.equal(snapshot().ledger.scrap,192);
+  });
+
+  test(seat+': losing a district cancels collection; intercepting the new owner on the return leg credits neither ledger',()=>{
+    const {map,rival,truck,worker,hero,guard,step,send,order,post,radio,depot,take,snapshot,view}=run(seat,{localRival:false});
+    const foe=rival+'-hero',enemyTruck=rival+'-logistics';
+    order(truck,'move',{targetPos:map.zones[radio]});
+    order(guard,'capture',{targetId:radio});
+    take();
+    order(foe,'move',{targetPos:map.zones[post]},rival);
+    step(433);
+    assert.equal(snapshot().zone.ownerFactionId,seat);
+    assert.equal(view().map.zones[radio].ownerFactionId,seat);
+    send('UNIT_ORDER',{order:'move',unitIds:[worker,hero],targetPos:depot});
+    order(truck,'capture',{targetId:radio});
+    order(foe,'capture',{targetId:post},rival);
+    step(61);
+    assert.equal(snapshot().service.phase,'pickup');
+    step(240);
+    const lost=snapshot();
+    assert.equal(lost.service.cargo,undefined);
+    assert.equal(lost.service.phase,'idle');
+    assert.deepEqual(lost.cart.path,[]);
+    assert.equal(view(rival).map.zones[post].ownerFactionId,rival);
+    assert.equal(view(rival).entities.units[enemyTruck].transport.phase,'pickup');
+    let loaded;
+    for(let n=0;n<60 && !loaded;n++) {
+      step(15);
+      const hauler=view(rival).entities.units[enemyTruck];
+      if(hauler.transport.cargo) loaded=hauler;
+    }
+    assert.ok(loaded.hp>0);
+    assert.equal(loaded.transport.phase,'return');
+    assert.equal(loaded.transport.cargo.zoneId,post);
+    step(800);
+    const final=view(rival),wreck=final.entities.units[enemyTruck];
+    assert.equal(wreck.hp,0);
+    assert.equal(wreck.transport.phase,'stranded');
+    assert.deepEqual(wreck.transport.cargo,loaded.transport.cargo);
+    assert.equal(final.map.zones[post].supplyCache,undefined);
+    for(const id of seats) {
+      const {scrap,rationsCap}=view(id).factions[id].resources;
+      assert.deepEqual([scrap,rationsCap],[180,12]);
+    }
+  });
+}
+
+test('invalid convoy stock, capacity and cooldown are rejected at registration, not interpreted during a match',()=>{
+  for(const mutate of [
+    (m,f)=>f.logistics.intervalTicks=0,
+    (m,f)=>f.logistics.capacity=-1,
+    (m,f)=>f.logistics.rescueRatio='0.35',
+    (m,f)=>f.logistics.maxRations=8,
+    m=>m.zones[0].supplyCache.scrap=0.5,
+    m=>m.zones[0].supplyCache.rations=-1
+  ]) {
+    const [m,factions]=structuredClone([config,roster]);
+    mutate(m,factions);
+    assert.throws(()=>MapLoader.load(m,world,buildings,{factions,events}),/地图登记不符/);
+  }
+});
+
+for (const seat of seats) {
+  test(seat+': two uncontested recoveries reach exactly 204 scrap and 4/14 rations on the original map',()=>{
+    const {map,rival,step,order,guard,send,take,snapshot,post,view}=run(seat,{localRival:false});
+    const far=map.spawns.find(s=>s.factionId===rival).zoneId;
+    const foe=map.factions[rival].heroEntityId;
+    const unitIds=Object.values(map.units).filter(u=>u.factionId===rival).map(u=>u.id);
+    const relay=Object.values(map.structures).find(u=>u.kind==='relay' && u.factionId===rival);
+    const targetPos=map.landmarks.find(p=>p.role==='spawn');
+    send('DEMOLISH_STRUCTURE',{structureId:relay.id},foe,rival);
+    send('UNIT_ORDER',{unitIds,order:'move',targetPos},foe,rival);
+    take();
+    assert.ok(step().results.every(r=>r.ok));
+    step(1450);
+    const first=snapshot();
+    assert.equal(first.service.lastDelivery.zoneId,post);
+    assert.deepEqual([first.ledger.scrap,first.ledger.rationsCap],[192,13]);
+    order(guard,'capture',{targetId:far});
+    assert.ok(step().results[0].ok);
+    step(2400);
+    const final=snapshot();
+    assert.equal(final.service.lastDelivery.zoneId,far);
+    assert.equal(final.service.cargo,undefined);
+    assert.deepEqual([final.ledger.scrap,final.ledger.rationsUsed,final.ledger.rationsCap],[204,4,14]);
+    for (const id of [post,far]) {
+      assert.equal(view().map.zones[id].ownerFactionId,seat);
+      assert.equal(view().map.zones[id].supplyCache,undefined);
+    }
+  });
+}

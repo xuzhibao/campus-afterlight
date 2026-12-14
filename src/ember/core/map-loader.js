@@ -73,7 +73,7 @@ function deployment(config, {factions: roster, events, playerFactionId = config.
   const count = n => Number.isSafeInteger(n) && n>0;
   check(supply && [supply.shieldPerPulse,supply.intervalTicks,supply.capacity,supply.maxRations].every(count) &&
     [supply.radius,supply.depotRadius].every(r=>Number.isFinite(r) && r>0) &&
-    supply.rescueRatio>0 && supply.rescueRatio<1, '运输编制');
+    Number.isFinite(supply.rescueRatio) && supply.rescueRatio>0 && supply.rescueRatio<1, '运输编制');
   const factions = {}, units = [];
   const sides = spawns.map(s => s.factionId);
   check(new Set(sides).size === sides.length && sides.includes(playerFactionId), '出战阵营');
