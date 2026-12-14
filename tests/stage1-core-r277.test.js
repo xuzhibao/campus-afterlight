@@ -33,7 +33,7 @@ test('R277 real western post → 12.8 m east, a blocked order cannot replace the
   assert.deepEqual(play(),play());
 });
 
-test('R277 all 30 directed landmark routes settle real orders and validate every segment', () => {
+test('R277 all 30 directed landmark routes reach the target via actual fixed steps', () => {
   let routes=0;
   for (const a of map.landmarks) for (const b of map.landmarks) {
     if(a===b) continue;
@@ -42,34 +42,39 @@ test('R277 all 30 directed landmark routes settle real orders and validate every
     assert.ok(sim.queue.enqueue(move(1,b.x,b.z)).ok);
     assert.ok(sim.step().results[0].ok);
     const unit=sim.snapshot().entities.units[actorId];
-    let previous=[source.x,source.z];
+    let previous=[source.x,source.z],distance=0;
     for(const next of [[unit.x,unit.z],...unit.path]){
       assert.ok(tiledLineClear(map.nav,previous,next), a.id+' → '+b.id);
+      distance+=Math.hypot(next[0]-previous[0],next[1]-previous[1]);
       previous=next;
     }
     assert.deepEqual(previous,[b.x,b.z]);
+    // Allow one rounding tick at an exact segment boundary. No snapping
+    // the unit to the expected coordinates or mutating the returned path.
+    const ticks=Math.ceil(distance/(source.speed*FIXED_DT))+1;
+    for(let i=1;i<ticks;i++) sim.step(FIXED_DT);
+    const arrived=sim.snapshot(factionId).entities.units[actorId];
+    assert.deepEqual([arrived.x,arrived.z,arrived.path],[b.x,b.z,[]]);
     routes++;
   }
   assert.equal(routes,30);
 });
 
-test('native supply and relay: one valid wire, then 100 ticks before power-off', () => {
+test('R277 relay cannot be dismantled twice; only one refund and no advance spending', () => {
   const sim = new SimEngine({map});
+  const cmd={seq:1,tick:1,factionId,actorId,type:'DEMOLISH_STRUCTURE',payload:{structureId:'relay'}};
+  assert.ok(sim.queue.enqueue(cmd).ok);
+  assert.ok(sim.queue.enqueue({...cmd,seq:2}).ok);
   const before=sim.snapshot(factionId);
+  assert.equal(before.factions[factionId].resources.scrap,0);
   assert.equal(before.map.powerGraph.edges.length,1);
-  const {powerProduced,powerUsed}=before.factions[factionId].resources;
-  assert.deepEqual([powerProduced,powerUsed],[100,10]);
-  assert.ok(sim.queue.enqueue({seq:1,tick:1,factionId,actorId,
-    type:'DEMOLISH_STRUCTURE',payload:{structureId:'supply'}}).ok);
-  assert.ok(sim.step().results[0].ok);
-  for(let n=1;n<99;n++) sim.step();
-  const grace=sim.snapshot(factionId);
-  assert.equal(grace.map.powerGraph.edges.length,0);
-  assert.equal(grace.entities.structures.relay.holdTicks,1);
-  assert.ok(grace.entities.structures.relay.powered);
-  sim.step();
+  assert.ok(before.entities.structures.relay.powered);
+  const {results}=sim.step();
+  assert.deepEqual(results.map(r=>r.ok),[true,false]);
   const after=sim.snapshot(factionId);
-  assert.equal(after.entities.structures.relay.powered,false);
-  assert.equal(after.entities.structures.relay.hp,before.entities.structures.relay.hp);
-  assert.equal(after.factions[factionId].resources.powerProduced,0);
+  assert.equal(after.entities.structures.relay,undefined);
+  assert.equal(after.map.powerGraph.edges.length,0);
+  assert.equal(after.factions[factionId].resources.scrap,15);
+  assert.equal(after.factions[factionId].resources.powerProduced,100);
+  assert.equal(after.factions[factionId].resources.powerUsed,0);
 });
