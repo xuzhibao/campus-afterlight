@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 3,
+  "mapId": "r277_south",
+  "source": {
+    "id": "ember-campus-r277",
+    "revision": "R277",
+    "manifest": "ember-campus/tiled-r277/r277-world.json",
+    "buildings": "ember-campus/tiled-r277/buildings.json",
+    "tmxSha256": "7c5231ac9fffeea63a659d0caa6406c4ead80c8ba0baf41b1cde24c79210b623",
+    "columns": 88,
+    "rows": 120,
+    "tilePx": 32,
+    "landmarkIds": [351,352,353,354,355,356]
+  },
+  "sceneGeometry": "r277_south.mesh.json",
+  "clips": [
+    {"buildingId":"dorm-08","objectId":364,"mode":"corner"},
+    {"buildingId":"dorm-09","objectId":365,"mode":"corner"},
+    {"buildingId":"dorm-05","objectId":361,"mode":"shell"},
+    {"buildingId":"dorm-06","objectId":362,"mode":"shell"},
+    {"buildingId":"dorm-07","objectId":363,"mode":"shell"}
+  ],
+  "registration": {
+    "frame": "R277 原图像素 [东,南]，左上角为原点。六个原生地标保持原名与原坐标。",
+    "zones": "六处为 v3 策划登记的候选锚点，不覆盖 Tiled 地标，不代表占领边界或设施已建成。",
+    "props": "sourceObjectId 指向 TMX 原景片；供电端子只取景片内通行点，保留原素材脚点。无源对象的设计锚点仅登记，不改变网格。",
+    "power": "西侧指挥所原有小型发电机和中继设备，初始供需及工程班组数值均为本地图开局配置。"
+  },
+  "zones": [
+    {"id":"south-gate","name":"南门广场","pixel":[240,3728]},
+    {"id":"teaching-corridor","name":"教学楼走廊","pixel":[1488,624]},
+    {"id":"distribution","name":"配电枢纽","pixel":[1104,912]},
+    {"id":"dormitories","name":"南生活区宿舍群","pixel":[2064,3376]},
+    {"id":"sports-basin","name":"操场盆地","pixel":[1680,2416]},
+    {"id":"beacon-core","name":"校核灯塔核心区","pixel":[1488,912]}
+  ],
+  "objects": [
+    {"id":"maintenance-gate","kind":"gate","sourceObjectId":616,"sourceName":"折开门扇与门柱"},
+    {"id":"roadblock-west","kind":"barricade","sourceObjectId":268,"sourceName":"barricade"},
+    {"id":"roadblock-axis","kind":"barricade","sourceObjectId":149,"sourceName":"barricade"},
+    {"id":"hydrant-square","kind":"hydrant","pixel":[1232,912]},
+    {"id":"crystal-field","kind":"crystal","pixel":[1760,1968]}
+  ],
+  "spawns": [
+    {"id":"west-post","landmarkId":351,"factionId":"ironhearth"}
+  ],
+  "factions": {
+    "ironhearth": {
+      "type":"human","heroEntityId":null,
+      "resources":{"powerProduced":0,"powerUsed":0,"scrap":0,"rationsUsed":1,"rationsCap":1,"emberCore":0},
+      "techUnlocked":[],"customBlueprints":{},"diplomacy":{}
+    }
+  },
+  "units": [
+    {"id":"crew-01","kind":"engineer","spawnId":"west-post","speed":5,"hp":100}
+  ],
+  "powerNodes": [
+    {"id":"supply","kind":"substation","sourceObjectId":250,"sourceName":"generator","pixel":[298,2831],"factionId":"ironhearth","root":true,"production":100,"load":0,"hp":100,"scrapCost":0},
+    {"id":"relay","kind":"relay","sourceObjectId":255,"sourceName":"relay","pixel":[349,2842],"factionId":"ironhearth","root":false,"production":0,"load":10,"hp":100,"scrapCost":20}
+  ],
+  "surfaces": []
+}
