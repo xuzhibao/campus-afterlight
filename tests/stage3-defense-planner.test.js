@@ -185,3 +185,59 @@ test('an unknown relay and private enemy reports change neither the proposed pos
   assert.equal(ordinary[1].code,'NO_SIGHT');
   assert.deepEqual(plan(true),ordinary);
 });
+
+test('a newly seen rival at the south gate changes the selected apron, not the named objective',()=>{
+  const {sim,step,request,issue,map}=run(iron,'南门警戒',false);
+  const hero=band+'-hero';
+  const phrase='南门有敌情，立刻帮我建一座炮塔';
+  assert.ok(sim.enqueue({seq:1,tick:1,factionId:band,actorId:hero,type:'UNIT_ORDER',
+    payload:{unitIds:[hero],order:'move',targetPos:point([1568,1520])}}).ok);
+  const unseen=request(phrase);
+  assert.equal(unseen.input.tactical.entities.units[hero],undefined);
+  step(638);
+  const {input,plan}=request(phrase);
+  const contact=input.tactical.entities.units[hero];
+  assert.ok(contact.hp>0);
+  const range=p=>Math.hypot(p.x-contact.x,p.z-contact.z);
+  const pos=plan.tool.arguments.pos;
+  assert.equal(plan.targetId,'south-gate');
+  assert.ok(range(pos)<range(unseen.plan.tool.arguments.pos));
+  assert.ok(tiledLineClear(map.nav,[pos.x,pos.z],[contact.x,contact.z]));
+  const work=issue(plan);
+  assert.equal(work.spent.scrap,40);
+  const site=sim.snapshot(iron).entities.structures[work.structureId];
+  assert.deepEqual({x:site.x,z:site.z},pos);
+});
+
+test('a real engineer in the teaching corridor can survey it but cannot bypass the transmission radius',()=>{
+  const {sim,step,request,map}=run(iron,'走廊勘测',false);
+  const engineer=iron+'-engineer',zone=map.zones['teaching-corridor'];
+  const report='在教学楼走廊建一座炮塔';
+  assert.equal(request(report).plan.code,'NO_SIGHT');
+  assert.ok(sim.submit(iron,'UNIT_ORDER',{unitIds:[engineer],order:'move',targetPos:{x:zone.x,z:zone.z}},engineer).ok);
+  assert.ok(step()[0].ok);
+  step(599);
+  const {plan,input}=request(report);
+  const crew=input.tactical.entities.units[engineer];
+  assert.ok(Math.hypot(crew.x-zone.x,crew.z-zone.z)<.01);
+  assert.equal(plan.code,'NO_LINK');
+  assert.match(plan.text,/超出输电半径（16m）.*中继桩/);
+  assert.equal(plan.tool,undefined);
+  assert.equal(sim.queue.size,0);
+  assert.equal(sim.snapshot(iron).factions[iron].resources.scrap,180);
+});
+
+test('a later manual command overrides a same-frame request before the planning turn',()=>{
+  const {sim,step,resources}=run(iron,'南门换班');
+  const note=sim.submit(iron,'SEND_TEAM_CHAT',{text:'派护卫去守南门',targetAgentId:'adjutant'});
+  const guard=iron+'-vanguard';
+  assert.ok(sim.submit(iron,'UNIT_ORDER',{unitIds:[guard],order:'capture',targetId:'teaching-corridor'},guard).ok);
+  const results=step();
+  assert.equal(results.length,2);
+  assert.ok(results.every(r=>r.ok));
+  const plan=planDefense(resources(note.seq));
+  assert.equal(plan.code,'CANCELLED');
+  assert.equal(plan.tool,undefined);
+  assert.equal(sim.queue.size,0);
+  assert.equal(sim.snapshot(iron).entities.units[guard].orders[0].targetId,'teaching-corridor');
+});

@@ -1,7 +1,8 @@
 import {interpretDefense} from './defense-language.js';
 import {previewDefense} from './defense-preview.js';
 import {navigationFor} from './obstacles.js';
-import {teamRequest,guardAssignment} from './team-orders.js';
+import {LINK_RANGE} from './power-graph.js';
+import {teamRequest,guardAssignment,cancelledOrder} from './team-orders.js';
 import {tiledLineClear} from '../tiled-campus.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -51,6 +52,12 @@ function build(frame,plans,site,name,spec) {
     }
     if(!denial || priority.indexOf(quote.code)>priority.indexOf(denial.code)) denial=quote;
   }
+  if(denial?.code==='NO_LINK') {
+    const feeders=frame.map.powerGraph.nodes.filter(n=>n.connected && n.factionId===frame.factionId);
+    // Distinguish an entirely out-of-range apron from a wall blocking the wire.
+    if(feeders.length && feeders.every(n=>distance(site,n)>LINK_RANGE+2*frame.map.survey.cell))
+      return decline('NO_LINK',name+' · 超出输电半径（'+LINK_RANGE+'m），请从最近的通电节点逐段布设中继桩。');
+  }
   return denial ? decline(denial.code,name+' · '+denial.message) :
     decline('BLOCKED',name+'没有空余工位，请先清理场地或另选地点。');
 }
@@ -80,6 +87,7 @@ export function planDefense({factionId,seq,tactical,blueprints,log}) {
   const entry=log.entries.find(e=>e.seq===seq && teamRequest(e));
   if(!entry || entry.tick>frame.tick || entry.tick>log.tick)
     return {seq,...decline('NO_REQUEST','未收到有效布防命令。')};
+  if(entry.superseded) return {seq,...decline('CANCELLED',cancelledOrder().message)};
   if(entry.dispatch || entry.reply) return {seq,...decline('ALREADY_HANDLED','该电报已有回执。')};
   const intent=interpretDefense(entry.text,tactical.map,blueprints.standards);
   if(!intent.ok) return {seq,...intent};
