@@ -4,7 +4,7 @@ import {MAX_SESSION_CHARS,sessionInfo} from '../core/persistence.js';
 // storage paths use the very same validated transfer and paused handoff.
 export function fieldHost(shelf,sim) {
   let leaving=false;
-  const read=()=>({current:shelf.read(),backup:shelf.previous()});
+  const read=()=>({current:shelf.read(),backup:shelf.previous(),watch:shelf.watch()});
   function reconnect() {
     leaving=true;
     location.reload();
@@ -43,5 +43,5 @@ export function fieldHost(shelf,sim) {
     return result.info;
   }
   return {read,save,exportFile,importFile,load,restoreBackup:()=>transfer(shelf.backup()),
-    leave:()=>{if(!leaving) shelf.freeze(sim);}};
+    leave:()=>{if(!leaving) return shelf.leave(sim);}};
 }
