@@ -30,7 +30,7 @@ function start(id,localRival=true) {
   const view=()=>frame;
   const messages=[];
   const radio=message=>messages.push(message);
-  const port=commandPort(view,id,command=>sim.enqueue(command),radio);
+  const port=commandPort(view,id,c=>sim.submit(id,c.type,c.payload,c.actorId),radio);
   const orders=workOrders(port.request,radio);
   const post=(kind,at)=>orders.place(kind,at,key=>{picked=key;});
   const item=()=>frame.entities.structures[picked];

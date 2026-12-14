@@ -24,7 +24,7 @@ for (const factionId of ['ironhearth','freeband']) {
     assert.ok(sim.queue instanceof CommandQueue);
     let frame = sim.snapshot(factionId);
     const outcomes = [];
-    const port = commandPort(()=>frame,factionId,c=>sim.enqueue(c),msg=>assert.fail(msg));
+    const port = commandPort(()=>frame,factionId,c=>sim.submit(factionId,c.type,c.payload,c.actorId),msg=>assert.fail(msg));
     function step() {
       const {results} = sim.step(FIXED_DT);
       frame = sim.snapshot(factionId);

@@ -11,21 +11,19 @@ export function movement(held,rig) {
   };
 }
 
-export function commandPort(frame,factionId,enqueue,radio) {
-  let serial = 0;
+export function commandPort(frame,factionId,submit,radio) {
   const replies = new Map();
   function request(type,payload,onReply,assignedActor) {
     const {meta,factions,entities} = frame();
     const heroId = factions[factionId].heroEntityId;
     const actorId = type==='HERO_CONTROL' || type==='SQUAD_QUICK_ORDER' ? heroId :
       assignedActor ?? Object.values(entities.units).find(u=>u.factionId===factionId && u.hp>0)?.id ?? heroId;
-    const seq = ++serial;
-    const result = enqueue({seq,tick:meta.tick+1,factionId,actorId,type,payload});
+    const result = submit({factionId,actorId,type,payload});
     if (!result.ok) {
       radio(result.message);
       onReply?.(result);
     } else {
-      if (onReply) replies.set(seq,onReply);
+      if (onReply) replies.set(result.seq,onReply);
       if (meta.paused && type!=='SET_PAUSED') radio('指令已排队，继续后执行。');
     }
     return result;

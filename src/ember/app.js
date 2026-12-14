@@ -28,7 +28,8 @@ async function start() {
   const actor = Object.values(current.entities.units).find(unit => unit.factionId === factionId && unit.kind==='vanguard');
   const view = await createBattlefield(document.querySelector('#world'),
     new URL(map.sceneGeometry,registration), map.nav, actor);
-  const hud = mountField(view,current,actor,map.nav,factions.factions,command=>sim.enqueue(command));
+  const submit=({factionId,type,payload,actorId})=>sim.submit(factionId,type,payload,actorId);
+  const hud = mountField(view,current,actor,map.nav,factions.factions,submit);
   view.draw(previous,current,1,hud.selected());
   document.querySelector('#loading').hidden = true;
   document.querySelector('#hud').hidden = false;

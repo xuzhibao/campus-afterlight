@@ -21,7 +21,7 @@ function deploy(factionId) {
   const sim = new SimEngine({map,seed:1,localRival:true});
   assert.ok(sim.queue instanceof CommandQueue);
   const read = ()=>sim.snapshot(factionId);
-  const port = commandPort(read,factionId,command=>sim.enqueue(command),message=>assert.fail(message));
+  const port = commandPort(read,factionId,c=>sim.submit(factionId,c.type,c.payload,c.actorId),message=>assert.fail(message));
   function issue(type,payload) {
     assert.ok(port.request(type,payload).ok);
   }

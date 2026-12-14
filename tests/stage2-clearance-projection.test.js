@@ -32,8 +32,10 @@ function deployment(seat,localRival=true) {
   let frame = sim.snapshot(seat);
   const current = ()=>frame;
   const port=commandPort(current,seat,command=>{
-    issued.push(command);
-    return sim.enqueue(command);
+    const {factionId,type,payload,actorId}=command;
+    const result=sim.submit(factionId,type,payload,actorId);
+    issued.push({...command,seq:result.seq,tick:result.tick});
+    return result;
   },radio);
   const card = (ids=[worker])=>clearanceStatus(frame,seat,ids);
   const clear = (ids,shift=false)=>dispatchClearance(card(ids),shift,port.request,radio);
