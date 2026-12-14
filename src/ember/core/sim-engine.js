@@ -1,7 +1,8 @@
 import { WorldState, immutable } from './world-state.js';
 import { CommandQueue, resolveCommands } from './command-queue.js';
 import { refreshPowerGraph, tickPower } from './power-graph.js';
-import { tickBlueprints } from './blueprint-system.js';
+import { beginCombatTick, tickCombat } from './combat.js';
+import { findBlueprint, tickBlueprints } from './blueprint-system.js';
 import { updateEvents } from './campaign-events.js';
 import { tickOrders } from './unit-orders.js';
 import { updateFog, factionView } from './fog-of-war.js';
@@ -19,6 +20,9 @@ export class SimEngine {
     this.#events=immutable(options.map.events??[]);
     this.#state=new WorldState(options);
     this.#queue=new CommandQueue(this.#state);
+    for (const b of Object.values(this.#state.entities.structures)) {
+      if (b.blueprintId && !b.blueprint) b.blueprint=structuredClone(findBlueprint(this.#state.factions[b.factionId],b.blueprintId));
+    }
     refreshPowerGraph(this.#state,this.#nav);
     updateFog(this.#state,this.#nav);
   }
@@ -29,12 +33,16 @@ export class SimEngine {
   step(dt=FIXED_DT) {
     if(dt!==FIXED_DT) throw new RangeError('模拟每步固定为 50 毫秒');
     const state=this.#state;
-    const results=resolveCommands(state,this.#nav);
+    const results=resolveCommands(state,this.#nav,()=>{
+      if(state.beacon.cooldownTicks>0) state.beacon.cooldownTicks--;
+      beginCombatTick(state,this.#nav,dt);
+    });
     if(!state.meta.paused) {
       state.meta.tick++;
       tickOrders(state,this.#nav,FIXED_DT);
       tickBlueprints(state,this.#nav);
       tickPower(state);
+      tickCombat(state,this.#nav);
       updateEvents(state,this.#events);
       updateFog(state,this.#nav);
     }

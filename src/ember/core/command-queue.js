@@ -1,7 +1,7 @@
 import { resolveEvent } from './campaign-events.js';
 import { readBlueprintPayload, executeBlueprint } from './blueprint-system.js';
 import { controlHero, orderUnits, quickOrder, route } from './unit-orders.js';
-import { refreshPowerGraph } from './power-graph.js';
+import { removeStructure } from './combat.js';
 
 const fail = (code, message, missing) => missing === undefined
   ? {ok:false,code,message} : {ok:false,code,message,missing};
@@ -14,10 +14,19 @@ function readPayload(type, input) {
   const point = p => Number.isFinite(p?.x) && Number.isFinite(p.z);
   const copy = p => ({x:p.x,z:p.z});
   if (type === 'HERO_CONTROL') {
-    const {moveVec,aimPos}=input;
-    if (!fields('moveVec','aimPos') || ('moveVec' in input && !point(moveVec)) ||
+    const {moveVec,aimPos,castSlot,audioMod}=input;
+    if (!fields('moveVec','aimPos','castSlot','audioMod') || ('moveVec' in input && !point(moveVec)) ||
         ('aimPos' in input && !point(aimPos))) return null;
     const p={};
+    if ('castSlot' in input) {
+      if (!['Q','E','R','Shift'].includes(castSlot)) return null;
+      p.castSlot=castSlot;
+    }
+    if ('audioMod' in input) {
+      if (castSlot!=='R' || !Number.isFinite(audioMod?.rms) ||
+          !['bass','high','sustain'].includes(audioMod.band) || typeof audioMod.beat!=='boolean') return null;
+      p.audioMod={rms:Math.max(0,Math.min(1,audioMod.rms)),band:audioMod.band,beat:audioMod.beat};
+    }
     if (moveVec) p.moveVec=copy(moveVec);
     if (aimPos) p.aimPos=copy(aimPos);
     return p;
@@ -94,12 +103,9 @@ function demolish(state, nav, {factionId,payload:{structureId}}) {
   }
   const structure = structures[structureId];
   if(structure.kind === 'beacon') return fail('CORE','校核灯塔正在维持主网，请改选外围设施。');
-  const graph = state.map.powerGraph;
-  graph.nodes = graph.nodes.filter(n => n.structureId !== structureId);
-  delete structures[structureId];
+  removeStructure(state,nav,structure);
   const refund = (structure.scrapCost ?? 0) * .75;
   state.factions[factionId].resources.scrap += refund;
-  refreshPowerGraph(state,nav);
   return {ok:true,refund};
 }
 
@@ -119,7 +125,7 @@ function execute(state,nav,cmd) {
   const {factionId,actorId,type,payload}=cmd;
   const actor=state.entities.units[actorId];
   if (!Object.hasOwn(state.factions,factionId) || !Object.hasOwn(state.entities.units,actorId) ||
-      actor.factionId!==factionId || !(actor.hp>0)) {
+      actor.factionId!==factionId || (type!=='SET_PAUSED' && !(actor.hp>0))) {
     return fail('NOT_OWNER','呼号不属于本阵营，请选择己方在场单位。');
   }
   if(type==='SET_PAUSED'){
@@ -143,7 +149,7 @@ function execute(state,nav,cmd) {
   }
 }
 
-export function resolveCommands(state,nav) {
+export function resolveCommands(state,nav,beginTick) {
   const queue=state.meta.commands, next=state.meta.tick+1;
   // SET_PAUSED is a host lifecycle signal, not a gameplay action. Freeze
   // normal orders in place while the clock is stopped, including those due
@@ -157,7 +163,7 @@ export function resolveCommands(state,nav) {
   }
   for(const cmd of due) if(cmd.type==='SET_PAUSED') settle(cmd);
   if(!state.meta.paused) {
-    if(state.beacon.cooldownTicks>0) state.beacon.cooldownTicks--;
+    beginTick();
     for(const cmd of due) if(cmd.type!=='SET_PAUSED') settle(cmd);
   }
   queue.pending=queue.pending.filter(c=>c.tick>next || (state.meta.paused&&c.type!=='SET_PAUSED'));

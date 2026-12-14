@@ -14,12 +14,13 @@ function linkable(nav, a, b) {
 export function refreshPowerGraph(state, nav) {
   const graph = state.map.powerGraph;
   const {nodes} = graph;
+  const drained = n => state.entities.structures[n.structureId]?.drainTicks>0;
   graph.edges = [];
   const adjacent = new Map(nodes.map(n => [n, []]));
   for (const [i,a] of nodes.entries()) {
     for (let j = i + 1; j < nodes.length; j++) {
       const b = nodes[j];
-      if (!linkable(nav, a, b)) continue;
+      if (drained(a) || drained(b) || !linkable(nav, a, b)) continue;
       graph.edges.push({from:a.id, to:b.id});
       adjacent.get(a).push(b);
       adjacent.get(b).push(a);
@@ -43,7 +44,13 @@ export function refreshPowerGraph(state, nav) {
     n.connected = reached.has(n);
     const structure = state.entities.structures[n.structureId];
     if (structure) {
-      if (n.connected) {
+      const {gridRate=1,autoShield=0}=state.factions[n.factionId].traits;
+      structure.gridRate=n.connected ? gridRate : 1;
+      if (drained(n)) {
+        structure.powered=false;
+        structure.holdTicks=0;
+      } else if (n.connected) {
+        if (autoShield && structure.shield===undefined) structure.shield=autoShield;
         structure.powered = true;
         structure.holdTicks = 0;
       } else if (structure.powered && !structure.holdTicks) {

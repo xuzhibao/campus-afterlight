@@ -1,5 +1,7 @@
 import { tiledFootFree, tiledLineClear, tiledSubcellRoute } from '../tiled-campus.js';
 import { refreshPowerGraph } from './power-graph.js';
+import { castHero } from './hero-skills.js';
+import { targets } from './combat.js';
 import { cancelRetrofit, affordable } from './blueprint-system.js';
 import { canObserve } from './fog-of-war.js';
 
@@ -80,6 +82,11 @@ export function controlHero(state,nav,{factionId,actorId,payload}) {
     hero.moveVec={x:0,z:0};
     delete hero.focusId;
     return ok();
+  }
+  if (payload.castSlot) {
+    if (!direct(state,hero)) return fail('NOT_DIRECT','战技频道关闭，请先接入直控。');
+    const result=castHero(state,nav,hero,payload);
+    if (!result.ok) return result;
   }
   if (aimPos) hero.aimPos=aimPos;
   if (moveVec) {
@@ -218,6 +225,9 @@ function resume(nav,u) {
 
 function stepJob(state,nav,u,dt) {
   const job=u.orders[0];
+  if (job?.order==='attack_move' && !job.targetId) {
+    return targets(state,nav,u.factionId,u,u.range).length>0;
+  }
   if(!job?.targetId) return false;
   const target=targetOf(state,nav,u.factionId,job);
   if(!target) { resume(nav,u); return true; }

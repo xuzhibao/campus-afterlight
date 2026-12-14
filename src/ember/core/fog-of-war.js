@@ -12,7 +12,13 @@ function sources(state, factionId) {
     const radius = sightRadius(entity, structure);
     if (radius) result.push({at:[entity.x,entity.z],radius});
   }
-  for (const unit of Object.values(state.entities.units)) include(unit,false);
+  for (const unit of Object.values(state.entities.units)) {
+    include(unit,false);
+    // Broadcast reveals just the transmitter, not its squad or nearby routes.
+    if(unit.exposeTicks>0 && unit.hp>0 && state.factions[factionId].diplomacy[unit.factionId]==='hostile') {
+      result.push({at:[unit.x,unit.z],radius:0});
+    }
+  }
   for (const building of Object.values(state.entities.structures)) include(building,true);
   return result;
 }
@@ -31,6 +37,11 @@ export function canObserve(state,nav,id,entity) {
 
 function illuminate(grid, nav, {at,radius}) {
   const {width,height,origin:[x,z],cell} = nav;
+  if (radius===0) {
+    const i=Math.floor((at[0]-x)/cell),j=Math.floor((at[1]-z)/cell);
+    if (tiledLineClear(nav,at,at)) grid[j*width+i]=VISIBLE;
+    return;
+  }
   const left = Math.max(0, Math.floor((at[0]-radius-x)/cell));
   const right = Math.min(width-1, Math.floor((at[0]+radius-x)/cell));
   const top = Math.max(0, Math.floor((at[1]-radius-z)/cell));
@@ -56,8 +67,8 @@ export function updateFog(state, nav) {
     }
     for (const building of Object.values(state.entities.structures)) {
       if (building.factionId !== id && canSee(nav,fogGrid,observers,building)) {
-        const {id:buildingId, kind, x,z,hp,factionId,powered} = building;
-        memory[buildingId] = {id:buildingId,kind,x,z,hp,factionId,powered,lastSeenTick:state.meta.tick};
+        const {id:buildingId, kind, x,z,hp,maxHp,shield,factionId,powered} = building;
+        memory[buildingId] = {id:buildingId,kind,x,z,hp,maxHp,shield,factionId,powered,lastSeenTick:state.meta.tick};
       }
     }
   }
@@ -93,7 +104,9 @@ export function factionView(state, nav, id) {
   const {choiceOwners,choicesMade,activeEvents,...record}=state.campaign;
   const campaign={...record,activeEvents:activeEvents.filter(event=>event.factionId===id),
     choicesMade:Object.fromEntries(Object.entries(choicesMade).filter(([key])=>choiceOwners[key]===id))};
+  const effects=state.entities.effects.filter(e=>e.factionId===id ||
+    (canSee(nav,faction.fogGrid,observers,e) && canSee(nav,faction.fogGrid,observers,e.from)));
   const {commands,...meta} = state.meta;
   return {...state, meta, campaign, factions:{[id]:faction}, map:{...state.map,zones,powerGraph:{nodes,edges}},
-    entities:{...state.entities,units,structures}};
+    entities:{...state.entities,units,structures,effects}};
 }
