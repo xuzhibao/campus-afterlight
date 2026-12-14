@@ -9,7 +9,7 @@ import {pixelFromWorld} from '../tiled-campus.js';
 import {get,element,key,stamp,write,visible,disable,pressed,quantity} from './primitives.js';
 
 const position = unit => pixelFromWorld(unit.x,unit.z).map(Math.round).join(' · ');
-const plates = {hero:'person',engineer:'engineer',vanguard:'vanguard',logistics:'logistics'};
+const plates = {engineer:'engineer',vanguard:'vanguard',logistics:'logistics'};
 const duties = {move:'行进',capture:'夺点',repair:'抢修',follow:'跟随',retreat:'撤回',attack_move:'迎击'};
 const formats = {substation:'供电站',turret:'守路炮塔',relay:'中继节点',cover:'移动掩体'};
 const shortcuts = ['Q','E','R','Shift'];
@@ -20,10 +20,13 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast,pending}
   const options = [['bass','重低音破甲'],['high','高频连射'],['sustain','长音护盾']];
   let beat = 0;
   hud.dataset.faction = factionId;
+  const portrait = 'hero_'+factionId;
+  get('hero-status').append(stamp(portrait));
   for (const u of units()) {
     const button = key('',event => select([u.id],event.shiftKey));
     button.dataset.unitId = u.id;
-    button.append(stamp(plates[u.kind]),element('span',u.name),element('b'));
+    button.append(stamp(u.kind==='hero' ? portrait : plates[u.kind]),element('span',u.name),
+      element('b'),element('i',undefined,'health'),element('i',undefined,'shield'));
     roster.append(button);
   }
   for (const item of hotkeys) item.onclick = () => build(item.dataset.build);
@@ -36,7 +39,9 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast,pending}
   for (const slot of shortcuts) {
     const item = key('',() => cast(slot));
     item.dataset.skill = slot;
-    item.append(element('kbd',slot),element('span',hero().skills[slot].name),element('b'));
+    const skill = hero().skills[slot];
+    const icon = {Q:'turret',E:'shield',R:skill.id==='resonance'?'sonic_wave':'power',Shift:'expedition'};
+    item.append(element('kbd',slot),stamp(icon[slot]),element('span',skill.name),element('b'));
     get('skill-tray').append(item);
   }
   if (hero().skills.R.id==='resonance') {
@@ -83,7 +88,14 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast,pending}
       const unit = team[item.dataset.unitId];
       pressed(item,selected.includes(unit.id));
       disable(item,unit.hp<=0 ? '班组已撤离，请选择在场班组。' : '',unit.name+' · 点击选中，Shift 增选');
-      write(item.querySelector('b'),Math.ceil(unit.hp));
+      const status = unit.hp<=0 ? '撤离' : unit.clearance ? '清障' :
+        duties[unit.orders?.[0]?.order] ?? (unit.path.length ? '行进' : '待命');
+      write(item.querySelector('b'),status+' '+Math.ceil(unit.hp));
+      for (const [kind,value,max] of [['health',unit.hp,unit.maxHp],['shield',unit.shield,unit.maxShield]]) {
+        const bar = item.querySelector('.'+kind);
+        const fill = (max ? Math.max(0,Math.min(100,value*100/max)) : 0)+'%';
+        if (bar.style.width!==fill) bar.style.width=fill;
+      }
     }
     const structure = structures[selected[0]], first = team[selected[0]] ?? structure;
     const count = selected.length;
@@ -183,7 +195,14 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast,pending}
       const reason = seconds>0 ? '冷却中，请等候 '+seconds+' 秒。' : cost>0 ?
         '能量尚缺 '+cost+'，请等候回充。' : '';
       disable(item,reason,skill.name+' · 消耗 '+skill.cost);
-      write(item.querySelector('b'),seconds>0 ? seconds+'s' : cost>0 ? '缺 '+cost : skill.cost);
+      const remaining = unit.cooldowns[slot]/skill.cooldownTicks;
+      const ready = Math.min(1-remaining,skill.cost ? unit.energy/skill.cost : 1);
+      for (const [prop,ratio] of [['--cooldown',remaining],['--ready',ready]]) {
+        const fill = Math.round(ratio*100)+'%';
+        if (item.style.getPropertyValue(prop)!==fill) item.style.setProperty(prop,fill);
+      }
+      item.classList.toggle('cooling',seconds>0);
+      write(item.querySelector('b'),seconds>0 ? seconds+'s' : cost>0 ? '缺'+cost : '');
     }
   }
   return {project,audio};

@@ -94,7 +94,7 @@
     <div id="build-hint" class="rig" hidden></div>
     <section id="command-deck" class="rig" aria-label="战场指挥">
       <div id="macro-deck">
-        <canvas id="tactical-minimap" aria-label="南校区战术地图，点击定位" title="点击地图移动镜头"></canvas>
+        <div class="instrument"><canvas id="tactical-minimap" aria-label="南校区战术地图，点击定位" title="点击地图移动镜头"></canvas><b aria-hidden="true">N</b></div>
         <section id="selection-deck">
           <div class="objective"><button id="next-zone" title="切换战略节点">换点</button>
             <button id="focus-zone" title="定位战略节点"></button><span id="zone-state"></span>
@@ -130,7 +130,7 @@
       </div>
       <section id="hero-deck" hidden>
         <div id="hero-status">
-          <div class="call-sign"><img alt="" data-stamp="person"><strong class="sectionlabel" id="hero-name"></strong><b id="hero-position"></b></div>
+          <div class="call-sign"><strong class="sectionlabel" id="hero-name"></strong><b id="hero-position"></b></div>
           <div class="meter">生命<span class="bar"><i></i></span><b></b></div>
           <div class="meter">护盾<span class="bar"><i></i></span><b></b></div>
           <div class="meter">能量<span class="bar"><i></i></span><b></b></div>

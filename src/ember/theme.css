@@ -1,14 +1,19 @@
 :root {
+  --key-face: linear-gradient(180deg,#232c25,#181f1a);
+  --key-well: #0b100d;
+  --track: #090d0a;
+  --brush: repeating-linear-gradient(180deg,transparent 0 2px,rgba(255,255,255,.024) 2px 3px);
+  --rim: 0 0 0 1px var(--frame-outer), inset 0 1px var(--frame-hi), inset 0 -2px rgba(0,0,0,.6);
   --bg: #0d110e;
-  --panel: rgba(19, 24, 20, 0.94);
-  --panel-solid: #151a16;
+  --panel: linear-gradient(180deg, rgba(28,35,30,.95), rgba(16,21,17,.96));
+  --panel-solid: linear-gradient(180deg, #1b221d, #121713);
   --panel-elevated: #1c231e;
   --panel-recessed: #0e1310;
   --title: linear-gradient(180deg, #273028 0%, #19201b 100%);
   --title-focus: linear-gradient(180deg, #353f32 0%, #202820 100%);
-  --frame-outer: #080b09;
-  --frame-mid: #3e483b;
-  --frame-hi: rgba(208, 190, 140, 0.36);
+  --frame-outer: #070a08;
+  --frame-mid: #465243;
+  --frame-hi: rgba(218, 198, 146, 0.42);
   --line: rgba(154, 166, 142, 0.24);
   --line-strong: rgba(218, 176, 94, 0.62);
   --text: #e8e4d5;
@@ -67,18 +72,21 @@ body {
 button {
   font: 12px/1.3 var(--font);
   color: var(--text);
-  background: var(--title);
+  background: var(--key-face);
   padding: 4px 12px;
   min-height: 30px;
   border: 1px solid var(--frame-mid);
   border-radius: var(--radius-sm);
-  box-shadow: inset 0 1px var(--frame-hi), 0 1px var(--frame-outer);
+  --lip: 2px;
+  --glow: transparent;
+  box-shadow: inset 0 1px var(--frame-hi), inset 0 calc(-1 * var(--lip)) var(--frame-outer),
+    inset 0 0 8px var(--glow), 0 1px var(--frame-outer);
   transition: border-color var(--t-fast), transform var(--t-fast);
   cursor: pointer;
   white-space: nowrap;
 }
-button:hover:enabled { background: var(--title-focus); border-color: var(--brass); }
-button:active:enabled { transform: translateY(1px); }
+button:hover:enabled { --glow: var(--accent-soft); background: var(--title-focus); border-color: var(--brass); }
+button:active:enabled { --lip: 1px; transform: translateY(1px); }
 button:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
 button[aria-pressed="true"] { border-color: var(--ember); color: var(--ember); }
 button:disabled { background: var(--panel-recessed); color: var(--muted); cursor: not-allowed; }
@@ -91,16 +99,15 @@ button:disabled { background: var(--panel-recessed); color: var(--muted); cursor
   padding: 8px;
   border: 1px solid var(--frame-mid);
   border-top-color: var(--frame-hi);
-  box-shadow: var(--shadow-md);
-  background: var(--noise-bg),var(--panel);
   pointer-events: auto;
 }
+#hud .rig:where(:not(button)) { box-shadow: var(--shadow-md); background: var(--noise-bg),var(--panel); }
 #hud .rig { z-index: 30; }
 #hud .win {
   z-index: 110;
   padding: 16px;
-  box-shadow: var(--shadow-lg);
-  background: var(--noise-bg),var(--panel-solid);
+  box-shadow: var(--rim),var(--shadow-lg);
+  background: var(--brush),var(--noise-bg),var(--panel-solid);
   max-width: calc(100vw - 16px);
   clip-path: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
 }
@@ -111,3 +118,54 @@ button:disabled { background: var(--panel-recessed); color: var(--muted); cursor
 #hud .win .sectionlabel { letter-spacing: .04em; }
 #hud .win [data-close] { color: var(--brass); }
 #hud .win p { margin-block: 8px; }
+
+#hud { --faction: var(--ember); }
+#hud[data-faction=freeband] { --faction: var(--cyber); }
+#hud[data-faction=verdant] { --faction: var(--bio); }
+#hud[data-faction=lamplight] { --faction: var(--brass); }
+#hud :is(#command-deck,#top-bar) {
+  background: var(--brush),var(--noise-bg),var(--panel);
+  box-shadow: var(--rim),var(--shadow-md);
+}
+#hud #command-deck { --stripe: var(--faction); }
+#hud #mcp-terminal { --stripe: var(--cyber); }
+#hud .win.alert { --stripe: var(--danger); }
+#hud :is(.win,#command-deck)::before, #macro-deck .instrument::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  --mark-line: linear-gradient(var(--frame-hi),var(--frame-hi));
+  background:
+    var(--mark-line) left top, var(--mark-line) right top,
+    var(--mark-line) left bottom, var(--mark-line) right bottom,
+    var(--mark-line) left top, var(--mark-line) right top,
+    var(--mark-line) left bottom, var(--mark-line) right bottom;
+  background-size: 8px 2px,8px 2px,8px 2px,8px 2px,2px 8px,2px 8px,2px 8px,2px 8px;
+  background-repeat: no-repeat;
+}
+#hud :is(.win,#command-deck)::after {
+  content: "";
+  position: absolute;
+  inset: 1px 12px auto;
+  height: 2px;
+  background: var(--stripe,var(--brass));
+  pointer-events: none;
+}
+#hud .win header {
+  background: repeating-linear-gradient(-55deg,rgba(218,198,146,.08) 0 5px,transparent 5px 10px)
+    right top / 32% calc(100% - 6px) no-repeat;
+}
+button:has(kbd) { position: relative; }
+#hud kbd {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  background: var(--key-well);
+  border: 1px solid var(--frame-mid);
+  border-radius: var(--radius-sm);
+  color: var(--brass);
+  padding: 1px 3px;
+  font: bold 10px/1 var(--mono);
+  box-shadow: 0 1px var(--frame-outer);
+}

@@ -14,7 +14,8 @@ const original = [
 
 const tactical = [
   'power', 'scrap', 'rations', 'ember_core', 'beacon', 'turret', 'relay', 'cover',
-  'vanguard', 'engineer', 'logistics', 'sonic_wave', 'mcp_ai', 'power_off'
+  'vanguard', 'engineer', 'logistics', 'sonic_wave', 'mcp_ai', 'power_off',
+  'hero_ironhearth', 'hero_freeband', 'hero_verdant', 'hero_lamplight'
 ];
 const roster = [...new Set([...original, ...tactical])];
 
@@ -24,9 +25,9 @@ test('watch kit: the original twenty plates and their colour indices are unchang
   assert.equal(digest, '79b4e6a3ee1df1a17d6984dd1c166833225ae2ce4ab59ca064d31ba59c524a81');
 });
 
-test('watch kit: all fourteen tactical IDs share one registry with the original scrap plate', () => {
+test('watch kit: all eighteen tactical IDs share one registry with the original scrap plate', () => {
   assert.deepEqual(tactical.filter(name => original.includes(name)), ['scrap']);
-  assert.equal(roster.length, 33);
+  assert.equal(roster.length, 37);
   assert.deepEqual(Object.keys(icons).sort(), [...roster].sort());
   assert.deepEqual(Object.keys(stamps).sort(), [...roster].sort());
   assert.equal(new Set(Object.values(icons)).size, roster.length);

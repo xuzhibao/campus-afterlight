@@ -34,10 +34,13 @@
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: start;
-  padding: 4px 8px;
+  padding: 4px 8px 4px 20px;
 }
-#blueprint-workshop #blueprint-list kbd { margin-left: auto; }
 #blueprint-workshop #chassis {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 4px 12px;
+  background: var(--title);
   margin-block: 8px;
   border: 1px solid var(--line);
   padding: 8px;
@@ -46,9 +49,10 @@
 #blueprint-workshop #slot-switch {
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 4px;
+  gap: 16px;
 }
 #blueprint-workshop #slot-switch button {
+  position: relative;
   display: grid;
   white-space: normal;
   padding: 12px 4px;
@@ -79,7 +83,7 @@
 @container blueprint (width < 800px) {
   #blueprint-workshop .workshop-body { gap: 8px; grid-template-columns: 20fr 44fr 36fr; margin: 8px 0; }
   #blueprint-workshop .comparison, #blueprint-workshop .catalog { padding: 4px 8px; }
-  #blueprint-workshop #blueprint-list button { padding: 4px; gap: 4px; }
+  #blueprint-workshop #blueprint-list button { padding: 4px 4px 4px 18px; gap: 4px; }
   #blueprint-workshop #slot-switch button { padding: 8px 4px; }
   #blueprint-workshop #chassis, #blueprint-workshop #module-list { padding-block: 4px; }
   #blueprint-workshop #workshop-state { font-size: 12px; }
@@ -91,4 +95,31 @@
   #blueprint-workshop #blueprint-list { display: flex; }
   #blueprint-workshop #blueprint-list button { flex-shrink: 0; }
   #blueprint-workshop footer { flex-wrap: wrap; }
+}
+
+#blueprint-workshop #chassis img {
+  grid-row: 1/3;
+  width: 64px;
+  height: 64px;
+  background: var(--track);
+  box-shadow: var(--inset-shadow),0 0 0 1px var(--frame-mid);
+}
+#blueprint-workshop #chassis strong { align-self: end; font-size: 16px; overflow-wrap: anywhere; }
+#blueprint-workshop #chassis small { align-self: start; }
+#blueprint-workshop #slot-switch b { color: var(--brass); font: bold 11px var(--mono); }
+#blueprint-workshop #slot-switch button[aria-pressed=true] {
+  --glow: var(--cyber-soft);
+  color: var(--cyber);
+  border-color: var(--cyber);
+  filter: drop-shadow(0 0 4px var(--cyber-soft));
+}
+#blueprint-workshop #slot-switch button + button::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 2px);
+  top: calc(50% - 5px);
+  width: 14px;
+  height: 10px;
+  background: var(--brass);
+  clip-path: polygon(0 40%,56% 40%,56% 0,100% 50%,56% 100%,56% 60%,0 60%);
 }

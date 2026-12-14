@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: 4px 8px 4px 20px;
   color: var(--text);
   border-left: 2px solid var(--cyber);
   clip-path: polygon(0 0,100% 0,100% 100%,6px 100%,0 calc(100% - 6px));

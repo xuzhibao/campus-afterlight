@@ -556,5 +556,69 @@ VGVD######DVOH
 ..DV.VV..RKD
 ...D.VD..VRK
 .....V.....KK
-....D.......X`
+....D.......X`,
+  // Zhou Li · riveted hard hat and amber goggles
+  hero_ironhearth: `
+.....SGGVD
+....SVLLVDD
+...SVDGGDDDD
+...DDEEEEDD#
+..SQQSSSSSVD
+..D#LGG#LGG#
+..V#EOO#EOO#
+...#HPWPPH#
+....UHHHHU
+...VD#UU#DV
+.SSVDE##EDVVS
+QSVDDVEEVDDVVS
+VD#DDVGGVDD#DV
+DD#DSSDDSSD#DD`,
+  // Lin Xian · asymmetric fringe and headset
+  hero_freeband: `
+.....QTTSA
+...SABBBBBB
+..SA#DBSSBDD
+..AD#BSQABDD
+.CD#BSTAB#DDC
+.TB#BAPPPH#BT
+.CADS#PH#PDAC
+.BB#HPWPPH#BB
+...D#HPPH#AC
+..AB#DUUDBA
+..BDSC##CSD
+.SBBDACTAADB
+TA#DBBTTBBD#A
+B#DBD#CC#DBD#B`,
+  // Su Qin · field hood, leaf pin and respirator
+  hero_verdant: `
+.....QSSM
+....QMMNNM.F
+...SMNDDDNFF
+..SMDDUHHDFN
+..MNUHPWPPDN
+..NDHPWPPHDS
+..NDP#PP#PDN
+..MDSAVVASDN
+..SMDFSSFDMS
+..NMMVDVDMMN
+.SNNMQFFQMNNM
+QMNNNSSSSNNNMS
+MN#NNDFDNNN#NM
+NN#MNDQDNNM#NN`,
+  // Lu Yao · peaked service cap and signal scarf
+  hero_lamplight: `
+....SSSSSVD
+..SSVVLWLVVD
+.SVDDDGEGDDD
+.D#GGGLLGGG#
+...SSVVDDDDDD
+..D#UHHPPH#
+..D#P#PP#P#
+..D#HPPWPH#
+..DDUHPPHUD
+.DD#RXXXXR#D
+..SRRLGGRRX
+.SVDXRROXDVSS
+SVDDXRXDDDDVS
+D#DDRXDDLGD#D`
 };

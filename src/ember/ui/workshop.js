@@ -86,10 +86,12 @@ export function workshop({faction,entities,request,bind,radio,close}) {
       pressed(item,spec.id===sourceId);
       return item;
     }));
-    write(get('chassis'),'底座 · '+BLUEPRINTS.chassis[before.chassis].name+' · 锁定');
-    get('slot-switch').replaceChildren(...Object.entries(slots).map(([kind,[label,options]]) => {
+    get('chassis').replaceChildren(stamp(before.chassis),element('strong',before.name),
+      element('small','底座 · '+BLUEPRINTS.chassis[before.chassis].name+' · 锁定'));
+    get('slot-switch').replaceChildren(...Object.entries(slots).map(([kind,[label,options]],index) => {
       const item = key(label,() => selectSlot(kind));
       item.dataset.slot = kind;
+      item.prepend(element('b','S'+(index+1)));
       item.append(element('span',options[before[kind]].name));
       if (kind==='effect') item.title = '核心效应已铆定，只读';
       return item;
