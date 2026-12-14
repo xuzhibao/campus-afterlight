@@ -263,3 +263,45 @@ test('An unseen relay across a surveyed R277 cell boundary cannot change either 
   }
   assert.deepEqual(check(true),check(false));
 });
+
+test('The original 36 × 48 pixel offsets are exactly 12 m of engineer reach',()=>{
+  const map=MapLoader.load(config,manifest,buildings,{
+    factions:read('ember-campus/data/factions.json'),events:read('ember-campus/data/events.json')
+  });
+  const sim=new SimEngine({map});
+  const view=sim.snapshot(factionId);
+  const edge=point(1474,1471);
+  assert.equal(previewBuild(view,factionId,'turret',edge,map.nav).ok,true);
+  assert.equal(previewBuild(view,factionId,'turret',point(1473,1471),map.nav).code,'NO_ENGINEER');
+  sim.queue.enqueue({seq:1,tick:1,factionId,actorId:'ironhearth-hero',type:'BUILD_BLUEPRINT',payload:build('turret',edge)});
+  const [accepted]=sim.step(FIXED_DT).results;
+  assert.equal(accepted.ok,true);
+});
+
+test('Exactly 80 R277 pixels snap to the live feeder; the next pixel cannot',()=>{
+  const map=MapLoader.load(config,manifest,buildings,{
+    factions:read('ember-campus/data/factions.json'),events:read('ember-campus/data/events.json')
+  });
+  const sim=new SimEngine({map}), edge=point(1486,1568);
+  const quote=pos=>previewBuild(sim.snapshot(factionId),factionId,'relay',pos,map.nav);
+  assert.equal(quote(point(1485,1568)).code,'NO_LINK');
+  assert.equal(quote(edge).link?.id,'ironhearth-supply');
+  sim.queue.enqueue({seq:1,tick:1,factionId,actorId:'ironhearth-hero',type:'BUILD_BLUEPRINT',payload:build('relay',edge)});
+  const [accepted]=sim.step(FIXED_DT).results;
+  assert.equal(sim.snapshot(factionId).entities.structures[accepted.structureId].powered,true);
+});
+
+test('Dismantling an in-transit refit target releases the engineer immediately',()=>{
+  const {run,step,view,stock}=match();
+  const id=run('BUILD_BLUEPRINT',build('relay',point(328,2796))).structureId;
+  assert.ok(run('MODIFY_BLUEPRINT_SLOT',switchSlot('relay',id)).ok);
+  const engineer=()=>view().entities.units[actorId];
+  assert.ok(engineer().path.length);
+  const stop=engineer();
+  assert.equal(run('DEMOLISH_STRUCTURE',{structureId:id}).refund,15);
+  step(100);
+  assert.deepEqual(engineer().path,[]);
+  assert.equal(engineer().x,stop.x);
+  assert.equal(engineer().z,stop.z);
+  assert.equal(stock().scrap,175);
+});

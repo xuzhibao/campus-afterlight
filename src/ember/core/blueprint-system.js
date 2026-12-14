@@ -1,6 +1,6 @@
 import catalog from '../../../public/ember-campus/data/blueprints.json' with {type:'json'};
 import { immutable } from './world-state.js';
-import { LINK_RANGE, refreshPowerGraph } from './power-graph.js';
+import { LINK_RANGE, linkable, refreshPowerGraph } from './power-graph.js';
 import { canObserve } from './fog-of-war.js';
 import { tiledFootFree, tiledLineClear } from '../tiled-campus.js';
 
@@ -10,6 +10,9 @@ const widestFoot = Math.max(...Object.values(chassis).map(base=>base.footprint))
 const own = (obj,key) => Object.hasOwn(obj,key) ? obj[key] : undefined;
 const fail = (code,message,missing) => missing === undefined ? {ok:false,code,message} : {ok:false,code,message,missing};
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+// Pixel anchors use 0.2 m increments. A 36 × 48 px offset can subtract
+// to 12.000000000000046 m at the R277 origin, exactly on the reach boundary.
+const inReach = (a,b,radius) => distance(a,b)<=radius+1e-10;
 const visibleLine = (nav,a,b) => tiledLineClear(nav,[a.x,a.z],[b.x,b.z]);
 
 export function findBlueprint(faction,id) {
@@ -116,11 +119,12 @@ export function previewBuild(state,factionId,blueprintId,pos,nav,engineerId) {
       return fail('OCCUPIED','工位已占用，请移至空地。');
     }
   }
-  const node = state.map.powerGraph.nodes.filter(n=>n.factionId===factionId && n.connected &&
-    distance(n,pos)<=LINK_RANGE && visibleLine(nav,n,pos)).sort((a,b)=>distance(a,pos)-distance(b,pos))[0];
-  if (!node) return fail('NO_LINK','通电节点超出 16 米或线路受阻，请先铺设中继。');
-  const worker = engineers(state,factionId,pos,engineerId).find(u => distance(u,pos)<=engineerRange && visibleLine(nav,u,pos));
-  if (!worker) return fail('NO_ENGINEER','工程班组忙碌或超出 12 米，请调至工位附近。');
+  const site = {x,z,factionId};
+  const node = state.map.powerGraph.nodes.filter(n=>n.connected && linkable(nav,n,site))
+    .sort((a,b)=>distance(a,pos)-distance(b,pos))[0];
+  if (!node) return fail('NO_LINK','通电节点超出 '+LINK_RANGE+' 米或线路受阻，请先铺设中继。');
+  const worker = engineers(state,factionId,pos,engineerId).find(u => inReach(u,pos,engineerRange) && visibleLine(nav,u,pos));
+  if (!worker) return fail('NO_ENGINEER','工程班组忙碌或超出 '+engineerRange+' 米，请调至工位附近。');
   return {ok:true,link:{id:node.id,x:node.x,z:node.z},engineerId:worker.id,cost};
 }
 
@@ -181,7 +185,7 @@ function modify(state,nav,{factionId,payload},route) {
   const shortage = affordable(state,factionId,cost);
   if (shortage) return shortage;
   for (const worker of engineers(state,factionId,target)) {
-    const close = distance(worker,target)<=retrofitRange && visibleLine(nav,worker,target);
+    const close = inReach(worker,target,retrofitRange) && visibleLine(nav,worker,target);
     const path = close ? [] : route(nav,[worker.x,worker.z],[target.x,target.z]);
     if (!path) continue;
     worker.orders=[];
@@ -216,7 +220,7 @@ export function tickBlueprints(state,nav) {
       delete target.retrofit;
       continue;
     }
-    const close = distance(worker,target)<=retrofitRange && visibleLine(nav,worker,target);
+    const close = inReach(worker,target,retrofitRange) && visibleLine(nav,worker,target);
     if (job.approaching && worker.path.length && !close) continue;
     if (!close) {
       delete target.retrofit;
