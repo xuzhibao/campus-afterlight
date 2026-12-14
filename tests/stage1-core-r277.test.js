@@ -78,3 +78,19 @@ test('R277 relay cannot be dismantled twice; only one refund and no advance spen
   assert.equal(after.factions[factionId].resources.powerProduced,100);
   assert.equal(after.factions[factionId].resources.powerUsed,0);
 });
+
+test('R277: an 80-pixel wire is exactly 16m after projection; one extra pixel still breaks it',()=>{
+  for(const dx of [80,81]) {
+    const structures={},nodes=[];
+    for (const [id,px] of [['source',1202],['edge',1202+dx]]) {
+      const [x,z]=worldFromPixel(px,850), root=id==='source';
+      structures[id]={id,x,z,kind:root?'substation':'relay',hp:100,factionId};
+      nodes.push({id,x,z,factionId,structureId:id,root,production:root?100:0,load:root?0:10});
+    }
+    const sim=new SimEngine({map:{...map,structures,powerGraph:{nodes,edges:[]}}});
+    sim.step(FIXED_DT);
+    const state=sim.snapshot(factionId);
+    assert.equal(state.map.powerGraph.edges.length,dx===80?1:0);
+    assert.equal(state.entities.structures.edge.powered,dx===80);
+  }
+});

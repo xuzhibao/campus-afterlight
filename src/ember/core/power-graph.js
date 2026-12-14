@@ -4,8 +4,9 @@ export const LINK_RANGE = 16;
 export const DISCONNECT_TICKS = 100;
 export const powerRate = ({powerUsed, powerProduced}) => powerUsed > powerProduced ? 0.6 : 1;
 
-function linkable(nav, a, b) {
-  return a.factionId === b.factionId && Math.hypot(a.x - b.x, a.z - b.z) <= LINK_RANGE &&
+// R277 world conversion can turn exactly 80px into 16.00000000000003m.
+export function linkable(nav, a, b) {
+  return a.factionId === b.factionId && Math.hypot(a.x - b.x, a.z - b.z) <= LINK_RANGE + 1e-10 &&
     tiledLineClear(nav, [a.x, a.z], [b.x, b.z]);
 }
 
