@@ -27,7 +27,7 @@ export class SeatAuthority {
   #issued=new WeakSet();
   constructor(state) { this.#state=state; }
 
-  claim(id) {
+  claim(id,queue) {
     const {factions,meta}=this.#state;
     if(typeof id!=='string' || !Object.hasOwn(factions,id)) return staleSeat();
     const seat=factions[id].presence;
@@ -38,6 +38,21 @@ export class SeatAuthority {
     const lease=Object.freeze({factionId:id,generation:seat.generation});
     this.#issued.add(lease);
     if(Object.values(factions).every(side=>side.presence.online)) meta.started=true;
+    if(seat.generation>1) {
+      // A dropped key-up must not strand a pilot in motion. Account for an
+      // input already admitted before the break, including a queued release.
+      const hero=this.#state.entities.units[factions[id].heroEntityId];
+      let held=factions[id].controlMode==='hero' ? hero?.moveVec : null;
+      for(const c of meta.commands.pending) {
+        if(c.factionId!==id || c.actorId!==hero?.id || c.type!=='HERO_CONTROL') continue;
+        if(!Object.keys(c.payload).length) held=null;
+        else if(c.payload.moveVec) held=c.payload.moveVec;
+      }
+      if(hero?.hp>0 && (held?.x || held?.z)) {
+        queue.enqueue({seq:queue.nextSequence(id),tick:meta.tick+1,factionId:id,actorId:hero.id,
+          type:'HERO_CONTROL',payload:{moveVec:{x:0,z:0}}},this);
+      }
+    }
     return {ok:true,lease};
   }
 

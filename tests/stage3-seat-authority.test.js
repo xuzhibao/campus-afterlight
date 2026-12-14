@@ -312,3 +312,39 @@ for(const id of ids) {
     assert.deepEqual(after.moveVec,{x:0,z:0});
   });
 }
+
+for(const host of ids) {
+  test(host+': discarded entry previews keep the old seat, ticket sequence and opening clock byte-identical',()=>{
+    const map=mapFor(host),sim=room(map),guest=idOfOther(host);
+    const initial=sim.exportSession(),one=sim.previewSeat(host);
+    assert.ok(one.ok && one.frozen);
+    assert.equal(sim.exportSession(),initial);
+    const a=join(sim,host);
+    assert.equal(sim.exportSession(),one.archive);
+    assert.equal(sim.previewSeat(host).code,'SEAT_OCCUPIED');
+    assert.ok(sim.submitSeat(a,'SEND_TEAM_CHAT',{text:'会合后再出发。'}).ok);
+    const waiting=sim.exportSession(),proposal=sim.previewSeat(guest);
+    assert.ok(proposal.ok && !proposal.frozen);
+    assert.equal(proposal.lease,undefined);
+    assert.equal(run(sim,44).tick,0);
+    assert.equal(sim.exportSession(),waiting);
+    assert.equal(sim.seatSnapshot(a).frame.meta.started,false);
+    assert.deepEqual(sim.previewSeat(guest),proposal);
+    const b=join(sim,guest);
+    assert.equal(sim.exportSession(),proposal.archive);
+    assert.ok(sim.submitSeat(b,'HERO_CONTROL',{moveVec:{x:1,z:0}}).ok);
+    run(sim);
+    sim.releaseSeat(b);
+    const departed=sim.exportSession(),reentry=sim.previewSeat(guest);
+    assert.equal(sim.exportSession(),departed);
+    assert.equal(sim.queue.size,0);
+    assert.equal(sim.seatSnapshot(a).ok,true);
+    assert.equal(sim.seatSnapshot(b).code,'STALE_SEAT');
+    assert.equal(sim.previewSeat(guest).archive,reentry.archive);
+    const c=join(sim,guest);
+    assert.equal(sim.exportSession(),reentry.archive);
+    assert.equal(sim.queue.size,1);
+    assert.equal(run(sim).results[0].seq,2);
+    assert.equal(sim.submitSeat(c,'SEND_TEAM_CHAT',{text:'已归队'}).seq,3);
+  });
+}

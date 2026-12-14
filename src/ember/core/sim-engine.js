@@ -60,25 +60,18 @@ export class SimEngine {
   enqueue(command) { return this.#queue.enqueue(command); }
 
   get frozen() { return frozenRoom(this.#state); }
-  claimSeat(id) {
-    const access=this.#seats?.claim(id)??staleSeat();
-    if(access.ok && access.lease.generation>1) {
-      // A dropped key-up must not strand a pilot in motion. Account for an
-      // input already admitted before the break, including a queued release.
-      const {factions,entities,meta}=this.#state;
-      const side=factions[id],hero=entities.units[side.heroEntityId];
-      let held=side.controlMode==='hero' ? hero?.moveVec : null;
-      for(const c of meta.commands.pending) {
-        if(c.factionId!==id || c.actorId!==hero?.id || c.type!=='HERO_CONTROL') continue;
-        if(!Object.keys(c.payload).length) held=null;
-        else if(c.payload.moveVec) held=c.payload.moveVec;
-      }
-      if(hero?.hp>0 && (held?.x || held?.z)) {
-        this.#issue(id,'HERO_CONTROL',{moveVec:{x:0,z:0}},hero.id);
-      }
-    }
-    return access;
+  // While room admission is serialized, issue a proposed archive only.
+  // A refused write cannot open the clock, rotate a live lease or append
+  // an input. A successful write is followed by the same claim on the room.
+  previewSeat(id) {
+    if(!this.#seats) return staleSeat();
+    const draft=structuredClone(this.#state);
+    const seats=new SeatAuthority(draft);
+    const claim=seats.claim(id,new CommandQueue(draft,undefined,seats));
+    if(!claim.ok) return claim;
+    return {ok:true,archive:encodeSession(draft,this.#scenario,false),frozen:frozenRoom(draft)};
   }
+  claimSeat(id) { return this.#seats?.claim(id,this.#queue)??staleSeat(); }
   releaseSeat(lease) { return this.#seats?.release(lease)??staleSeat(); }
   seatSnapshot(lease) {
     if(!this.#seats?.current(lease)) return staleSeat();
