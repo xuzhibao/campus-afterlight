@@ -44,8 +44,9 @@ for (const id of Object.keys(origin)) {
     for (let i=0;i<3;i++) {
       const [x,z] = worldFromPixel(u,v+16*i);
       issue('BUILD_BLUEPRINT',{blueprintId:'turret',rotation:0,pos:{x,z}});
+      step(60);
     }
-    const before = step();
+    const before = read();
     const old = before.beacon.alloc;
     let draft = slideAllocation(old,'lifeSupport',10);
     assert.deepEqual(draft,{lifeSupport:10,overdrive:60,beacon:30});

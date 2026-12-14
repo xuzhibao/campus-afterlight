@@ -54,7 +54,7 @@ function match(scrap=180,emberCore=3) {
 
 test('R277 plans are faction-owned; naming, chaining and revising cannot rewrite an installed kit',()=>{
   function play(){
-    const {view,at,stock,run}=match();
+    const {view,at,stock,run,step}=match();
     const first=run('MODIFY_BLUEPRINT_SLOT',save('turret','trigger','sonic'));
     assert.equal(first.ok,true);
     const id=first.custom.id;
@@ -73,6 +73,8 @@ test('R277 plans are faction-owned; naming, chaining and revising cannot rewrite
     assert.deepEqual(placed.spent,{scrap:52,emberCore:1});
     assert.equal(stock().scrap,128);
     assert.equal(stock().emberCore,2);
+    assert.equal(stock().powerUsed,10);
+    step(59);
     assert.equal(stock().powerUsed,30);
     assert.equal(run('MODIFY_BLUEPRINT_SLOT',save(id,'trigger','auto')).ok,true);
     assert.equal(view().factions[factionId].customBlueprints[id].trigger,'auto');
@@ -98,6 +100,8 @@ for(const blueprintId of ['turret','relay','cover']) {
     const id=placed.structureId;
     assert.deepEqual(placed.spent,offer.cost);
     assert.equal(overlap.code,'OCCUPIED');
+    assert.equal(at(id).construction.remainingTicks,59);
+    step(59);
     const rated=blueprintStats(at(id).blueprint);
     assert.equal(stock().scrap,180-rated.scrapCost);
     assert.equal(stock().powerUsed,10+rated.power);
@@ -148,6 +152,7 @@ test('R277 remote engineer: travel is not work, reassignment voids the reservati
   const remote=run('BUILD_BLUEPRINT',build('turret',point(328,2796)));
   assert.equal(remote.ok,true);
   const id=remote.structureId;
+  step(59);
   const request=switchSlot('turret',id,'delivery','chain');
   assert.ok(run('MODIFY_BLUEPRINT_SLOT',request).ok);
   step(10);
@@ -176,7 +181,7 @@ test('R277 remote engineer: travel is not work, reassignment voids the reservati
 });
 
 test('R277 preview and command reject the same wall, missing materials, missing core and broken wire',()=>{
-  const {stock,run,preview}=match(40,0);
+  const {stock,run,preview,step}=match(40,0);
   const wall=point(336,2864);
   assert.equal(preview('turret',wall).code,'BLOCKED');
   assert.equal(run('BUILD_BLUEPRINT',build('turret',wall)).code,'BLOCKED');
@@ -185,6 +190,7 @@ test('R277 preview and command reject the same wall, missing materials, missing 
   assert.deepEqual(run('BUILD_BLUEPRINT',build(variant.custom.id)).missing,{emberCore:1});
   assert.equal(stock().scrap,40);
   assert.equal(run('BUILD_BLUEPRINT',build('relay')).spent.scrap,20);
+  step(59);
   assert.deepEqual(run('BUILD_BLUEPRINT',build('turret',point(312,2830))).missing,{scrap:20});
   assert.equal(stock().scrap,20);
   assert.ok(run('DEMOLISH_STRUCTURE',{structureId:'supply'}).ok);
@@ -209,11 +215,12 @@ test('The two R277 deployments use their own grid, stock and engineer; no cross-
       const quote=previewBuild(before,side,id,pos,map.nav);
       assert.equal(quote.engineerId,side+'-engineer');
       assert.ok(quote.link.id.startsWith(side+'-'));
-      enqueue(side,index+1,1,'BUILD_BLUEPRINT',build(id,pos));
+      enqueue(side,index+1,1+60*index,'BUILD_BLUEPRINT',build(id,pos));
     }
     assert.equal(sim.snapshot(side).factions[side].resources.scrap,180);
   }
-  const settlements=sim.step(FIXED_DT).results;
+  const settlements=[];
+  for(let i=0;i<180;i++) settlements.push(...sim.step(FIXED_DT).results);
   assert.equal(settlements.length,6);
   assert.ok(settlements.every(r=>r.ok));
   for (const side of Object.keys(positions)) {
@@ -221,9 +228,9 @@ test('The two R277 deployments use their own grid, stock and engineer; no cross-
     assert.equal(view.factions[side].resources.scrap,90);
     assert.equal(view.factions[side].resources.powerUsed,50);
     assert.equal(view.entities.structures[other+'-built-1'],undefined);
-    enqueue(side,4,2,'MODIFY_BLUEPRINT_SLOT',switchSlot('turret',other+'-built-1'));
-    enqueue(side,5,2,'MODIFY_BLUEPRINT_SLOT',switchSlot('relay',side+'-relay'));
-    enqueue(side,6,2,'MODIFY_BLUEPRINT_SLOT',switchSlot('turret',side+'-built-1'));
+    enqueue(side,4,181,'MODIFY_BLUEPRINT_SLOT',switchSlot('turret',other+'-built-1'));
+    enqueue(side,5,181,'MODIFY_BLUEPRINT_SLOT',switchSlot('relay',side+'-relay'));
+    enqueue(side,6,181,'MODIFY_BLUEPRINT_SLOT',switchSlot('turret',side+'-built-1'));
   }
   const commands=sim.step(FIXED_DT).results;
   for(const side of Object.keys(positions)) {
@@ -288,12 +295,15 @@ test('Exactly 80 R277 pixels snap to the live feeder; the next pixel cannot',()=
   assert.equal(quote(edge).link?.id,'ironhearth-supply');
   sim.queue.enqueue({seq:1,tick:1,factionId,actorId:'ironhearth-hero',type:'BUILD_BLUEPRINT',payload:build('relay',edge)});
   const [accepted]=sim.step(FIXED_DT).results;
+  assert.equal(sim.snapshot(factionId).entities.structures[accepted.structureId].powered,false);
+  for(let i=0;i<59;i++) sim.step(FIXED_DT);
   assert.equal(sim.snapshot(factionId).entities.structures[accepted.structureId].powered,true);
 });
 
 test('Dismantling an in-transit refit target releases the engineer immediately',()=>{
   const {run,step,view,stock}=match();
   const id=run('BUILD_BLUEPRINT',build('relay',point(328,2796))).structureId;
+  step(59);
   assert.ok(run('MODIFY_BLUEPRINT_SLOT',switchSlot('relay',id)).ok);
   const engineer=()=>view().entities.units[actorId];
   assert.ok(engineer().path.length);

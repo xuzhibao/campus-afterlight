@@ -40,6 +40,13 @@ function field(side,localRival=true,setup=config) {
     for(let i=0;i<count;i++) {
       const seq=send('BUILD_BLUEPRINT',{blueprintId:'turret',pos:pos(x,z+16*i),rotation:0},side,'engineer');
       ids.push(side+'-built-'+seq);
+      // The same engineer signs each pad over before taking the next.
+      if (i+1<count) {
+        const receipt=step().find(r=>r.seq===seq);
+        assert.equal(receipt.structureId,ids.at(-1));
+        step(59);
+        assert.equal(view().entities.structures[receipt.structureId].powered,true);
+      }
     }
     return ids;
   }
@@ -56,7 +63,9 @@ for(const side of Object.keys(positions)) {
     assert.deepEqual(view().factions[side].care,
       {unitId:null,depotId:side+'-supply',used:0,progress:0,rate:1});
     const ids=build(3);
-    assert.deepEqual(step().map(r=>r.structureId),ids);
+    assert.equal(step()[0].structureId,ids.at(-1));
+    step(59);
+    assert.equal(view().meta.tick,180);
     assert.deepEqual(loads(),[85,80,.6,60]);
     const prior=view(), base=prior.factions[side].traits.autoShield;
     const root=prior.map.powerGraph.nodes.find(n=>n.root);
@@ -84,7 +93,7 @@ for(const side of Object.keys(positions)) {
     assert.deepEqual(loads(),[85,100,1,60]);
     send('ALLOCATE_BEACON',plan(60));
     assert.ok(step()[0].ok);
-    assert.equal(view().meta.tick,602);
+    assert.equal(view().meta.tick,prior.meta.tick+601);
     assert.deepEqual(loads(),[85,80,.6,60]);
     for(const id of ids) {
       const tower=view().entities.structures[id];
@@ -116,11 +125,11 @@ for(const side of Object.keys(positions)) {
   test(side+': the shot interval responds to both load and tower tuning, with identical R277 approach and first impact',()=>{
     function assault(count,overdrive) {
       const {view,send,step,build,rival}=field(side,false);
+      send('UNIT_ORDER',{unitIds:[rival+'-hero'],order:'move',targetPos:pos(...positions[side])},rival);
       const [id]=build(count);
       send('ALLOCATE_BEACON',plan(overdrive));
-      send('UNIT_ORDER',{unitIds:[rival+'-hero'],order:'move',targetPos:pos(...positions[side])},rival);
       assert.ok(step().every(r=>r.ok));
-      step(540);
+      step(541-view().meta.tick);
       const times=[];
       let first;
       for (let n=0;n<100 && times.length<2;n++) {
@@ -165,6 +174,7 @@ test('no production or live industrial shield remains without a source; normal 1
   const [id]=build(1);
   assert.ok(step().every(r=>r.ok));
   const tower=()=>view().entities.structures[id];
+  step(49);
   assert.equal(tower().shield,35);
   send('DEMOLISH_STRUCTURE',{structureId:'ironhearth-supply'});
   step();
@@ -207,6 +217,7 @@ for (const [x,z,pulseFirst] of [[1488,1520,true],[1466,1482,true],[1466,1482,fal
     send('UNIT_ORDER',{order:'move',unitIds:['ironhearth-hero'],targetPos:pos(1510,1519)});
     const [{structureId}]=step();
     const tower=()=>view().entities.structures[structureId];
+    step(49);
     assert.equal(tower().shield,35);
     const cast=(id,castSlot)=>{
       send('HERO_CONTROL',{moveVec:{x:0,z:0}},id);
@@ -214,7 +225,7 @@ for (const [x,z,pulseFirst] of [[1488,1520,true],[1466,1482,true],[1466,1482,fal
       assert.deepEqual(step(1,id).map(r=>r.ok),[true,true]);
     };
     const isolated=x===1466;
-    step(580);
+    step(581-view().meta.tick);
     if (pulseFirst) {
       cast('ironhearth','R');
       assert.equal(tower().temporaryShield,80);
