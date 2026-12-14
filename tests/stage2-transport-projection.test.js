@@ -134,3 +134,42 @@ test('an explicitly posted carrier reports a real shield transfer without claimi
   }
   assert.fail('运输班组未向护卫补盾');
 });
+
+test('intercepted return freight is reported only to its owner and never appears as a delivery',()=>{
+  const seat='ironhearth', other='freeband';
+  const map=MapLoader.load(config,world,buildings,{playerFactionId:seat,factions,events});
+  const sim=new SimEngine({map,seed:1});
+  const radio=Object.values(map.zones).find(z=>z.node);
+  const post=map.spawns.find(s=>s.factionId===seat).zoneId;
+  const depot=map.powerGraph.nodes.find(n=>n.factionId===seat && n.home);
+  let seq=0;
+  function order(side,kinds,goal) {
+    const unitIds=kinds.map(k=>side+'-'+k);
+    const payload=typeof goal==='string' ? {order:'capture',targetId:goal} : {order:'move',targetPos:goal};
+    assert.ok(sim.enqueue({seq:++seq,tick:sim.snapshot(side).meta.tick+1,factionId:side,actorId:unitIds[0],
+      type:'UNIT_ORDER',payload:{unitIds,...payload}}).ok);
+  }
+  order(seat,['logistics'],radio);
+  order(seat,['vanguard'],radio.id);
+  order(seat,['engineer'],post);
+  order(other,['hero'],map.zones[post]);
+  for (let tick=1;tick<=2000;tick++) {
+    if (tick===434) {
+      order(seat,['engineer','hero'],depot);
+      order(seat,['logistics'],radio.id);
+      order(other,['hero'],post);
+    }
+    assert.ok(sim.step(FIXED_DT).results.every(r=>r.ok));
+    const frame=sim.snapshot(other), cart=frame.entities.units[other+'-logistics'];
+    if (cart.hp>0) continue;
+    assert.equal(cart.transport.cargo.zoneId,post);
+    assert.equal(frame.factions[other].resources.scrap,180);
+    const row=convoyStatus(frame,other,frame.map.zones[post],[]);
+    assert.equal(row.text,'押运中断 · 未入库');
+    assert.equal(row.assist,false);
+    const viewer=sim.snapshot(seat);
+    assert.notEqual(convoyStatus(viewer,seat,viewer.map.zones[post],[]).text,row.text);
+    return;
+  }
+  assert.fail('返程途中未遭截停');
+});

@@ -3,10 +3,17 @@ import {FIXED_DT} from '../core/sim-engine.js';
 // Receipts age on simulation time, so a pause also holds the dispatch slip.
 export function convoyStatus(frame,factionId,zone,selected) {
   const team = frame.entities.units;
-  const cart = Object.values(team).find(u=>u.factionId===factionId && u.transport && u.hp>0);
+  const cart = Object.values(team).find(u=>u.factionId===factionId && u.transport);
   const note = {assist:false,text:'',detail:'',duty:''};
   if (!cart) return note;
   const service = cart.transport, {cargo,lastDelivery,lastEscort,lastShield} = service;
+  if (cart.hp<=0) {
+    if (cargo) {
+      note.text = '押运中断 · 未入库';
+      note.detail = '运输班组在返程途中撤离。封箱未到主站，另派班组守住节点。';
+    }
+    return note;
+  }
   const picked = selected.length===1 && selected[0]===cart.id;
   const owned = zone.ownerFactionId===factionId;
   const recent = (report,duration)=>report && (frame.meta.tick-report.tick)*FIXED_DT<duration;
