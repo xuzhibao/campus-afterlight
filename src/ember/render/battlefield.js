@@ -5,6 +5,7 @@ import {createGroundPicker,createCoverTest} from './ground-pick.js';
 import {mapLayerVisible,attribute} from './scene-data.js';
 import {makeMapMaterials} from './map-material.js';
 import {addUnit,addStructure} from './actors.js';
+import {createRoadblock,setRoadblockMemory,disposeRoadblock} from './field-assets.js';
 
 async function loadScene(url) {
   const index = await (await fetch(url)).json();
@@ -91,6 +92,38 @@ function createTerrain(renderer,{index,buffer,textures},nav) {
   return {ground,update,sync:materials.sync,pick};
 }
 
+// The layer receives only the owning seat's filtered survey. Once the
+// observer confirms a clearance, release the prop and its shadow in one pass.
+export function createFieldProps(parent,cell,sun) {
+  const models=new Map();
+  function sync(frame) {
+    let changed=false;
+    const {barriers}=frame.map;
+    for (const [id,entry] of models) if (!barriers[id]) {
+      disposeRoadblock(entry.group);
+      models.delete(id);
+      changed=true;
+    }
+    for (const block of Object.values(barriers)) {
+      let entry=models.get(block.id);
+      if (!entry) {
+        entry={group:createRoadblock(block,cell,sun),dim:false};
+        models.set(block.id,entry);
+        parent.add(entry.group);
+        changed=true;
+      }
+      const dim=block.lastSeenTick<frame.meta.tick;
+      if (dim!==entry.dim) {
+        setRoadblockMemory(entry.group,dim);
+        entry.dim=dim;
+        changed=true;
+      }
+    }
+    return changed;
+  }
+  return {sync};
+}
+
 export async function createBattlefield(canvas,url,nav,actor) {
   const data = await loadScene(url);
   const bounds = data.index.contact.bounds;
@@ -103,6 +136,7 @@ export async function createBattlefield(canvas,url,nav,actor) {
   const models = new Map(), structures = new Map();
   const own = new THREE.Group(), hostile = new THREE.Group(), memory = new THREE.Group();
   actors.add(own,hostile,memory);
+  const fieldProps = createFieldProps(memory,nav.cell,data.index.sun);
   const sideOf = entity=>entity.factionId===actor.factionId ? own : hostile;
   const style = getComputedStyle(document.documentElement);
   const tint = name=>new THREE.MeshBasicMaterial({color:style.getPropertyValue('--'+name).trim(),
@@ -167,7 +201,7 @@ export async function createBattlefield(canvas,url,nav,actor) {
   function draw(prev,next,alpha,selection) {
     const {units,structures:buildings} = next.entities;
     const side = next.factions[actor.factionId];
-    let moved = false;
+    let moved = next!==lastFrame && fieldProps.sync(next);
     for (const [id,model] of models) if (!(units[id]?.hp>0)) {
       model.remove();
       models.delete(id);

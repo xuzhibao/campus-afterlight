@@ -3,6 +3,7 @@ import {blueprintStats,findBlueprint,previewBuild} from '../core/blueprint-syste
 import {syncCameraBearing} from '../camera-bearing.js';
 import {get,write,visible,printStamps} from './primitives.js';
 import {movement,commandPort} from './orders.js';
+import {barrierAt,clearanceStatus,dispatchClearance} from './clearance.js';
 import {projection} from './projection.js';
 import {hitTarget,rectangleUnits,aimedPoint} from './field-geometry.js';
 import {deck} from './deck.js';
@@ -42,6 +43,11 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   }
   const read = () => frame;
   const {request,receive} = commandPort(read,factionId,submit,radio);
+  const work = id => clearanceStatus(frame,factionId,selected,id);
+  function clearRoad(append,id) {
+    if (direct() || placement || inPanel() || editable()) return;
+    dispatchClearance(work(id),append,request,radio);
+  }
   const layers = projection(view,nav,factionId);
   const bind = (kind,id) => {binding[kind]=id;};
   const plans = workshop({faction:side,entities,request,bind,radio,close:closePanels});
@@ -190,6 +196,12 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   };
   get('blueprint-open').onclick = () => panel('blueprint-workshop');
   get('retrofit').onclick = () => panel('blueprint-workshop',null,selected[0]);
+  get('clear-road').onclick = event => clearRoad(event.shiftKey);
+  get('clear-focus').onclick = () => {
+    if (inPanel() || editable() || direct()) return;
+    const site = work()?.site;
+    if (site) view.focus(site);
+  };
   get('demolish').onclick = () => {
     request('DEMOLISH_STRUCTURE',{structureId:selected[0]},result => {
       if (result.ok) radio('工事已拆除，回收建材 '+result.refund+'。');
@@ -263,8 +275,10 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     if (structure && structure.hp<structure.maxHp) return command('repair',{targetId:structure.id},event.shiftKey);
     if (unit && !selected.includes(unit.id)) return command('follow',{targetId:unit.id},event.shiftKey);
     const {pos,message} = pick(at);
-    if (pos) command('move',{targetPos:pos},event.shiftKey);
-    else radio(message);
+    if (!pos) return radio(message);
+    const site = barrierAt(frame,nav,pos);
+    if (site) return clearRoad(event.shiftKey,site.id);
+    command('move',{targetPos:pos},event.shiftKey);
   });
   canvas.addEventListener('wheel',event => {
     event.preventDefault();
@@ -323,6 +337,10 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
       return recall(Number(code.at(-1)),event.ctrlKey,event.timeStamp);
     }
     if (event.ctrlKey) return;
+    if (code==='KeyC' && !direct() && !placement) {
+      event.preventDefault();
+      return clearRoad(event.shiftKey);
+    }
     if (movementKeys.has(code)) {
       event.preventDefault();
       held.add(code);
@@ -348,7 +366,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   });
 
   function project(snapshot,results) {
-    const wasDirect = direct();
+    const wasDirect = direct(), priorTick = frame.meta.tick;
     frame = snapshot;
     if (direct()!==wasDirect) {
       held.clear();
@@ -361,6 +379,10 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     selected = selected.filter(id=>(entities().units[id] ?? entities().structures[id])?.hp>0);
     if (!selected.length) selected = units().filter(u=>u.hp>0).slice(0,1).map(u=>u.id);
     receive(results);
+    if (frame.meta.tick!==priorTick) {
+      const done = units().find(u=>u.lastClearance?.tick===frame.meta.tick)?.lastClearance;
+      if (done) radio('路障已清除 · 回收建材 +'+done.scrap+'。');
+    }
     tray.project(frame,selected,objective(),binding,placement);
     panels.project();
     if (placement && cursor && !overHud()) needsPick = true;

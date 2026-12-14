@@ -14,11 +14,11 @@ export function movement(held,rig) {
 export function commandPort(frame,factionId,enqueue,radio) {
   let serial = 0;
   const replies = new Map();
-  function request(type,payload,onReply) {
+  function request(type,payload,onReply,assignedActor) {
     const {meta,factions,entities} = frame();
     const heroId = factions[factionId].heroEntityId;
     const actorId = type==='HERO_CONTROL' || type==='SQUAD_QUICK_ORDER' ? heroId :
-      Object.values(entities.units).find(u=>u.factionId===factionId && u.hp>0)?.id ?? heroId;
+      assignedActor ?? Object.values(entities.units).find(u=>u.factionId===factionId && u.hp>0)?.id ?? heroId;
     const seq = ++serial;
     const result = enqueue({seq,tick:meta.tick+1,factionId,actorId,type,payload});
     if (!result.ok) {

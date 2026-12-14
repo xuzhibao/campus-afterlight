@@ -94,6 +94,11 @@ export function projection(view,nav,factionId) {
       }
     }
     connections(frame,(a,b)=>stroke(ctx,[project(a),project(b)],cyan,1.5));
+    for (const block of Object.values(frame.map.barriers)) {
+      const {x,y} = project(block);
+      ctx.fillStyle = block.lastSeenTick===frame.meta.tick ? brass : token('frame-mid');
+      ctx.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);
+    }
     for (const point of Object.values(frame.map.zones)) {
       const {x,y} = project(point);
       ctx.strokeStyle = point.ownerFactionId===factionId ? green : brass;
@@ -154,6 +159,22 @@ export function projection(view,nav,factionId) {
     ctx.globalAlpha=1;
     const bars = unitReadouts(rig,frame.entities.units);
     const headerBottom = header.offsetTop+header.offsetHeight;
+    for (const block of Object.values(frame.map.barriers)) {
+      if (block.lastSeenTick!==frame.meta.tick) continue;
+      const job = Object.values(frame.entities.units)
+        .find(u=>u.factionId===factionId && u.clearance?.barrierId===block.id)?.clearance;
+      const half = nav.cell/2;
+      const mark = (x,z)=>point({x:block.x+x*half,z:block.z+z*half});
+      for (const x of [-1,1]) for (const z of [-1,1]) {
+        const corner = [mark(x*.6,z),mark(x,z),mark(x,z*.6)];
+        stroke(ctx,corner,back,3);
+        stroke(ctx,corner,job ? cyan : brass,1.5);
+      }
+      if (job && !job.approaching) {
+        const p = point(block);
+        segments(ctx,Math.round(p.x)-20,Math.round(p.y)-2,job.totalTicks-job.remainingTicks,job.totalTicks,cyan,back);
+      }
+    }
     for (const zone of Object.values(frame.map.zones)) {
       const owned = zone.ownerFactionId===factionId;
       const mark = owned ? green : brass;

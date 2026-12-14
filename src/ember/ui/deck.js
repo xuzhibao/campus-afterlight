@@ -1,5 +1,6 @@
 import {FIXED_DT} from '../core/sim-engine.js';
 import {convoyStatus} from './convoy.js';
+import {clearanceStatus} from './clearance.js';
 import {RIVAL_START_TICK} from '../core/local-rival.js';
 import {blueprintStats,findBlueprint} from '../core/blueprint-system.js';
 import {pixelFromWorld} from '../tiled-campus.js';
@@ -86,11 +87,24 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     const count = selected.length;
     write(get('crew-name'),count>1 ? '混编 '+count+' 队' : first?.name ?? formats[structure?.kind] ?? '未选编组');
     const duty = structure ? (structure.retrofit ? '改装中' : structure.powered ? '通电' : '断链') :
+      first?.clearance ? (first.clearance.approaching ? '赶赴' : '清障') :
       duties[first?.orders?.[0]?.order] ?? (first?.path.length ? '行进' : '待命');
     const convoy = convoyStatus(frame,factionId,zone,selected);
     const slip = get('convoy-signal');
-    visible(slip,Boolean(convoy.text));
-    visible(get('order-guide'),!convoy.text);
+    const card = direct || structure ? null : clearanceStatus(frame,factionId,selected);
+    const focus = get('clear-focus'), clear = get('clear-road');
+    const spotlight = Boolean(card && (card.engineerId || !convoy.text));
+    visible(focus,spotlight);
+    visible(clear,Boolean(card));
+    visible(get('demolish'),!card);
+    write(focus.querySelector('span'),card?.label ?? '');
+    write(focus.querySelector('b'),card?.site.salvageScrap ?? '');
+    const locate = card ? '定位'+card.help+'楼顶遮挡时，切换正北观察。' : '';
+    if (focus.title!==locate) focus.title = locate;
+    disable(clear,placement ? '请先完成部署或取消建造。' : card?.reason,
+      card ? card.help+'选中工程班组，按 C 清障。' : '');
+    visible(slip,Boolean(convoy.text) && !spotlight);
+    visible(get('order-guide'),!convoy.text && !spotlight);
     write(slip.querySelector('span'),convoy.text);
     if (slip.title!==convoy.detail) slip.title=convoy.detail;
     write(get('crew-state'),frame.meta.paused ? '暂停' : convoy.duty || duty);
