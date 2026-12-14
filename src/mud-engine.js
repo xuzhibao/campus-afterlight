@@ -181,7 +181,14 @@ export class MudGame {
     this.state.logs.push(entry);
     if (this.state.logs.length > 100) this.state.logs.splice(0, this.state.logs.length - 100);
   }
-  _result(ok, message, extra = {}) { if (ok) this.log(message, 'success'); return { ok, message, ...extra }; }
+  _result(ok, message, extra = {}) {
+    const result = { ok, message, ...extra };
+    if (ok) {
+      this.log(message, 'success');
+      this.logbook?.wrote?.(result, this.state.logs.at(-1));
+    }
+    return result;
+  }
   _blocked() { return this.state.pendingDungeon ? { ok: false, message: '副本进行中，请先撤离或完成副本。' } : null; }
   _add(id, count) { return receiveItem(this,id,count); }
   getCarryStatus(){return carryStatus(this);}

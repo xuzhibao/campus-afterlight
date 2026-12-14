@@ -22,8 +22,16 @@ export function campusStamp(world){
 
 // The role engine can outlive a clock object (handoff, resume, return).
 // Keep its real-time ledger time; capture the separate shift stamp on write.
+const receipts=new WeakMap();
 export function campusLogbook(world){
- return onCampus(world)?{welcome,departure,stamp:()=>campusStamp(world)}:null;
+ return onCampus(world)?{welcome,departure,stamp:()=>campusStamp(world),
+  wrote:(result,row)=>receipts.set(result,row.text)}:null;
+}
+
+// A completed role action still sends its radio cue. Suppress only its own
+// echo, never a second action with the same words in the same minute.
+export function hasRoleEntry(result){
+ return !!result?.ok&&!!result.message&&receipts.get(result)===result.message;
 }
 
 export function recordAction(world,text,error=false){

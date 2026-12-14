@@ -1,5 +1,5 @@
 import {CAMPUS_PLAY} from './edition.js';
-import {recordAction,journalLine} from './campus-journal.js';
+import {recordAction,journalLine,hasRoleEntry} from './campus-journal.js';
 import {NORTH_KEY,NORTH_ROAD,verifyNorthRoad,seedNorth,fitsNorthSlot,northLegs,northPlace,northContext,northAction,northView,makeNorthClock} from './north-watch.js';
 import {northCard,mountNorthOrder} from './north-watch-ui.js';
 import {northActors} from './north-watch-actors.js';
@@ -383,7 +383,12 @@ function releaseSchedulePath(){if(!ui.scheduleTravel)return;ui.path=[];ui.schedu
 function interruptRpg(reason){const interrupted=rpg?.interrupt(reason);field?.interrupt();if(interrupted)releaseSchedulePath();return interrupted;}
 function enqueue(job){interruptRpg();ui.queue.jobs.push(job);ui.queue.paused=false;updateQueue();saveSoon()}
 function stopActions(reason){const activity=interruptRpg(reason),active=ui.queue.current||ui.queue.jobs.length||ui.path.length||activity;activityRunner.cancel();releaseSchedulePath();ui.queue.current=null;ui.queue.jobs=[];ui.path=[];ui.queue.paused=false;updateQueue();if(active&&reason)say(reason);if(activity)renderInventories();saveSoon();ui.dirty=true}
-function rpgChanged(result){if(result?.message||result?.reason)say(result.message||result.reason,!result.ok);if(rig?.follow){rig.target=[state.player.x,4,state.player.z];rig.update();}driveSchedule();renderInventories();services?.render();scheduleUI?.render();fieldUI?.render();if(ui.windows.log&&!ui.windows.log.classList.contains('hidden'))renderLog();updateQueue();saveSoon();ui.dirty=true}
+function rpgChanged(result){
+ if(result?.message||result?.reason){
+  if(hasRoleEntry(result))notify(result.message);
+  else say(result.message||result.reason,!result.ok);
+ }
+ if(rig?.follow){rig.target=[state.player.x,4,state.player.z];rig.update();}driveSchedule();renderInventories();services?.render();scheduleUI?.render();fieldUI?.render();if(ui.windows.log&&!ui.windows.log.classList.contains('hidden'))renderLog();updateQueue();saveSoon();ui.dirty=true}
 function requestService(room,run,name){
  // Same gate as perform/startJob: allowApproach=true only queues the walk, it never teleports or picks a default point.
  const reason=rpg.serviceTargetReason(room,{allowApproach:true});
