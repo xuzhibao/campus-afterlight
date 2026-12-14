@@ -1,4 +1,5 @@
 import {FIXED_DT} from '../core/sim-engine.js';
+import {RIVAL_START_TICK} from '../core/local-rival.js';
 import {blueprintStats,findBlueprint} from '../core/blueprint-system.js';
 import {pixelFromWorld} from '../tiled-campus.js';
 import {get,element,key,stamp,write,visible,disable,pressed,quantity} from './primitives.js';
@@ -65,6 +66,15 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     pressed(get('pause'),frame.meta.paused);
 
     const {units:team,structures} = frame.entities;
+    // Opening time is public. Once it lapses, show only contacts actually in
+    // this seat's sight; neither the rival's orders nor its position are public.
+    const signal = get('field-signal');
+    const seconds = Math.ceil((RIVAL_START_TICK-1-frame.meta.tick)*FIXED_DT);
+    const contacts = Object.values(team).filter(u=>u.hp>0 && side.diplomacy[u.factionId]==='hostile').length;
+    visible(signal,contacts>0 || seconds>0);
+    signal.classList.toggle('contact',contacts>0);
+    write(signal,contacts ? '视野接敌 '+contacts : seconds>0 ? '先手调度 '+seconds+'s' : '');
+    signal.title = contacts ? '仅统计当前视野内的敌方单位。' : '对方巡逻队即将出发，点占领抢先接通广播。';
     for (const item of roster.children) {
       const unit = team[item.dataset.unitId];
       pressed(item,selected.includes(unit.id));
@@ -82,7 +92,8 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     write(get('focus-zone'),zoneName);
     const owned = zone.ownerFactionId===factionId;
     write(get('zone-state'),owned ? '已接管' : zone.captureProgress>0 && zone.capturingFactionId===factionId ?
-      Math.floor(zone.captureProgress*100)+'%' : zone.envState==='unknown' ? '需侦察' : '争夺中');
+      Math.floor(zone.captureProgress*100)+'%' : zone.envState==='unknown' ? '需侦察' :
+      zone.ownerFactionId ? '敌方控制' : '争夺中');
     disable(get('capture'),owned ? '已接管此处，请切换节点。' : !selected.some(id=>team[id]?.hp>0) ?
       '请先选中在场班组。' : '', '命令当前编组前往并占领'+zoneName);
     disable(get('retrofit'),!structure?.blueprintId ? '请先选择己方已建工事。' :

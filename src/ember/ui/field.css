@@ -89,6 +89,19 @@
 #selection-deck .objective button { padding: 4px 8px; min-height: 26px; }
 #selection-deck #focus-zone { color: var(--brass); }
 #selection-deck #zone-state { font-size: 12px; }
+#selection-deck #field-signal {
+  margin-left: auto;
+  padding-inline: 5px;
+  font: 12px/1.5 var(--mono);
+  color: var(--brass);
+  background: var(--panel-recessed);
+  box-shadow: inset 0 -1px var(--line-strong);
+}
+#selection-deck #field-signal.contact {
+  color: var(--text);
+  background: var(--danger-soft);
+  box-shadow: inset 0 -2px var(--danger);
+}
 #selection-deck .guide { font-size: 12px; color: var(--muted); margin-left: auto; }
 #selection-deck #crew-state { color: var(--brass); }
 #selection-deck #crew-name { max-width: 9em; text-overflow: ellipsis; overflow: hidden; }
@@ -248,6 +261,7 @@
   #selection-deck .guide { display: none; }
 }
 @container selection (width < 340px) {
+  #selection-deck .objective:has(#field-signal:not([hidden])) #zone-state { display: none; }
   #roster button { display: flex; justify-content: center; align-items: center; }
   #roster b { display: none; }
   #selection-deck .objective button { padding-inline: 4px; }
