@@ -241,3 +241,25 @@ test('The two R277 deployments use their own grid, stock and engineer; no cross-
     assert.equal(view.factions[side].resources.powerUsed,48);
   }
 });
+
+test('An unseen relay across a surveyed R277 cell boundary cannot change either the quote or the order result',()=>{
+  const factions=read('ember-campus/data/factions.json'), events=read('ember-campus/data/events.json');
+  const edge=point(1559,1532);
+  function check(near) {
+    const operation=structuredClone(config);
+    if (near) operation.mvp.powerNodes.find(n=>n.id==='freeband-relay').pixel=[1568,1538];
+    const map=MapLoader.load(operation,manifest,buildings,{factions,events});
+    const sim=new SimEngine({map,seed:2042});
+    const view=sim.snapshot(factionId);
+    assert.equal(view.entities.structures['freeband-relay'],undefined);
+    const quote=previewBuild(view,factionId,'cover',edge,map.nav);
+    assert.equal(quote.code,'NO_SIGHT');
+    assert.ok(sim.queue.enqueue({seq:1,tick:1,factionId,actorId:'ironhearth-hero',
+      type:'BUILD_BLUEPRINT',payload:build('cover',edge)}).ok);
+    const [result]=sim.step().results;
+    assert.deepEqual(result,{seq:1,factionId,...quote});
+    assert.equal(sim.snapshot(factionId).factions[factionId].resources.scrap,180);
+    return {quote,result};
+  }
+  assert.deepEqual(check(true),check(false));
+});

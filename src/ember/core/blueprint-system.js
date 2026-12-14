@@ -1,11 +1,12 @@
 import catalog from '../../../public/ember-campus/data/blueprints.json' with {type:'json'};
 import { immutable } from './world-state.js';
 import { LINK_RANGE, refreshPowerGraph } from './power-graph.js';
-import { VISIBLE } from './fog-of-war.js';
+import { canObserve } from './fog-of-war.js';
 import { tiledFootFree, tiledLineClear } from '../tiled-campus.js';
 
 export const BLUEPRINTS = immutable(catalog);
 const {standards,chassis,triggers,effects,deliveries,engineerRange,retrofitRange,retrofitTicks} = BLUEPRINTS;
+const widestFoot = Math.max(...Object.values(chassis).map(base=>base.footprint));
 const own = (obj,key) => Object.hasOwn(obj,key) ? obj[key] : undefined;
 const fail = (code,message,missing) => missing === undefined ? {ok:false,code,message} : {ok:false,code,message,missing};
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
@@ -97,15 +98,21 @@ export function previewBuild(state,factionId,blueprintId,pos,nav,engineerId) {
   const shortage = affordable(state,factionId,cost);
   if (shortage) return shortage;
   const {x,z} = pos, half = stats.footprint/2;
-  const i = Math.floor((x-nav.origin[0])/nav.cell), j = Math.floor((z-nav.origin[1])/nav.cell);
   if (!tiledFootFree(nav,x,z) || ![-half,half].every(dx=>[-half,half].every(dz=>
       tiledFootFree(nav,x+dx,z+dz) && tiledLineClear(nav,[x,z],[x+dx,z+dz])))) {
     return fail('BLOCKED','地面受阻，请在空地落桩。');
   }
-  if (faction.fogGrid[j*nav.width+i]!==VISIBLE) return fail('NO_SIGHT','落点不在视野内，请先派班组侦察。');
+  // Survey a fixed clearance margin *before* checking occupied space. Its
+  // size depends on the catalogue, never on an opponent's hidden footprint.
+  const extent = half + widestFoot/2;
+  if (![-extent,0,extent].every(dx=>[-extent,0,extent].every(dz=>
+      canObserve(state,nav,factionId,{x:x+dx,z:z+dz})))) {
+    return fail('NO_SIGHT','工位边缘在视野外，请派班组靠近。');
+  }
   for (const b of structures(state)) {
     const margin = half + (own(chassis,b.kind)?.footprint ?? 2)/2;
-    if (Math.abs(x-b.x)<margin && Math.abs(z-b.z)<margin) {
+    if (Math.abs(x-b.x)<margin && Math.abs(z-b.z)<margin &&
+        (b.factionId===factionId || canObserve(state,nav,factionId,b))) {
       return fail('OCCUPIED','工位已占用，请移至空地。');
     }
   }
@@ -192,7 +199,10 @@ export function executeBlueprint(state,nav,cmd,route) {
 
 export function cancelRetrofit(state,unitId) {
   for (const target of structures(state)) {
-    if (target.retrofit?.engineerId===unitId) delete target.retrofit;
+    if (target.retrofit?.engineerId!==unitId) continue;
+    const worker=state.entities.units[unitId];
+    if (worker && target.retrofit.approaching) worker.path=[];
+    delete target.retrofit;
   }
 }
 
