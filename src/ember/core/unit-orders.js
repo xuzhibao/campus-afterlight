@@ -5,6 +5,7 @@ import { targets, clear as inReach, metres as distance } from './combat.js';
 import { cancelRetrofit, affordable } from './blueprint-system.js';
 import { canObserve } from './fog-of-war.js';
 import { tickLogistics } from './logistics.js';
+import { navigationFor, cancelClearance } from './obstacles.js';
 
 const fail = (code,message) => ({ok:false,code,message});
 const ok = () => ({ok:true});
@@ -152,6 +153,7 @@ function retreatRoute(state,nav,factionId,start,slot) {
 // A job's points count marks its boundary in the flat path projected to HUD.
 export function orderUnits(state,nav,{factionId,payload}) {
   const {unitIds,order,targetId,targetPos,queue}=payload;
+  nav=navigationFor(nav,state.factions[factionId].barrierMemory);
   const target=targetId ? targetOf(state,nav,factionId,payload) : targetPos;
   if (targetId && !target) return fail('NO_TARGET','目标不在视野或无法接收指令，请重新侦察。');
   const plans=[];
@@ -180,7 +182,10 @@ export function orderUnits(state,nav,{factionId,payload}) {
     plans.push({u,path,append,slot});
   }
   for(const {u,path,append,slot} of plans) {
-    if (u.kind==='engineer') cancelRetrofit(state,u.id);
+    if (u.kind==='engineer') {
+      cancelRetrofit(state,u.id);
+      cancelClearance(u);
+    }
     // A posted truck stays posted. An explicit district order reopens its run.
     if (u.transport) u.transport.auto = order==='capture';
     if (!append) { u.orders=[]; u.path=[]; }

@@ -1,4 +1,5 @@
 import { tiledLineClear } from '../tiled-campus.js';
+import { seesFace, cancelClearance } from './obstacles.js';
 
 export const UNEXPLORED = 0, SHROUD = 1, VISIBLE = 2;
 export const sightRadius = (source, structure = false) => structure
@@ -62,6 +63,18 @@ export function updateFog(state, nav) {
     const observers = sources(state,id);
     for (let i=0; i<fogGrid.length; i++) if (fogGrid[i] === VISIBLE) fogGrid[i] = SHROUD;
     for (const observer of observers) illuminate(fogGrid, nav, observer);
+    for (const block of Object.values(faction.barrierMemory)) {
+      if (!observers.some(({at,radius})=>seesFace(nav,at,block,radius))) continue;
+      if (state.map.barriers[block.id]) {
+        block.lastSeenTick=state.meta.tick;
+        fogGrid[block.cell[1]*nav.width+block.cell[0]]=VISIBLE;
+      } else delete faction.barrierMemory[block.id];
+    }
+    for (const worker of Object.values(state.entities.units)) {
+      if (worker.factionId===id && worker.clearance && !faction.barrierMemory[worker.clearance.barrierId]) {
+        cancelClearance(worker);
+      }
+    }
     for (const old of Object.values(memory)) {
       if (canSee(nav,fogGrid,observers,old)) delete memory[old.id];
     }
@@ -109,6 +122,8 @@ export function factionView(state, nav, id) {
   const effects=state.entities.effects.filter(e=>e.factionId===id ||
     (canSee(nav,faction.fogGrid,observers,e) && canSee(nav,faction.fogGrid,observers,e.from)));
   const {commands,...meta} = state.meta;
-  return {...state, meta, campaign, factions:{[id]:faction}, map:{...state.map,zones,powerGraph:{nodes,edges}},
+  const {barrierMemory,...side}=faction;
+  const barriers=Object.fromEntries(Object.entries(barrierMemory).filter(([,b])=>b.lastSeenTick>=0));
+  return {...state, meta, campaign, factions:{[id]:side}, map:{...state.map,zones,barriers,powerGraph:{nodes,edges}},
     entities:{...state.entities,units,structures,effects}};
 }

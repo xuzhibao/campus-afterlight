@@ -1,5 +1,6 @@
 import catalog from '../../../public/ember-campus/data/blueprints.json' with {type:'json'};
 import { immutable } from './world-state.js';
+import { navigationFor } from './obstacles.js';
 import { LINK_RANGE, linkable, refreshPowerGraph } from './power-graph.js';
 import { canObserve } from './fog-of-war.js';
 import { tiledFootFree, tiledLineClear } from '../tiled-campus.js';
@@ -68,7 +69,7 @@ function structures(state) { return Object.values(state.entities.structures); }
 
 function engineers(state,factionId,pos,engineerId) {
   const engaged = new Set(structures(state).map(b => b.retrofit?.engineerId));
-  return Object.values(state.entities.units).filter(u => u.kind==='engineer' && u.hp>0 &&
+  return Object.values(state.entities.units).filter(u => u.kind==='engineer' && u.hp>0 && !u.clearance &&
     u.factionId===factionId && (!engineerId || u.id===engineerId) && !engaged.has(u.id))
     .sort((a,b)=>distance(a,pos)-distance(b,pos));
 }
@@ -100,6 +101,7 @@ export function previewBuild(state,factionId,blueprintId,pos,nav,engineerId) {
   const cost = {scrap:stats.scrapCost,emberCore:stats.emberCoreCost};
   const shortage = affordable(state,factionId,cost);
   if (shortage) return shortage;
+  nav=navigationFor(nav,faction.barrierMemory ?? state.map.barriers);
   const {x,z} = pos, half = stats.footprint/2;
   if (!tiledFootFree(nav,x,z) || ![-half,half].every(dx=>[-half,half].every(dz=>
       tiledFootFree(nav,x+dx,z+dz) && tiledLineClear(nav,[x,z],[x+dx,z+dz])))) {

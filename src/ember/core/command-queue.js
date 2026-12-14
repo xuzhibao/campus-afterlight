@@ -2,6 +2,7 @@ import { resolveEvent } from './campaign-events.js';
 import { readBlueprintPayload, executeBlueprint } from './blueprint-system.js';
 import { controlHero, orderUnits, quickOrder, route } from './unit-orders.js';
 import { removeStructure } from './combat.js';
+import { startClearance } from './obstacles.js';
 
 const fail = (code, message, missing) => missing === undefined
   ? {ok:false,code,message} : {ok:false,code,message,missing};
@@ -59,7 +60,7 @@ function readPayload(type, input) {
     return {lifeSupport,overdrive,beacon};
   }
   if (type === 'BUILD_BLUEPRINT' || type === 'MODIFY_BLUEPRINT_SLOT') return readBlueprintPayload(type,input);
-  if (type === 'DEMOLISH_STRUCTURE' && id(input.structureId)) return {structureId:input.structureId};
+  if (type === 'DEMOLISH_STRUCTURE' && fields('structureId') && id(input.structureId)) return {structureId:input.structureId};
   if (type === 'SET_PAUSED' && typeof input.paused === 'boolean') return {paused:input.paused};
   return null;
 }
@@ -99,11 +100,11 @@ export class CommandQueue {
   get size() { return this.#meta.commands.pending.length; }
 }
 
-function demolish(state, nav, {factionId,payload:{structureId}}) {
+function demolish(state,nav,cmd) {
+  const {factionId,payload:{structureId}}=cmd;
   const structures = state.entities.structures;
-  if (!id(structureId) || !Object.hasOwn(structures,structureId) ||
-      structures[structureId].factionId !== factionId) {
-    return fail('NOT_OWNER','无法拆除此工事，请选己方设施。');
+  if (!Object.hasOwn(structures,structureId) || structures[structureId].factionId !== factionId) {
+    return startClearance(state,nav,cmd,route);
   }
   const structure = structures[structureId];
   if(structure.kind === 'beacon') return fail('CORE','校核灯塔正在维持主网，请改选外围设施。');

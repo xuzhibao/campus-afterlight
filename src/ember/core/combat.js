@@ -114,7 +114,7 @@ export function beginCombatTick(state,nav,dt) {
 }
 
 function fireUnit(state,nav,u) {
-  if (!(u.hp>0 && u.damage>0 && u.range>0) || u.attackCooldown>0) return;
+  if (!(u.hp>0 && u.damage>0 && u.range>0) || u.attackCooldown>0 || u.clearance) return;
   const faction=state.factions[u.factionId];
   const direct=faction.heroEntityId===u.id && faction.controlMode==='hero';
   const job=u.orders[0];

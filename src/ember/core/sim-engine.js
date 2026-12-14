@@ -8,20 +8,23 @@ import { tickBursts } from './hero-skills.js';
 import { tickOrders } from './unit-orders.js';
 import { rivalTurn, rivalOrder } from './local-rival.js';
 import { updateFog, factionView } from './fog-of-war.js';
+import { navigationFor, tickClearances } from './obstacles.js';
 
 export const FIXED_DT = 0.05;
 
 export class SimEngine {
   #state;
+  #baseNav;
   #nav;
   #events;
   #queue;
   #rival;
 
   constructor(options) {
-    this.#nav=structuredClone(options.map.nav);
+    this.#baseNav=structuredClone(options.map.nav);
     this.#events=immutable(options.map.events??[]);
     this.#state=new WorldState(options);
+    this.#nav=navigationFor(this.#baseNav,this.#state.map.barriers);
     if (options.localRival) {
       const id=Object.keys(this.#state.factions).find(id=>this.#state.factions[id].type==='local_ai');
       if (id) this.#rival=Object.freeze({id});
@@ -55,6 +58,10 @@ export class SimEngine {
       tickBlueprints(state,this.#nav);
       tickPower(state);
       tickCombat(state,this.#nav);
+      if (tickClearances(state,this.#nav)) {
+        this.#nav=navigationFor(this.#baseNav,state.map.barriers);
+        refreshPowerGraph(state,this.#nav);
+      }
       updateEvents(state,this.#events);
       updateFog(state,this.#nav);
     }

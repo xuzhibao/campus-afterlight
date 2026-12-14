@@ -125,6 +125,7 @@ function freight(state,nav,truck,depot,route) {
 export function tickLogistics(state,nav,route) {
   const units=Object.values(state.entities.units);
   const working=new Set(Object.values(state.entities.structures).map(b=>b.retrofit?.engineerId));
+  for (const u of units) if (u.clearance) working.add(u.id);
   for (const truck of units) {
     const t=truck.transport;
     if (!t) continue;

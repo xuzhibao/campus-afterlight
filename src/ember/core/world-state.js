@@ -18,7 +18,9 @@ export class WorldState {
           rationsCap:0, emberCore:0, ...source.resources},
         techUnlocked: source.techUnlocked ?? [], customBlueprints: source.customBlueprints ?? {},
         diplomacy: source.diplomacy ?? {}, affinity: source.affinity ?? {},
-        fogGrid: new Uint8Array(width * height), lastSeenStructures: {}
+        fogGrid: new Uint8Array(width * height), lastSeenStructures: {},
+        barrierMemory: Object.fromEntries(Object.entries(map.barriers??{}).map(([key,b])=>
+          [key,{...structuredClone(b),lastSeenTick:-1}]))
       };
     }
     this.meta.hostFactionId = Object.keys(this.factions).find(id => this.factions[id].type === 'human');
@@ -27,7 +29,7 @@ export class WorldState {
       alloc: {lifeSupport:40, overdrive:30, beacon:30}, cooldownTicks:0, decayProgress:0
     });
     this.map = structuredClone({
-      zones: map.zones ?? {}, powerGraph: map.powerGraph, surfaces: map.surfaces ?? []
+      zones: map.zones ?? {}, barriers: map.barriers ?? {}, powerGraph: map.powerGraph, surfaces: map.surfaces ?? []
     });
     this.entities = structuredClone({
       units: map.units, structures: map.structures, projectiles: [], effects: []
