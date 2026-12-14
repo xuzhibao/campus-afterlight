@@ -153,7 +153,7 @@ test('only one live network bonus with two real roots, no home depot substituted
   assert.ok(step()[0].ok);
   assert.equal(loads()[1],100);
   assert.equal(view().entities.structures['freeband-supply'],undefined);
-  assert.equal(view().factions.freeband.care?.unitId,undefined);
+  assert.equal(view().factions.freeband.care.unitId,null);
 });
 
 test('no production or live industrial shield remains without a source; normal 100-step disconnection still applies',()=>{

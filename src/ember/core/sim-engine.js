@@ -9,6 +9,7 @@ import { tickOrders } from './unit-orders.js';
 import { rivalTurn, rivalOrder } from './local-rival.js';
 import { updateFog, factionView } from './fog-of-war.js';
 import { navigationFor, tickClearances } from './obstacles.js';
+import { tickBeaconCare } from './beacon-care.js';
 
 export const FIXED_DT = 0.05;
 
@@ -62,6 +63,7 @@ export class SimEngine {
         this.#nav=navigationFor(this.#baseNav,state.map.barriers);
         refreshPowerGraph(state,this.#nav);
       }
+      tickBeaconCare(state,this.#nav);
       updateEvents(state,this.#events);
       updateFog(state,this.#nav);
     }
