@@ -7,7 +7,7 @@ import {CommandQueue} from '../src/ember/core/command-queue.js';
 import {movement,commandPort} from '../src/ember/ui/orders.js';
 import {BLUEPRINTS,blueprintStats} from '../src/ember/core/blueprint-system.js';
 import {draftForSlot} from '../src/ember/ui/blueprint-draft.js';
-import {screen,overhead} from '../src/ember/ui/field-geometry.js';
+import {screen,overhead,unitReadouts,zoneAnchor,contactMarks} from '../src/ember/ui/field-geometry.js';
 import {CameraRig} from '../src/ember/camera-rig.js';
 import {worldFromPixel} from '../src/ember/tiled-campus.js';
 
@@ -122,3 +122,45 @@ test('north-up unit and worksite readouts clear projected bodies and the hero do
     }
   }
 });
+
+for (const factionId of ['ironhearth','freeband']) {
+  test(factionId+' simultaneous broadcast contest keeps both map marks and clears the nameplate',()=>{
+    const map = MapLoader.load(...data,{factions:read('data/factions.json'),
+      events:read('data/events.json'),playerFactionId:factionId});
+    const sim = new SimEngine({map,seed:1,localRival:true});
+    const id = factionId+'-vanguard';
+    const zone = Object.values(map.zones).find(z=>z.node);
+    const marks = frame => contactMarks(frame.entities.units,factionId,u=>({
+      x:(u.x-map.nav.origin[0])/map.nav.cell*.9, y:(u.z-map.nav.origin[1])/map.nav.cell*.9
+    }));
+    assert.equal(marks(sim.snapshot(factionId)).hostile.length,0);
+    for (let i=1;i<=600;i++) {
+      if (i===201) assert.ok(sim.queue.enqueue({seq:1,tick:i,factionId,actorId:id,type:'UNIT_ORDER',
+        payload:{unitIds:[id],order:'capture',targetId:zone.id,queue:false}}).ok);
+      sim.step(FIXED_DT);
+    }
+    const frame = sim.snapshot(factionId);
+    const {own,hostile} = marks(frame);
+    assert.equal(hostile.length,1);
+    const contact = hostile[0];
+    assert.ok(own.some(p=>Math.abs(p.x-contact.x)<=2 && Math.abs(p.y-contact.y)<=2));
+    for (const [clientWidth,clientHeight] of [[720,405],[854,480],[1280,720],[1920,1080]]) {
+      const rig = new CameraRig({clientWidth,clientHeight});
+      rig.target = [zone.x,3.25,zone.z];
+      rig.height = 42;
+      rig.setAnglePreset('dimetric');
+      for (let angle=0;angle<5;angle++) {
+        if (angle===4) rig.setAnglePreset('north');
+        const bars = unitReadouts(rig,frame.entities.units);
+        const tag = zoneAnchor(rig,zone,120,bars);
+        assert.ok(tag.y>18 && tag.x===clientWidth/2);
+        for (const {x,y} of bars) {
+          assert.ok(x+41<tag.x-60 || x-1>tag.x+60 || y-7>=tag.y+5 || y+1<=tag.y-22);
+        }
+        rig.turnDimetric();
+      }
+    }
+    for (let t=600;t<1000;t++) sim.step(FIXED_DT);
+    assert.equal(marks(sim.snapshot(factionId)).hostile.length,0);
+  });
+}

@@ -44,3 +44,36 @@ export function aimedPoint(rig,frame,factionId,at) {
   const [x,,z] = rig.ground(at.x,at.y);
   return {x,z};
 }
+
+// Only the viewer's filtered units reach these two projections. Never combine
+// factions into a single map pixel: a radio point can host both patrols.
+export function contactMarks(units,factionId,project) {
+  const own = [], hostile = [];
+  for (const unit of Object.values(units)) {
+    if (!(unit.hp>0)) continue;
+    const {x,y} = project(unit);
+    const team = unit.factionId===factionId ? own : hostile;
+    team.push({x:Math.round(x),y:Math.round(y)});
+  }
+  return {own,hostile};
+}
+
+export function unitReadouts(rig,units) {
+  return Object.values(units).filter(unit=>unit.hp>0).map(unit=>{
+    const p = overhead(rig,unit,unit.kind==='hero' ? 2.7 : 2.3);
+    return {unit,x:Math.round(p.x)-20,y:Math.round(p.y)-5,foot:screen(rig,unit).y};
+  });
+}
+
+// Reserve the shield row even as it breaks, so the placard stays steady.
+export function zoneAnchor(rig,zone,width,bars) {
+  const at = screen(rig,zone);
+  const scale = rig.canvas.clientHeight/rig.height;
+  const x = Math.round(at.x);
+  let y = Math.round(at.y-zone.captureRadius*scale*Math.sin(rig.pitch)-4);
+  const column = bars.filter(b=>b.x-1<x+width/2+4 && b.x+41>x-width/2-4);
+  for (const b of column.sort((a,b)=>b.y-a.y)) {
+    if (b.foot+scale*1.52>y-22 && b.y-7<y+5) y=b.y-12;
+  }
+  return {x,y};
+}

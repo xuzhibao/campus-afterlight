@@ -2,7 +2,7 @@ import {FIXED_DT} from '../core/sim-engine.js';
 import {SHROUD,VISIBLE} from '../core/fog-of-war.js';
 import {get,stamp} from './primitives.js';
 
-import {screen,overhead} from './field-geometry.js';
+import {screen,overhead,unitReadouts,zoneAnchor,contactMarks} from './field-geometry.js';
 
 function stroke(ctx,points,color,width=1) {
   if (!points.length) return;
@@ -99,18 +99,18 @@ export function projection(view,nav,factionId) {
       ctx.strokeStyle = point.ownerFactionId===factionId ? green : brass;
       ctx.strokeRect(x-3,y-3,6,6);
     }
-    for (const unit of Object.values(frame.entities.units)) {
-      if (unit.hp<=0) continue;
-      const {x,y} = project(unit);
-      ctx.fillStyle = unit.factionId===factionId ? signal : danger;
-      ctx.fillRect(x-1.5,y-1.5,3,3);
-    }
     const w = view.canvas.clientWidth, h = view.canvas.clientHeight;
     const corners = [[0,0],[w,0],[w,h],[0,h],[0,0]].map(([x,y])=>{
       const [east,,south] = rig.ground(x,y);
       return project({x:east,z:south});
     });
     stroke(ctx,corners,token('text'));
+    const {own,hostile} = contactMarks(frame.entities.units,factionId,project);
+    ctx.fillStyle = signal;
+    for (const {x,y} of own) ctx.fillRect(x-1,y-1,3,3);
+    ctx.strokeStyle = danger;
+    ctx.lineWidth = 1;
+    for (const {x,y} of hostile) ctx.strokeRect(x-2.5,y-2.5,6,6);
   }
 
   function render(frame,{drag,build,selected,targetId,sighted}) {
@@ -129,12 +129,13 @@ export function projection(view,nav,factionId) {
       ctx.lineWidth=1.5;
       ctx.stroke();
     };
+    ctx.font = '12px '+token('font');
+    const tagWidth = text=>Math.ceil(ctx.measureText(text).width)+12;
     function tag(anchor,text,color,plate) {
       if (anchor.x<0 || anchor.y<0 || anchor.x>canvas.clientWidth || anchor.y>h) return;
-      ctx.font = '12px '+token('font');
       ctx.textAlign = 'center';
       const iconWidth = plate ? 20 : 0;
-      const w = Math.ceil(ctx.measureText(text).width)+12+iconWidth;
+      const w = tagWidth(text)+iconWidth;
       const x = Math.round(anchor.x-w/2), y = Math.round(anchor.y)-18;
       ctx.fillStyle = token('panel');
       ctx.beginPath();
@@ -151,13 +152,13 @@ export function projection(view,nav,factionId) {
     ctx.globalAlpha = strong ? .92 : .52;
     connections(frame,(a,b)=>stroke(ctx,[point(a),point(b)],cyan,strong?2:1));
     ctx.globalAlpha=1;
+    const bars = unitReadouts(rig,frame.entities.units);
     for (const zone of Object.values(frame.map.zones)) {
       const owned = zone.ownerFactionId===factionId;
       const mark = owned ? green : brass;
       circle(zone,zone.captureRadius,mark);
-      const at = point(zone);
       const title = zone.node?.name ?? zone.name;
-      tag({x:at.x,y:at.y-zone.captureRadius*h/rig.height*Math.sin(rig.pitch)-4},title,mark);
+      tag(zoneAnchor(rig,zone,tagWidth(title),bars),title,mark);
     }
     for (const entity of Object.values(frame.entities.structures)) {
       const p = overhead(rig,entity,2.5);
@@ -180,11 +181,8 @@ export function projection(view,nav,factionId) {
         ctx.fillRect(Math.round(p.x)-2,Math.round(p.y)-2,4,4);
       }
     }
-    for (const unit of Object.values(frame.entities.units)) {
-      if (!(unit.hp>0)) continue;
-      const p = overhead(rig,unit,unit.kind==='hero'?2.7:2.3);
+    for (const {unit,x,y} of bars) {
       if (unit.id===targetId) circle(unit,1.45,danger);
-      const x = Math.round(p.x)-20, y = Math.round(p.y)-5;
       segments(ctx,x,y,unit.hp,unit.maxHp,unit.factionId===factionId ? green : danger,back);
       if (unit.shield>0) segments(ctx,x,y-6,unit.shield,Math.max(unit.shield,unit.maxShield ?? 0),cyan,back);
     }

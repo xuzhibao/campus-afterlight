@@ -184,9 +184,9 @@ export function addStructure(scene, node) {
     return true;
   }
   function remove() {
-    scene.remove(base);
+    base.removeFromParent();
     trim.dispose();
     ghost.dispose();
   }
-  return {project,remove};
+  return {base,project,remove};
 }

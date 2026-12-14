@@ -101,8 +101,16 @@ export async function createBattlefield(canvas,url,nav,actor) {
   const actors = new THREE.Scene();
   const marks = new THREE.Scene();
   const models = new Map(), structures = new Map();
-  const silhouette = new THREE.MeshBasicMaterial({color:actor.factionId==='ironhearth' ? 0xff9e2c : 0x2ee6ff,
+  const own = new THREE.Group(), hostile = new THREE.Group(), memory = new THREE.Group();
+  actors.add(own,hostile,memory);
+  const sideOf = entity=>entity.factionId===actor.factionId ? own : hostile;
+  const style = getComputedStyle(document.documentElement);
+  const tint = name=>new THREE.MeshBasicMaterial({color:style.getPropertyValue('--'+name).trim(),
     depthWrite:false,depthFunc:THREE.GreaterDepth,transparent:true,opacity:.82});
+  const silhouettes = [
+    [own,tint(actor.factionId==='ironhearth' ? 'ember' : 'cyber')],
+    [hostile,tint('danger')]
+  ];
   const light = new THREE.DirectionalLight(0xffe5c1,2.1);
   light.position.fromArray(data.index.sun);
   actors.add(new THREE.HemisphereLight(0xfff6e6,0x95a7bd,1.7),light);
@@ -168,7 +176,7 @@ export async function createBattlefield(canvas,url,nav,actor) {
     for (const unit of Object.values(units)) {
       if (!(unit.hp>0)) continue;
       const {id} = unit;
-      if (!models.has(id)) models.set(id,addUnit(actors,marks,unit));
+      if (!models.has(id)) models.set(id,addUnit(sideOf(unit),marks,unit));
       const direct = id===side.heroEntityId && side.controlMode==='hero';
       const selected = side.controlMode==='hero' ? direct : selection.includes(id);
       const changed = models.get(id).project(prev.entities.units[id] ?? unit,unit,alpha,next.meta.tick,selected,direct);
@@ -182,11 +190,14 @@ export async function createBattlefield(canvas,url,nav,actor) {
     for (const building of Object.values(buildings)) {
       // Source fixtures already have an authored R277 volume beneath their indicator.
       if (building.sourceObjectId || !['relay','cover','turret','substation'].includes(building.kind)) continue;
+      const layer = building.lastSeenTick<next.meta.tick ? memory : sideOf(building);
       if (!structures.has(building.id)) {
-        structures.set(building.id,addStructure(actors,building));
+        structures.set(building.id,addStructure(layer,building));
         moved = true;
       }
-      if (structures.get(building.id).project(building,next.meta.tick)) moved = true;
+      const model = structures.get(building.id);
+      if (model.base.parent!==layer) layer.add(model.base);
+      if (model.project(building,next.meta.tick)) moved = true;
     }
     const fogChanged = next!==lastFrame && terrain.sync(side.fogGrid);
     lastFrame = next;
@@ -195,9 +206,17 @@ export async function createBattlefield(canvas,url,nav,actor) {
     renderer.autoClear = true;
     renderer.render(terrain.ground,camera);
     renderer.autoClear = false;
-    actors.overrideMaterial = silhouette;
-    renderer.render(actors,camera);
+    // Roofs retain their depth. Historical structures never get a live silhouette.
+    own.visible = hostile.visible = memory.visible = false;
+    for (const [layer,tint] of silhouettes) {
+      if (!layer.children.length) continue;
+      layer.visible = true;
+      actors.overrideMaterial = tint;
+      renderer.render(actors,camera);
+      layer.visible = false;
+    }
     actors.overrideMaterial = null;
+    own.visible = hostile.visible = memory.visible = true;
     renderer.render(actors,camera);
     renderer.render(marks,camera);
   }
