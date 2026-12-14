@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 3,
+  "events": [
+    {
+      "id":"evening-study",
+      "act":1,
+      "zoneId":"teaching-corridor",
+      "nodeId":"library-broadcast",
+      "title":"没有结束的晚自习",
+      "body":"图书馆广播里，晚自习还在点名。录音末尾传来北校区切断电闸的指令。要把这段话播出去，就得让出一条供电回路。",
+      "choices":[
+        {"id":"publish","label":"公开录音","effects":{"emberCore":1,"production":-20,"affinity":"freeband","affinityDelta":1}},
+        {"id":"maintain","label":"维持供电","effects":{"scrap":30,"production":20,"affinity":"ironhearth","affinityDelta":1}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 3,
+  "factions": {
+    "ironhearth": {
+      "name": "铸火联合",
+      "traits": {"gridRate":1.3,"autoShield":25},
+      "talents": ["铁壁构筑","前线机甲"],
+      "resources": {"scrap":180,"emberCore":3,"rationsCap":12},
+      "units": {
+        "hero": {
+          "name":"周砺","speed":6.5,"hp":260,"shield":50,"maxShield":150,"armor":22,
+          "range":14,"damage":24,"attackTicks":20,"energy":100,"maxEnergy":100,"energyRegen":6,
+          "skills": {
+            "Q":{"id":"strike","name":"铆钉点射","range":15,"damage":38,"cost":12,"cooldownTicks":35},
+            "E":{"id":"guard","name":"钢壁护阵","radius":8,"shield":35,"cost":25,"cooldownTicks":160},
+            "R":{"id":"overdrive","name":"过载重配","range":18,"radius":18,"shield":80,"durationTicks":160,"rate":1.5,"cost":50,"cooldownTicks":400},
+            "Shift":{"id":"dash","name":"机动突进","range":6,"cost":15,"cooldownTicks":60}
+          }
+        },
+        "vanguard":{"name":"护卫小队","speed":5.5,"hp":180,"shield":30,"maxShield":120,"armor":18,"range":12,"damage":18,"attackTicks":21},
+        "engineer":{"name":"工程班组","speed":5,"hp":110,"shield":15,"maxShield":100,"armor":10,"range":8,"damage":8,"attackTicks":30,"repairRange":5,"repairRate":20,"repairScrap":2},
+        "logistics":{"name":"运输班组","speed":6,"hp":130,"shield":20,"maxShield":110,"armor":10,"range":8,"damage":7,"attackTicks":30}
+      }
+    },
+    "freeband": {
+      "name": "自由频带",
+      "traits": {"gridRate":1,"autoShield":0},
+      "talents": ["声场阵列师","高频独奏者"],
+      "resources": {"scrap":180,"emberCore":3,"rationsCap":12},
+      "units": {
+        "hero": {
+          "name":"林弦","speed":7,"hp":205,"shield":40,"maxShield":125,"armor":12,
+          "range":15,"damage":21,"attackTicks":17,"energy":100,"maxEnergy":100,"energyRegen":6,
+          "skills": {
+            "Q":{"id":"strike","name":"高频点射","range":16,"damage":35,"cost":12,"cooldownTicks":35},
+            "E":{"id":"guard","name":"长音护盾","radius":9,"shield":45,"cost":25,"cooldownTicks":160},
+            "R":{"id":"resonance","name":"频谱共振","range":18,"radius":6,"damage":35,"durationTicks":40,"exposeTicks":80,"bounceRate":1.2,"maxBounces":3,"cost":50,"cooldownTicks":400},
+            "Shift":{"id":"dash","name":"滑步","range":6,"cost":15,"cooldownTicks":60}
+          }
+        },
+        "vanguard":{"name":"护卫小队","speed":6,"hp":145,"shield":25,"maxShield":100,"armor":12,"range":13,"damage":16,"attackTicks":17},
+        "engineer":{"name":"工程班组","speed":5.5,"hp":95,"shield":15,"maxShield":90,"armor":7,"range":9,"damage":7,"attackTicks":25,"repairRange":5,"repairRate":20,"repairScrap":2},
+        "logistics":{"name":"运输班组","speed":6.5,"hp":110,"shield":20,"maxShield":100,"armor":8,"range":9,"damage":6,"attackTicks":25}
+      }
+    }
+  }
+}

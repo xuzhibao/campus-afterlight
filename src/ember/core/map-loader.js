@@ -64,11 +64,76 @@ function footClips(nav, buildings, clips) {
   return result;
 }
 
+// The surveyed base map is also used by the navigation regressions. A match
+// adds only the selected districts and formations, never the survey crew.
+function deployment(config, {factions: roster, events, playerFactionId = config.mvp.defaultFactionId}) {
+  const {zoneIds, spawns, powerNodes} = config.mvp;
+  check(roster?.schemaVersion === 3 && events?.schemaVersion === 3, '行动档案版本');
+  const factions = {}, units = [];
+  const sides = spawns.map(s => s.factionId);
+  check(new Set(sides).size === sides.length && sides.includes(playerFactionId), '出战阵营');
+  const zones = zoneIds.map(id => {
+    const zone = config.zones.find(z => z.id === id);
+    check(zone && Number.isInteger(zone.captureTicks) && zone.captureTicks > 0 &&
+      Number.isFinite(zone.captureRadius) && zone.captureRadius > 0 &&
+      Number.isFinite(zone.production) && zone.production >= 0, '战略片区 ' + id);
+    return zone;
+  });
+  const roles = ['hero', 'vanguard', 'engineer', 'logistics'];
+  for (const {id: spawnId, factionId, formation, zoneId} of spawns) {
+    check(validId(factionId) && Object.hasOwn(roster.factions, factionId) &&
+      zoneIds.includes(zoneId), '出战席位 ' + factionId);
+    const side = roster.factions[factionId];
+    const {name, traits, talents, resources} = side;
+    check(roles.length === Object.keys(formation).length && resources.rationsCap >= roles.length &&
+      [resources.scrap, resources.emberCore].every(n => Number.isInteger(n) && n >= 0), '编制 ' + factionId);
+    for (const kind of roles) {
+      const profile = side.units[kind];
+      check(profile && formation[kind] && profile.shield >= 0 && profile.maxShield >= profile.shield &&
+        [profile.hp,profile.speed,profile.range,profile.attackTicks,profile.damage].every(n => Number.isFinite(n) && n > 0),
+        '兵种 ' + kind);
+      if (kind === 'hero') {
+        for (const slot of ['Q','E','R','Shift']) {
+          const skill = profile.skills?.[slot];
+          check(validId(skill?.id) && Number.isInteger(skill.cooldownTicks) && skill.cooldownTicks > 0 &&
+            skill.cost >= 0 && skill.cost <= profile.maxEnergy, '英雄战技 ' + slot);
+        }
+      }
+      units.push({...profile, id: factionId + '-' + kind, kind, spawnId, maxHp: profile.hp, pixel: formation[kind]});
+    }
+    factions[factionId] = {
+      name, traits, talents, heroEntityId: factionId + '-hero',
+      type: playerFactionId === factionId ? 'human' : 'local_ai',
+      resources: {...resources, rationsUsed: roles.length},
+      diplomacy: Object.fromEntries(sides.filter(id => id !== factionId).map(id => [id,'hostile']))
+    };
+  }
+  const {operator,...allocation} = config.mvp.beacon;
+  const beacon = {...allocation, ownerFactionId:operator === 'player' ? playerFactionId : null};
+  return {zones, factions, spawns, units, powerNodes, beacon, events: events.events};
+}
+
+function checkEvents(events, zones, factions, register) {
+  for (const event of events) {
+    register(event.id);
+    const zone = zones[event.zoneId];
+    check(zone?.node?.id === event.nodeId && validId(event.nodeId) && event.act === 1 &&
+      event.title && event.body && event.choices.length >= 2, '广播接入点 ' + event.id);
+    const seen = new Set();
+    for (const {id, label, effects} of event.choices) {
+      check(validId(id) && !seen.has(id) && label && Object.hasOwn(factions, effects.affinity) &&
+        Number.isInteger(effects.affinityDelta) && Number.isInteger(effects.production) &&
+        [effects.emberCore ?? 0,effects.scrap ?? 0].every(v => Number.isInteger(v) && v >= 0), '广播抉择 ' + id);
+      seen.add(id);
+    }
+  }
+}
+
 // Load already decoded JSON; file/network access belongs to the application.
 // Static descriptors and initial values are detached from the caller. Live
 // ownership, fog, entity state and electrical topology belong to the simulation.
 export class MapLoader {
-  static load(config, manifest, buildingData) {
+  static load(config, manifest, buildingData, options) {
     const { source, mapId, sceneGeometry } = config;
     check(config.schemaVersion === 3 && validId(mapId), '格式版本与地图编号');
     check(typeof sceneGeometry === 'string' && /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.json$/.test(sceneGeometry), '场景资源');
@@ -103,7 +168,8 @@ export class MapLoader {
       check(validId(id) && !ids.has(id), '局内编号 ' + id);
       ids.add(id);
     }
-    const {factions} = config;
+    const setup = options === undefined ? config : deployment(config,options);
+    const {factions, events = []} = setup;
     for (const [id, faction] of Object.entries(factions)) {
       check(validId(id) && ['human','local_ai','mcp_ai'].includes(faction.type), '阵营 ' + id);
     }
@@ -125,35 +191,44 @@ export class MapLoader {
       const pos = row.pixel ? walk(pixel,row.id) : point(pixel);
       return { ...row, pixel: [...pixel], ...pos };
     }
-    for (const zone of config.zones) {
-      register(zone.id);
-      zones[zone.id] = { ...zone, ...walk(zone.pixel,zone.id), ownerFactionId:null,
+    for (const zone of setup.zones) {
+      if (zone.node) register(zone.node.id);
+      zones[zone.id] = { ...fixture(zone), ownerFactionId:null,
         captureProgress:0, powered:false, envState:'stable' };
     }
     for (const object of config.objects) objects.push(fixture(object));
-    for (const spawn of config.spawns) {
+    for (const spawn of setup.spawns) {
       register(spawn.id);
+      if (spawn.formation) {
+        const {id, zoneId, factionId, formation} = spawn;
+        spawns.push({id, zoneId, factionId, ...walk(formation.hero,id)});
+        continue;
+      }
       const origin = landmarks.find(p => p.id === spawn.landmarkId);
       check(origin?.role === 'spawn' && Object.hasOwn(factions,spawn.factionId), '集结点 ' + spawn.id);
       spawns.push({ ...spawn, x: origin.x, z: origin.z });
     }
-    for (const unit of config.units) {
+    for (const unit of setup.units) {
       register(unit.id);
       const spawn = spawns.find(p => p.id === unit.spawnId);
       check(['hero','vanguard','engineer','logistics','drone'].includes(unit.kind), '单位类型 ' + unit.id);
       check(spawn && Number.isFinite(unit.speed) && unit.speed > 0 && Number.isFinite(unit.hp) && unit.hp > 0, '班组 ' + unit.id);
-      units[unit.id] = { ...unit, factionId: spawn.factionId, x: spawn.x, z: spawn.z };
+      const {pixel,...profile} = unit;
+      const {x,z} = pixel ? walk(pixel,unit.id) : spawn;
+      units[unit.id] = { ...profile, factionId: spawn.factionId, x, z };
     }
-    for (const row of config.powerNodes) {
+    for (const row of setup.powerNodes) {
       const { id, x, z, factionId, kind, hp, scrapCost, production, load, root } = fixture(row);
       check(['turret','relay','cover','substation','beacon'].includes(kind), '设施类型 ' + id);
       check(Object.hasOwn(factions,factionId) && typeof root === 'boolean' && hp > 0 &&
         [hp, production, load, scrapCost].every(n => Number.isFinite(n) && n >= 0) &&
         (root ? production > 0 : production === 0), '配电节点 ' + id);
-      structures[id] = { id, x, z, factionId, kind, hp, scrapCost, sourceObjectId: row.sourceObjectId };
-      nodes.push({ id, x, z, factionId, production, load, root, structureId:id });
+      structures[id] = { id, x, z, factionId, kind, hp, maxHp:hp, scrapCost,
+        sourceObjectId:row.sourceObjectId, blueprintId:row.blueprintId };
+      nodes.push({ id, x, z, factionId, production, load, root, home:root, structureId:id });
     }
+    checkEvents(events,zones,factions,register);
     return freezeTree(structuredClone({ mapId, nav, sceneGeometry, buildings, landmarks, spawns, objects, zones, factions,
-      units, structures, powerGraph: { nodes, edges: [] }, surfaces: config.surfaces }));
+      events, beacon:setup.beacon, units, structures, powerGraph: { nodes, edges: [] }, surfaces: config.surfaces }));
   }
 }

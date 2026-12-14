@@ -22,14 +22,18 @@
   ],
   "registration": {
     "frame": "R277 原图像素 [东,南]，左上角为原点。六个原生地标保持原名与原坐标。",
-    "zones": "六处为 v3 策划登记的候选锚点，不覆盖 Tiled 地标，不代表占领边界或设施已建成。",
+    "zones": "v3 新设的三个争夺点位于原生步行格；sourceObjectId 引用原场地铺装，不代表 Tiled 已有同名设施。其余三处不参与本次行动。",
+    "southGate": "南教学楼南门地学前庭的集结场，西南维修侧门仍为独立景片。",
+    "broadcast": "图书馆广播线路接入南教学楼西侧双院间横廊。此处登记线路终端，保留南区中继柜值班签和西看台旧号角的原用途。",
+    "distribution": "新配电枢纽位于中轴广场西翼；原东区应急电站、西侧指挥所和校核灯塔均独立。",
+    "deployment": "双方前哨、移动班组及中继桩采用开局布阵像素。原地标与西侧设备基线独立保留。",
     "props": "sourceObjectId 指向 TMX 原景片；供电端子只取景片内通行点，保留原素材脚点。无源对象的设计锚点仅登记，不改变网格。",
     "power": "西侧指挥所原有小型发电机和中继设备，初始供需及工程班组数值均为本地图开局配置。"
   },
   "zones": [
-    {"id":"south-gate","name":"南门广场","pixel":[240,3728]},
-    {"id":"teaching-corridor","name":"教学楼走廊","pixel":[1488,624]},
-    {"id":"distribution","name":"配电枢纽","pixel":[1104,912]},
+    {"id":"south-gate","name":"南门广场","pixel":[1488,1520],"sourceObjectId":1331,"sourceName":"南门地学前庭 · 旧青石扇坪与错缝石板","captureTicks":60,"captureRadius":4,"production":0},
+    {"id":"teaching-corridor","name":"教学楼走廊","pixel":[1040,1296],"sourceObjectId":1449,"sourceName":"原横场 · 暖陶大砖","captureTicks":60,"captureRadius":4,"production":0,"node":{"id":"library-broadcast","name":"图书馆广播接入节点"}},
+    {"id":"distribution","name":"配电枢纽","pixel":[1104,912],"sourceObjectId":1465,"sourceName":"中轴广场 · 西翼冷灰旧石","captureTicks":60,"captureRadius":4,"production":80},
     {"id":"dormitories","name":"南生活区宿舍群","pixel":[2064,3376]},
     {"id":"sports-basin","name":"操场盆地","pixel":[1680,2416]},
     {"id":"beacon-core","name":"校核灯塔核心区","pixel":[1488,912]}
@@ -58,5 +62,26 @@
     {"id":"supply","kind":"substation","sourceObjectId":250,"sourceName":"generator","pixel":[298,2831],"factionId":"ironhearth","root":true,"production":100,"load":0,"hp":100,"scrapCost":0},
     {"id":"relay","kind":"relay","sourceObjectId":255,"sourceName":"relay","pixel":[349,2842],"factionId":"ironhearth","root":false,"production":0,"load":10,"hp":100,"scrapCost":20}
   ],
+  "mvp": {
+    "defaultFactionId":"ironhearth",
+    "beacon":{"operator":"player","totalCompute":100,"alloc":{"lifeSupport":40,"overdrive":30,"beacon":30},"cooldownTicks":0,"decayProgress":0},
+    "zoneIds":["south-gate","teaching-corridor","distribution"],
+    "spawns":[
+      {
+        "id":"south-plaza-post","factionId":"ironhearth","zoneId":"south-gate",
+        "formation":{"hero":[1456,1552],"vanguard":[1424,1520],"engineer":[1510,1519],"logistics":[1494,1544]}
+      },
+      {
+        "id":"west-axis-post","factionId":"freeband","zoneId":"distribution",
+        "formation":{"hero":[1200,912],"vanguard":[1168,912],"engineer":[1210,932],"logistics":[1248,932]}
+      }
+    ],
+    "powerNodes":[
+      {"id":"ironhearth-supply","kind":"substation","pixel":[1550,1520],"factionId":"ironhearth","root":true,"production":80,"load":0,"hp":260,"scrapCost":0},
+      {"id":"ironhearth-relay","kind":"relay","pixel":[1540,1470],"factionId":"ironhearth","root":false,"production":0,"load":10,"hp":100,"scrapCost":20,"blueprintId":"relay"},
+      {"id":"freeband-supply","kind":"substation","pixel":[1262,905],"factionId":"freeband","root":true,"production":80,"load":0,"hp":260,"scrapCost":0},
+      {"id":"freeband-relay","kind":"relay","pixel":[1190,892],"factionId":"freeband","root":false,"production":0,"load":10,"hp":100,"scrapCost":20,"blueprintId":"relay"}
+    ]
+  },
   "surfaces": []
 }
