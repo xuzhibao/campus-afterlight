@@ -1,4 +1,5 @@
 import './field.css';
+import './radio.css';
 import {blueprintStats,findBlueprint,previewBuild} from '../core/blueprint-system.js';
 import {forecastLoad} from '../core/load-forecast.js';
 import {syncCameraBearing} from '../camera-bearing.js';
@@ -11,13 +12,15 @@ import {hitTarget,rectangleUnits,aimedPoint} from './field-geometry.js';
 import {deck} from './deck.js';
 import {workshop} from './workshop.js';
 import {dispatchPanels} from './dispatch.js';
+import {terminal} from './terminal.js';
+import {archivePanel} from './archives.js';
 
 const movementKeys = new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
 const pointer = event => ({x:event.clientX,y:event.clientY});
 const quickOrders = ['focus_target','follow_hero','retreat_safe'];
 const editable = () => document.activeElement.matches('input,textarea,select,[contenteditable=true]');
 
-export function mountField(view,initial,actor,nav,rosters,submit) {
+export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) {
   const {rig,canvas} = view, {factionId} = actor;
   const hud = get('hud'), turn = get('camera-turn'), north = get('camera-north'), toast = get('toast');
   const held = new Set(), groups = new Map();
@@ -27,6 +30,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   let selected = [actor.id], targetId, placement, preview, drag, cursor, aimDirty, needsPick;
   let frame = initial, timeout, lastGroup, lastTap;
   let sighted = false;
+  let reportFocus;
   const side = () => frame.factions[factionId];
   const direct = () => side().controlMode==='hero';
   const entities = () => frame.entities;
@@ -56,6 +60,9 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   const bind = (kind,id) => {binding[kind]=id;};
   const plans = workshop({faction:side,entities,request,bind,radio,close:closePanels});
   const panels = dispatchPanels({factionId,rosters,frame:read,request,radio,close:closePanels});
+  const archives = archivePanel(host,rosters,read);
+  const channel = terminal({client,frame:read,factionId,objective,request,radio,close:closePanels,
+    focus:pos=>{reportFocus=pos;}});
   const tray = deck({factionId,units,hero,select,swap,build,quick,cast,pending:works.pending});
 
   function select(ids,add=false) {
@@ -87,7 +94,9 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     canvas.style.cursor = '';
   }
   function closePanels() {
+    if (channel.panel.contains(document.activeElement)) document.activeElement.blur();
     for (const win of hud.querySelectorAll('.win')) win.hidden = true;
+    channel.panel.classList.remove('open');
     for (const key of hud.querySelectorAll('[aria-expanded]')) key.setAttribute('aria-expanded','false');
     if (editable()) document.activeElement.blur();
   }
@@ -106,6 +115,14 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
       if (id==='beacon-popover') panels.reset();
       win.hidden = false;
       get(button).setAttribute('aria-expanded','true');
+      if (id==='deployment-panel') {
+        toast.hidden=true;
+        archives.show();
+      }
+      if (win===channel.panel) {
+        win.classList.add('open');
+        channel.open();
+      }
     }
   }
   function swap() {
@@ -225,6 +242,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   get('site-cancel').onclick = () => removeStructure(true);
   get('demolish').onclick = () => removeStructure(false);
   get('deployment').onclick = () => panel('deployment-panel','deployment');
+  get('mcp-open').onclick = () => panel('mcp-terminal','mcp-open');
   get('beacon-mini').onclick = () => panel('beacon-popover','beacon-mini');
   get('next-zone').onclick = () => {
     zoneId = objectives[(objectives.indexOf(zoneId)+1)%objectives.length];
@@ -259,6 +277,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove',event => {
+    if (inPanel() || editable()) return;
     cursor = pointer(event);
     if (drag) drag.end=cursor;
     if (placement) needsPick = true;
@@ -334,11 +353,18 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   window.addEventListener('keydown',event => {
     const code = event.code;
     if (event.isComposing || event.altKey || event.metaKey) return;
+    if (archives.dialog.open) return;
     if (code==='Escape' && !event.repeat) {
       if (placement) cancelPlacement();
+      else if (!channel.panel.hidden) closePanels();
       else if (direct() && (sighted || hero().focusId) && !frame.meta.paused && !editable() && !overHud()) lowerSight();
       else if (inPanel()) closePanels();
       else if (!overHud() && !editable()) get('pause').click();
+      return;
+    }
+    if (!channel.panel.hidden) {
+      if (/^F[123]$/.test(code) || code==='Tab') event.preventDefault();
+      if (code==='KeyT' && !editable() && !event.repeat) closePanels();
       return;
     }
     if (editable()) return;
@@ -352,6 +378,10 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     }
     if (code==='KeyB') return panel('blueprint-workshop');
     if (code==='KeyL') return panel('beacon-popover','beacon-mini');
+    if (code==='KeyT' && !event.ctrlKey) {
+      event.preventDefault();
+      return panel('mcp-terminal','mcp-open');
+    }
     if (inPanel()) return;
     if (/^Digit[1-4]$/.test(code)) {
       event.preventDefault();
@@ -410,10 +440,15 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     }
     tray.project(frame,selected,objective(),binding,placement);
     panels.project();
+    archives.project();
+    channel.project();
     if (placement && cursor && !overHud()) needsPick = true;
   }
   function pan(dt) {
-    if (direct()) {
+    if (reportFocus) {
+      view.follow(reportFocus,dt);
+      if (held.size || Math.hypot(reportFocus.x-rig.target[0],reportFocus.z-rig.target[2])<.02) reportFocus=null;
+    } else if (direct()) {
       view.follow(hero(),dt);
       if (aimDirty && !frame.meta.paused && !inPanel() && !overHud()) {
         aimDirty=false;

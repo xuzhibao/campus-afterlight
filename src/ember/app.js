@@ -3,6 +3,10 @@ import {MapLoader} from './core/map-loader.js';
 import {SimEngine, FIXED_DT} from './core/sim-engine.js';
 import {createBattlefield} from './render/battlefield.js';
 import {mountField} from './ui/field.js';
+import {chooseArchive} from './ui/archives.js';
+import {sessionStore} from './bridge/session-store.js';
+import {fieldHost} from './bridge/field-host.js';
+import {installMCP,connectMCP} from './bridge/mcp-channel.js';
 
 async function read(url) {
   const result = await fetch(url);
@@ -20,16 +24,26 @@ async function start() {
   ]);
   const requested = new URLSearchParams(location.search).get('faction');
   const playerFactionId = Object.hasOwn(factions.factions,requested) ? requested : config.mvp.defaultFactionId;
-  const map = MapLoader.load(config,world,volumes,{factions,events,playerFactionId});
-  const sim = new SimEngine({map, seed:1, localRival:true});
+  const loadMap = playerFactionId=>MapLoader.load(config,world,volumes,{factions,events,playerFactionId});
+  const shelf = sessionStore({
+    getItem:key=>localStorage.getItem(key),
+    setItem:(key,value)=>localStorage.setItem(key,value)
+  },loadMap);
+  const continued = await chooseArchive(shelf,factions.factions);
+  const map = continued?.map ?? loadMap(playerFactionId);
+  const sim = continued?.engine ?? new SimEngine({map, seed:1, localRival:true});
   const {factionId} = map.spawns.find(p => map.factions[p.factionId].type === 'human');
   const snapshot = () => sim.snapshot(factionId);
   let current = snapshot(), previous = current;
-  const actor = Object.values(current.entities.units).find(unit => unit.factionId === factionId && unit.kind==='vanguard');
+  const squad = Object.values(current.entities.units).filter(u=>u.factionId===factionId);
+  const actor = squad.find(u=>u.kind==='vanguard' && u.hp>0) ?? squad.find(u=>u.hp>0) ?? squad[0];
   const view = await createBattlefield(document.querySelector('#world'),
     new URL(map.sceneGeometry,registration), map.nav, actor);
   const submit=({factionId,type,payload,actorId})=>sim.submit(factionId,type,payload,actorId);
-  const hud = mountField(view,current,actor,map.nav,factions.factions,submit);
+  const host=fieldHost(shelf,sim);
+  const {port1,port2}=new MessageChannel();
+  const client=connectMCP(port2,installMCP(sim,port1,factionId));
+  const hud = mountField(view,current,actor,map.nav,factions.factions,submit,{client,host});
   view.draw(previous,current,1,hud.selected());
   document.querySelector('#loading').hidden = true;
   document.querySelector('#hud').hidden = false;
@@ -55,6 +69,10 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     previousTime = performance.now();
     accumulator = 0;
+  });
+  window.addEventListener('pagehide',event=>{
+    host.leave();
+    if(!event.persisted) client.close();
   });
   requestAnimationFrame(frame);
 }

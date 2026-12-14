@@ -1,0 +1,182 @@
+/* The folded field radio lives under the bearing strip. Open windows, the
+   broadcast card and a reading from the site survey take precedence. */
+#hud #mcp-open {
+  top: 62px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  color: var(--text);
+  border-left: 2px solid var(--cyber);
+  clip-path: polygon(0 0,100% 0,100% 100%,6px 100%,0 calc(100% - 6px));
+}
+#hud:has(.win:not([hidden]), #event-banner:not([hidden]), #build-hint:not([hidden])) #mcp-open { display: none; }
+#hud #mcp-terminal.open {
+  z-index: 80;
+  right: 12px;
+  top: 62px;
+  width: 320px;
+  height: min(432px,100vh - 248px);
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto auto;
+  gap: 8px;
+  padding: 12px;
+  container: mcp / inline-size;
+  border-top-color: var(--cyber);
+}
+#hud #mcp-terminal.open ~ #toast { max-width: min(400px,100vw - 356px); }
+#mcp-status {
+  font: 12px/1.3 var(--font);
+  color: var(--bio);
+}
+#mcp-status::before { content: '◆ '; }
+#mcp-status[data-line='waiting'] { color: var(--cyber); }
+#mcp-status:is([data-line='late'],[data-line='offline']) { color: var(--ember); }
+@media (prefers-reduced-motion:no-preference) {
+  #mcp-status[data-line='waiting']::before { animation: radio-call 1s steps(2,end) infinite; }
+}
+@keyframes radio-call { 50% { opacity: .25; } }
+#mcp-log {
+  margin: 0;
+  padding: 4px;
+  color: var(--text);
+  background: var(--panel-recessed);
+  box-shadow: var(--inset-shadow);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  user-select: text;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--frame-mid) var(--panel-recessed);
+  scrollbar-width: thin;
+}
+#mcp-log li { list-style: none; padding: 4px; overflow-wrap: anywhere; }
+#mcp-log li+li { margin-top: 4px; }
+#mcp-log li span { margin-right: 8px; font-weight: bold; }
+#mcp-log .notice { color: var(--muted); }
+#mcp-log .player span { color: var(--brass); }
+#mcp-log .report { background: var(--cyber-soft); }
+#mcp-log .report span { color: var(--cyber); }
+#mcp-log .alert { background: var(--danger-soft); border-left: 2px solid var(--danger); }
+#mcp-log .order { background: var(--panel-elevated); border-radius: var(--radius-lg); }
+#mcp-log .order span { color: var(--bio); }
+#mcp-log button { font: 11px var(--mono); color: var(--brass); min-height: 20px; margin-left: 4px; padding: 0 4px; }
+.dispatch-strip, #mcp-chat { display: grid; gap: 8px; align-items: center; }
+.dispatch-strip { grid-template-columns: auto 1fr; }
+#mcp-chat { grid-template-columns: auto 1fr auto; color: var(--brass); }
+#mcp-input {
+  min-width: 0;
+  color: var(--text);
+  font: 13px var(--font);
+  height: 30px;
+  padding: 4px 8px;
+  background: var(--panel-recessed);
+  border: 1px solid var(--frame-mid);
+  box-shadow: var(--inset-shadow);
+}
+#mcp-input:focus-visible { outline: 1px solid var(--cyber); }
+@container mcp (width < 310px) {
+  #mcp-terminal button { padding-inline: 8px; }
+  .dispatch-strip, #mcp-chat { gap: 4px; }
+}
+@container mcp (width < 256px) {
+  .dispatch-strip { grid-template-columns: 1fr; }
+  #mcp-terminal header img { display: none; }
+}
+
+#top-bar .file-mark {
+  padding-left: 8px;
+  font-size: 11.5px;
+  color: var(--text);
+  font-weight: normal;
+}
+#hud #deployment-panel { width: min(456px,100vw - 24px); }
+#deployment-panel .records {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 16px;
+  padding-block: 8px;
+}
+#deployment-panel .records span { color: var(--brass); }
+#deployment-panel .records b { font: 13px var(--font); font-variant-numeric: tabular-nums; }
+#deployment-panel :is(.transfer,nav) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+#deployment-panel .transfer { padding-bottom: 8px; }
+#deployment-panel nav { padding-bottom: 0; }
+#session-status { color: var(--text); }
+#deployment-panel .transfer label {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  align-content: center;
+  height: 30px;
+  padding-inline: 12px;
+  color: var(--text);
+  background: var(--title);
+  border: 1px solid var(--frame-mid);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 1px var(--frame-hi);
+}
+#deployment-panel .transfer label:is(:hover,:focus-within) { background: var(--title-focus); border-color: var(--brass); }
+#session-import { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#hud #deployment-panel:not([hidden]) ~ #toast { display: none; }
+#archive-dialog {
+  z-index: 4000;
+  padding: 20px;
+  color: var(--text);
+  background: var(--noise-bg), var(--panel-solid);
+  border: 1px solid var(--frame-hi);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+}
+#archive-dialog::backdrop { background: var(--hero-rim); }
+#archive-dialog button+button { margin-left: 8px; }
+#start-screen:not([hidden]) {
+  position: fixed;
+  z-index: 220;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--noise-bg),repeating-linear-gradient(0deg,var(--panel-recessed) 0 3px,var(--bg) 3px 4px);
+}
+#start-screen article {
+  width: min(376px,100vw - 24px);
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  background: var(--noise-bg),var(--panel-solid);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--frame-hi);
+  border-top: 4px solid var(--ember);
+}
+#start-screen h1 { font-size: 32px; letter-spacing: .12em; margin: 0; }
+#start-screen p { margin: 0; color: var(--muted); }
+#start-screen small, #session-title { color: var(--brass); }
+#session-title { border-top: 1px dashed var(--line-strong); padding-top: 12px; }
+#session-continue { background: var(--accent-soft); border-color: var(--brass); }
+@media (max-width:800px) {
+  #top-bar .file-mark { display: none; }
+  #hud #mcp-open, #hud #mcp-terminal.open { right: 4px; }
+}
+@media (max-height:600px) {
+  #hud #mcp-terminal.open { height: calc(100vh - 204px); }
+}
+@media (max-height:480px) {
+  #hud #mcp-open, #hud #mcp-terminal.open { top: 48px; }
+  #hud #mcp-terminal.open { height: calc(100vh - 172px); padding: 8px; gap: 4px; }
+  #deployment-panel button, #deployment-panel .transfer label { min-height: 26px; height: 26px; padding-inline: 8px; }
+  #deployment-panel .records { padding-block: 4px; }
+}
+@media (max-height:420px) {
+  #hud #mcp-terminal.open { height: calc(100vh - 148px); }
+}

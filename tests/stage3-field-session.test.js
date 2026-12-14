@@ -6,6 +6,7 @@ import {MapLoader} from '../src/ember/core/map-loader.js';
 import {sessionInfo} from '../src/ember/core/persistence.js';
 import {sessionStore,FIELD_ARCHIVE} from '../src/ember/bridge/session-store.js';
 import {commandPort} from '../src/ember/ui/orders.js';
+import {terminalLink} from '../src/ember/ui/terminal-link.js';
 import {connectMCP,installMCP} from '../src/ember/bridge/mcp-channel.js';
 import {worldFromPixel} from '../src/ember/tiled-campus.js';
 
@@ -22,6 +23,29 @@ function isolated() {
   const cells=new Map();
   return {cells,getItem:key=>cells.get(key)??null,setItem:(key,value)=>cells.set(key,value)};
 }
+
+for(const seat of [fire,wave]) test(seat+' manual terminal reads three live resources and records only settled radio traffic',async t=>{
+  const engine=start(seat), {port1,port2}=new MessageChannel();
+  const client=connectMCP(port2,installMCP(engine,port1,seat));
+  t.after(client.close);
+  const link=terminalLink(client,seat);
+  await link.ready;
+  const before=engine.snapshot(seat);
+  const zone=Object.values(before.map.zones).find(z=>z.node);
+  const yard=Object.values(before.entities.units).find(u=>u.kind==='vanguard' && u.factionId===seat);
+  const issue=await link.dispatch(zone.id);
+  const report=await link.inventory();
+  assert.deepEqual([issue.ok,report.ok,issue.seq,report.seq],[true,true,1,2]);
+  const queued=engine.snapshot(seat);
+  assert.deepEqual(queued.factions[seat].eventLog,[]);
+  assert.equal(queued.entities.units[yard.id].path.length,0);
+  advance(engine,1);
+  const frame=engine.snapshot(seat);
+  assert.ok(frame.entities.units[yard.id].path.length>0);
+  const [order,receipt]=frame.factions[seat].eventLog;
+  assert.deepEqual([order.kind,order.pos,receipt.kind],['order',{x:zone.x,z:zone.z},'report']);
+  assert.match(receipt.text,/物资盘点.*电力 10\/80.*建材 180.*图纸 3.*战报 0/);
+});
 
 test('unsealed matches never write; explicit freeze, interleaved radio and queued HUD orders survive offline resume',async t=>{
   const memory=isolated(), shelf=sessionStore(memory,loadMap);

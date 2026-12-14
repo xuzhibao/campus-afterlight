@@ -10,11 +10,21 @@
 <body>
   <canvas id="world" aria-label="南校区战场。左键选择，右键调度，滚轮缩放。"></canvas>
   <div id="loading" role="status">正在接入南校区指挥网…</div>
+  <section id="start-screen" hidden>
+    <article>
+      <small>2042　/　第一幕　孤岛残响</small>
+      <h1>余烬校园</h1>
+      <p>南校区 · 单席值守　/　对方巡逻队在场</p>
+      <strong id="session-title"></strong>
+      <button id="session-continue">继续会话档案</button>
+      <button id="session-new">从集结点重新出发</button>
+    </article>
+  </section>
   <main id="hud" data-control-mode="macro" hidden>
     <canvas id="field-marks" aria-hidden="true"></canvas>
     <div id="hero-vignette" hidden></div>
     <header id="top-bar" class="rig">
-      <button type="button" id="deployment" aria-expanded="false" title="换防，重新选择阵营"><b>余烬校园</b><span id="faction-name"></span></button>
+      <button type="button" id="deployment" aria-expanded="false" title="行动档案与阵营换防"><b>余烬校园</b><span id="faction-name"></span><span class="file-mark">档案</span></button>
       <div id="resource-strip">
         <span title="电网负载 / 产能"><img alt="电力" data-stamp="power"><small>电力</small><b id="power"></b></span>
         <span title="建材"><img alt="建材" data-stamp="scrap"><small>建材</small><b id="scrap"></b></span>
@@ -32,10 +42,17 @@
       <button type="button" id="pause" aria-pressed="false"></button>
     </nav>
     <aside class="win" id="deployment-panel" hidden>
-      <strong class="sectionlabel">南校区 · 重新布阵</strong>
-      <p>选择阵营将结束当前战局，从集结点重新出发。</p>
-      <nav></nav>
-      <button type="button" data-close>返回指挥</button>
+      <header><strong class="sectionlabel">南校区 · 行动档案</strong><button type="button" data-close>返回指挥</button></header>
+      <section class="records">
+        <span>本局</span><b id="session-live"></b><button id="session-save" class="primary">封存本局</button>
+        <span>封存</span><b id="session-slot"></b><button id="session-load">读回档案</button>
+        <span>备份</span><b id="session-prev"></b><button id="session-backup">回到备份</button>
+      </section>
+      <section class="transfer"><button id="session-export">导出本局</button>
+        <label>导入文件<input type="file" id="session-import" accept=".json,application/json" aria-label="导入行动档案"></label>
+        <span id="session-status" role="status"></span>
+      </section>
+      <nav><span title="选择阵营将结束当前战局，从集结点重新出发。">新开战局</span></nav>
     </aside>
     <aside id="beacon-popover" class="win" hidden>
       <header><strong class="sectionlabel">校核灯塔 · 算力分配</strong><b id="beacon-total"></b><button data-close>收起</button></header>
@@ -127,7 +144,23 @@
         <button id="blueprint-save" class="primary">保存图纸</button>
       </footer>
     </section>
+    <button id="mcp-open" class="rig" aria-controls="mcp-terminal" aria-expanded="false" title="战术副官 · 本队频道 [T]">
+      <img alt="" data-stamp="mcp_ai">副官 <kbd>T</kbd>
+    </button>
+    <aside id="mcp-terminal" class="win" aria-label="战术副官终端" hidden>
+      <header><img alt="" data-stamp="mcp_ai"><strong class="sectionlabel">战术副官</strong>
+        <span id="mcp-status" role="status"></span><button id="mcp-close" data-close>收起</button></header>
+      <ul id="mcp-log" role="log" aria-label="本队战报" tabindex="0"></ul>
+      <div class="dispatch-strip"><button id="mcp-check">盘点物资</button><button id="mcp-dispatch"></button></div>
+      <form id="mcp-chat" autocomplete="off">
+        <label for="mcp-input">发报</label><input id="mcp-input" type="text" aria-label="本队电文"><button id="mcp-send" class="primary">发送</button>
+      </form>
+    </aside>
     <div id="toast" class="rig" role="status" hidden></div>
+    <dialog class="dialog-overlay" id="archive-dialog">
+      <strong class="sectionlabel">行动档案 · 换卷确认</strong><p id="archive-reason"></p>
+      <button id="archive-cancel" autofocus>保留原状</button><button id="archive-confirm" class="primary">确认换卷</button>
+    </dialog>
   </main>
   <noscript>请启用 JavaScript 载入南校区。</noscript>
   <script type="module" src="/src/ember/app.js"></script>
