@@ -10,6 +10,9 @@ export const ink = {
   M:'a0ae77', N:'546d51'                      // field cloth
 };
 
+// Field terminal spot colours: ember, cyber, bio and alarm enamel.
+export const signalInk = { E:'ff9e2c', C:'2ee6ff', F:'34e89e', K:'d4483b' };
+
 export const stamps = {
   // Brass catch, two leather straps, blue dormitory pass.
   bag: `
@@ -332,5 +335,226 @@ VDDDDDDDDDDDDD`,
 ..HGVVSSVGOO
 ...HGGVVGOU
 .....HGGU
-......HU`
+......HU`,
+
+  // Split zinc bus ring; a live fault jumps the gap.
+  power: `
+.......QQCC
+...WS.QCCC
+..SV.QCCCB.V
+.SD..TCCB..SV
+.S..QCCB....V
+.V.QCCCQQQC.D
+.V.QTTCCCCB.D
+.D.AAAQCCB..D
+.D....TCB...D
+.DV..QCB...VD
+..DV.QC...VD
+...D.QB..VD
+.....C
+....Q`,
+
+  // Canteen bowl: steam knots, two scallion leaves, brass foot.
+  rations: `
+.....S..Q
+....Q..S
+.....S..Q
+..MF....V..F
+..NMFWWWWWMN
+..QWWWWPWWWP
+.WWWPWWWWPPPH
+QSSSSSSSSSSSSV
+SFFFAAFAAAAAVD
+.VAATQQTAAABD
+..VBTFFTAABD
+...VBAAABDD
+....MLPPGM
+....HUUUUO`,
+
+  // Amber half-crystal in a broken ceramic collar.
+  ember_core: `
+......W
+.....WWL...L
+....WELLG
+...WEEWLEO
+..WEEWWLEEO
+..LEWWWWLERX
+.LEEGWLLEERX
+.OGGEWLLEEEX
+..ORGELEEEX
+.SVORELEEOVS
+.WPHOREEUHPVD
+..SPPUOUHPVD
+...SVGLGGVD
+.....VDDD`,
+
+  // Campus clock lantern. The stepped crown remains legible in silhouette.
+  beacon: `
+......WL
+..Q...GO...Q
+...T.WPPG.C
+....WPGGEH
+..WPLLLLLGGO
+...SDWWLLDV
+L..V#WLEE#V..L
+.E.V#LEEO#V.E
+..SPPGGGGHHV
+...SVBDDBVD
+...SVBTCDVD
+..QSVBBBDVVD
+..SPSVVVVSHD
+.WPPHHHHHHHUU`,
+
+  // Watch turret: cold lens, angular brass housing and a cast plinth.
+  turret: `
+...........QS
+..........QCCD
+......QSSVQCBV
+.....QVVVVSSD
+...WLLLGDVVD
+..WGGGGOHHV
+..SG#EE#HSV
+..VGOEEOHVD
+..DVVVVVDD
+.....VSDD
+...QSSVVVV
+..QVDGEEODVD
+.SVDGHUHGODVD
+.QSSVVDDDVVVD`,
+
+  // A live relay: two open induction arcs framing an enamelled post.
+  relay: `
+...C......C
+..Q........Q
+.C..T.QT.T..C
+.T.C.QCCB.C.T
+.T.T.QTCA.T.T
+.B..T.VD.T..B
+..A...VD...A
+...C.QSSV.C
+.....VEOD
+.....QSSV
+.....VEOD
+....QSVVVD
+...QLGEEGOV
+..SVVDDDDDVV`,
+
+  // Three folding panels with a hazard stripe and rolling feet.
+  cover: `
+.
+.
+..QSSSSSSSSS
+.QSVVVVVVVVVS
+QSVQCCCCCCSVSV
+SVDDDDDDDDDDVD
+SWLGDDLLEDLGVD
+VLGDDLLEDLGDDV
+VGDDLLEDLGDDLV
+DVVVVVVVVVVVVD
+.QSSDVVDVDSSD
+..SV......SV
+.QSVD....QSSD
+.SVVD....SVVD`,
+
+  // Forward guard: wide brow, armoured jaw, and one high shoulder.
+  vanguard: `
+.....QSSVV
+....QSVVVDV
+...QSSVSEOV
+..SVVVDVGODV
+..VDDDDDDDDV
+..S#QCCCCTA#
+..DSVDBBBVVD
+...VDV##VDD
+.QSVDDSSDDVSS
+QSSVVDEEDVVVVD
+SVVVDVSVDGVVDD
+VDHGDQSVDOOOVD
+DDVVDVVDDEVVD
+..DDDDDDDDD`,
+
+  // Amber safety helmet, smoked visor and an open maintenance spanner.
+  engineer: `
+....WLGG
+...WLGEGO
+..WLLEEOO...S
+..GGWWPGO..SV
+.WELPSHGEG.S.Q
+.OOGGOOOUU.SSV
+..S#TT#TA#QSV
+..VPHU#PHQSD
+...HPPPHQSD
+..WEHUUQSDG
+.WOGSVQSDHOG
+.GOSVQSDVGLG
+.OVVSGHDVDOO
+..DDGODDDDD`,
+
+  // Campus stores carrier, canvas tilt and amber cab.
+  logistics: `
+.
+.
+.QSSSSS
+.SFMFMN..WPG
+.SMNMMN.WGOOH
+.SMNMMN.SQTSG
+.SNNMNN.SCTBGH
+.SMMFMM.VGGGEO
+QSVVVVVVPGUULG
+SVDDDVVVVDDDVS
+.D###DDDD###D
+.D#QS#..D#QS#
+..#SV#...#SV#
+...DD.....DD`,
+
+  // Folded horn and two expanding wavefronts.
+  sonic_wave: `
+.......Q...C
+......QS....C
+.....QSV.T...C
+....QSVB..C..T
+.QSSVVTB..T..T
+.SGGVTCB..C..C
+.VEOVTCB..Q..Q
+.VEOVTCB..Q..Q
+.DGOVTCB..C..C
+.DVVVVTB..T..T
+....VSVB..C..T
+.....VSV.T...C
+......VD....C
+.......D...C`,
+
+  // Dispatch CRT with wired earpieces, grille and a live phosphor trace.
+  mcp_ai: `
+..E...QQSS
+...V.S....V
+....QSSSSV
+...SVVVVVVD
+..SSQSSSSVVV
+.SVBDBBBBBVDV
+QSVD#C##C#DVVS
+SGVD#Q##Q#DVGH
+VGVD######DVOH
+.VVSBAAAABSVV
+..DVVSSSSVDD
+.....V..D..D
+.....DDVGESD
+........OO`,
+
+  // The same circuit as power, now cold and crossed by a red switch bar.
+  power_off: `
+.......SVVD
+.R.US.VVVD
+.RK..SVVD..V
+.SRK.SVD...SV
+.S.RKVV.....V
+.V.VRKVVVVS.D
+.V.VVRKVVVD.D
+.D.DDDRKVD..D
+.D....VRK...D
+.DV..VVDRK.VD
+..DV.VV..RKD
+...D.VD..VRK
+.....V.....KK
+....D.......X`
 };

@@ -2,10 +2,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
-import { ink, stamps } from '../art/watch-kit/stamps.mjs';
+import { ink, signalInk, stamps } from '../art/watch-kit/stamps.mjs';
 
-const colours = ['.', ...Object.keys(ink)];
+const colours = ['.', ...Object.keys(ink), ...Object.keys(signalInk)];
 const palette = Buffer.from('000000' + Object.values(ink).join(''), 'hex');
+
+// Keep existing palette indices and PNG bytes intact for the supply desk.
+const signalPalette = Buffer.concat([palette, Buffer.from(Object.values(signalInk).join(''), 'hex')]);
 
 export function plate(name) {
   const rows = stamps[name].trim().split('\n');
@@ -33,6 +36,7 @@ function chunk(tag, data = Buffer.alloc(0)) {
 
 // Lossless indexed PNG. Row 0 is transparent, no fractional coverage.
 export function print(pixels, scale) {
+  const signal = pixels.some(row => row.some(mark => Object.hasOwn(signalInk, mark)));
   const w = pixels[0].length * scale, h = pixels.length * scale;
   const head = Buffer.concat([u32(w), u32(h), Buffer.from([8, 3, 0, 0, 0])]);
   const scan = Buffer.alloc((w + 1) * h);
@@ -44,7 +48,7 @@ export function print(pixels, scale) {
   }
   return Buffer.concat([
     Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head),
-    chunk('PLTE', palette), chunk('tRNS', Buffer.from([0])),
+    chunk('PLTE', signal ? signalPalette : palette), chunk('tRNS', Buffer.from([0])),
     chunk('IDAT', deflateSync(scan, {level: 9})), chunk('IEND')
   ]);
 }
