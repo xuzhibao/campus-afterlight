@@ -1,6 +1,7 @@
 import {BLUEPRINTS,findBlueprint,blueprintStats,retrofitCost} from '../core/blueprint-system.js';
 import {FIXED_DT} from '../core/sim-engine.js';
 import {get,element,key,stamp,write,pressed,disable,visible,quantity} from './primitives.js';
+import {draftForSlot} from './blueprint-draft.js';
 import './workshop.css';
 
 const slots = {
@@ -24,7 +25,11 @@ export function workshop({faction,entities,request,bind,radio,close}) {
   // Only the active uncommitted module selection lives here. All costs and
   // rates come from the same functions the queue runs when it accepts a job.
   function compare() {
-    const before = source(), after = {...before,[slot]:moduleId};
+    const before = source(), after = draftForSlot(before,slot,moduleId);
+    for (const item of get('slot-switch').children) {
+      const kind = item.dataset.slot;
+      write(item.querySelector('span'),slots[kind][1][after[kind]].name);
+    }
     const start = blueprintStats(before), next = blueprintStats(after);
     const changes = measures.map(([label,id,direction,suffix='',scale=1]) => {
       const a = start[id]*scale, b = next[id]*scale;

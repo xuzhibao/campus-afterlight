@@ -76,3 +76,26 @@ test('all four diagonal bearings share screen-right and ground-forward with the 
     rig.turnDimetric();
   }
 });
+
+import {BLUEPRINTS,blueprintStats} from '../src/ember/core/blueprint-system.js';
+import {draftForSlot} from '../src/ember/ui/blueprint-draft.js';
+
+test('bench shows the exact ledger before committing either socket, leaving effect and source untouched',()=>{
+  for (const source of Object.values(BLUEPRINTS.standards)) {
+    const before = blueprintStats(source);
+    const sonic = draftForSlot(source,'trigger','sonic');
+    const chain = draftForSlot(sonic,'delivery','chain');
+    const a = blueprintStats(sonic), b = blueprintStats(chain);
+    assert.equal(a.power,before.power*80/100);
+    assert.equal(a.damage,before.damage*135/100);
+    assert.equal(a.scrapCost,before.scrapCost+4);
+    assert.equal(b.power,a.power);
+    assert.equal(b.scrapCost,a.scrapCost+8);
+    assert.equal(b.emberCoreCost,a.emberCoreCost+1);
+    assert.equal(b.maxTargets,3);
+    assert.equal(b.cooldownTicks,a.cooldownTicks+10);
+    assert.equal(b.range,a.range-1);
+    assert.equal(draftForSlot(chain,'effect','other'),chain);
+    assert.deepEqual(blueprintStats(source),before);
+  }
+});
