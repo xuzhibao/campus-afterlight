@@ -35,7 +35,7 @@ function candidates(frame,site,stats) {
   return points.sort((a,b)=>a.priority-b.priority || a.radius-b.radius || a.travel-b.travel);
 }
 
-function build(frame,plans,site,name,spec) {
+export function proposeFieldBuild(frame,plans,site,name,spec) {
   let denial;
   const priority=['BLOCKED','NO_SIGHT','OCCUPIED','NO_LINK','NO_ENGINEER'];
   for(const {pos} of candidates(frame,site,spec.stats)){
@@ -94,6 +94,6 @@ export function planDefense({factionId,seq,tactical,blueprints,log}) {
   const site=intent.zone ?? tactical.map.powerGraph.nodes.find(n=>n.home && n.root && n.connected && n.factionId===factionId);
   if(!site) return {seq,...decline('NO_HOME','本方主站已离线，请另选地图上的争夺点。')};
   const name=intent.zone?.name??'主站';
-  const result=intent.guard?dispatch(tactical,site,name):build(tactical,blueprints,site,name,intent.spec);
+  const result=intent.guard?dispatch(tactical,site,name):proposeFieldBuild(tactical,blueprints,site,name,intent.spec);
   return {seq,zoneId:intent.zone?.id??null,targetId:site.id,...result};
 }
