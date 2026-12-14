@@ -1,6 +1,6 @@
 import {FIXED_DT} from '../core/sim-engine.js';
 import {SHROUD,VISIBLE} from '../core/fog-of-war.js';
-import {get} from './primitives.js';
+import {get,stamp} from './primitives.js';
 
 import {screen,overhead} from './field-geometry.js';
 
@@ -45,6 +45,7 @@ function connections(frame,cb) {
 export function projection(view,nav,factionId) {
   const canvas = get('field-marks'), plan = get('tactical-minimap');
   const {rig} = view;
+  const outage = stamp('power_off');
   const styles = getComputedStyle(document.documentElement);
   const token = name => styles.getPropertyValue('--'+name).trim();
   const amber = token('ember'), cyan = token('cyber'), green = token('bio');
@@ -112,7 +113,7 @@ export function projection(view,nav,factionId) {
     stroke(ctx,corners,token('text'));
   }
 
-  function render(frame,{drag,build,selected,targetId}) {
+  function render(frame,{drag,build,selected,targetId,sighted}) {
     const faction = frame.factions[factionId];
     if (faction.controlMode==='macro') minimap(frame,faction.fogGrid);
     const ctx = viewport(canvas,Math.min(devicePixelRatio,2));
@@ -128,18 +129,23 @@ export function projection(view,nav,factionId) {
       ctx.lineWidth=1.5;
       ctx.stroke();
     };
-    function tag(anchor,text,color) {
+    function tag(anchor,text,color,plate) {
       if (anchor.x<0 || anchor.y<0 || anchor.x>canvas.clientWidth || anchor.y>h) return;
       ctx.font = '12px '+token('font');
       ctx.textAlign = 'center';
-      const w = Math.ceil(ctx.measureText(text).width)+12;
+      const iconWidth = plate ? 20 : 0;
+      const w = Math.ceil(ctx.measureText(text).width)+12+iconWidth;
       const x = Math.round(anchor.x-w/2), y = Math.round(anchor.y)-18;
       ctx.fillStyle = token('panel');
       ctx.beginPath();
       ctx.moveTo(x+4,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w,y+15);
       ctx.lineTo(x+w-4,y+19);ctx.lineTo(x,y+19);ctx.lineTo(x,y+4);ctx.fill();
+      if (plate) {
+        ctx.imageSmoothingEnabled=false;
+        ctx.drawImage(plate,x+5,y+2,16,16);
+      }
       ctx.fillStyle = color;
-      ctx.fillText(text,x+w/2,y+14);
+      ctx.fillText(text,x+(w+iconWidth)/2,y+14);
     }
     const strong = build || selected.some(id=>frame.entities.structures[id]);
     ctx.globalAlpha = strong ? .92 : .52;
@@ -166,9 +172,9 @@ export function projection(view,nav,factionId) {
         segments(ctx,p.x-20,p.y,job.totalTicks-job.remainingTicks,job.totalTicks,cyan,back);
         tag(p,job.approaching ? '工程班组赶往现场' : '改装 '+(job.remainingTicks*FIXED_DT).toFixed(1)+'s',cyan);
       } else if (entity.holdTicks>0) {
-        tag(p,'断链 '+(entity.holdTicks*FIXED_DT).toFixed(1)+'s',amber);
+        tag(p,'断链 '+(entity.holdTicks*FIXED_DT).toFixed(1)+'s',amber,outage);
       } else if (entity.factionId===factionId && entity.powered===false) {
-        tag(p,'停电',brass);
+        tag(p,'停电',brass,outage);
       } else if (entity.factionId===factionId) {
         ctx.fillStyle = cyan;
         ctx.fillRect(Math.round(p.x)-2,Math.round(p.y)-2,4,4);
@@ -181,6 +187,10 @@ export function projection(view,nav,factionId) {
       const x = Math.round(p.x)-20, y = Math.round(p.y)-5;
       segments(ctx,x,y,unit.hp,unit.maxHp,unit.factionId===factionId ? green : danger,back);
       if (unit.shield>0) segments(ctx,x,y-6,unit.shield,Math.max(unit.shield,unit.maxShield ?? 0),cyan,back);
+    }
+    if (sighted && !targetId) {
+      const hero = frame.entities.units[faction.heroEntityId];
+      circle(hero.aimPos,.65,signal);
     }
     for (const effect of frame.entities.effects) {
       const color = effect.kind==='sonic_wave' ? cyan : amber;

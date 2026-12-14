@@ -23,6 +23,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   let zoneId = objectives.find(id=>initial.map.zones[id].node);
   let selected = [actor.id], targetId, placement, preview, drag, cursor, aimDirty, needsPick;
   let frame = initial, timeout, lastGroup, lastTap;
+  let sighted = false;
   const side = () => frame.factions[factionId];
   const direct = () => side().controlMode==='hero';
   const entities = () => frame.entities;
@@ -102,6 +103,17 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   function aim() {
     if (!cursor) return hero().aimPos;
     return aimedPoint(rig,frame,factionId,cursor);
+  }
+  function lowerSight() {
+    aimDirty = false;
+    const {x,z} = hero();
+    request('HERO_CONTROL',{aimPos:{x,z}},result => {
+      if (result.ok) {
+        targetId = null;
+        sighted = false;
+        radio('瞄准已解除。');
+      }
+    });
   }
   function cast(slot) {
     const payload = {castSlot:slot,aimPos:aim()};
@@ -209,6 +221,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
       const {unit,structure} = hitTarget(rig,frame,at);
       const enemy = unit ?? structure;
       cursor = at;
+      sighted = true;
       if (enemy && enemy.factionId!==factionId) attack(enemy);
       else request('HERO_CONTROL',{aimPos:aim()});
       return;
@@ -241,13 +254,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     event.preventDefault();
     if (editable() || inPanel()) return;
     if (placement) return cancelPlacement();
-    if (direct()) {
-      targetId = null;
-      aimDirty = false;
-      const {x,z} = hero();
-      request('HERO_CONTROL',{aimPos:{x,z}});
-      return;
-    }
+    if (direct()) return lowerSight();
     const at = pointer(event);
     const {unit,structure,zone} = hitTarget(rig,frame,at);
     const target = unit ?? structure;
@@ -294,6 +301,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     if (event.isComposing || event.altKey || event.metaKey) return;
     if (code==='Escape' && !event.repeat) {
       if (placement) cancelPlacement();
+      else if (direct() && (sighted || hero().focusId) && !frame.meta.paused && !editable() && !overHud()) lowerSight();
       else if (inPanel()) closePanels();
       else if (!overHud() && !editable()) get('pause').click();
       return;
@@ -344,6 +352,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     frame = snapshot;
     if (direct()!==wasDirect) {
       held.clear();
+      sighted=false;
       targetId=null;
       drag=null;
       aimDirty=false;
@@ -374,7 +383,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     if (placement && cursor && needsPick && !overHud()) previewAt(cursor);
   }
   function paint() {
-    layers.render(frame,{drag,build:preview,selected,targetId});
+    layers.render(frame,{drag,build:preview,selected,targetId,sighted});
   }
   project(initial,[]);
   updateDial();
