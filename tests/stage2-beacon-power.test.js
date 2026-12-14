@@ -53,6 +53,8 @@ function field(side,localRival=true,setup=config) {
 for(const side of Object.keys(positions)) {
   test(side+': 85/80, immediate 85/100, one paused lock and an exact 600-step return to 85/80',()=>{
     const {view,send,step,build,loads,rival}=field(side);
+    assert.deepEqual(view().factions[side].care,
+      {unitId:null,depotId:side+'-supply',used:0,progress:0,rate:1});
     const ids=build(3);
     assert.deepEqual(step().map(r=>r.structureId),ids);
     assert.deepEqual(loads(),[85,80,.6,60]);

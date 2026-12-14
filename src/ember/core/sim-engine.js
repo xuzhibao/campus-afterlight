@@ -35,6 +35,7 @@ export class SimEngine {
       if (b.blueprintId && !b.blueprint) b.blueprint=structuredClone(findBlueprint(this.#state.factions[b.factionId],b.blueprintId));
     }
     refreshPowerGraph(this.#state,this.#nav);
+    tickBeaconCare(this.#state,this.#nav);
     updateFog(this.#state,this.#nav);
   }
 
