@@ -1,4 +1,4 @@
-import { tiledFootFree, tiledLineClear, tiledSubcellRoute } from '../tiled-campus.js';
+import { controlHero, orderUnits, quickOrder } from './unit-orders.js';
 import { refreshPowerGraph } from './power-graph.js';
 
 const fail = (code, message, missing) => missing === undefined
@@ -8,13 +8,35 @@ const id = value => typeof value === 'string' && value.length > 0;
 // Whitelist the serializable subset used by this stage. Transport metadata,
 // callbacks, and cyclic payloads have no place on the replay tape.
 function readPayload(type, input) {
+  const fields = (...keys) => Object.keys(input).every(k=>keys.includes(k));
+  const point = p => Number.isFinite(p?.x) && Number.isFinite(p.z);
+  const copy = p => ({x:p.x,z:p.z});
+  if (type === 'HERO_CONTROL') {
+    const {moveVec,aimPos}=input;
+    if (!fields('moveVec','aimPos') || ('moveVec' in input && !point(moveVec)) ||
+        ('aimPos' in input && !point(aimPos))) return null;
+    const p={};
+    if (moveVec) p.moveVec=copy(moveVec);
+    if (aimPos) p.aimPos=copy(aimPos);
+    return p;
+  }
+  if (type === 'SQUAD_QUICK_ORDER') {
+    const {order,targetId}=input;
+    if (order==='focus_target' && fields('order','targetId') && id(targetId)) return {order,targetId};
+    if (['follow_hero','retreat_safe'].includes(order) && fields('order')) return {order};
+    return null;
+  }
   if (type === 'UNIT_ORDER') {
-    const {unitIds, order, targetPos, queue=false} = input;
-    if (!Object.keys(input).every(k => ['unitIds','order','targetPos','queue'].includes(k)) ||
-        !Array.isArray(unitIds) || !unitIds.length || !unitIds.every(id) ||
-        new Set(unitIds).size !== unitIds.length || typeof queue !== 'boolean' ||
-        order !== 'move' || !Number.isFinite(targetPos?.x) || !Number.isFinite(targetPos?.z)) return null;
-    return {unitIds:[...unitIds], order, targetPos:{x:targetPos.x,z:targetPos.z}, queue};
+    const {unitIds, order, targetPos, targetId, queue=false} = input;
+    if (!Array.isArray(unitIds) || !unitIds.length || !unitIds.every(id) ||
+        new Set(unitIds).size !== unitIds.length || typeof queue !== 'boolean') return null;
+    const p={unitIds:[...unitIds],order,queue};
+    if (['move','attack_move'].includes(order) && fields('unitIds','order','targetPos','queue') &&
+        point(targetPos)) return {...p,targetPos:copy(targetPos)};
+    if (['attack_move','capture','follow','repair'].includes(order) &&
+        fields('unitIds','order','targetId','queue') && id(targetId)) return {...p,targetId};
+    if (order==='retreat' && fields('unitIds','order','queue')) return p;
+    return null;
   }
   if (type === 'DEMOLISH_STRUCTURE' && id(input.structureId)) return {structureId:input.structureId};
   if (type === 'SET_PAUSED' && typeof input.paused === 'boolean') return {paused:input.paused};
@@ -52,68 +74,6 @@ export class CommandQueue {
   get size() { return this.#meta.commands.pending.length; }
 }
 
-function cellOf(nav, [x,z]) {
-  return Math.floor((x-nav.origin[0])/nav.cell) + nav.width*Math.floor((z-nav.origin[1])/nav.cell);
-}
-function centre(nav,i) {
-  return [nav.origin[0]+(i%nav.width+.5)*nav.cell,
-    nav.origin[1]+(Math.floor(i/nav.width)+.5)*nav.cell];
-}
-
-// Deterministic cardinal traversal; exact subcell shell corners and the final
-// click are kept. A shortcut must pass the same supercover test as every edge.
-function route(nav, start, goal) {
-  if (!tiledFootFree(nav,...goal)) return null;
-  if (tiledLineClear(nav,start,goal)) return [goal];
-  const first=cellOf(nav,start), end=cellOf(nav,goal);
-  const parent = new Int32Array(nav.width*nav.height).fill(-1);
-  const frontier = [first];
-  parent[first]=first;
-  for (const i of frontier) {
-    if(i===end) break;
-    const p = i === first ? start : centre(nav,i);
-    for(const j of [i-nav.width,i-1,i+1,i+nav.width]) {
-      if (j<0 || j>=parent.length || parent[j]!==-1 ||
-          Math.abs(i%nav.width-j%nav.width)>1) continue;
-      const next = j === end ? goal : centre(nav,j);
-      if(!tiledLineClear(nav,p,next)) continue;
-      parent[j]=i;
-      frontier.push(j);
-    }
-  }
-  if(parent[end] === -1) return null;
-  const points=[goal];
-  for(let i=parent[end]; i!==first; i=parent[i]) points.push(centre(nav,i));
-  points.reverse();
-  const path = [];
-  let from = start;
-  for(let j=1; j<points.length; j++){
-    if(tiledLineClear(nav,from,points[j])) continue;
-    from=points[j-1];
-    path.push(from);
-  }
-  path.push(goal);
-  const result=tiledSubcellRoute(nav,start,path);
-  return result?.every((p,i)=>tiledLineClear(nav,i?result[i-1]:start,p)) ? result : null;
-}
-
-function orderUnits(state, nav, {factionId,payload}) {
-  const {unitIds,targetPos,queue} = payload;
-  const destinations = [];
-  for (const unitId of unitIds) {
-    const unit = state.entities.units[unitId];
-    if (!Object.hasOwn(state.entities.units,unitId) || unit.factionId !== factionId || !(unit.hp>0)) {
-      return fail('NOT_OWNER','该班组不受调度，请选择己方在场班组。');
-    }
-    const start = (queue && unit.path.length) ? unit.path.at(-1) : [unit.x,unit.z];
-    const path = route(nav,start,[targetPos.x,targetPos.z]);
-    if(!path) return fail('UNREACHABLE','落点被封锁，请改选可通行区域。');
-    destinations.push([unit,queue ? unit.path.concat(path) : path]);
-  }
-  for(const [unit,path] of destinations) unit.path=path;
-  return ok();
-}
-
 function demolish(state, nav, {factionId,payload:{structureId}}) {
   const structures = state.entities.structures;
   if (!id(structureId) || !Object.hasOwn(structures,structureId) ||
@@ -148,6 +108,8 @@ function execute(state,nav,cmd) {
   if(state.meta.paused) return fail('PAUSED','会话已暂停，请恢复后再下令。');
   switch(type) {
     case 'UNIT_ORDER': return orderUnits(state,nav,cmd);
+    case 'HERO_CONTROL': return controlHero(state,nav,cmd);
+    case 'SQUAD_QUICK_ORDER': return quickOrder(state,nav,cmd);
     case 'DEMOLISH_STRUCTURE': return demolish(state,nav,cmd);
     default: return fail('UNKNOWN_COMMAND','无法辨认指令，请重选行动。');
   }

@@ -12,7 +12,8 @@ export class WorldState {
     for (const [id, raw] of Object.entries(map.factions)) {
       const source = structuredClone(raw);
       this.factions[id] = {
-        type: source.type, heroEntityId: source.heroEntityId ?? null,
+        type: source.type, name: source.name, heroEntityId: source.heroEntityId ?? null,
+        controlMode: 'macro', traits: source.traits ?? {}, talents: source.talents ?? [],
         resources: {powerProduced:0, powerUsed:0, scrap:0, rationsUsed:0,
           rationsCap:0, emberCore:0, ...source.resources},
         techUnlocked: source.techUnlocked ?? [], customBlueprints: source.customBlueprints ?? {},
@@ -31,7 +32,15 @@ export class WorldState {
     this.entities = structuredClone({
       units: map.units, structures: map.structures, projectiles: [], effects: []
     });
-    for (const unit of Object.values(this.entities.units)) unit.path = [];
+    for (const unit of Object.values(this.entities.units)) {
+      unit.path = [];
+      unit.orders = [];
+      if (unit.kind === 'hero') {
+        unit.moveVec = {x:0,z:0};
+        unit.aimPos = {x:unit.x,z:unit.z};
+        unit.cooldowns = {Q:0,E:0,R:0,Shift:0};
+      }
+    }
     this.campaign = {act:1, activeEvents:[], choicesMade:{}, endingState:null};
   }
 }

@@ -130,7 +130,8 @@ test('capture needs presence, LOS and 60 uninterrupted ticks; unseen zone change
   step(e,10);
   assert.equal(e.snapshot().map.zones.hub.captureProgress,0);
   send('UNIT_ORDER',go(['b1'],49.5,7.5),'b1','b');
-  while(!e.snapshot().map.zones.hub.captureProgress)step(e);
+  for(let i=0;i<30&&!e.snapshot().map.zones.hub.captureProgress;i++)step(e);
+  assert.equal(e.snapshot().map.zones.hub.captureProgress,1/60);
   step(e,58);
   assert.equal(e.snapshot().map.zones.hub.ownerFactionId,null);
   step(e);

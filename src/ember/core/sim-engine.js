@@ -1,26 +1,10 @@
 import { WorldState, immutable } from './world-state.js';
 import { CommandQueue, resolveCommands } from './command-queue.js';
 import { refreshPowerGraph, tickPower } from './power-graph.js';
+import { tickOrders } from './unit-orders.js';
 import { updateFog, factionView } from './fog-of-war.js';
 
 export const FIXED_DT = 0.05;
-
-function walk(unit) {
-  if (!(unit.hp > 0)) return;
-  let budget = unit.speed * FIXED_DT;
-  while (unit.path.length && budget > 0) {
-    const [x,z]=unit.path[0];
-    const distance=Math.hypot(x-unit.x,z-unit.z);
-    if (distance > budget) {
-      unit.x += (x-unit.x)*budget/distance;
-      unit.z += (z-unit.z)*budget/distance;
-      break;
-    }
-    unit.x=x; unit.z=z;
-    budget-=distance;
-    unit.path.shift();
-  }
-}
 
 export class SimEngine {
   #state;
@@ -45,7 +29,7 @@ export class SimEngine {
     if(!state.meta.paused) {
       state.meta.tick++;
       if(state.beacon.cooldownTicks>0) state.beacon.cooldownTicks--;
-      for(const unit of Object.values(state.entities.units)) walk(unit);
+      tickOrders(state,this.#nav,FIXED_DT);
       tickPower(state);
       updateFog(state,this.#nav);
     }

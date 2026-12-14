@@ -20,9 +20,13 @@ function sources(state, factionId) {
 function canSee(nav, grid, observers, {x,z}) {
   const i = Math.floor((x-nav.origin[0])/nav.cell);
   const j = Math.floor((z-nav.origin[1])/nav.cell);
-  if (grid[j*nav.width+i] !== VISIBLE) return false;
+  if (i<0 || i>=nav.width || j<0 || j>=nav.height || grid[j*nav.width+i] !== VISIBLE) return false;
   return observers.some(({at,radius}) =>
     Math.hypot(at[0]-x,at[1]-z) <= radius && tiledLineClear(nav,at,[x,z]));
+}
+
+export function canObserve(state,nav,id,entity) {
+  return canSee(nav,state.factions[id].fogGrid,sources(state,id),entity);
 }
 
 function illuminate(grid, nav, {at,radius}) {
@@ -68,8 +72,8 @@ export function factionView(state, nav, id) {
   for (const unit of Object.values(state.entities.units)) {
     if (unit.factionId === id) units[unit.id] = unit;
     else if (canSee(nav,faction.fogGrid,observers,unit)) {
-      const {id:unitId,kind,x,z,hp,factionId} = unit;
-      units[unitId] = {id:unitId,kind,x,z,hp,factionId};
+      const {id:unitId,kind,x,z,hp,maxHp,shield,maxShield,name,factionId} = unit;
+      units[unitId] = {id:unitId,kind,x,z,hp,maxHp,shield,maxShield,name,factionId};
     }
   }
   const structures = {...faction.lastSeenStructures};
@@ -80,7 +84,13 @@ export function factionView(state, nav, id) {
   const nodes = graph.nodes.filter(n => n.factionId === id);
   const ids = new Set(nodes.map(n=>n.id));
   const edges = graph.edges.filter(e => ids.has(e.from) && ids.has(e.to));
+  const zones={};
+  for (const zone of Object.values(state.map.zones)) {
+    const {ownerFactionId,captureProgress,powered,envState,capturingFactionId,captureElapsed,...known}=zone;
+    zones[zone.id] = ownerFactionId===id || canSee(nav,faction.fogGrid,observers,zone)
+      ? zone : {...known,ownerFactionId:null,captureProgress:0,powered:false,envState:'unknown'};
+  }
   const {commands,...meta} = state.meta;
-  return {...state, meta, factions:{[id]:faction}, map:{...state.map,powerGraph:{nodes,edges}},
+  return {...state, meta, factions:{[id]:faction}, map:{...state.map,zones,powerGraph:{nodes,edges}},
     entities:{...state.entities,units,structures}};
 }
