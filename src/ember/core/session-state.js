@@ -1,0 +1,197 @@
+import {CommandQueue} from './command-queue.js';
+import {BLUEPRINTS,blueprintStats,retrofitCost} from './blueprint-system.js';
+import {TEAM_LOG_LIMIT,readTeamChat} from './team-log.js';
+import {updateFog} from './fog-of-war.js';
+import {refreshPowerGraph,DISCONNECT_TICKS} from './power-graph.js';
+import {updateEvents} from './campaign-events.js';
+import {navigationFor} from './obstacles.js';
+import {tiledFootFree} from '../tiled-campus.js';
+
+const record=v=>v!==null && typeof v==='object' && !Array.isArray(v);
+const point=p=>Number.isFinite(p?.x) && Number.isFinite(p.z);
+const count=n=>Number.isSafeInteger(n) && n>=0;
+const amount=n=>Number.isFinite(n) && n>=0;
+const share=n=>amount(n) && n<=1;
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const keys=(a,b)=>record(a) && equal(Object.keys(a).sort(),Object.keys(b).sort());
+const matches=(item,model,except=[])=>record(item) &&
+  Object.entries(model).every(([k,v])=>except.includes(k) || equal(v,item[k]));
+function check(condition) {
+  if(!condition) throw new RangeError('会话状态不符');
+}
+
+function commands({meta,factions}) {
+  const {pending,lastSeq}=meta.commands;
+  check(record(lastSeq) && Array.isArray(pending));
+  for(const [id,n] of Object.entries(lastSeq)) check(Object.hasOwn(factions,id) && count(n));
+  // A queued order can have an older sequence than a pause already settled.
+  // Re-parse into an empty reservation book rather than cancelling that order.
+  const book={pending:[],lastSeq:Object.create(null)};
+  const queue=new CommandQueue({meta:{tick:meta.tick,commands:book}});
+  for(const cmd of pending) {
+    check(Object.hasOwn(factions,cmd.factionId) && queue.enqueue(cmd).ok);
+    check(equal(cmd,book.pending.at(-1)));
+  }
+  meta.commands.lastSeq=Object.assign(Object.create(null),lastSeq);
+}
+
+function blueprint(spec) {
+  check(record(spec) && typeof spec.name==='string' && spec.name.length>0 &&
+    Array.from(spec.name).length<=24 && !/[\x00-\x1f<>]/u.test(spec.name) &&
+    Object.hasOwn(BLUEPRINTS.chassis,spec.chassis) && Object.hasOwn(BLUEPRINTS.triggers,spec.trigger) &&
+    Object.hasOwn(BLUEPRINTS.deliveries,spec.delivery) &&
+    Object.values(BLUEPRINTS.standards).some(s=>s.chassis===spec.chassis && s.effect===spec.effect));
+  return blueprintStats(spec);
+}
+
+function team(state,id,side,map) {
+  const base=map.factions[id],{resources,fogGrid,eventLog}=side;
+  check(matches(side,base,['resources','customBlueprints','affinity']) &&
+    ['hero','macro'].includes(side.controlMode) && record(side.affinity) && record(side.customBlueprints));
+  for(const [key,spec] of Object.entries(side.customBlueprints)) {
+    check(key===spec.id && !Object.hasOwn(BLUEPRINTS.standards,key));
+    blueprint(spec);
+  }
+  check(['powerProduced','powerUsed','scrap','rationsUsed','rationsCap','emberCore'].every(k=>amount(resources[k])) &&
+    count(resources.emberCore) && count(resources.rationsUsed) && count(resources.rationsCap) &&
+    resources.rationsUsed<=resources.rationsCap);
+  check(Array.isArray(fogGrid) && fogGrid.length===map.nav.width*map.nav.height &&
+    fogGrid.every(n=>n===0||n===1||n===2));
+  side.fogGrid=Uint8Array.from(fogGrid);
+  check(record(side.barrierMemory) && record(side.lastSeenStructures));
+  for(const [key,b] of Object.entries(side.barrierMemory)) {
+    check(map.barriers[key] && matches(b,map.barriers[key]) &&
+      Number.isSafeInteger(b.lastSeenTick) && b.lastSeenTick>=-1 && b.lastSeenTick<=state.meta.tick);
+  }
+  for(const [key,b] of Object.entries(side.lastSeenStructures)) {
+    check(key===b.id && point(b) && b.factionId!==id && Object.hasOwn(state.factions,b.factionId) &&
+      b.hp>0 && count(b.lastSeenTick) && b.lastSeenTick<=state.meta.tick &&
+      Object.keys(b).every(k=>['id','kind','x','z','hp','maxHp','shield','factionId','powered','lastSeenTick','construction'].includes(k)));
+  }
+  check(Array.isArray(eventLog) && eventLog.length<=TEAM_LOG_LIMIT);
+  for(const e of eventLog) check(count(e.tick) && e.tick>0 && e.tick<=state.meta.tick &&
+    count(e.seq) && ['player','report','alert','order'].includes(e.kind) &&
+    typeof e.type==='string' && readTeamChat(e) && (!e.pos || point(e.pos)));
+  if(side.care) check(count(side.care.used) && share(side.care.progress));
+}
+
+function units(state,map,nav) {
+  const {units}=state.entities;
+  check(keys(units,map.units));
+  for(const [id,u] of Object.entries(units)) {
+    const base=map.units[id];
+    check(matches(u,base,['x','z','hp','energy','shield','transport']) && point(u) &&
+      tiledFootFree(nav,u.x,u.z) && amount(u.hp) && u.hp<=(base.maxHp??base.hp) &&
+      amount(u.shield??0) && (u.maxShield===undefined || u.shield<=u.maxShield));
+    check(Array.isArray(u.path) && u.path.every(p=>Array.isArray(p) && p.length===2 &&
+      p.every(Number.isFinite) && tiledFootFree(nav,...p)) && Array.isArray(u.orders));
+    let points=0;
+    for(const job of u.orders) {
+      check(['move','capture','follow','repair','attack_move','retreat'].includes(job.order) &&
+        count(job.points) && count(job.slot));
+      points+=job.points;
+    }
+    if(u.orders.length) check(points===u.path.length);
+    if(u.kind==='hero') {
+      check(point(u.aimPos) && point(u.moveVec) && Math.hypot(u.moveVec.x,u.moveVec.z)<=1+1e-10 &&
+        ['Q','E','R','Shift'].every(k=>count(u.cooldowns[k])) &&
+        (u.maxEnergy===undefined || (amount(u.energy) && u.energy<=u.maxEnergy)));
+      if(u.pendingPulse) check(point(u.pendingPulse.aim) && count(u.pendingPulse.remainingTicks) && amount(u.pendingPulse.strength));
+    }
+    if(base.transport) {
+      const t=u.transport;
+      check(matches(t,base.transport) && typeof t.auto==='boolean' && count(t.cooldownTicks) &&
+        amount(t.charge) && t.charge<=t.capacity && ['idle','rendezvous','escort','pickup','return','stranded'].includes(t.phase));
+      if(t.cargo) {
+        const source=map.zones[t.cargo.zoneId];
+        check(source?.supplyCache && matches(t.cargo,source.supplyCache) && !state.map.zones[source.id].supplyCache);
+      }
+    } else check(!u.transport);
+    if(u.clearance) check(u.kind==='engineer' && map.barriers[u.clearance.barrierId] &&
+      count(u.clearance.remainingTicks) && u.clearance.remainingTicks<=u.clearance.totalTicks);
+  }
+  check(Array.isArray(state.entities.projectiles) && !state.entities.projectiles.length);
+  check(Array.isArray(state.entities.effects) && state.entities.effects.every(e=>point(e) && point(e.from) &&
+    Object.hasOwn(state.factions,e.factionId) && count(e.remainingTicks) && e.remainingTicks<=e.totalTicks));
+}
+
+function sites(state,map,nav) {
+  const {structures,units}=state.entities;
+  const busy=new Set(),nodes=new Map();
+  check(record(structures) && Array.isArray(state.map.powerGraph.nodes));
+  for(const n of state.map.powerGraph.nodes) {
+    const parent=n.zoneId?state.map.zones[n.zoneId]:structures[n.structureId];
+    check(!nodes.has(n.id) && parent && !parent.construction && n.x===parent.x && n.z===parent.z &&
+      typeof n.root==='boolean' && amount(n.production) && amount(n.load));
+    if(n.zoneId) check(n.id==='zone:'+n.zoneId && n.root && !n.load && n.production===parent.production &&
+      n.factionId===parent.ownerFactionId);
+    else check(n.id===n.structureId && n.factionId===parent.factionId);
+    nodes.set(n.id,n);
+  }
+  for(const [key,b] of Object.entries(structures)) {
+    const original=map.structures[key],node=nodes.get(key);
+    check(b.id===key && Object.hasOwn(state.factions,b.factionId) && point(b) && amount(b.scrapCost??0) &&
+      Number.isFinite(b.hp) && b.hp>0 && b.hp<=(b.maxHp??original?.hp) && amount(b.shield??0) &&
+      count(b.holdTicks??0) && (b.holdTicks??0)<=DISCONNECT_TICKS);
+    if(original) check(matches(b,original,['hp','shield','scrapCost','blueprint','powered']));
+    else check(key.startsWith(b.factionId+'-built-') && tiledFootFree(nav,b.x,b.z) && b.blueprint);
+    if(b.blueprint) {
+      const stats=blueprint(b.blueprint);
+      check(b.blueprintId===b.blueprint.id && stats.kind===b.kind &&
+        stats.scrapCost===b.scrapCost && stats.hp===b.maxHp &&
+        (b.construction ? !node : node?.load===stats.power));
+    }
+    const job=b.construction??b.retrofit;
+    if(!job) continue;
+    const engineer=units[job.engineerId];
+    check(engineer?.kind==='engineer' && engineer.factionId===b.factionId && !busy.has(engineer.id));
+    busy.add(engineer.id);
+    if(b.construction) check(!b.powered && !b.retrofit && !node &&
+      share(job.progress) && job.progress<1 && job.totalTicks===BLUEPRINTS.buildTicks &&
+      (job.stalled ? ['NO_LINK','NO_ENGINEER'].includes(job.stalled) && job.rate===0 && job.remainingTicks===null :
+        job.rate>0 && count(job.remainingTicks) && job.remainingTicks>0 && nodes.get(job.linkId)?.connected));
+    else {
+      blueprint(job.blueprint);
+      check(job.totalTicks===BLUEPRINTS.retrofitTicks && count(job.remainingTicks) &&
+        job.remainingTicks<=job.totalTicks && equal(job.cost,retrofitCost(b.blueprint,job.blueprint)));
+    }
+  }
+}
+
+// Validate a detached candidate, never a faction projection or an existing
+// match. Restore typed fog and derive navigation from surviving barriers first.
+export function validateSessionState(state,map,localRival) {
+  const {beacon,campaign,factions}=state, {zones,barriers}=state.map;
+  check(keys(factions,map.factions) && keys(zones,map.zones??{}) && record(barriers) &&
+    equal(state.map.surfaces,map.surfaces??[]) && map.factions[state.meta.hostFactionId]?.type==='human');
+  if(localRival) check(Object.values(map.factions).some(f=>f.type==='local_ai'));
+  for(const [id,b] of Object.entries(barriers)) check(equal(b,map.barriers?.[id]));
+  for(const [id,z] of Object.entries(zones)) {
+    check(matches(z,map.zones[id],['ownerFactionId','captureProgress','powered','supplyCache']) &&
+      share(z.captureProgress) && (!z.ownerFactionId || Object.hasOwn(factions,z.ownerFactionId)) &&
+      (!z.supplyCache || equal(z.supplyCache,map.zones[id].supplyCache)));
+  }
+  const channels=['lifeSupport','overdrive','beacon'];
+  check((!map.beacon || matches(beacon,map.beacon,['alloc','cooldownTicks'])) &&
+    count(beacon.cooldownTicks) && beacon.cooldownTicks<=600 &&
+    channels.every(k=>count(beacon.alloc[k]) && beacon.alloc[k]%10===0) &&
+    channels.reduce((sum,k)=>sum+beacon.alloc[k],0)===beacon.totalCompute);
+  commands(state);
+  for(const [id,side] of Object.entries(factions)) team(state,id,side,map);
+  const nav=navigationFor(map.nav,barriers);
+  units(state,map,nav);
+  sites(state,map,nav);
+  check(campaign.act===1 && campaign.endingState===null && keys(campaign.choicesMade,campaign.choiceOwners));
+  for(const [id,choice] of Object.entries(campaign.choicesMade)) {
+    check(Object.hasOwn(factions,campaign.choiceOwners[id]) &&
+      map.events.some(e=>e.id===id && e.choices.some(c=>c.id===choice)));
+  }
+  // Independently apply the same graph, sight and event rules to a private
+  // copy. A modified grid or an extra powered root cannot become live.
+  const checkWorld=structuredClone(state);
+  refreshPowerGraph(checkWorld,nav);
+  updateEvents(checkWorld,map.events);
+  updateFog(checkWorld,nav);
+  check(equal(state.map,checkWorld.map) && equal(state.entities,checkWorld.entities) &&
+    equal(state.campaign,checkWorld.campaign) && equal(state.factions,checkWorld.factions));
+}

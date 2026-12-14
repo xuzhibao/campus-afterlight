@@ -10,6 +10,7 @@ import { rivalTurn, rivalOrder } from './local-rival.js';
 import { updateFog, factionView } from './fog-of-war.js';
 import { navigationFor, tickClearances } from './obstacles.js';
 import { tickBeaconCare } from './beacon-care.js';
+import { decodeSession, encodeSession, scenarioKey } from './persistence.js';
 
 export const FIXED_DT = 0.05;
 
@@ -20,8 +21,10 @@ export class SimEngine {
   #events;
   #queue;
   #rival;
+  #scenario;
 
   constructor(options) {
+    this.#scenario=scenarioKey(options.map);
     this.#baseNav=structuredClone(options.map.nav);
     this.#events=immutable(options.map.events??[]);
     this.#state=new WorldState(options);
@@ -85,6 +88,34 @@ export class SimEngine {
       updateFog(state,this.#nav);
     }
     return immutable({tick:state.meta.tick,results});
+  }
+
+  exportSession() {
+    return encodeSession(this.#state,this.#scenario,!!this.#rival);
+  }
+
+  // Pause at the current boundary through the existing host signal. At a
+  // rival decision boundary its ordinary order remains pending for resumption.
+  freezeSession() {
+    const {meta}=this.#state;
+    if (!meta.paused || meta.commands.pending.some(c=>c.type==='SET_PAUSED' && c.tick===meta.tick+1)) {
+      const receipt=this.submit(meta.hostFactionId,'SET_PAUSED',{paused:true});
+      if(!receipt.ok) throw new Error(receipt.message);
+      this.step();
+    }
+    return this.exportSession();
+  }
+
+  static importSession(text,options) {
+    const data=decodeSession(text,options);
+    if(!data.ok) return data;
+    const engine=new SimEngine({map:options.map,localRival:data.info.localRival});
+    // Keep the clocks, orders, damage and sole mutable WorldState intact.
+    // Rebind derived indexes only; never settle an order or advance time.
+    Object.assign(engine.#state,data.world);
+    engine.#nav=navigationFor(engine.#baseNav,engine.#state.map.barriers);
+    engine.#queue=new CommandQueue(engine.#state,engine.#rival);
+    return {ok:true,engine};
   }
 
   snapshot(factionId) {

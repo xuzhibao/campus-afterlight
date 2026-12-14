@@ -95,15 +95,23 @@ test('frozen 100th-step disconnection and a pending 80-step retrofit finish iden
   const targetStructureId=iron+'-relay';
   assert.ok(sim.submit(iron,'MODIFY_BLUEPRINT_SLOT',{blueprintId:'relay',targetStructureId,moduleId:'sonic',slot:'trigger'}).ok);
   assert.ok(sim.step().results[0].ok);
+  const relay=()=>sim.snapshot().entities.structures[targetStructureId];
+  for(let i=0;i<60 && relay().retrofit.approaching;i++) sim.step();
+  assert.equal(relay().retrofit.approaching,false);
+  assert.equal(relay().retrofit.remainingTicks,80);
   assert.ok(sim.submit(iron,'DEMOLISH_STRUCTURE',{structureId:iron+'-supply'}).ok);
   run(sim,20);
-  const relay=()=>sim.snapshot().entities.structures[targetStructureId];
   assert.equal(relay().holdTicks,80);
-  assert.ok(relay().retrofit);
+  assert.equal(relay().retrofit.remainingTicks,60);
+  sim.freezeSession();
   const next=restore(sim,map);
-  parallel(sim,next,79);
-  assert.ok(relay().powered);
+  for(const e of [sim,next]) assert.ok(e.submit(iron,'SET_PAUSED',{paused:false}).ok);
+  parallel(sim,next,59);
+  assert.equal(relay().retrofit.remainingTicks,1);
+  parallel(sim,next,1);
   assert.equal(relay().blueprint.trigger,'sonic');
+  parallel(sim,next,19);
+  assert.ok(relay().powered);
   parallel(sim,next,1);
   assert.equal(relay().powered,false);
   assert.equal(relay().holdTicks,0);
@@ -128,6 +136,9 @@ test('a dismantled R277 blockade stays absent; the saved observer still crosses 
   parallel(sim,after,51);
   const {x,z}=after.snapshot().entities.units[actor];
   assert.deepEqual([x,z],worldFromPixel(1072,1264));
+  assert.ok(after.submit(iron,'UNIT_ORDER',{unitIds:[actor],order:'move',targetPos:pos(1104,1232)},actor).ok);
+  assert.equal(after.step().results[0].code,'UNREACHABLE');
+  assert.deepEqual(map.nav.grid,world.navigation.cells);
 });
 
 test('a malformed, foreign or truncated archive never changes the current session or its shadow queue',()=>{
