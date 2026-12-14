@@ -29,7 +29,7 @@ export function teamProjection(log,pending,id) {
 export function checkTransmission(meta,log,cmd) {
   const {seq,tick,type,factionId,payload:{requestSeq}}=cmd;
   const entry=log.find(e=>e.seq===requestSeq && teamRequest(e));
-  if(factionId!==meta.hostFactionId || !entry || entry.tick>meta.tick || requestSeq>=seq || tick!==meta.tick+1) {
+  if((!meta.humanSeats && factionId!==meta.hostFactionId) || !entry || entry.tick>meta.tick || requestSeq>=seq || tick!==meta.tick+1) {
     return fail('STALE_REQUEST','调令已过期或尚未接通，请重新发报。');
   }
   const claims=links(log,meta.commands.pending,factionId,requestSeq);
@@ -56,11 +56,11 @@ export function guardAssignment(state,id,{unitIds,order,queue}) {
 
 // UI can stop a computation immediately; the command batch below remains
 // authoritative when there is no UI at all (pause, archive and late tools).
-export function takesPriority({type,payload},frame) {
+export function takesPriority({type,payload,factionId},frame) {
   if(payload.requestSeq) return false;
   if(type==='UNIT_ORDER') return payload.unitIds.some(id=>{
     const unit=frame.entities.units[id];
-    return unit?.factionId===frame.meta.hostFactionId && ['vanguard','engineer'].includes(unit.kind);
+    return unit?.factionId===(factionId??frame.meta.hostFactionId) && ['vanguard','engineer'].includes(unit.kind);
   });
   return type==='SQUAD_QUICK_ORDER' || type==='BUILD_BLUEPRINT' || type==='DEMOLISH_STRUCTURE' ||
     (type==='MODIFY_BLUEPRINT_SLOT' && !!payload.targetStructureId);
@@ -70,8 +70,7 @@ export const cancelledOrder=()=>fail('CANCELLED','指挥员已接管本次布防
 
 // Due commands are sorted by sequence. Only open requests preceding the
 // last manual order are displaced; already signed receipts remain historical.
-export function supersededRequests(state,due) {
-  const id=state.meta.hostFactionId;
+export function supersededRequests(state,due,id=state.meta.hostFactionId) {
   const last=due.findLast(c=>c.factionId===id && takesPriority(c,state));
   if(!last) return;
   const log=state.factions[id].eventLog;

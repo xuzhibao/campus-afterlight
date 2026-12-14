@@ -1,3 +1,4 @@
+import {onlineSeats,frozenRoom} from './seat-presence.js';
 import { teamProjection } from './team-orders.js';
 import { tiledLineClear } from '../tiled-campus.js';
 import { seesFace, cancelClearance, observedBarriers } from './obstacles.js';
@@ -127,6 +128,10 @@ export function factionView(state, nav, id) {
   const effects=state.entities.effects.filter(e=>e.factionId===id ||
     (canSee(nav,faction.fogGrid,observers,e) && canSee(nav,faction.fogGrid,observers,e.from)));
   const {commands,...meta} = state.meta;
+  if(meta.humanSeats) {
+    meta.onlineSeats=onlineSeats(state);
+    meta.frozen=frozenRoom(state);
+  }
   const {barrierMemory,...side}=faction;
   side.eventLog=teamProjection(side.eventLog,commands.pending,id);
   for(const c of commands.pending) {

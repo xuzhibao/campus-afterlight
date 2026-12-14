@@ -64,8 +64,11 @@ function accepts({properties,required},input) {
       (properties[k].type!=='object'||accepts(properties[k],input[k])));
 }
 
-export function createMcpAdapter(engine,factionId) {
-  if(typeof factionId!=='string' || !factionId || engine.snapshot(factionId).meta.hostFactionId!==factionId) {
+export function createMcpAdapter(engine,factionId,lease) {
+  const current=()=>lease===undefined ? {ok:true,frame:engine.snapshot(factionId)} : engine.seatSnapshot(lease);
+  const seat=current();
+  if(!seat.ok || typeof factionId!=='string' || !factionId || !Object.hasOwn(seat.frame.factions,factionId) ||
+     (seat.frame.meta.humanSeats ? !lease : seat.frame.meta.hostFactionId!==factionId)) {
     throw new RangeError('此频道未授权，请接入本方席位。');
   }
   const survey=engine.survey();
@@ -73,18 +76,24 @@ export function createMcpAdapter(engine,factionId) {
     uri:'ember://'+name+'/'+factionId,name,description,mimeType:'application/json'
   })));
   function readResource(uri) {
+    const scope=current();
+    if(!scope.ok) return scope;
     const index=resources.findIndex(r=>r.uri===uri);
     if(index<0) return {ok:false,code:'NOT_FOUND',message:'频道未收录，请从本方目录选择。'};
-    const frame=engine.snapshot(factionId);
+    const {frame}=scope;
     return immutable({ok:true,data:channels[index][2](frame,factionId,survey)});
   }
   function callTool(name,input) {
+    const scope=current();
+    if(!scope.ok) return scope;
     const tool=tools.find(item=>item.name===name);
     if(!tool) return {ok:false,code:'NO_TOOL',message:'未登记该行动，请从本方指令表选择。'};
     if(!accepts(tool.inputSchema,input)) return bad();
-    const frame=engine.snapshot(factionId);
+    const {frame}=scope;
     const actor=Object.values(frame.entities.units).find(u=>u.factionId===factionId && u.hp>0);
-    const issue=(type,payload,actorId=actor?.id)=>engine.submit(factionId,type,payload,actorId);
+    const issue=(type,payload,actorId=actor?.id)=>lease===undefined
+      ? engine.submit(factionId,type,payload,actorId)
+      : engine.submitSeat(lease,type,payload,actorId);
     switch(name) {
       case 'dispatch_squad': return issue('UNIT_ORDER',input);
       case 'build_blueprint': return issue('BUILD_BLUEPRINT',input);

@@ -91,7 +91,13 @@ export class CommandQueue {
   #meta;
   #factions;
   #rival;
-  constructor(world,rival) { this.#meta=world.meta; this.#factions=world.factions; this.#rival=rival; }
+  #seats;
+  constructor(world,rival,seats) {
+    this.#meta=world.meta;
+    this.#factions=world.factions;
+    this.#rival=rival;
+    this.#seats=seats;
+  }
 
   enqueue(command,seat) {
     const meta = this.#meta;
@@ -103,7 +109,8 @@ export class CommandQueue {
     }
     if (command.tick <= meta.tick) return fail('STALE_TICK','行动时刻已过，请重发。');
     const {seq,tick,actorId,factionId,type} = command;
-    if (!Object.hasOwn(this.#factions,factionId) || (this.#rival?.id===factionId && seat!==this.#rival)) {
+    if ((meta.humanSeats && (!this.#seats || seat!==this.#seats)) ||
+        !Object.hasOwn(this.#factions,factionId) || (this.#rival?.id===factionId && seat!==this.#rival)) {
       return fail('NO_AUTHORITY','此呼号属于对方阵营，请切回己方频道。');
     }
     const {pending,lastSeq} = meta.commands;
@@ -217,10 +224,16 @@ export function resolveCommands(state,nav,beginTick) {
   for(const cmd of due) if(cmd.type==='SET_PAUSED') settle(cmd);
   if(!state.meta.paused) {
     beginTick();
-    const cancelled=supersededRequests(state,due);
-    for(const cmd of due) if(cmd.type!=='SET_PAUSED') settle(cmd,cancelled);
-    if(cancelled?.size) {
-      for(const e of state.factions[state.meta.hostFactionId].eventLog) {
+    const displaced=new Map();
+    for(const cmd of due) {
+      if(cmd.type==='SET_PAUSED') continue;
+      const id=cmd.factionId;
+      if(!displaced.has(id)) displaced.set(id,supersededRequests(state,due,id));
+      settle(cmd,displaced.get(id));
+    }
+    for(const [id,cancelled] of displaced) {
+      if(!cancelled?.size) continue;
+      for(const e of state.factions[id].eventLog) {
         if(teamRequest(e) && cancelled.has(e.seq)) e.superseded=true;
       }
     }

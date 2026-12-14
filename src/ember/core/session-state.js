@@ -22,16 +22,19 @@ function check(condition) {
   if(!condition) throw new RangeError('会话状态不符');
 }
 
-function commands({meta,factions}) {
+function commands({meta,factions,entities}) {
   const {pending,lastSeq}=meta.commands;
   check(record(lastSeq) && Array.isArray(pending));
   for(const [id,n] of Object.entries(lastSeq)) check(Object.hasOwn(factions,id) && count(n));
   // A queued order can have an older sequence than a pause already settled.
   // Re-parse into an empty reservation book rather than cancelling that order.
   const book={pending:[],lastSeq:Object.create(null)};
-  const queue=new CommandQueue({factions,meta:{tick:meta.tick,hostFactionId:meta.hostFactionId,commands:book}});
+  const seal={};
+  const queue=new CommandQueue({factions,meta:{...meta,commands:book}},undefined,seal);
   for(const cmd of pending) {
-    check(Object.hasOwn(factions,cmd.factionId) && queue.enqueue(cmd).ok);
+    if(meta.humanSeats) check(cmd.tick===meta.tick+1 && entities.units[cmd.actorId]?.factionId===cmd.factionId &&
+      (cmd.type!=='SET_PAUSED' || cmd.factionId===meta.hostFactionId));
+    check(Object.hasOwn(factions,cmd.factionId) && queue.enqueue(cmd,seal).ok);
     check(equal(cmd,book.pending.at(-1)));
   }
   meta.commands.lastSeq=Object.assign(Object.create(null),lastSeq);
@@ -79,7 +82,7 @@ function journal({meta,entities},id,{eventLog:log}) {
       continue;
     }
     const {requestSeq}=e,source=log.find(entry=>entry.seq===requestSeq),prior=claims.get(requestSeq);
-    check(id===meta.hostFactionId && count(requestSeq) && requestSeq>0 && requestSeq<e.seq &&
+    check((meta.humanSeats || id===meta.hostFactionId) && count(requestSeq) && requestSeq>0 && requestSeq<e.seq &&
       ['BUILD_BLUEPRINT','UNIT_ORDER','SEND_TEAM_CHAT'].includes(e.type));
     // A full, rolling log may have dropped its oldest player message. Such
     // a receipt can be read but no longer authorizes a new transmission.
@@ -107,7 +110,17 @@ function journal({meta,entities},id,{eventLog:log}) {
 
 function team(state,id,side,map) {
   const base=map.factions[id],{resources,fogGrid}=side;
-  check(matches(side,base,['resources','customBlueprints','affinity']) &&
+  const {meta}=state;
+  if(meta.humanSeats) {
+    const p=side.presence;
+    check(side.type==='human' && keys(p,{online:0,generation:0,offlineTick:0,caretakerBuilds:0}) &&
+      typeof p.online==='boolean' && count(p.generation) && [0,1].includes(p.caretakerBuilds) &&
+      (!meta.started || p.generation>0));
+    if(!p.generation) check(!p.online && p.offlineTick===null && p.caretakerBuilds===0);
+    else if(p.online) check(p.offlineTick===null);
+    else check(count(p.offlineTick) && p.offlineTick<=meta.tick);
+  } else check(!('presence' in side) && side.type===base.type);
+  check(matches(side,base,['resources','customBlueprints','affinity','type']) &&
     ['hero','macro'].includes(side.controlMode) && record(side.affinity) && record(side.customBlueprints));
   for(const [key,spec] of Object.entries(side.customBlueprints)) {
     check(key===spec.id && !Object.hasOwn(BLUEPRINTS.standards,key));
@@ -290,6 +303,8 @@ export function validateSessionState(state,map,localRival) {
     count(beacon.cooldownTicks) && beacon.cooldownTicks<=600 &&
     channels.every(k=>count(beacon.alloc[k]) && beacon.alloc[k]%10===0) &&
     channels.reduce((sum,k)=>sum+beacon.alloc[k],0)===beacon.totalCompute);
+  if(state.meta.humanSeats) check(!localRival && Object.keys(factions).length===2 &&
+    (state.meta.started || (!state.meta.tick && Object.values(factions).some(s=>!s.presence.online))));
   commands(state);
   for(const [id,side] of Object.entries(factions)) team(state,id,side,map);
   const nav=navigationFor(map.nav,barriers);

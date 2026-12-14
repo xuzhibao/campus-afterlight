@@ -72,8 +72,9 @@ function envelope(text) {
       checksum({format,version,scenario,localRival,world})!==stamp) return invalid();
   unpack(world);
   const {meta}=world;
-  if(!exact(world,['schemaVersion','meta','beacon','factions','map','entities','campaign']) ||
-     !exact(meta,['mode','seed','mapId','tick','matchId','hostFactionId','paused','commands']) ||
+  const room=meta?.humanSeats===true;
+  if((room && (localRival || typeof meta.started!=='boolean')) || !exact(world,['schemaVersion','meta','beacon','factions','map','entities','campaign']) ||
+     !exact(meta,['mode','seed','mapId','tick','matchId','hostFactionId','paused','commands',...(room?['humanSeats','started']:[])]) ||
      !id(meta.matchId) || !id(meta.mapId) || !id(meta.hostFactionId) ||
      !Object.hasOwn(world.factions,meta.hostFactionId) || world.factions[meta.hostFactionId].type!=='human' ||
      !Number.isSafeInteger(meta.tick) || meta.tick<0 || !Number.isSafeInteger(meta.seed) ||
@@ -97,6 +98,7 @@ export function decodeSession(text,options) {
     if(!data.ok) return data;
     const {map,localRival,matchId}=options;
     if(data.info.mapId!==map.mapId || data.scenario!==scenarioKey(map) ||
+       !!options.humanSeats!==!!data.info.humanSeats ||
        (localRival!==undefined && data.info.localRival!==localRival) ||
        (matchId!==undefined && data.info.matchId!==matchId)) return mismatch();
     validateSessionState(data.world,map,data.info.localRival);

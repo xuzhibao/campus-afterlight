@@ -1,7 +1,9 @@
+import {openRoom} from './seat-presence.js';
+
 // The live tree stays private to the simulation. Navigation is immutable map input,
 // not another copy of unit positions, grid ownership, or power state.
 export class WorldState {
-  constructor({map, seed = 1, matchId = map.mapId + ':' + seed, mode = 'mvp'}) {
+  constructor({map, seed = 1, matchId = map.mapId + ':' + seed, mode = 'mvp', humanSeats = false}) {
     const {width, height} = map.nav;
     this.schemaVersion = 3;
     this.meta = {
@@ -24,6 +26,7 @@ export class WorldState {
       };
     }
     this.meta.hostFactionId = Object.keys(this.factions).find(id => this.factions[id].type === 'human');
+    if(humanSeats) openRoom(this);
     this.beacon = structuredClone(map.beacon ?? {
       ownerFactionId: null, totalCompute: 100,
       alloc: {lifeSupport:40, overdrive:30, beacon:30}, cooldownTicks:0, decayProgress:0

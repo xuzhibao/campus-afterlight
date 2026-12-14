@@ -10,6 +10,7 @@ import { rivalTurn, rivalOrder } from './local-rival.js';
 import { updateFog, factionView } from './fog-of-war.js';
 import { navigationFor, tickClearances } from './obstacles.js';
 import { tickBeaconCare } from './beacon-care.js';
+import { SeatAuthority, frozenRoom, staleSeat } from './seat-presence.js';
 import { decodeSession, encodeSession, scenarioKey } from './persistence.js';
 
 export const FIXED_DT = 0.05;
@@ -22,6 +23,7 @@ export class SimEngine {
   #queue;
   #rival;
   #scenario;
+  #seats;
 
   constructor(options) {
     this.#scenario=scenarioKey(options.map);
@@ -29,11 +31,15 @@ export class SimEngine {
     this.#events=immutable(options.map.events??[]);
     this.#state=new WorldState(options);
     this.#nav=navigationFor(this.#baseNav,this.#state.map.barriers);
+    if(options.humanSeats) {
+      if(options.localRival) throw new RangeError('双席对阵请停用单人对手。');
+      this.#seats=new SeatAuthority(this.#state);
+    }
     if (options.localRival) {
       const id=Object.keys(this.#state.factions).find(id=>this.#state.factions[id].type==='local_ai');
       if (id) this.#rival=Object.freeze({id});
     }
-    this.#queue=new CommandQueue(this.#state,this.#rival);
+    this.#queue=new CommandQueue(this.#state,this.#rival,this.#seats);
     for (const b of Object.values(this.#state.entities.structures)) {
       if (b.blueprintId && !b.blueprint) b.blueprint=structuredClone(findBlueprint(this.#state.factions[b.factionId],b.blueprintId));
     }
@@ -52,24 +58,44 @@ export class SimEngine {
   get queue() { return this.#queue; }
   enqueue(command) { return this.#queue.enqueue(command); }
 
-  // Local input and allied tools share this seat. A raw queue remains
-  // available for replay and the independently authenticated rival.
+  get frozen() { return frozenRoom(this.#state); }
+  claimSeat(id) { return this.#seats?.claim(id)??staleSeat(); }
+  releaseSeat(lease) { return this.#seats?.release(lease)??staleSeat(); }
+  seatSnapshot(lease) {
+    if(!this.#seats?.current(lease)) return staleSeat();
+    return {ok:true,frame:this.snapshot(lease.factionId)};
+  }
+
+  submitSeat(lease,type,payload,actorId) {
+    if(!this.#seats?.current(lease)) return staleSeat();
+    if(type==='SET_PAUSED' && lease.factionId!==this.#state.meta.hostFactionId)
+      return {ok:false,code:'NO_AUTHORITY',message:'仅房主能控制会话，请联系房主。'};
+    return this.#issue(lease.factionId,type,payload,actorId);
+  }
+
+  // Solo input and its allied tools share the host ledger. A room is
+  // entered only through the current private seat capability.
   submit(factionId,type,payload,actorId) {
-    const {meta,factions,entities:{units}}=this.#state;
-    if (factionId!==meta.hostFactionId || !Object.hasOwn(factions,factionId)) {
+    if(this.#seats || factionId!==this.#state.meta.hostFactionId || !Object.hasOwn(this.#state.factions,factionId)) {
       return {ok:false,code:'NO_AUTHORITY',message:'请切回房主阵营频道。'};
     }
+    return this.#issue(factionId,type,payload,actorId);
+  }
+
+  #issue(factionId,type,payload,actorId) {
+    const {meta,factions,entities:{units}}=this.#state;
     actorId??=factions[factionId].heroEntityId??Object.values(units).find(u=>u.factionId===factionId)?.id;
     if (!Object.hasOwn(units,actorId) || units[actorId].factionId!==factionId) {
       return {ok:false,code:'NOT_OWNER',message:'呼号不属于本阵营，请选择己方班组。'};
     }
     return this.#queue.enqueue({seq:this.#queue.nextSequence(factionId),tick:meta.tick+1,
-      factionId,actorId,type,payload});
+      factionId,actorId,type,payload},this.#seats);
   }
 
   step(dt=FIXED_DT) {
     if(dt!==FIXED_DT) throw new RangeError('模拟每步固定为 50 毫秒');
     const state=this.#state;
+    if(this.frozen) return immutable({tick:state.meta.tick,results:[]});
     if (this.#rival && !state.meta.paused && rivalTurn(state.meta.tick)) {
       const order=rivalOrder(this.snapshot(this.#rival.id));
       if (order) this.#queue.enqueue(order,this.#rival);
@@ -104,6 +130,10 @@ export class SimEngine {
   // Pause at the current boundary through the existing host signal. At a
   // rival decision boundary its ordinary order remains pending for resumption.
   freezeSession() {
+    if(this.#seats) {
+      this.#seats.close();
+      return this.exportSession();
+    }
     const {meta}=this.#state;
     if (!meta.paused || meta.commands.pending.some(c=>c.type==='SET_PAUSED' && c.tick===meta.tick+1)) {
       const receipt=this.submit(meta.hostFactionId,'SET_PAUSED',{paused:true});
@@ -116,12 +146,13 @@ export class SimEngine {
   static importSession(text,options) {
     const data=decodeSession(text,options);
     if(!data.ok) return data;
-    const engine=new SimEngine({map:options.map,localRival:data.info.localRival});
+    const engine=new SimEngine({map:options.map,localRival:data.info.localRival,humanSeats:data.info.humanSeats});
     // Keep the clocks, orders, damage and sole mutable WorldState intact.
     // Rebind derived indexes only; never settle an order or advance time.
     Object.assign(engine.#state,data.world);
     engine.#nav=navigationFor(engine.#baseNav,engine.#state.map.barriers);
-    engine.#queue=new CommandQueue(engine.#state,engine.#rival);
+    engine.#seats?.close();
+    engine.#queue=new CommandQueue(engine.#state,engine.#rival,engine.#seats);
     return {ok:true,engine};
   }
 
