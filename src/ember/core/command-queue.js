@@ -207,26 +207,32 @@ function execute(state,nav,cmd) {
   }
 }
 
-export function resolveCommands(state,nav,beginTick) {
+export function resolveCommands(state,nav,beginTick,prepareWatch) {
   const queue=state.meta.commands, next=state.meta.tick+1;
   // SET_PAUSED is a host lifecycle signal, not a gameplay action. Freeze
   // normal orders in place while the clock is stopped, including those due
   // this very tick. A later control sequence never cancels a reserved order.
-  const due=queue.pending.filter(c=>c.tick===next).sort(bySequence);
   const results=[];
+  let watch;
   function settle(cmd,cancelled) {
     const {seq,factionId}=cmd;
     queue.lastSeq[factionId]=Math.max(queue.lastSeq[factionId] ?? 0,seq);
     const result=cancelled?.has(cmd.payload.requestSeq) ? cancelledOrder() : execute(state,nav,cmd);
-    recordReceipt(state,cmd,result);
-    results.push({seq,factionId,...result});
+    const caretaker=watch?.factionId===factionId && watch.seq===seq;
+    if(caretaker && result.ok && cmd.type==='BUILD_BLUEPRINT') {
+      state.factions[factionId].presence.caretakerBuilds++;
+    }
+    recordReceipt(state,cmd,result,caretaker);
+    results.push({seq,factionId,...result,...(caretaker?{caretaker:true}:{})});
   }
-  for(const cmd of due) if(cmd.type==='SET_PAUSED') settle(cmd);
+  const controls=queue.pending.filter(c=>c.tick===next && c.type==='SET_PAUSED').sort(bySequence);
+  for(const cmd of controls) settle(cmd);
   if(!state.meta.paused) {
+    watch=prepareWatch?.();
+    const due=queue.pending.filter(c=>c.tick===next && c.type!=='SET_PAUSED').sort(bySequence);
     beginTick();
     const displaced=new Map();
     for(const cmd of due) {
-      if(cmd.type==='SET_PAUSED') continue;
       const id=cmd.factionId;
       if(!displaced.has(id)) displaced.set(id,supersededRequests(state,due,id));
       settle(cmd,displaced.get(id));

@@ -25,10 +25,11 @@ const orders={move:'前往标定位置',attack_move:'向目标推进',follow:'�
   capture:'接管据点',repair:'抢修工事',retreat:'撤回供电线'};
 const quick={focus_target:'集中火力',follow_hero:'跟随英雄',retreat_safe:'撤回供电线'};
 
-export function recordReceipt(state,cmd,result) {
+export function recordReceipt(state,cmd,result,caretaker=false) {
   const {factionId,tick,seq,type,payload:p}=cmd;
   if (type==='SET_PAUSED' || !Object.hasOwn(state.factions,factionId)) return;
   const side=state.factions[factionId],receipt={tick,seq,type};
+  if(caretaker) receipt.caretaker=true;
   if(p.requestSeq) receipt.requestSeq=p.requestSeq;
   if(!result.ok) {
     const {code,message,missing}=result;

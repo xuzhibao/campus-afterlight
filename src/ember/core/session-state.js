@@ -76,6 +76,8 @@ function journal({meta,entities},id,{eventLog:log}) {
       check(e.seq<=meta.commands.lastSeq[id] && !sequences.has(e.seq));
       sequences.add(e.seq);
     } else check(['COMMISSIONED','ZONE_CAPTURED'].includes(e.type));
+    if('caretaker' in e) check(meta.humanSeats && e.caretaker===true && !e.requestSeq &&
+      ['UNIT_ORDER','HERO_CONTROL','BUILD_BLUEPRINT'].includes(e.type) && ['order','alert'].includes(e.kind));
     if('superseded' in e) check(e.superseded===true && teamRequest(e));
     if(!('requestSeq' in e)) {
       check(!('spent' in e || 'alert' in e));

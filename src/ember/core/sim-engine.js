@@ -10,6 +10,7 @@ import { rivalTurn, rivalOrder } from './local-rival.js';
 import { updateFog, factionView } from './fog-of-war.js';
 import { navigationFor, tickClearances } from './obstacles.js';
 import { tickBeaconCare } from './beacon-care.js';
+import { caretakerTurn, caretakerPlan } from './caretaker-tactics.js';
 import { SeatAuthority, frozenRoom, staleSeat } from './seat-presence.js';
 import { decodeSession, encodeSession, scenarioKey } from './persistence.js';
 
@@ -92,6 +93,21 @@ export class SimEngine {
       factionId,actorId,type,payload},this.#seats);
   }
 
+  // Called synchronously between host pause settlement and the gameplay
+  // batch. No local intent can linger in a paused room or outlive its turn.
+  #watch() {
+    if(!this.#seats) return;
+    const {factions,meta}=this.#state;
+    const id=Object.keys(factions).find(key=>!factions[key].presence.online);
+    if(!id || meta.commands.pending.some(c=>c.factionId===id && c.type!=='SET_PAUSED')) return;
+    const side=factions[id];
+    if(side.controlMode!=='hero' && !caretakerTurn(meta.tick-side.presence.offlineTick)) return;
+    const intent=caretakerPlan(this.snapshot(id),id,this.survey());
+    if(!intent) return;
+    const ticket=this.#issue(id,intent.type,intent.payload,intent.actorId);
+    if(ticket.ok) return {factionId:id,seq:ticket.seq};
+  }
+
   step(dt=FIXED_DT) {
     if(dt!==FIXED_DT) throw new RangeError('模拟每步固定为 50 毫秒');
     const state=this.#state;
@@ -104,7 +120,7 @@ export class SimEngine {
       if(state.beacon.cooldownTicks>0) state.beacon.cooldownTicks--;
       beginCombatTick(state,this.#nav,dt);
       tickBursts(state,this.#nav);
-    });
+    },()=>this.#watch());
     if(!state.meta.paused) {
       state.meta.tick++;
       tickOrders(state,this.#nav,FIXED_DT);

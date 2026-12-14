@@ -181,3 +181,94 @@ test('admission, presence and pending work cannot be minted or promoted by a fre
     assert.equal(sim.exportSession(),original);
   }
 });
+
+for(const id of ids) {
+  test(id+': the remaining player keeps the room alive, a returning guard obeys its first human command',()=>{
+    const map=mapFor(id),sim=room(map),owner=join(sim,id),other=join(sim,idOfOther(id));
+    const actorId=id+'-vanguard',guard=()=>sim.snapshot(id).entities.units[actorId];
+    const before=guard(),base=sim.snapshot(id).entities.structures[id+'-supply'];
+    const gap=u=>Math.hypot(u.x-base.x,u.z-base.z);
+    const oldWire=createMcpAdapter(sim,id,owner);
+    const stale=()=>oldWire.callTool('dispatch_squad',{unitIds:[actorId],order:'retreat'});
+    assert.ok(sim.releaseSeat(owner).ok);
+    assert.equal(stale().code,'STALE_SEAT');
+    const takeover=run(sim).results;
+    assert.equal(takeover.length,1);
+    assert.ok(takeover[0].ok && takeover[0].caretaker);
+    assert.equal(takeover[0].factionId,id);
+    assert.equal(sim.queue.size,0);
+    assert.equal(guard().orders[0].order,'attack_move');
+    assert.ok(gap(guard())<gap(before));
+    run(sim,12);
+    const duty=sim.snapshot(id).factions[id];
+    assert.ok(duty.eventLog[0].caretaker);
+    assert.equal(duty.eventLog[0].tick,1);
+    assert.equal(sim.seatSnapshot(other).frame.factions[id],undefined);
+    const human=join(sim,id);
+    const fresh=sim.submitSeat(human,'UNIT_ORDER',{unitIds:[actorId],order:'capture',targetId:'teaching-corridor'});
+    assert.equal(fresh.seq,takeover[0].seq+1);
+    assert.ok(run(sim).results[0].ok);
+    assert.equal(stale().code,'STALE_SEAT');
+    run(sim,120);
+    assert.equal(guard().orders[0].targetId,'teaching-corridor');
+    assert.equal(sim.snapshot(id).factions[id].eventLog.filter(e=>e.caretaker).length,1);
+    assert.equal(sim.snapshot(id).factions[id].resources.scrap,180);
+    assert.equal(sim.snapshot(id).factions[id].presence.caretakerBuilds,0);
+    assert.ok(boot(map,sim.exportSession()).ok);
+  });
+
+  test(id+': a disconnected pilot releases held movement after pause, without discarding the macro route',()=>{
+    const map=mapFor(idOfOther(id)),sim=room(map),host=join(sim,idOfOther(id)),pilot=join(sim,id);
+    const heroId=id+'-hero';
+    const frame=()=>sim.snapshot(id),hero=()=>frame().entities.units[heroId];
+    const action=(type,payload)=>sim.submitSeat(pilot,type,payload,heroId);
+    assert.ok(action('UNIT_ORDER',{order:'capture',unitIds:[heroId],targetId:'teaching-corridor'}).ok);
+    assert.ok(action('HERO_CONTROL',{moveVec:{x:1,z:0}}).ok);
+    assert.ok(run(sim).results.every(r=>r.ok));
+    assert.equal(frame().factions[id].controlMode,'hero');
+    assert.deepEqual(hero().moveVec,{x:1,z:0});
+    assert.equal(hero().orders[0].targetId,'teaching-corridor');
+    sim.submitSeat(host,'SET_PAUSED',{paused:true});
+    sim.releaseSeat(pilot);
+    assert.equal(run(sim).tick,1);
+    const frozen=sim.exportSession();
+    assert.equal(sim.queue.size,0);
+    run(sim,300);
+    assert.equal(sim.exportSession(),frozen);
+    const {engine:resumed}=boot(map,frozen);
+    const redial=join(resumed,idOfOther(id));
+    for(const [game,active] of [[sim,host],[resumed,redial]]) {
+      assert.ok(game.submitSeat(active,'SET_PAUSED',{paused:false}).ok);
+      const takeover=run(game).results.find(r=>r.factionId===id);
+      assert.ok(takeover.ok && takeover.caretaker);
+      const side=game.snapshot(id);
+      assert.equal(side.factions[id].controlMode,'macro');
+      assert.deepEqual(side.entities.units[heroId].moveVec,{x:0,z:0});
+      assert.equal(side.entities.units[heroId].orders[0].targetId,'teaching-corridor');
+      assert.equal(side.factions[id].eventLog.at(-1).type,'HERO_CONTROL');
+      assert.equal(side.factions[id].eventLog.at(-1).tick,2);
+      assert.equal(run(game,39).results.length,0);
+      const guard=run(game).results.find(r=>r.factionId===id);
+      assert.ok(guard.ok && guard.caretaker);
+      assert.equal(game.snapshot(id).factions[id].eventLog.at(-1).tick,42);
+    }
+    assert.deepEqual(resumed.snapshot(id).entities,frame().entities);
+  });
+
+  test(id+': the last authorized human order wins over a patrol due on the disconnect boundary',()=>{
+    const map=mapFor(id),sim=room(map),pilot=join(sim,id);
+    join(sim,idOfOther(id));
+    const unit=id+'-vanguard';
+    const order=sim.submitSeat(pilot,'UNIT_ORDER',{unitIds:[unit],order:'capture',targetId:'teaching-corridor'});
+    assert.ok(order.ok);
+    assert.ok(sim.releaseSeat(pilot).ok);
+    const results=run(sim).results;
+    assert.equal(results.length,1);
+    assert.equal(results[0].seq,order.seq);
+    assert.equal(results[0].caretaker,undefined);
+    run(sim,119);
+    const side=sim.snapshot(id);
+    assert.equal(side.entities.units[unit].orders[0].targetId,'teaching-corridor');
+    assert.equal(side.factions[id].eventLog.length,1);
+  });
+}
