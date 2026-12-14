@@ -42,6 +42,21 @@ export class SimEngine {
   get queue() { return this.#queue; }
   enqueue(command) { return this.#queue.enqueue(command); }
 
+  // Local input and allied tools share this seat. A raw queue remains
+  // available for replay and the independently authenticated rival.
+  submit(factionId,type,payload,actorId) {
+    const {meta,factions,entities:{units}}=this.#state;
+    if (factionId!==meta.hostFactionId || !Object.hasOwn(factions,factionId)) {
+      return {ok:false,code:'NO_AUTHORITY',message:'请切回房主阵营频道。'};
+    }
+    actorId??=factions[factionId].heroEntityId??Object.values(units).find(u=>u.factionId===factionId)?.id;
+    if (!Object.hasOwn(units,actorId) || units[actorId].factionId!==factionId) {
+      return {ok:false,code:'NOT_OWNER',message:'呼号不属于本阵营，请选择己方班组。'};
+    }
+    return this.#queue.enqueue({seq:this.#queue.nextSequence(factionId),tick:meta.tick+1,
+      factionId,actorId,type,payload});
+  }
+
   step(dt=FIXED_DT) {
     if(dt!==FIXED_DT) throw new RangeError('模拟每步固定为 50 毫秒');
     const state=this.#state;

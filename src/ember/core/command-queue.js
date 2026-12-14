@@ -98,6 +98,15 @@ export class CommandQueue {
     return {ok:true,seq,tick};
   }
 
+  // A seat may have future work registered before a later pause or resume.
+  // Human input and the adjutant both allocate from this one ledger.
+  nextSequence(factionId) {
+    const {pending,lastSeq}=this.#meta.commands;
+    let high=lastSeq[factionId]??0;
+    for (const cmd of pending) if (cmd.factionId===factionId) high=Math.max(high,cmd.seq);
+    return high+1;
+  }
+
   get size() { return this.#meta.commands.pending.length; }
 }
 
