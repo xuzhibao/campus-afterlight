@@ -70,8 +70,13 @@ test('an unseen clearance changes neither radio terrain, a denied worksite nor a
 
   const outcomes=[held,cleared].map(sim=>{
     const radio=createMcpAdapter(sim,home);
+    // A manual placement supersedes older radio work. Give the radio the last word.
+    const pos={x:block.x,z:block.z};
+    const blind=radio.callTool('build_blueprint',{blueprintId:'relay',pos,rotation:0});
+    assert.ok(blind.ok,blind.code);
     const request=sim.submit(home,'SEND_TEAM_CHAT',{targetAgentId:'adjutant',text:'副官，在主站旁建一座守路炮塔'});
-    assert.ok(request.ok && tick(sim).results[0].ok);
+    const [denied,confirmed]=tick(sim).results;
+    assert.ok(request.ok && confirmed.ok);
     const resources=inputs(radio,request.seq);
     const {tactical,blueprints}=resources;
     const index=block.cell[1]*map.nav.width+block.cell[0];
@@ -79,15 +84,11 @@ test('an unseen clearance changes neither radio terrain, a denied worksite nor a
     assert.equal(tactical.map.survey.grid[index],map.nav.grid[index]);
     assert.deepEqual(tactical.map.barriers[block.id],memory);
     assert.equal(tactical.entities.units[away+'-engineer'],undefined);
-    const pos={x:block.x,z:block.z};
     const quote=previewDefense(tactical,blueprints,'relay',pos);
     assert.equal(quote.code,'BLOCKED');
     const plan=planDefense(resources);
     assert.ok(plan.ok,plan.code);
     assert.equal(plan.tool.name,'build_blueprint');
-    const blind=radio.callTool('build_blueprint',{blueprintId:'relay',pos,rotation:0});
-    assert.ok(blind.ok,blind.code);
-    const denied=tick(sim).results[0];
     assert.equal(denied.code,quote.code);
     assert.equal(denied.pos,undefined);
     const pick=radio.callTool(plan.tool.name,{...plan.tool.arguments,requestSeq:request.seq});
