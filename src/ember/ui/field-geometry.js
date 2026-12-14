@@ -68,14 +68,25 @@ export function unitReadouts(rig,units) {
 }
 
 // Reserve the shield row even as it breaks, so the placard stays steady.
-export function zoneAnchor(rig,zone,width,bars) {
+export function zoneAnchor(rig,zone,width,bars,headerBottom=0) {
   const at = screen(rig,zone);
   const scale = rig.canvas.clientHeight/rig.height;
   const x = Math.round(at.x);
-  let y = Math.round(at.y-zone.captureRadius*scale*Math.sin(rig.pitch)-4);
+  const normal = Math.round(at.y-zone.captureRadius*scale*Math.sin(rig.pitch)-4);
+  let y = normal;
   const column = bars.filter(b=>b.x-1<x+width/2+4 && b.x+41>x-width/2-4);
   for (const b of column.sort((a,b)=>b.y-a.y)) {
     if (b.foot+scale*1.52>y-22 && b.y-7<y+5) y=b.y-12;
+  }
+  // At close range, a northbound squad can push the label behind the top rail.
+  // Keep the original row and move to the nearest clear side of that squad.
+  if (y<headerBottom+22 && normal>=headerBottom+22) {
+    const room = Math.ceil(width/2+Math.max(21,scale*1.52)+4);
+    const centres = bars.filter(b=>b.foot+scale*1.52>normal-22 && b.y-7<normal+5).map(b=>b.x+20);
+    const sides = centres.flatMap(c=>[c+room,c-room]).sort((a,b)=>Math.abs(a-x)-Math.abs(b-x));
+    const clear = sides.find(p=>p>=width/2 && p+width/2<=rig.canvas.clientWidth &&
+      centres.every(c=>Math.abs(c-p)>=room));
+    if (clear!==undefined) return {x:clear,y:normal};
   }
   return {x,y};
 }

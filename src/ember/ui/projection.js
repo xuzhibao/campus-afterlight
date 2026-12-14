@@ -44,7 +44,7 @@ function connections(frame,cb) {
 
 export function projection(view,nav,factionId) {
   const canvas = get('field-marks'), plan = get('tactical-minimap');
-  const {rig} = view;
+  const {rig} = view, header = get('top-bar');
   const outage = stamp('power_off');
   const styles = getComputedStyle(document.documentElement);
   const token = name => styles.getPropertyValue('--'+name).trim();
@@ -153,12 +153,13 @@ export function projection(view,nav,factionId) {
     connections(frame,(a,b)=>stroke(ctx,[point(a),point(b)],cyan,strong?2:1));
     ctx.globalAlpha=1;
     const bars = unitReadouts(rig,frame.entities.units);
+    const headerBottom = header.offsetTop+header.offsetHeight;
     for (const zone of Object.values(frame.map.zones)) {
       const owned = zone.ownerFactionId===factionId;
       const mark = owned ? green : brass;
       circle(zone,zone.captureRadius,mark);
       const title = zone.node?.name ?? zone.name;
-      tag(zoneAnchor(rig,zone,tagWidth(title),bars),title,mark);
+      tag(zoneAnchor(rig,zone,tagWidth(title),bars,headerBottom),title,mark);
     }
     for (const entity of Object.values(frame.entities.structures)) {
       const p = overhead(rig,entity,2.5);

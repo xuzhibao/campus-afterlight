@@ -164,3 +164,27 @@ for (const factionId of ['ironhearth','freeband']) {
     assert.equal(marks(sim.snapshot(factionId)).hostile.length,0);
   });
 }
+
+test('a close north-up encounter lets the nameplate step sideways before it reaches the short-screen header',()=>{
+  const map=MapLoader.load(...data,{factions:read('data/factions.json'),events:read('data/events.json')});
+  const sim=new SimEngine({map,seed:1,localRival:true});
+  const zone=Object.values(map.zones).find(z=>z.node);
+  const id='ironhearth-vanguard';
+  const rig=new CameraRig({clientWidth:720,clientHeight:405});
+  rig.target=[zone.x,3.25,zone.z];
+  rig.height=18;
+  rig.setAnglePreset('north');
+  let shifted=false;
+  for(let tick=1;tick<=760;tick++) {
+    if(tick===201)assert.ok(sim.queue.enqueue({seq:1,tick,factionId:'ironhearth',actorId:id,type:'UNIT_ORDER',
+      payload:{unitIds:[id],order:'capture',targetId:zone.id}}).ok);
+    sim.step(FIXED_DT);
+    if(tick<500)continue;
+    const bars=unitReadouts(rig,sim.snapshot('ironhearth').entities.units);
+    const tag=zoneAnchor(rig,zone,120,bars,42);
+    shifted ||= tag.x!==360;
+    assert.ok(tag.x-60>=0 && tag.x+60<=720 && tag.y-18>=46,'clear the 42px top rail');
+    for (const b of bars) assert.ok(b.x+41<=tag.x-64 || b.x-1>=tag.x+64 || b.y-7>=tag.y+5 || b.y+1<=tag.y-22);
+  }
+  assert.ok(shifted);
+});
