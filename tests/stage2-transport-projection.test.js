@@ -7,7 +7,7 @@ import {MapLoader} from '../src/ember/core/map-loader.js';
 import {SimEngine,FIXED_DT} from '../src/ember/core/sim-engine.js';
 import {addUnit} from '../src/ember/render/actors.js';
 import {convoyStatus} from '../src/ember/ui/convoy.js';
-import {unitReadouts} from '../src/ember/ui/field-geometry.js';
+import {overhead,unitReadouts} from '../src/ember/ui/field-geometry.js';
 import {CameraRig} from '../src/ember/camera-rig.js';
 
 const read = file => JSON.parse(readFileSync(new URL('../public/'+file,import.meta.url)));
@@ -79,7 +79,7 @@ test('Freeband can bring its injured guard back after the patrol leaves, with bo
   rig.target=[radio.x,3.25,radio.z];
   rig.height=42;
   rig.setAnglePreset('dimetric');
-  let sent=false, escort=false, receipt=false;
+  let sent=false, escort=false, receipt=false, injuredHp;
   for (let tick=1;tick<=2200;tick++) {
     if (tick===201) assert.ok(send(1,tick,guard).ok);
     sim.step(FIXED_DT);
@@ -87,6 +87,7 @@ test('Freeband can bring its injured guard back after the patrol leaves, with bo
     const row=convoyStatus(frame,seat,frame.map.zones[radio.id],[truck]);
     if (!sent && row.assist) {
       assert.equal(frame.map.zones[radio.id].ownerFactionId,seat);
+      injuredHp=frame.entities.units[guard].hp;
       assert.ok(send(2,tick+1,truck).ok);
       sent=true;
     }
@@ -102,11 +103,50 @@ test('Freeband can bring its injured guard back after the patrol leaves, with bo
     }
     if (carrier.transport.lastEscort) {
       assert.match(row.text,/护卫.*返站/);
+      const patient=units[guard];
+      assert.equal(carrier.transport.lastEscort.unitId,guard);
+      assert.equal(patient.hp,injuredHp);
+      assert.deepEqual([patient.x,patient.z],[carrier.x,carrier.z]);
+      assert.equal(patient.escortWith,undefined);
+      assert.equal(carrier.escortWith,undefined);
+      assert.equal(carrier.transport.phase,'idle');
+      for (const [clientWidth,clientHeight] of [[720,405],[854,480],[1280,720],[1920,1080]]) {
+        const view=new CameraRig({clientWidth,clientHeight});
+        view.target=[patient.x,3.25,patient.z];
+        for (const height of [18,42,84]) {
+          view.height=height;
+          view.setAnglePreset('dimetric');
+          for (let i=0;i<5;i++) {
+            if (i===4) view.setAnglePreset('north');
+            const bars=unitReadouts(view,units);
+            const ward=bars.find(b=>b.unit.id===guard), driver=bars.find(b=>b.unit.id===truck);
+            assert.equal(ward.unit.hp,injuredHp);
+            assert.equal(driver.unit.hp,carrier.hp);
+            assert.equal(driver.x,ward.x);
+            assert.ok(ward.y-driver.y>=15,'the full carrier must not conceal the injured guard');
+            if (height===18 && i===4) assert.equal(ward.y-driver.y,15);
+            view.turnDimetric();
+          }
+        }
+      }
       receipt=true;
       break;
     }
   }
   assert.ok(sent&&escort&&receipt);
+  const next=sim.snapshot(seat).meta.tick+1;
+  assert.ok(sim.enqueue({seq:3,tick:next,factionId:seat,actorId:truck,type:'UNIT_ORDER',
+    payload:{unitIds:[truck],order:'move',targetPos:{x:radio.x,z:radio.z}}}).ok);
+  for (let i=0;i<50;i++) sim.step(FIXED_DT);
+  const units=sim.snapshot(seat).entities.units;
+  rig.target=[units[guard].x,3.25,units[guard].z];
+  rig.height=18;
+  rig.setAnglePreset('north');
+  const bars=unitReadouts(rig,units);
+  for (const id of [guard,truck]) {
+    const expected=overhead(rig,units[id],2.3);
+    assert.equal(bars.find(b=>b.unit.id===id).y,Math.round(expected.y)-5);
+  }
 });
 
 test('an explicitly posted carrier reports a real shield transfer without claiming an evacuation',()=>{
