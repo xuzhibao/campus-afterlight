@@ -1,6 +1,7 @@
 import { WorldState, immutable } from './world-state.js';
 import { CommandQueue, resolveCommands } from './command-queue.js';
 import { refreshPowerGraph, tickPower } from './power-graph.js';
+import { tickBlueprints } from './blueprint-system.js';
 import { tickOrders } from './unit-orders.js';
 import { updateFog, factionView } from './fog-of-war.js';
 
@@ -30,6 +31,7 @@ export class SimEngine {
       state.meta.tick++;
       if(state.beacon.cooldownTicks>0) state.beacon.cooldownTicks--;
       tickOrders(state,this.#nav,FIXED_DT);
+      tickBlueprints(state,this.#nav);
       tickPower(state);
       updateFog(state,this.#nav);
     }

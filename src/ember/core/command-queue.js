@@ -1,4 +1,5 @@
-import { controlHero, orderUnits, quickOrder } from './unit-orders.js';
+import { readBlueprintPayload, executeBlueprint } from './blueprint-system.js';
+import { controlHero, orderUnits, quickOrder, route } from './unit-orders.js';
 import { refreshPowerGraph } from './power-graph.js';
 
 const fail = (code, message, missing) => missing === undefined
@@ -38,6 +39,7 @@ function readPayload(type, input) {
     if (order==='retreat' && fields('unitIds','order','queue')) return p;
     return null;
   }
+  if (type === 'BUILD_BLUEPRINT' || type === 'MODIFY_BLUEPRINT_SLOT') return readBlueprintPayload(type,input);
   if (type === 'DEMOLISH_STRUCTURE' && id(input.structureId)) return {structureId:input.structureId};
   if (type === 'SET_PAUSED' && typeof input.paused === 'boolean') return {paused:input.paused};
   return null;
@@ -110,6 +112,8 @@ function execute(state,nav,cmd) {
     case 'UNIT_ORDER': return orderUnits(state,nav,cmd);
     case 'HERO_CONTROL': return controlHero(state,nav,cmd);
     case 'SQUAD_QUICK_ORDER': return quickOrder(state,nav,cmd);
+    case 'BUILD_BLUEPRINT':
+    case 'MODIFY_BLUEPRINT_SLOT': return executeBlueprint(state,nav,cmd,route);
     case 'DEMOLISH_STRUCTURE': return demolish(state,nav,cmd);
     default: return fail('UNKNOWN_COMMAND','无法辨认指令，请重选行动。');
   }

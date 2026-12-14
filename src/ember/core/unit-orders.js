@@ -1,5 +1,6 @@
 import { tiledFootFree, tiledLineClear, tiledSubcellRoute } from '../tiled-campus.js';
 import { refreshPowerGraph } from './power-graph.js';
+import { cancelRetrofit, affordable } from './blueprint-system.js';
 import { canObserve } from './fog-of-war.js';
 
 const fail = (code,message) => ({ok:false,code,message});
@@ -141,13 +142,15 @@ export function orderUnits(state,nav,{factionId,payload}) {
     if (order==='repair' && (u.kind!=='engineer' || !(u.repairRate>0) || !(target.hp<target.maxHp))) {
       return fail('NO_REPAIR','请调工程班组抢修受损的己方工事。');
     }
-    const start=queue&&u.path.length?u.path.at(-1):feet(u);
+    const append=queue&&u.orders.length>0;
+    const start=append&&u.path.length?u.path.at(-1):feet(u);
     const path=order==='retreat' ? retreatRoute(state,nav,factionId,start) : route(nav,start,feet(target));
     if(!path) return fail('UNREACHABLE','落点被封锁，请改选可通行区域。');
-    plans.push({u,path});
+    plans.push({u,path,append});
   }
-  for(const {u,path} of plans) {
-    if (!queue) { u.orders=[]; u.path=[]; }
+  for(const {u,path,append} of plans) {
+    if (u.kind==='engineer') cancelRetrofit(state,u.id);
+    if (!append) { u.orders=[]; u.path=[]; }
     u.path.push(...path);
     u.orders.push({order,points:path.length,...(targetId?{targetId}:{})});
   }
@@ -227,11 +230,12 @@ function stepJob(state,nav,u,dt) {
     const resources=state.factions[u.factionId].resources;
     const hp=Math.min(target.maxHp-target.hp,u.repairRate*dt);
     const cost=u.repairScrap*hp/u.repairRate;
-    if (resources.scrap>=cost) {
+    const shortage=affordable(state,u.factionId,{scrap:cost});
+    if (!shortage) {
       resources.scrap=Math.round((resources.scrap-cost)*1e6)/1e6;
       target.hp+=hp;
     }
-    if(target.hp>=target.maxHp || resources.scrap<cost) resume(nav,u);
+    if(target.hp>=target.maxHp || shortage) resume(nav,u);
     return true;
   }
   const follow=job.order==='follow';
