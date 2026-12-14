@@ -272,3 +272,43 @@ for(const id of ids) {
     assert.equal(side.factions[id].eventLog.length,1);
   });
 }
+
+for(const id of ids) {
+  test(id+': a held key from an old generation cannot move a returning pilot or outrank fresh input',()=>{
+    const map=mapFor(id),sim=room(map),a=join(sim,id);
+    join(sim,idOfOther(id));
+    const heroId=id+'-hero';
+    const hold=(e,seat,x)=>e.submitSeat(seat,'HERO_CONTROL',{moveVec:{x,z:0}});
+    assert.ok(hold(sim,a,1).ok);
+    run(sim);
+    const placed=sim.snapshot(id).entities.units[heroId];
+    assert.deepEqual(placed.moveVec,{x:1,z:0});
+    const frozen=sim.freezeSession();
+    for(const redirect of [false,true]) {
+      const e=boot(map,frozen).engine;
+      const back=join(e,id);
+      join(e,idOfOther(id));
+      if(redirect) assert.ok(hold(e,back,-1).ok);
+      const tickets=run(e).results;
+      assert.ok(tickets.every(r=>r.ok));
+      const after=e.snapshot(id).entities.units[heroId];
+      assert.deepEqual(after.moveVec,{x:redirect?-1:0,z:0});
+      if(!redirect) assert.deepEqual([after.x,after.z],[placed.x,placed.z]);
+    }
+    // Even a press accepted immediately before loss must get a release. A
+    // reconnect before the boundary cannot append multiple key releases.
+    const other=room(map),first=join(other,id);
+    join(other,idOfOther(id));
+    assert.ok(hold(other,first,1).ok);
+    const origin=other.snapshot(id).entities.units[heroId];
+    assert.ok(other.releaseSeat(first).ok);
+    const redial=join(other,id);
+    assert.ok(other.releaseSeat(redial).ok);
+    join(other,id);
+    assert.equal(other.queue.size,2);
+    assert.equal(run(other).results.length,2);
+    const after=other.snapshot(id).entities.units[heroId];
+    assert.deepEqual([after.x,after.z],[origin.x,origin.z]);
+    assert.deepEqual(after.moveVec,{x:0,z:0});
+  });
+}
