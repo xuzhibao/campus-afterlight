@@ -1,6 +1,7 @@
 import {FIXED_DT} from '../core/sim-engine.js';
 import {convoyStatus} from './convoy.js';
 import {clearanceStatus} from './clearance.js';
+import {careReadout,towerReadout} from './beacon.js';
 import {RIVAL_START_TICK} from '../core/local-rival.js';
 import {blueprintStats,findBlueprint} from '../core/blueprint-system.js';
 import {pixelFromWorld} from '../tiled-campus.js';
@@ -93,7 +94,14 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     const slip = get('convoy-signal');
     const card = direct || structure ? null : clearanceStatus(frame,factionId,selected);
     const focus = get('clear-focus'), clear = get('clear-road');
-    const spotlight = Boolean(card && (card.engineerId || !convoy.text));
+    const aid = careReadout(frame,factionId,count===1 ? first : null);
+    const tower = structure?.kind==='turret' ? towerReadout(structure) : '';
+    visible(get('field-aid'),Boolean(aid.field));
+    write(get('field-aid'),aid.field);
+    if (get('field-aid').title!==aid.help) get('field-aid').title=aid.help;
+    visible(get('field-tower'),Boolean(tower));
+    write(get('field-tower'),tower);
+    const spotlight = Boolean(!aid.field && card && (card.engineerId || !convoy.text));
     visible(focus,spotlight);
     visible(clear,Boolean(card));
     visible(get('demolish'),!card);
@@ -103,8 +111,9 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     if (focus.title!==locate) focus.title = locate;
     disable(clear,placement ? '请先完成部署或取消建造。' : card?.reason,
       card ? card.help+'选中工程班组，按 C 清障。' : '');
-    visible(slip,Boolean(convoy.text) && !spotlight);
-    visible(get('order-guide'),!convoy.text && !spotlight);
+    const priority = spotlight || aid.field || tower;
+    visible(slip,Boolean(convoy.text) && !priority);
+    visible(get('order-guide'),!convoy.text && !priority);
     write(slip.querySelector('span'),convoy.text);
     if (slip.title!==convoy.detail) slip.title=convoy.detail;
     write(get('crew-state'),frame.meta.paused ? '暂停' : convoy.duty || duty);

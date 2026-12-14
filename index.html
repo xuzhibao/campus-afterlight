@@ -38,8 +38,14 @@
       <button type="button" data-close>返回指挥</button>
     </aside>
     <aside id="beacon-popover" class="win" hidden>
-      <header><strong class="sectionlabel">校核灯塔 · 算力分配</strong><button data-close>收起</button></header>
+      <header><strong class="sectionlabel">校核灯塔 · 算力分配</strong><b id="beacon-total"></b><button data-close>收起</button></header>
       <section></section>
+      <div class="station-tape">
+        <span id="beacon-live"></span>
+        <span id="beacon-industry"></span>
+        <span id="beacon-draft" hidden></span>
+        <span id="beacon-care"></span>
+      </div>
       <footer><span id="beacon-state"></span><button type="button" id="beacon-commit" class="primary">执行调配</button></footer>
     </aside>
     <aside id="event-banner" class="rig" aria-live="polite" hidden>
@@ -59,6 +65,8 @@
           <div class="selected"><strong id="crew-name"></strong><span id="crew-state"></span>
             <b id="crew-position" aria-label="原图坐标"></b>
             <span id="convoy-signal" aria-live="polite" hidden><img alt="" data-stamp="logistics"><span></span></span>
+            <span id="field-aid" hidden></span>
+            <span id="field-tower" hidden></span>
             <button id="clear-focus" hidden><span></span><img alt="建材" data-stamp="scrap"><b></b></button>
             <span class="guide" id="order-guide">右键派遣 · Shift 追加</span>
           </div>

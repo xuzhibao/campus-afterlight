@@ -88,6 +88,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     if (editable()) document.activeElement.blur();
   }
   function panel(id,button,target) {
+    if (button && get(button).disabled) return radio(get(button).title);
     release();
     cancelPlacement();
     const win = get(id), show = win.hidden;

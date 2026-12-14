@@ -1,11 +1,6 @@
-import {FIXED_DT} from '../core/sim-engine.js';
 import {get,element,key,write,visible,disable} from './primitives.js';
-
-const channels = [
-  ['lifeSupport','维生力场',20,'补给效率降低'],
-  ['overdrive','工业超载',60,'引起归序局警觉'],
-  ['beacon','广域信标',40,'暴露灯塔位置']
-];
+import {channels,slideAllocation,beaconPanel,careReadout} from './beacon.js';
+import {beaconOutput} from '../core/power-graph.js';
 
 export function dispatchPanels({factionId,rosters,frame,request,radio,close}) {
   const beacon = get('beacon-popover'), controls = beacon.querySelector('section');
@@ -27,7 +22,7 @@ export function dispatchPanels({factionId,rosters,frame,request,radio,close}) {
 
   // Linked knobs edit a local, uncommitted allocation only. The authoritative
   // cooldown, limits, ownership and final values come back in the snapshot.
-  channels.forEach(([id,label],index) => {
+  channels.forEach(([id,label]) => {
     const wrap = element('label'), value = element('b'), risk = element('small');
     const input = element('input');
     input.type = 'range';
@@ -35,16 +30,10 @@ export function dispatchPanels({factionId,rosters,frame,request,radio,close}) {
     input.dataset.channel = id;
     input.setAttribute('aria-label',label);
     input.oninput = () => {
-      let change = Number(input.value)-allocation[id];
-      allocation[id] = Number(input.value);
-      for (let n=1;n<channels.length;n++) {
-        const other = channels[(index+n)%channels.length][0];
-        const next = Math.max(0,allocation[other]-change);
-        change -= allocation[other]-next;
-        allocation[other] = next;
-      }
+      allocation = slideAllocation(allocation,id,Number(input.value));
       readout();
     };
+    if (id==='beacon') risk.id='beacon-uplink';
     const rail = element('span',undefined,'rail');
     rail.dataset.channel=id;
     rail.append(input);
@@ -54,14 +43,26 @@ export function dispatchPanels({factionId,rosters,frame,request,radio,close}) {
   });
   const reset = () => { allocation = {...frame().beacon.alloc}; readout(); };
   function readout() {
-    const state = frame().beacon;
-    const remain = Math.ceil(state.cooldownTicks*FIXED_DT);
-    const unchanged = channels.every(([id])=>allocation[id]===state.alloc[id]);
-    const blocked = state.ownerFactionId!==factionId ? '尚未取得灯塔调度权，请先接管灯塔。' :
-      remain ? '回路冷却 · '+remain+' 秒后可调配' : '';
-    channels.forEach(([id,,threshold,warning],i) => {
+    const snapshot = frame(), state = snapshot.beacon;
+    const slip = beaconPanel(snapshot,factionId,allocation);
+    const {proposed,changed,remain} = slip;
+    const aid = careReadout(snapshot,factionId);
+    write(get('beacon-total'),'总算力 '+state.totalCompute);
+    write(get('beacon-live'),slip.live);
+    write(get('beacon-draft'),slip.draft);
+    write(get('beacon-industry'),slip.industry);
+    write(get('beacon-care'),aid.line);
+    if (get('beacon-care').title!==aid.help) get('beacon-care').title=aid.help;
+    visible(get('beacon-draft'),changed);
+    visible(get('beacon-industry'),!changed);
+    const blocked = remain ? '回路冷却 · '+remain+' 秒后可调配' : '';
+    channels.forEach(([id,,flag],i) => {
       const n = allocation[id];
-      const hot = i===0 ? n<threshold : n>threshold;
+      const rule = state.policy[id], threshold = rule.lowBelow ?? rule.highAbove;
+      const hot = proposed[flag];
+      const warning = id==='lifeSupport' ? (hot ? '辐射预警 · 补给减产' : '辐射线 <'+threshold) :
+        id==='overdrive' ? (hot ? '热迹越线 · 清剿预警' : '清剿线 >'+threshold) :
+        '北校未接通 · '+(hot ? '突袭预警' : '突袭线>'+threshold);
       const input = drafts[i];
       const track = input.parentElement;
       const mark = threshold/state.totalCompute*100+'%';
@@ -73,22 +74,29 @@ export function dispatchPanels({factionId,rosters,frame,request,radio,close}) {
       input.disabled = !!blocked;
       input.title = blocked;
       write(outputs[i],n);
-      write(warnings[i],hot ? warning : (i===0?'下限 ':'警戒 ')+threshold);
+      write(warnings[i],warning);
       warnings[i].classList.toggle('alert',hot);
     });
-    const reason = blocked || (unchanged ? '拨动滑轨后执行调配。' : '');
+    const reason = blocked || (!changed ? '拨动滑轨后执行调配。' : '');
     disable(commit,reason);
     write(get('beacon-state'),reason || '本次调配后冷却 30 秒');
+    return slip.applied;
   }
   commit.onclick = () => request('ALLOCATE_BEACON',{...allocation},result => {
     if (result.ok) reset();
   });
 
   function project() {
-    const {campaign, beacon:state} = frame();
+    const snapshot = frame(), {campaign, beacon:state} = snapshot;
     const values = mini.querySelectorAll('b');
-    channels.forEach(([id],i) => write(values[i],state.alloc[id]));
-    if (!beacon.hidden) readout();
+    const live = state.ownerFactionId!==factionId || !state.alloc ? null :
+      beacon.hidden ? beaconOutput(snapshot,factionId) : readout();
+    disable(mini,live ? '' : '尚未取得调度权，请先接管灯塔。','校核灯塔 · 调整算力 [L]');
+    channels.forEach(([id,,flag],i) => {
+      write(values[i],state.alloc?.[id] ?? '—');
+      values[i].parentElement.classList.toggle('alert',Boolean(live?.[flag]));
+    });
+    if (!live && !beacon.hidden) close();
     const event = campaign.activeEvents.find(e=>e.factionId===factionId);
     visible(banner,event && !document.querySelector('#hud .win:not([hidden])'));
     if (event===undefined) { shownEvent = null; return; }
