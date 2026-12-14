@@ -3,7 +3,8 @@ import { sightRadius } from './fog-of-war.js';
 // One field order per second at most. The opening patrol competes for the
 // radio, then falls back to its own line. The player can retake the link;
 // this seat has no story-choice action.
-const THINK_TICKS=20, OPENING_TICKS=200, RELIEF_TICK=780;
+export const RIVAL_START_TICK=201;
+const THINK_TICKS=20, OPENING_TICKS=RIVAL_START_TICK-1, RELIEF_TICK=780;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const rivalTurn=tick=>tick>=OPENING_TICKS && tick%THINK_TICKS===0;
 
