@@ -26,15 +26,15 @@ const tools=immutable([
 
 // The only input is the same immutable, fog-clipped faction snapshot as the
 // player's HUD. Never expose the full world, command buffer or a live engine.
-function tactical(frame,factionId) {
-  const {tick,paused,mapId,mode}=frame.meta;
+function tactical(frame,factionId,survey) {
+  const {tick,paused,mapId,mode,matchId}=frame.meta;
   const {heroEntityId,controlMode,resources,powerRate,fogGrid,diplomacy,traits}=frame.factions[factionId];
   const {zones,barriers,powerGraph}=frame.map;
   const {units,structures}=frame.entities;
   const {act,activeEvents,choicesMade}=frame.campaign;
-  return {factionId,meta:{tick,paused,mapId,mode},beacon:frame.beacon,
+  return {factionId,matchId,meta:{tick,paused,mapId,mode,matchId},beacon:frame.beacon,
     factions:{[factionId]:{heroEntityId,controlMode,resources,powerRate,fogGrid,diplomacy,traits}},
-    map:{zones,barriers,powerGraph},entities:{units,structures},campaign:{act,activeEvents,choicesMade}};
+    map:{zones,barriers,powerGraph,survey},entities:{units,structures},campaign:{act,activeEvents,choicesMade}};
 }
 
 function rated(catalogue) {
@@ -43,10 +43,10 @@ function rated(catalogue) {
 function plans(frame,factionId) {
   const {techUnlocked,customBlueprints}=frame.factions[factionId];
   const {standards,chassis,triggers,effects,deliveries,buildTicks,retrofitTicks}=BLUEPRINTS;
-  return {factionId,tick:frame.meta.tick,techUnlocked,buildTicks,retrofitTicks,
+  return {factionId,matchId:frame.meta.matchId,tick:frame.meta.tick,techUnlocked,buildTicks,retrofitTicks,
     modules:{chassis,triggers,effects,deliveries},standards:rated(standards),customBlueprints:rated(customBlueprints)};
 }
-const log=(frame,factionId)=>({factionId,tick:frame.meta.tick,entries:frame.factions[factionId].eventLog});
+const log=(frame,factionId)=>({factionId,matchId:frame.meta.matchId,tick:frame.meta.tick,entries:frame.factions[factionId].eventLog});
 const channels=[
   ['tactical-state','本队战场态势',tactical],['blueprints','工坊图册与额定用量',plans],['event-log','本队最近四十条战报',log]
 ];
@@ -67,6 +67,7 @@ export function createMcpAdapter(engine,factionId) {
   if(typeof factionId!=='string' || !factionId || engine.snapshot(factionId).meta.hostFactionId!==factionId) {
     throw new RangeError('此频道未授权，请接入本方席位。');
   }
+  const survey=engine.survey();
   const resources=immutable(channels.map(([name,description])=>({
     uri:'ember://'+name+'/'+factionId,name,description,mimeType:'application/json'
   })));
@@ -74,7 +75,7 @@ export function createMcpAdapter(engine,factionId) {
     const index=resources.findIndex(r=>r.uri===uri);
     if(index<0) return {ok:false,code:'NOT_FOUND',message:'频道未收录，请从本方目录选择。'};
     const frame=engine.snapshot(factionId);
-    return immutable({ok:true,data:channels[index][2](frame,factionId)});
+    return immutable({ok:true,data:channels[index][2](frame,factionId,survey)});
   }
   function callTool(name,input) {
     const tool=tools.find(item=>item.name===name);

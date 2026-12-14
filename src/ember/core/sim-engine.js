@@ -42,6 +42,13 @@ export class SimEngine {
     updateFog(this.#state,this.#nav);
   }
 
+  // Only the original, public Tiled survey may cross a faction boundary.
+  // Live passability comes from that faction's own barrier observations.
+  survey() {
+    const {width,height,origin,cell,grid,dormClips=[]}=this.#baseNav;
+    return immutable({width,height,origin,cell,grid,dormClips});
+  }
+
   get queue() { return this.#queue; }
   enqueue(command) { return this.#queue.enqueue(command); }
 
