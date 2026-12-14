@@ -22,7 +22,7 @@ export function watchFront({site,hasSave,legacyFound,classes,diff,sClass,day,fal
     <h1 id="cover-title">余烬校园</h1><div lang="en" class="watch-en">EMBER CAMPUS</div>
    </div>
    ${northTab(north,northSaved)}
-   <div class="watch-caption"><small>${north?'支线':'第一章'}</small><strong>${north?'北楼归灯':'孤岛残响'}</strong><span>封锁第 07 日　/　${site}</span></div>
+   <div class="watch-caption"><small>${north?'支线':'第一章'}</small><strong>${north?'北楼归灯':'孤岛残响'}</strong><span>${hasSave?'首班起点':'封锁第 07 日'}　/　${site}</span></div>
   </section>
   <section class="watch-desk" aria-label="值守登记">
    <div class="watch-folio">

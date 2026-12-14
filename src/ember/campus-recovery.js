@@ -3,8 +3,10 @@ export const LEGACY_RECOVERY_CAMP=Object.freeze({x:61,z:375,name:'南生活区�
 
 // The title reflects a saved run or one already begun in this page.
 export function campusRunTitle(storedRaw){
- let active=storedRaw!==null;
- return {get active(){return active;},begin(){active=true;}};
+ let active=storedRaw!==null,fromDisk=active;
+ function begin(){active=true;fromDisk=false;}
+ // Opening the title again in this page only unpauses the same survivor.
+ return {get active(){return active;},begin,enter(){const resumed=fromDisk;begin();return resumed;}};
 }
 
 // Earlier campus saves carried their wounded ceiling as rpg.maxHp. Only an
