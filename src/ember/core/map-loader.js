@@ -67,7 +67,7 @@ function footClips(nav, buildings, clips) {
 // The surveyed base map is also used by the navigation regressions. A match
 // adds only the selected districts and formations, never the survey crew.
 function deployment(config, {factions: roster, events, playerFactionId = config.mvp.defaultFactionId}) {
-  const {zoneIds, spawns, powerNodes} = config.mvp;
+  const {zoneIds, spawns, powerNodes, barriers} = config.mvp;
   check(roster?.schemaVersion === 3 && events?.schemaVersion === 3, '行动档案版本');
   const supply = roster.logistics;
   const count = n => Number.isSafeInteger(n) && n>0;
@@ -119,7 +119,7 @@ function deployment(config, {factions: roster, events, playerFactionId = config.
   }
   const {operator,...allocation} = config.mvp.beacon;
   const beacon = {...allocation, ownerFactionId:operator === 'player' ? playerFactionId : null};
-  return {zones, factions, spawns, units, powerNodes, beacon, events: events.events};
+  return {zones, factions, spawns, units, powerNodes, barriers, beacon, events: events.events};
 }
 
 function checkEvents(events, zones, factions, register) {
@@ -236,8 +236,30 @@ export class MapLoader {
         sourceObjectId:row.sourceObjectId, blueprintId:row.blueprintId };
       nodes.push({ id, x, z, factionId, production, load, root, home:root, structureId:id });
     }
+    // A match blockade occupies a complete walkable tile. Only the simulation
+    // applies that overlay; the surveyed grid and existing scenery stay intact.
+    const barriers = {};
+    const taken = new Set([...landmarks,...objects,...Object.values(zones),...Object.values(units),...nodes]
+      .map(({x,z})=>Math.floor((z-nav.origin[1])/nav.cell)*width+Math.floor((x-nav.origin[0])/nav.cell)));
+    const {barriers:rows=[]}=setup;
+    check(Array.isArray(rows), '路障清单');
+    for (const row of rows) {
+      check(row && typeof row==='object', '路障条目');
+      const {id,kind,name,zoneId,pixel,clearTicks,salvageScrap,workRange} = row;
+      register(id);
+      check(kind==='barricade' && typeof name==='string' && name.trim() && Object.hasOwn(zones,zoneId) &&
+        row.sourceObjectId===undefined && row.factionId===undefined &&
+        Number.isSafeInteger(clearTicks) && clearTicks>0 && Number.isSafeInteger(salvageScrap) && salvageScrap>=0 &&
+        Number.isFinite(workRange) && workRange>0, '路障配置 '+id);
+      const {x,z}=walk(pixel,id);
+      const cell=pixel.map(p=>p/tilePx-.5);
+      const index=cell[1]*width+cell[0];
+      check(cell.every(Number.isInteger) && cells[index]===WALK && !taken.has(index), '路障占地 '+id);
+      taken.add(index);
+      barriers[id]={id,kind,name,zoneId,pixel,x,z,cell,clearTicks,salvageScrap,workRange};
+    }
     checkEvents(events,zones,factions,register);
-    return freezeTree(structuredClone({ mapId, nav, sceneGeometry, buildings, landmarks, spawns, objects, zones, factions,
+    return freezeTree(structuredClone({ mapId, nav, sceneGeometry, buildings, landmarks, spawns, objects, zones, factions, barriers,
       events, beacon:setup.beacon, units, structures, powerGraph: { nodes, edges: [] }, surfaces: config.surfaces }));
   }
 }

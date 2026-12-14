@@ -25,6 +25,7 @@
     "zones": "v3 新设的三个争夺点位于原生步行格；sourceObjectId 引用原场地铺装，不代表 Tiled 已有同名设施。其余三处不参与本次行动。",
     "southGate": "南教学楼南门地学前庭的集结场，西南维修侧门仍为独立景片。",
     "broadcast": "图书馆广播线路接入南教学楼西侧双院间横廊。此处登记线路终端，保留南区中继柜值班签和西看台旧号角的原用途。",
+    "barriers": "南教学楼西双院内侧廊新设可拆路障，位于原外围铺地 #1447 的范围内、原墙格西邻。仅对局期间封锁通行格，保留原图 #149、#268 景片与碰撞。",
     "distribution": "新配电枢纽位于中轴广场西翼；原东区应急电站、西侧指挥所和校核灯塔均独立。",
     "deployment": "双方前哨、移动班组及中继桩采用开局布阵像素。原地标与西侧设备基线独立保留。",
     "supply": "南门、配电各存一箱既有战备物资。接管后由运输班组送回己方后方主站，补给登记为编制上限；营地与货箱独立于校核灯塔。",
@@ -67,6 +68,9 @@
     "defaultFactionId":"ironhearth",
     "beacon":{"operator":"player","totalCompute":100,"alloc":{"lifeSupport":40,"overdrive":30,"beacon":30},"cooldownTicks":0,"decayProgress":0},
     "zoneIds":["south-gate","teaching-corridor","distribution"],
+    "barriers":[
+      {"id":"courtyard-blockade","kind":"barricade","name":"侧廊路障","zoneId":"teaching-corridor","pixel":[1072,1232],"clearTicks":60,"salvageScrap":12,"workRange":5}
+    ],
     "spawns":[
       {
         "id":"south-plaza-post","factionId":"ironhearth","zoneId":"south-gate",
