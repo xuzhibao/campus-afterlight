@@ -5,6 +5,8 @@ import { removeStructure } from './combat.js';
 import { settlePower } from './power-graph.js';
 import { startClearance } from './obstacles.js';
 import { readTeamChat, recordReceipt } from './team-log.js';
+import { checkTransmission, guardAssignment } from './team-orders.js';
+import { defenseBudget } from './defense-preview.js';
 
 const fail = (code, message, missing) => missing === undefined
   ? {ok:false,code,message} : {ok:false,code,message,missing};
@@ -13,6 +15,20 @@ const id = value => typeof value === 'string' && value.length > 0;
 // Whitelist the serializable subset used by this stage. Transport metadata,
 // callbacks, and cyclic payloads have no place on the replay tape.
 function readPayload(type, input) {
+  // Only these three existing game actions may answer a player transmission.
+  // The original parsers still own every movement, cost and chat field.
+  if(Object.hasOwn(input,'requestSeq')) {
+    const {requestSeq,...body}=input;
+    if(!Number.isSafeInteger(requestSeq) || requestSeq<1 ||
+       !['UNIT_ORDER','BUILD_BLUEPRINT','SEND_TEAM_CHAT'].includes(type)) return null;
+    const alert=body.alert;
+    if(type==='SEND_TEAM_CHAT') {
+      if(body.targetAgentId!=='player' || (alert!==undefined && typeof alert!=='boolean')) return null;
+      delete body.alert;
+    }
+    const payload=readPayload(type,body);
+    return payload && {...payload,requestSeq,...(alert?{alert:true}:{})};
+  }
   const fields = (...keys) => Object.keys(input).every(k=>keys.includes(k));
   const point = p => Number.isFinite(p?.x) && Number.isFinite(p.z);
   const copy = p => ({x:p.x,z:p.z});
@@ -97,7 +113,12 @@ export class CommandQueue {
     }
     const payload = readPayload(type,command.payload);
     if (!payload) return fail('BAD_COMMAND','无法辨认指令，请重选行动与落点。');
-    pending.push({seq,tick,factionId,actorId,type,payload});
+    const clean={seq,tick,factionId,actorId,type,payload};
+    if(payload.requestSeq) {
+      const prior=checkTransmission(meta,this.#factions[factionId].eventLog,clean);
+      if(prior) return prior;
+    }
+    pending.push(clean);
     return {ok:true,seq,tick};
   }
 
@@ -157,6 +178,14 @@ function execute(state,nav,cmd) {
     return ok();
   }
   if(state.meta.paused) return fail('PAUSED','会话已暂停，请恢复后再下令。');
+  if(payload.requestSeq && type==='BUILD_BLUEPRINT') {
+    const {ok,code,message,missing}=defenseBudget(state,factionId,payload.blueprintId);
+    if(!ok) return fail(code,message,missing);
+  }
+  if(payload.requestSeq && type==='UNIT_ORDER') {
+    const busy=guardAssignment(state,factionId,payload);
+    if(busy) return busy;
+  }
   switch(type) {
     case 'SEND_TEAM_CHAT': return ok();
     case 'UNIT_ORDER': return orderUnits(state,nav,cmd);

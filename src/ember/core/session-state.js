@@ -28,7 +28,7 @@ function commands({meta,factions}) {
   // A queued order can have an older sequence than a pause already settled.
   // Re-parse into an empty reservation book rather than cancelling that order.
   const book={pending:[],lastSeq:Object.create(null)};
-  const queue=new CommandQueue({factions,meta:{tick:meta.tick,commands:book}});
+  const queue=new CommandQueue({factions,meta:{tick:meta.tick,hostFactionId:meta.hostFactionId,commands:book}});
   for(const cmd of pending) {
     check(Object.hasOwn(factions,cmd.factionId) && queue.enqueue(cmd).ok);
     check(equal(cmd,book.pending.at(-1)));
@@ -45,7 +45,7 @@ function checkRival(state,nav) {
   const pending=meta.commands.pending.filter(cmd=>cmd.factionId===id);
   const intent=meta.paused && rivalTurn(meta.tick) && rivalOrder(factionView(state,nav,id));
   const book={pending:[],lastSeq:Object.create(null)};
-  if(intent) new CommandQueue({factions,meta:{tick:meta.tick,commands:book}}).enqueue(intent);
+  if(intent) new CommandQueue({factions,meta:{tick:meta.tick,hostFactionId:meta.hostFactionId,commands:book}}).enqueue(intent);
   check(equal(book.pending,pending));
 }
 

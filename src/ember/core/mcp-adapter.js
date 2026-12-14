@@ -6,13 +6,14 @@ const object=(properties,required)=>({type:'object',properties,required,addition
 const id={type:'string',minLength:1}, number={type:'number'}, integer={type:'integer'};
 const point=object({x:number,z:number},['x','z']);
 const choice=(...values)=>({type:'string',enum:values});
+const requestSeq={type:'integer',minimum:1};
 const tools=immutable([
   {name:'dispatch_squad',description:'向己方班组下达行军、占领、跟随、抢修或撤离命令。位置为战场米制坐标。',
     inputSchema:object({unitIds:{type:'array',items:id,minItems:1,uniqueItems:true},
       order:choice('move','attack_move','capture','repair','follow','retreat'),targetId:id,targetPos:point,
-      queue:{type:'boolean'}},['unitIds','order'])},
+      queue:{type:'boolean'},requestSeq},['unitIds','order'])},
   {name:'build_blueprint',description:'在勘查过的接电工位开工。指定蓝图、战场米制坐标和朝向。',
-    inputSchema:object({blueprintId:id,pos:point,rotation:number,engineerId:id},['blueprintId','pos','rotation'])},
+    inputSchema:object({blueprintId:id,pos:point,rotation:number,engineerId:id,requestSeq},['blueprintId','pos','rotation'])},
   {name:'modify_blueprint_slot',description:'指定工事现场改装，或以新呼号保存蓝图。',
     inputSchema:object({blueprintId:id,slot:choice('trigger','effect','delivery'),moduleId:id,
       targetStructureId:id,saveAs:id},['blueprintId','slot','moduleId'])},
@@ -21,7 +22,7 @@ const tools=immutable([
   {name:'set_hero_stance',description:'让英雄原地驻守，或将行军指令交还宏观指挥。',
     inputSchema:object({stance:choice('hold','macro')},['stance'])},
   {name:'send_team_chat',description:'向本方指挥员发送战况或资源回执。',
-    inputSchema:object({text:{...id,maxLength:MAX_TEAM_TEXT},targetAgentId:choice('player')},['text'])}
+    inputSchema:object({text:{...id,maxLength:MAX_TEAM_TEXT},targetAgentId:choice('player'),requestSeq,alert:{type:'boolean'}},['text'])}
 ]);
 
 // The only input is the same immutable, fog-clipped faction snapshot as the
@@ -94,7 +95,7 @@ export function createMcpAdapter(engine,factionId) {
         return issue('HERO_CONTROL',input.stance==='hold'?{moveVec:{x:0,z:0}}:{},frame.factions[factionId].heroEntityId);
       case 'send_team_chat':
         if(Object.hasOwn(input,'targetAgentId') && input.targetAgentId!=='player') return bad();
-        return issue('SEND_TEAM_CHAT',{text:input.text,targetAgentId:'player'});
+        return issue('SEND_TEAM_CHAT',{...input,targetAgentId:'player'});
     }
   }
   return Object.freeze({factionId,resources,tools,readResource,callTool});

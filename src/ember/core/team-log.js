@@ -16,8 +16,9 @@ function append(side,entry) {
   if(log.length>TEAM_LOG_LIMIT) log.shift();
 }
 
-export function fieldReport(state,factionId,type,text,{x,z}) {
-  append(state.factions[factionId],{tick:state.meta.tick,seq:0,type,kind:'report',text,pos:{x,z}});
+export function fieldReport(state,factionId,type,text,{x,z,id}) {
+  append(state.factions[factionId],{tick:state.meta.tick,seq:0,type,kind:'report',text,pos:{x,z},
+    ...(type==='COMMISSIONED'?{structureId:id}:{})});
 }
 
 const orders={move:'前往标定位置',attack_move:'向目标推进',follow:'跟随友军',
@@ -27,20 +28,25 @@ const quick={focus_target:'集中火力',follow_hero:'跟随英雄',retreat_safe
 export function recordReceipt(state,cmd,result) {
   const {factionId,tick,seq,type,payload:p}=cmd;
   if (type==='SET_PAUSED' || !Object.hasOwn(state.factions,factionId)) return;
-  const side=state.factions[factionId], receipt={tick,seq,type};
+  const side=state.factions[factionId],receipt={tick,seq,type};
+  if(p.requestSeq) receipt.requestSeq=p.requestSeq;
   if(!result.ok) {
     const {code,message,missing}=result;
     append(side,{...receipt,kind:'alert',code,text:message,...(missing?{missing}: {})});
     return;
   }
   if(type==='SEND_TEAM_CHAT') {
-    append(side,{...receipt,kind:p.targetAgentId==='player'?'report':'player',...p});
+    append(side,{...receipt,kind:p.alert?'alert':p.targetAgentId==='player'?'report':'player',...p});
     return;
   }
   const order=(text,at)=>append(side,{...receipt,kind:'order',text,...(at?{pos:{x:at.x,z:at.z}}:{})});
   switch(type) {
     case 'BUILD_BLUEPRINT': {
       const site=state.entities.structures[result.structureId];
+      if(p.requestSeq) {
+        receipt.structureId=site.id;
+        receipt.spent={...result.spent};
+      }
       order(site.blueprint.name+'开工 · 建材 −'+result.spent.scrap,site);
       break;
     }
