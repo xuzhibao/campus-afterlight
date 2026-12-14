@@ -35,8 +35,8 @@ export function archivePanel(host,rosters,frame) {
     const {current,backup}=host.read();
     write(get('session-slot'),label(current));
     write(get('session-prev'),label(backup));
-    disable(get('session-load'),current?.ok?'':'尚无可读取的封存档案。');
-    disable(get('session-backup'),backup?.ok?'':'暂无上次封存。');
+    disable(get('session-load'),current?.ok?'':'尚无档案，请先封存本局或导入文件。');
+    disable(get('session-backup'),backup?.ok?'':'暂无备份，换卷时会保留上一份档案。');
     write(status,current?.ok===false ? current.message : '封存即停表，离开时续写本局。');
   }
   function perform(action,verb) {

@@ -62,8 +62,8 @@
 #mcp-log .order { background: var(--panel-elevated); border-radius: var(--radius-lg); }
 #mcp-log .order span { color: var(--bio); }
 #mcp-log button { font: 11px var(--mono); color: var(--brass); min-height: 20px; margin-left: 4px; padding: 0 4px; }
-.dispatch-strip, #mcp-chat { display: grid; gap: 8px; align-items: center; }
-.dispatch-strip { grid-template-columns: auto 1fr; }
+#mcp-terminal .dispatch-strip, #mcp-chat { display: grid; gap: 8px; align-items: center; }
+#mcp-terminal .dispatch-strip { grid-template-columns: auto 1fr; }
 #mcp-chat { grid-template-columns: auto 1fr auto; color: var(--brass); }
 #mcp-input {
   min-width: 0;
@@ -78,10 +78,10 @@
 #mcp-input:focus-visible { outline: 1px solid var(--cyber); }
 @container mcp (width < 310px) {
   #mcp-terminal button { padding-inline: 8px; }
-  .dispatch-strip, #mcp-chat { gap: 4px; }
+  #mcp-terminal .dispatch-strip, #mcp-chat { gap: 4px; }
 }
 @container mcp (width < 256px) {
-  .dispatch-strip { grid-template-columns: 1fr; }
+  #mcp-terminal .dispatch-strip { grid-template-columns: 1fr; }
   #mcp-terminal header img { display: none; }
 }
 

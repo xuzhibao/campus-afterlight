@@ -47,7 +47,7 @@ export function terminal({client,frame,factionId,objective,request,radio,close,f
     const reason=state==='live' ? '' : states[state];
     const squad=Object.values(snapshot.entities.units).some(u=>u.factionId===factionId && u.kind==='vanguard' && u.hp>0);
     disable(check,reason,'核对本队资源、图册和战报');
-    disable(dispatch,reason || (!squad?'护卫已离场。':zone.ownerFactionId===factionId?'已由本队控制。':''),'派护卫接管'+title);
+    disable(dispatch,reason || (!squad?'护卫已离场，请回指挥台调派其他班组。':zone.ownerFactionId===factionId?'已由本队控制，请切换目标节点。':''),'派护卫接管'+title);
     updateChat();
     const id=JSON.stringify([entries.length,entries.at(-1)]);
     if(id===lastKey) return;
