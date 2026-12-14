@@ -130,3 +130,64 @@ test('an unreadable watch does not mask a valid manual archive or get replaced b
   assert.equal(store.getItem(FIELD_ARCHIVE),sealed);
   assert.equal(store.getItem(FIELD_WATCH),'{');
 });
+
+for(const [seat,other,px,pz] of [['freeband','ironhearth',1184,912],['ironhearth','freeband',1488,1520]]) {
+  test(seat+' cross-import commits the live watch, incoming game and preceding manual archive in one write',()=>{
+    const store=memory(), archive=()=>sessionStore(store,map);
+    const manual=open(other),watch=open(seat),newcomer=open(other);
+    advance(manual,14);
+    assert.ok(archive().save(manual).ok);
+    const first=manual.exportSession();
+    advance(watch,200);
+    assert.ok(archive().leave(watch).ok);
+    const shelf=archive(), live=shelf.resumeWatch().engine;
+    const [x,z]=worldFromPixel(px,pz);
+    assert.ok(live.submit(seat,'SET_PAUSED',{paused:false}).ok);
+    assert.ok(live.submit(seat,'BUILD_BLUEPRINT',{blueprintId:'turret',rotation:0,pos:{x,z}}).ok);
+    advance(live,60);
+    advance(newcomer,13);
+    const fresh=live.exportSession(), incoming=newcomer.exportSession();
+    const before=[...store.cells];
+    const write=store.setItem;
+    store.setItem=()=>{throw new Error('quota');};
+    assert.equal(shelf.restore(incoming,live).ok,false);
+    assert.deepEqual([...store.cells],before);
+    assert.equal(live.exportSession(),fresh);
+    store.setItem=write;
+    assert.equal(shelf.restore(incoming.slice(0,-1),live).ok,false);
+    assert.deepEqual([...store.cells],before);
+
+    const writes=[];
+    store.setItem=(key,value)=>{writes.push(key);write(key,value);};
+    assert.ok(shelf.restore(incoming,live).ok);
+    assert.deepEqual(writes,[FIELD_ARCHIVE]);
+    assert.equal(archive().read().tick,13);
+    assert.equal(archive().watch(),null);
+    assert.equal(archive().backup(),fresh);
+    assert.equal(archive().retained().tick,14);
+    assert.equal(archive().retained().kind,'manual');
+    const base=[...store.cells];
+    for(const takeFirst of [true,false]) {
+      const replay=memory();
+      for(const [key,value] of base) replay.setItem(key,value);
+      const desk=sessionStore(replay,map);
+      const sim=desk.resume().engine;
+      if(takeFirst) {
+        assert.ok(desk.restoreRetained(sim).ok);
+        assert.equal(desk.current(),first);
+        assert.equal(desk.previous().tick,13);
+        assert.equal(desk.retained().tick,260);
+        assert.equal(desk.retained().kind,'backup');
+      } else {
+        const next=desk.restore(desk.backup(),sim);
+        assert.ok(next.ok);
+        const frame=next.engine.snapshot(seat);
+        assert.equal(frame.meta.tick,260);
+        assert.equal(frame.factions[seat].resources.scrap,140);
+        assert.equal(Object.values(frame.entities.structures).filter(s=>s.kind==='turret' && s.powered).length,1);
+        assert.equal(desk.previous().tick,13);
+        assert.equal(desk.retained().tick,14);
+      }
+    }
+  });
+}
