@@ -28,11 +28,11 @@ function field(side,localRival=true,setup=config) {
     assert.ok(sim.queue.enqueue(cmd).ok);
     return cmd.seq;
   }
-  function step(n=1) {
+  function step(n=1,recipient=side) {
     let frame;
     for(let i=0;i<n;i++) frame=sim.step(FIXED_DT);
     tick=frame.tick;
-    return frame.results.filter(r=>r.factionId===side);
+    return frame.results.filter(r=>r.factionId===recipient);
   }
   function build(count) {
     const [x,z]=positions[side];
@@ -97,7 +97,8 @@ for(const side of Object.keys(positions)) {
       build(1);
       send('ALLOCATE_BEACON',plan(overdrive));
       send('ALLOCATE_BEACON',plan(70),rival);
-      step(3);
+      assert.equal(step(1,rival)[0].code,'NOT_OWNER');
+      step(2);
       const observer=view(rival);
       assert.equal(observer.beacon.alloc,undefined);
       assert.equal(observer.beacon.cooldownTicks,undefined);
@@ -190,3 +191,67 @@ test('one projection for the current and proposed settings, with literal thresho
   assert.deepEqual([boost.bonusPower,boost.turretRate,boost.turretShield],[20,1.1,10]);
   assert.deepEqual(view(),frame);
 });
+
+// These two surveyed sites share the same engineer and hostile approach.
+// At the second site only the relay (not the plant) can reach the tower.
+for (const [x,z,pulseFirst] of [[1488,1520,true],[1466,1482,true],[1466,1482,false]]) {
+  test('R277 '+x+','+z+': '+(pulseFirst?'hero pulse before impact':'spent grid shield before pulse')+
+    ' survives an allocation refresh and expires by layer',()=>{
+    const {send,view,step,rival}=field('ironhearth',false);
+    const aimPos=pos(x,z);
+    send('BUILD_BLUEPRINT',{blueprintId:'turret',pos:aimPos,rotation:0},'ironhearth','engineer');
+    send('ALLOCATE_BEACON',plan(70));
+    send('UNIT_ORDER',{order:'move',unitIds:[rival+'-hero'],targetPos:aimPos},rival);
+    send('UNIT_ORDER',{order:'move',unitIds:['ironhearth-hero'],targetPos:pos(1510,1519)});
+    const [{structureId}]=step();
+    const tower=()=>view().entities.structures[structureId];
+    assert.equal(tower().shield,35);
+    const cast=(id,castSlot)=>{
+      send('HERO_CONTROL',{moveVec:{x:0,z:0}},id);
+      send('HERO_CONTROL',{castSlot,aimPos},id);
+      assert.deepEqual(step(1,id).map(r=>r.ok),[true,true]);
+    };
+    const isolated=x===1466;
+    step(580);
+    if (pulseFirst) {
+      cast('ironhearth','R');
+      assert.equal(tower().temporaryShield,80);
+      assert.equal(tower().shield,isolated?105:115);
+    }
+    step((isolated?590:592)-view().meta.tick);
+    cast(rival,'Q');
+    assert.equal(tower().hp,200);
+    if (pulseFirst) {
+      assert.equal(tower().temporaryShield,45);
+      assert.equal(tower().shield,isolated?70:80);
+    } else {
+      assert.equal(tower().shield,0);
+      assert.equal(tower().industrialShield,0);
+      cast('ironhearth','R');
+      assert.equal(tower().shield,80);
+    }
+    assert.equal(tower().overdriveRate,1.5);
+    assert.equal(tower().industrialRate,isolated?undefined:1.1);
+    step(600-view().meta.tick);
+    send('ALLOCATE_BEACON',{lifeSupport:10,overdrive:80,beacon:10});
+    const prior=tower().shield;
+    assert.ok(step()[0].ok);
+    assert.equal(tower().shield,prior);
+    if (isolated) {
+      step(tower().holdTicks);
+      assert.equal(tower().powered,false);
+    }
+    step(tower().overdriveTicks-1);
+    assert.equal(tower().temporaryShield,pulseFirst?45:80);
+    step();
+    assert.equal(tower().powered,true);
+    assert.equal(tower().temporaryShield,0);
+    assert.equal(tower().industrialRate,1.1);
+    assert.equal(tower().industrialShield,pulseFirst?10:0);
+    assert.equal(tower().shield,pulseFirst?35:0);
+    step(1200-view().meta.tick);
+    send('ALLOCATE_BEACON',plan(60));
+    assert.ok(step()[0].ok);
+    assert.equal(tower().shield,pulseFirst?25:0);
+  });
+}
