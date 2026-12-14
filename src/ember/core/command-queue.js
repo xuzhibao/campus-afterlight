@@ -39,6 +39,11 @@ function readPayload(type, input) {
     if (order==='retreat' && fields('unitIds','order','queue')) return p;
     return null;
   }
+  if (type === 'ALLOCATE_BEACON') {
+    const {lifeSupport,overdrive,beacon}=input;
+    if (!fields('lifeSupport','overdrive','beacon') || ![lifeSupport,overdrive,beacon].every(Number.isSafeInteger)) return null;
+    return {lifeSupport,overdrive,beacon};
+  }
   if (type === 'BUILD_BLUEPRINT' || type === 'MODIFY_BLUEPRINT_SLOT') return readBlueprintPayload(type,input);
   if (type === 'DEMOLISH_STRUCTURE' && id(input.structureId)) return {structureId:input.structureId};
   if (type === 'SET_PAUSED' && typeof input.paused === 'boolean') return {paused:input.paused};
@@ -93,6 +98,18 @@ function demolish(state, nav, {factionId,payload:{structureId}}) {
   return {ok:true,refund};
 }
 
+function allocate({beacon},{factionId,payload}) {
+  if(beacon.ownerFactionId!==factionId) return fail('NOT_OWNER','校核灯塔尚未授权，请先取得调度权。');
+  const channels=Object.values(payload);
+  if(channels.some(n=>n<0||n%10!==0) || channels.reduce((a,b)=>a+b,0)!==beacon.totalCompute) {
+    return fail('INVALID_SPLIT','分配总额不符，请按每档 10 点调平三条回路。');
+  }
+  if(beacon.cooldownTicks>0) return fail('COOLDOWN','回路尚在冷却，请等候重新合闸。',{ticks:beacon.cooldownTicks});
+  beacon.alloc=payload;
+  beacon.cooldownTicks=600;
+  return ok();
+}
+
 function execute(state,nav,cmd) {
   const {factionId,actorId,type,payload}=cmd;
   const actor=state.entities.units[actorId];
@@ -110,6 +127,7 @@ function execute(state,nav,cmd) {
   if(state.meta.paused) return fail('PAUSED','会话已暂停，请恢复后再下令。');
   switch(type) {
     case 'UNIT_ORDER': return orderUnits(state,nav,cmd);
+    case 'ALLOCATE_BEACON': return allocate(state,cmd);
     case 'HERO_CONTROL': return controlHero(state,nav,cmd);
     case 'SQUAD_QUICK_ORDER': return quickOrder(state,nav,cmd);
     case 'BUILD_BLUEPRINT':
@@ -133,6 +151,7 @@ export function resolveCommands(state,nav) {
   }
   for(const cmd of due) if(cmd.type==='SET_PAUSED') settle(cmd);
   if(!state.meta.paused) {
+    if(state.beacon.cooldownTicks>0) state.beacon.cooldownTicks--;
     for(const cmd of due) if(cmd.type!=='SET_PAUSED') settle(cmd);
   }
   queue.pending=queue.pending.filter(c=>c.tick>next || (state.meta.paused&&c.type!=='SET_PAUSED'));

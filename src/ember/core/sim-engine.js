@@ -29,7 +29,6 @@ export class SimEngine {
     const results=resolveCommands(state,this.#nav);
     if(!state.meta.paused) {
       state.meta.tick++;
-      if(state.beacon.cooldownTicks>0) state.beacon.cooldownTicks--;
       tickOrders(state,this.#nav,FIXED_DT);
       tickBlueprints(state,this.#nav);
       tickPower(state);

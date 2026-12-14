@@ -160,3 +160,27 @@ test('engineer repairs only own damaged installations, spends only while in reac
   assert.equal(end.factions.a.resources.scrap,39);
   assert.equal(end.entities.units.a2.z,4.5);
 });
+
+test('beacon allocation is host-independent, owner-only, 10-unit stepped and frozen for 600 ticks',()=>{
+  const map=field();
+  map.beacon={ownerFactionId:'b',totalCompute:100,alloc:{lifeSupport:40,overdrive:30,beacon:30},cooldownTicks:0,decayProgress:0};
+  const {e,send}=match(map);
+  const plan={lifeSupport:20,overdrive:60,beacon:20};
+  const allocate=p=>send('ALLOCATE_BEACON',p,'b','b');
+  send('ALLOCATE_BEACON',plan);
+  allocate({...plan,lifeSupport:21,beacon:19});
+  allocate({...plan,overdrive:80});
+  allocate({...plan,beacon:-10,lifeSupport:50});
+  allocate(plan);
+  allocate(map.beacon.alloc);
+  assert.deepEqual(e.step().results.map(r=>r.ok),[false,false,false,false,true,false]);
+  assert.equal(e.snapshot().beacon.cooldownTicks,600);
+  assert.deepEqual(e.snapshot().beacon.alloc,plan);
+  send('SET_PAUSED',{paused:true});step(e,5);
+  assert.equal(e.snapshot().beacon.cooldownTicks,600);
+  send('SET_PAUSED',{paused:false});step(e,598);
+  allocate(map.beacon.alloc); assert.equal(e.step().results[0].code,'COOLDOWN');
+  assert.equal(e.snapshot().beacon.cooldownTicks,1);
+  allocate(map.beacon.alloc); assert.equal(e.step().results[0].ok,true);
+  assert.deepEqual(e.snapshot().beacon.alloc,map.beacon.alloc);
+});

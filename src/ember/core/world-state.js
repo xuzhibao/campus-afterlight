@@ -17,7 +17,7 @@ export class WorldState {
         resources: {powerProduced:0, powerUsed:0, scrap:0, rationsUsed:0,
           rationsCap:0, emberCore:0, ...source.resources},
         techUnlocked: source.techUnlocked ?? [], customBlueprints: source.customBlueprints ?? {},
-        diplomacy: source.diplomacy ?? {},
+        diplomacy: source.diplomacy ?? {}, affinity: source.affinity ?? {},
         fogGrid: new Uint8Array(width * height), lastSeenStructures: {}
       };
     }
