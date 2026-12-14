@@ -7,7 +7,7 @@ import {makeNorthWatch} from './tiled-look-north-watch.js';
 import {makeNorthTeaching,NORTH_TEACHING_IDS} from './tiled-look-north-teaching.js';
 import {makeEastBanners} from './tiled-look-east-banners.js';
 import {makeEastExhibits} from './tiled-look-east-exhibits.js';
-import {makeGalleryCanopy,makeNorthGalleryCanopy,makeSouthGalleryCanopy} from './tiled-look-gallery-canopy.js';
+import {makeGalleryCanopy,makeNorthGalleryCanopy,makeSouthGalleryCanopy,makeGalleryBend} from './tiled-look-gallery-canopy.js';
 import {makeGalleryWindfall} from './tiled-look-gallery-windfall.js';
 import {makeYardWrecks} from './tiled-look-yard-wrecks.js';
 import {makeWestCommand,WEST_DUTY_FLOOR} from './tiled-look-west-command.js';
@@ -395,7 +395,7 @@ function combineMeshes(groups){
     const p=new Float32Array(vertices*3),n=new Float32Array(vertices*3),uv=new Float32Array(vertices*2),
       billboard=g.billboard?new Float32Array(vertices):undefined,idx=new Uint32Array(indices);
     // Mode 3 multiplies the atlas by a linear colour at every vertex.
-    // All three gallery cuts share a bin; preserve their arrays in vertex order.
+    // Keep individual tree tints in vertex order within each atlas page.
     const color=g.tiledTextureMode===3?new Float32Array(vertices*3):g.color;
     let v=0,i=0;
     for(const item of list){
@@ -468,8 +468,9 @@ export function buildTiledModel(world,assets,makeBox,options={}){
   groups.push(...exhibits.groups,...banners.groups);
   const gallery=makeGalleryPicker([...exhibits.fixtures,...banners.fixtures]);
   const planted=new Map();
-  for(const makeGrove of [makeGalleryCanopy,makeNorthGalleryCanopy,makeSouthGalleryCanopy]){
-    const grove=makeGrove(worldFromPixel,options.sprites??[],assets);
+  const groves=[makeGalleryCanopy,makeNorthGalleryCanopy,makeSouthGalleryCanopy]
+    .map(make=>make(worldFromPixel,options.sprites??[],assets));
+  for(const grove of [...groves,...makeGalleryBend(worldFromPixel,options.sprites??[],assets)]){
     if(grove){groups.push(...grove.groups);planted.set(grove.item,grove.contacts);}
   }
   const crowns=(options.sprites??[]).flatMap(eastTreeCrowns);

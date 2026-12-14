@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {makeTiledContactField} from '../src/ember/tiled-light.js';
-import {makeGalleryCanopy,makeNorthGalleryCanopy,makeSouthGalleryCanopy} from '../src/ember/tiled-look-gallery-canopy.js';
+import {makeGalleryCanopy,makeNorthGalleryCanopy,makeSouthGalleryCanopy,makeGalleryBend} from '../src/ember/tiled-look-gallery-canopy.js';
 import {makeBox,mapLayerVisible,receivesLocalTrace} from '../src/ember/renderer.js';
 import {worldFromPixel,pixelFromWorld,prepareTiledWorld,tiledNavClass,tiledFootFree,buildTiledModel,SLOW} from '../src/ember/tiled-campus.js';
 
@@ -14,6 +14,7 @@ const {item,groups,contacts}=grove(sprites);
 const upper=parts=>makeNorthGalleryCanopy(worldFromPixel,parts,images);
 const lower=parts=>makeSouthGalleryCanopy(worldFromPixel,parts,images);
 const north=upper(sprites),south=lower(sprites);
+const verge=parts=>makeGalleryBend(worldFromPixel,parts,images),bend=verge(sprites);
 const cuts=sprites.filter(p=>p.sourceComponent===item.sourceComponent);
 
 test('the centre cut of layer-3 canopy 117 remains independent of its neighbours',()=>{
@@ -56,7 +57,29 @@ test('the south turn retains three native shafts, not the four pixels from the p
   assert.equal(collars.size,3);
 });
 
-for(const part of [north,south])test(part.item.id+': contact changes stay at the old and new sockets',()=>{
+test('the bend follows four original trunks without taking the walk or the wall display',()=>{
+  assert.deepEqual(bend.map(tree=>tree.item.id),[135,154,158,159].map(i=>'canopy-component-'+i));
+  assert.deepEqual(bend.flatMap(tree=>tree.contacts.map(c=>c.footPx)),[[1896,1459.5],[1897,1500.5],[1867,1500.5],[1921,1551.5]]);
+  assert.deepEqual(verge(sprites.filter(p=>p.id==='canopy-component-124')),[]);
+  assert.deepEqual(makeGalleryBend(worldFromPixel,sprites,{[item.file]:images[item.file]}).map(tree=>tree.item.id),['canopy-component-159']);
+  for(const tree of bend){
+    const {item,groups,contacts}=tree;
+    for(const patch of [{sourceLayerId:4},{id:'copy'},{role:'prop'},{pixelRect:south.item.pixelRect},{crop:south.item.crop},{source:south.item.source}])
+      assert.deepEqual(verge([{...item,...patch}]),[]);
+    const [a,b]=contacts[0].footPx;
+    let planted=0;
+    for(const {pos} of groups)for(let i=0;i<pos.length;i+=3){
+      const [x,z]=pixelFromWorld(pos[i],pos[i+2]);
+      if(tree===bend[0])assert.ok(z>1442.13);
+      if(pos[i+1]!==3)continue;
+      assert.ok(Math.hypot(x-a,z-b)<1.12);
+      planted++;
+    }
+    assert.ok(planted>0);
+  }
+});
+
+for(const part of [north,south,...bend])test(part.item.id+': contact changes stay at the old and new sockets',()=>{
   for(const s of part.contacts){
     const pt=worldFromPixel(...s.footPx);
     assert.equal(tiledNavClass(world.nav,...pt),SLOW);
@@ -73,7 +96,7 @@ for(const part of [north,south])test(part.item.id+': contact changes stay at the
   assert.ok(changes>0);
 });
 
-for(const section of [{item,groups},north,south])test(section.item.id+': closed shells stay in their source strip, with player trace and no new targets',()=>{
+for(const section of [{item,groups},north,south,...bend])test(section.item.id+': closed shells stay in their source strip, with player trace and no new targets',()=>{
   const {item,groups}=section,[left,top,w,hgt]=item.pixelRect,[u0,v0]=item.crop;
   assert.equal(groups.length,2);
   for(const g of groups){
@@ -103,25 +126,31 @@ for(const section of [{item,groups},north,south])test(section.item.id+': closed 
   }
 });
 
-test('all three cuts share a single tinted crown bin; centre contacts and all original ground orders remain valid',()=>{
+test('the three cuts and four bend crowns share two tinted atlas bins; centre contacts and all original ground orders remain valid',()=>{
   const build=parts=>buildTiledModel(world,images,makeBox,{sprites:parts});
   const before=build(sprites.map(p=>p===item?{...p,sourceComponent:'archived'}:p)),after=build(sprites);
   const cards=model=>model.groups.filter(g=>g.billboard).reduce((sum,g)=>sum+g.idx.length/6,0);
   assert.equal(cards(before)-cards(after),1);
   assert.equal(after.sourceSpriteCount,668);
   const canopy=model=>model.groups.filter(g=>g.name==='r277-gallery-crowns');
-  assert.equal(canopy(after).length,1);
-  const [batch]=canopy(after);
-  assert.equal(batch.tiledTextureMode,3);
-  assert.equal(batch.pos.length,batch.color.length);
-  const leaves=list=>list.find(g=>g.name==='r277-gallery-crowns');
-  for(const key of ['pos','normal','uv','color']){
-    const centre=leaves(groups)[key],upper=leaves(north.groups)[key],lower=leaves(south.groups)[key];
-    const border=centre.length+upper.length;
-    assert.deepEqual(batch[key].subarray(0,centre.length),centre);
-    assert.deepEqual(batch[key].subarray(centre.length,border),upper);
-    assert.deepEqual(batch[key].subarray(border),lower);
-    assert.deepEqual(canopy(before)[0][key],batch[key].subarray(centre.length));
+  assert.equal(canopy(after).length,2);
+  for(const batch of canopy(after)){
+    assert.equal(batch.tiledTextureMode,3);
+    assert.equal(batch.pos.length,batch.color.length);
+    const source=[{item,groups},north,south,...bend].filter(o=>o.item.file===batch.tiledAsset);
+    assert.equal(source.length,batch.tiledAsset===item.file?4:3);
+    const prev=canopy(before).find(g=>g.tiledAsset===batch.tiledAsset);
+    for(const key of ['pos','normal','uv','color']){
+      let at=0,prevAt=0;
+      for(const part of source){
+        const cells=part.groups.find(g=>g.name==='r277-gallery-crowns')[key];
+        assert.deepEqual(batch[key].subarray(at,at+cells.length),cells);at+=cells.length;
+        if(part.item!==item){
+          assert.deepEqual(prev[key].subarray(prevAt,prevAt+cells.length),cells);prevAt+=cells.length;
+        }
+      }
+      assert.equal(at,batch[key].length);assert.equal(prevAt,prev[key].length);
+    }
   }
   assert.deepEqual(before.groups.filter(g=>g.tiledView==='north'),after.groups.filter(g=>g.tiledView==='north'));
   assert.deepEqual(contacts.map(s=>s.footPx),[[1958.5,1397.5],[1958.5,1423.5],[1957.5,1450.5]]);
