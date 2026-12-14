@@ -4,6 +4,7 @@ import { controlHero, orderUnits, quickOrder, route } from './unit-orders.js';
 import { removeStructure } from './combat.js';
 import { settlePower } from './power-graph.js';
 import { startClearance } from './obstacles.js';
+import { readTeamChat, recordReceipt } from './team-log.js';
 
 const fail = (code, message, missing) => missing === undefined
   ? {ok:false,code,message} : {ok:false,code,message,missing};
@@ -15,6 +16,7 @@ function readPayload(type, input) {
   const fields = (...keys) => Object.keys(input).every(k=>keys.includes(k));
   const point = p => Number.isFinite(p?.x) && Number.isFinite(p.z);
   const copy = p => ({x:p.x,z:p.z});
+  if (type === 'SEND_TEAM_CHAT' && fields('text','targetAgentId')) return readTeamChat(input);
   if (type === 'HERO_CONTROL') {
     const {moveVec,aimPos,castSlot,audioMod}=input;
     if (!fields('moveVec','aimPos','castSlot','audioMod') || ('moveVec' in input && !point(moveVec)) ||
@@ -155,6 +157,7 @@ function execute(state,nav,cmd) {
   }
   if(state.meta.paused) return fail('PAUSED','会话已暂停，请恢复后再下令。');
   switch(type) {
+    case 'SEND_TEAM_CHAT': return ok();
     case 'UNIT_ORDER': return orderUnits(state,nav,cmd);
     case 'RESOLVE_EVENT': return resolveEvent(state,nav,cmd);
     case 'ALLOCATE_BEACON': return allocate(state,cmd);
@@ -177,7 +180,9 @@ export function resolveCommands(state,nav,beginTick) {
   function settle(cmd) {
     const {seq,factionId}=cmd;
     queue.lastSeq[factionId]=Math.max(queue.lastSeq[factionId] ?? 0,seq);
-    results.push({seq,factionId,...execute(state,nav,cmd)});
+    const result=execute(state,nav,cmd);
+    recordReceipt(state,cmd,result);
+    results.push({seq,factionId,...result});
   }
   for(const cmd of due) if(cmd.type==='SET_PAUSED') settle(cmd);
   if(!state.meta.paused) {

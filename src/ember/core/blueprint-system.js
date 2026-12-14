@@ -1,3 +1,4 @@
+import { fieldReport } from './team-log.js';
 import catalog from '../../../public/ember-campus/data/blueprints.json' with {type:'json'};
 import { immutable } from './world-state.js';
 import { navigationFor, observedBarriers } from './obstacles.js';
@@ -206,6 +207,7 @@ export function tickConstruction(state,nav) {
   for (const site of ready) {
     const {id,factionId,x,z}=site;
     delete site.construction;
+    fieldReport(state,factionId,'COMMISSIONED',site.blueprint.name+'已竣工',site);
     // The site has no shield. A hit may have written zero before commissioning.
     delete site.shield;
     state.map.powerGraph.nodes.push({id,structureId:id,factionId,x,z,

@@ -18,7 +18,7 @@ export class WorldState {
           rationsCap:0, emberCore:0, ...source.resources},
         techUnlocked: source.techUnlocked ?? [], customBlueprints: source.customBlueprints ?? {},
         diplomacy: source.diplomacy ?? {}, affinity: source.affinity ?? {},
-        fogGrid: new Uint8Array(width * height), lastSeenStructures: {},
+        fogGrid: new Uint8Array(width * height), lastSeenStructures: {}, eventLog: [],
         barrierMemory: Object.fromEntries(Object.entries(map.barriers??{}).map(([key,b])=>
           [key,{...structuredClone(b),lastSeenTick:-1}]))
       };

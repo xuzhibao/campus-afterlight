@@ -1,3 +1,4 @@
+import { fieldReport } from './team-log.js';
 import { tiledFootFree, tiledLineClear, tiledSubcellRoute } from '../tiled-campus.js';
 import { refreshPowerGraph } from './power-graph.js';
 import { castHero } from './hero-skills.js';
@@ -308,6 +309,7 @@ function stepJob(state,nav,u,dt) {
 
 function claim(state,nav,zone,factionId) {
   zone.ownerFactionId=factionId;
+  fieldReport(state,factionId,'ZONE_CAPTURED',zone.name+'已接管',zone);
   zone.captureProgress=1;
   zone.capturingFactionId=null;
   zone.captureElapsed=0;
