@@ -49,8 +49,8 @@ test('R53 roof artwork survives on the original north sheet; only its two false 
   [[705,15147,2170,1511],[706,15148,2273,1511],[707,15149,2387,1509]]);
  const windfall=atlas.sprites.filter(s=>s.id===122&&s.sourceLayerId===4&&s.source.file==='art/source/aftermath.png');
  assert.deepEqual(windfall.map(s=>[s.id,s.source.gid,...s.footPx]),[[122,14500,2070,1525]]);
- const grove=atlas.sprites.filter(s=>['canopy-component-117-part-1','canopy-component-117-part-2'].includes(s.id)&&s.sourceLayerId===3);
- assert.deepEqual(grove.map(s=>s.pixelRect),[[1947,1307,29,72],[1945,1379,33,72]]);
+ const grove=atlas.sprites.filter(s=>['canopy-component-117-part-1','canopy-component-117-part-2','canopy-component-117-part-3'].includes(s.id)&&s.sourceLayerId===3);
+ assert.deepEqual(grove.map(s=>s.pixelRect),[[1947,1307,29,72],[1945,1379,33,72],[1920,1451,52,65]]);
  const excluded=new Set([61,536,537,775,776,...grove.map(s=>s.id),...windfall.map(s=>s.id),...exhibits.map(s=>s.id),...banners.map(s=>s.id)]);
  assert.equal(model.sourceSpriteCount,668);
  assert.deepEqual(instances(model),atlas.sprites.filter(s=>!excluded.has(s.id)).flatMap(sourceKeys).sort());

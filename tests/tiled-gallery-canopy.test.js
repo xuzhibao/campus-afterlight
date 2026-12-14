@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {makeTiledContactField} from '../src/ember/tiled-light.js';
-import {makeGalleryCanopy,makeNorthGalleryCanopy} from '../src/ember/tiled-look-gallery-canopy.js';
+import {makeGalleryCanopy,makeNorthGalleryCanopy,makeSouthGalleryCanopy} from '../src/ember/tiled-look-gallery-canopy.js';
 import {makeBox,mapLayerVisible,receivesLocalTrace} from '../src/ember/renderer.js';
 import {worldFromPixel,pixelFromWorld,prepareTiledWorld,tiledNavClass,tiledFootFree,buildTiledModel,SLOW} from '../src/ember/tiled-campus.js';
 
@@ -12,7 +12,8 @@ const {sprites,pages}=read('sprites'),images=Object.fromEntries(pages.map(p=>[p.
 const grove=parts=>makeGalleryCanopy(worldFromPixel,parts,images);
 const {item,groups,contacts}=grove(sprites);
 const upper=parts=>makeNorthGalleryCanopy(worldFromPixel,parts,images);
-const north=upper(sprites);
+const lower=parts=>makeSouthGalleryCanopy(worldFromPixel,parts,images);
+const north=upper(sprites),south=lower(sprites);
 const cuts=sprites.filter(p=>p.sourceComponent===item.sourceComponent);
 
 test('the centre cut of layer-3 canopy 117 remains independent of its neighbours',()=>{
@@ -34,23 +35,45 @@ test('the north fork uses exactly the original north strip and two visible stems
   for(const patch of [{sourceLayerId:4},{id:'copy'},{role:'prop'},{pixelRect:[1947,1308,29,72]},{crop:item.crop},{footPx:[1960,1379]}])
     assert.equal(upper([{...north.item,...patch}]),undefined);
   assert.deepEqual(north.contacts.map(s=>s.footPx),[[1956.5,1331.5],[1957.5,1376.5]]);
-  for(const s of north.contacts){
+});
+
+test('the south turn retains three native shafts, not the four pixels from the preceding neck',()=>{
+  assert.equal(south.item,cuts[2]);
+  assert.equal(south.item.sourceRgbaSha256,'0a9823b3d9939f1dae867666806e194473ad9deaab6f5424fff30c449a3c83c1');
+  assert.deepEqual(south.item.crop,[660,305,52,65]);
+  assert.deepEqual(south.item.pixelRect,[1920,1451,52,65]);
+  assert.equal(lower(sprites.filter(s=>s!==south.item)),undefined);
+  for(const patch of [{sourceLayerId:4},{id:'copy'},{role:'prop'},{pixelRect:[1920,1451,52,66]},{crop:item.crop},{footPx:[1946,1515]}])
+    assert.equal(lower([{...south.item,...patch}]),undefined);
+  assert.deepEqual(south.contacts.map(s=>s.footPx),[[1956.5,1476.5],[1926.5,1500.5],[1945.5,1515.5]]);
+  const stems=south.groups.find(g=>g.name==='r277-gallery-stems'),collars=new Set();
+  for(let i=0;i<stems.pos.length;i+=3)if(stems.pos[i+1]===3){
+    const [x,z]=pixelFromWorld(stems.pos[i],stems.pos[i+2]);
+    const socket=south.contacts.find(({footPx:[a,b]})=>Math.hypot(x-a,z-b)<1.3);
+    assert.ok(socket);
+    collars.add(socket);
+  }
+  assert.equal(collars.size,3);
+});
+
+for(const part of [north,south])test(part.item.id+': contact changes stay at the old and new sockets',()=>{
+  for(const s of part.contacts){
     const pt=worldFromPixel(...s.footPx);
     assert.equal(tiledNavClass(world.nav,...pt),SLOW);
     assert.ok(tiledFootFree(world.nav,...pt));
   }
   const field=parts=>makeTiledContactField(world,parts,worldFromPixel);
-  const old=field([north.item]),now=field(north.contacts);
+  const old=field([part.item]),now=field(part.contacts);
   let changes=0;
   for(let i=0;i<old.rgba.length;i+=4)if(old.rgba[i]!==now.rgba[i]){
     const a=i/4%now.width*8+4,b=Math.floor(i/4/now.width)*8+4;
-    assert.ok([north.item,...north.contacts].some(({footPx:[x,z]})=>Math.hypot(a-x,b-z)<13));
+    assert.ok([part.item,...part.contacts].some(({footPx:[x,z]})=>Math.hypot(a-x,b-z)<13));
     changes++;
   }
   assert.ok(changes>0);
 });
 
-for(const section of [{item,groups},north])test(section.item.id+': closed shells stay in their source strip, with player trace and no new targets',()=>{
+for(const section of [{item,groups},north,south])test(section.item.id+': closed shells stay in their source strip, with player trace and no new targets',()=>{
   const {item,groups}=section,[left,top,w,hgt]=item.pixelRect,[u0,v0]=item.crop;
   assert.equal(groups.length,2);
   for(const g of groups){
@@ -80,7 +103,7 @@ for(const section of [{item,groups},north])test(section.item.id+': closed shells
   }
 });
 
-test('the two cuts share a single tinted crown bin; centre contacts and all original ground orders remain valid',()=>{
+test('all three cuts share a single tinted crown bin; centre contacts and all original ground orders remain valid',()=>{
   const build=parts=>buildTiledModel(world,images,makeBox,{sprites:parts});
   const before=build(sprites.map(p=>p===item?{...p,sourceComponent:'archived'}:p)),after=build(sprites);
   const cards=model=>model.groups.filter(g=>g.billboard).reduce((sum,g)=>sum+g.idx.length/6,0);
@@ -93,10 +116,12 @@ test('the two cuts share a single tinted crown bin; centre contacts and all orig
   assert.equal(batch.pos.length,batch.color.length);
   const leaves=list=>list.find(g=>g.name==='r277-gallery-crowns');
   for(const key of ['pos','normal','uv','color']){
-    const centre=leaves(groups)[key],upper=leaves(north.groups)[key];
+    const centre=leaves(groups)[key],upper=leaves(north.groups)[key],lower=leaves(south.groups)[key];
+    const border=centre.length+upper.length;
     assert.deepEqual(batch[key].subarray(0,centre.length),centre);
-    assert.deepEqual(batch[key].subarray(centre.length),upper);
-    assert.deepEqual(canopy(before)[0][key],upper);
+    assert.deepEqual(batch[key].subarray(centre.length,border),upper);
+    assert.deepEqual(batch[key].subarray(border),lower);
+    assert.deepEqual(canopy(before)[0][key],batch[key].subarray(centre.length));
   }
   assert.deepEqual(before.groups.filter(g=>g.tiledView==='north'),after.groups.filter(g=>g.tiledView==='north'));
   assert.deepEqual(contacts.map(s=>s.footPx),[[1958.5,1397.5],[1958.5,1423.5],[1957.5,1450.5]]);
