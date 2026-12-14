@@ -1,0 +1,86 @@
+import { tiledLineClear } from '../tiled-campus.js';
+
+export const UNEXPLORED = 0, SHROUD = 1, VISIBLE = 2;
+export const sightRadius = (source, structure = false) => structure
+  ? (source.powered && ['turret','relay'].includes(source.kind) ? 18 : 0)
+  : (source.kind === 'hero' ? 22 : 15);
+
+function sources(state, factionId) {
+  const result = [];
+  function include(entity, structure) {
+    if (entity.factionId !== factionId || entity.hp <= 0) return;
+    const radius = sightRadius(entity, structure);
+    if (radius) result.push({at:[entity.x,entity.z],radius});
+  }
+  for (const unit of Object.values(state.entities.units)) include(unit,false);
+  for (const building of Object.values(state.entities.structures)) include(building,true);
+  return result;
+}
+
+function canSee(nav, grid, observers, {x,z}) {
+  const i = Math.floor((x-nav.origin[0])/nav.cell);
+  const j = Math.floor((z-nav.origin[1])/nav.cell);
+  if (grid[j*nav.width+i] !== VISIBLE) return false;
+  return observers.some(({at,radius}) =>
+    Math.hypot(at[0]-x,at[1]-z) <= radius && tiledLineClear(nav,at,[x,z]));
+}
+
+function illuminate(grid, nav, {at,radius}) {
+  const {width,height,origin:[x,z],cell} = nav;
+  const left = Math.max(0, Math.floor((at[0]-radius-x)/cell));
+  const right = Math.min(width-1, Math.floor((at[0]+radius-x)/cell));
+  const top = Math.max(0, Math.floor((at[1]-radius-z)/cell));
+  const bottom = Math.min(height-1, Math.floor((at[1]+radius-z)/cell));
+  for (let j=top; j<=bottom; j++) {
+    for(let i=left; i<=right; i++) {
+      const point = [x+(i+.5)*cell,z+(j+.5)*cell];
+      if (Math.hypot(at[0]-point[0],at[1]-point[1]) <= radius && tiledLineClear(nav,at,point)) {
+        grid[j*width+i] = VISIBLE;
+      }
+    }
+  }
+}
+
+export function updateFog(state, nav) {
+  for (const [id, faction] of Object.entries(state.factions)) {
+    const {fogGrid, lastSeenStructures:memory} = faction;
+    const observers = sources(state,id);
+    for (let i=0; i<fogGrid.length; i++) if (fogGrid[i] === VISIBLE) fogGrid[i] = SHROUD;
+    for (const observer of observers) illuminate(fogGrid, nav, observer);
+    for (const old of Object.values(memory)) {
+      if (canSee(nav,fogGrid,observers,old)) delete memory[old.id];
+    }
+    for (const building of Object.values(state.entities.structures)) {
+      if (building.factionId !== id && canSee(nav,fogGrid,observers,building)) {
+        const {id:buildingId, kind, x,z,hp,factionId,powered} = building;
+        memory[buildingId] = {id:buildingId,kind,x,z,hp,factionId,powered,lastSeenTick:state.meta.tick};
+      }
+    }
+  }
+}
+
+// Never expose an opponent's route, command buffer, resource ledger or live grid.
+export function factionView(state, nav, id) {
+  if (!Object.hasOwn(state.factions,id)) throw new RangeError('未知阵营');
+  const faction = state.factions[id];
+  const observers = sources(state,id);
+  const units = {};
+  for (const unit of Object.values(state.entities.units)) {
+    if (unit.factionId === id) units[unit.id] = unit;
+    else if (canSee(nav,faction.fogGrid,observers,unit)) {
+      const {id:unitId,kind,x,z,hp,factionId} = unit;
+      units[unitId] = {id:unitId,kind,x,z,hp,factionId};
+    }
+  }
+  const structures = {...faction.lastSeenStructures};
+  for (const building of Object.values(state.entities.structures)) {
+    if (building.factionId === id) structures[building.id] = building;
+  }
+  const graph = state.map.powerGraph;
+  const nodes = graph.nodes.filter(n => n.factionId === id);
+  const ids = new Set(nodes.map(n=>n.id));
+  const edges = graph.edges.filter(e => ids.has(e.from) && ids.has(e.to));
+  const {commands,...meta} = state.meta;
+  return {...state, meta, factions:{[id]:faction}, map:{...state.map,powerGraph:{nodes,edges}},
+    entities:{...state.entities,units,structures}};
+}

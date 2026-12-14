@@ -87,12 +87,14 @@ test('rejects mixed-ownership groups atomically, blocked endpoints, bad actor, d
   map.nav.grid[4*64+16]=2;
   const engine=sim(map);
   const multi=order(1,9); multi.payload.unitIds.push('b');
+  const rejected=[];
   for (const cmd of [multi,order(2,16.2),order(3,NaN),{...order(4,4),actorId:'b'},
     {...order(5,2),type:'NOT_A_COMMAND'},order(6,1e20),{...order(7,5),payload:null}]) {
-    engine.enqueue(cmd);
+    const registration=engine.enqueue(cmd);
+    if(!registration.ok) rejected.push(registration);
   }
-  const replies=engine.step().results;
-  assert.ok(replies.length>=5);
+  const replies=engine.step().results.concat(rejected);
+  assert.equal(replies.length,7);
   for(const result of replies) {
     assert.equal(result.ok,false);
     assert.ok(result.code&&result.message);
@@ -199,4 +201,48 @@ test('static structure shrouds remember only what was observed and vanish on res
   assert.deepEqual(e.snapshot('f').entities.structures.depot,before.entities.structures.depot);
   e.enqueue(order(2,4.5,122));advance(e,120);
   assert.equal(e.snapshot('f').entities.structures.depot,undefined);
+});
+
+test('a future move survives the host pause / resume sequence even when it has the older seq',()=>{
+  const e=sim();
+  assert.ok(e.enqueue(order(1,12.5,4)).ok);
+  e.enqueue(pause(2,true));e.step();
+  assert.equal(e.queue.size,1);
+  advance(e,12);
+  e.enqueue(pause(3,false));advance(e,3);
+  assert.equal(e.snapshot().meta.tick,3);
+  assert.deepEqual(e.step().results.map(r=>r.ok),[true]);
+  assert.equal(e.snapshot().entities.units.a.x,2.75);
+});
+
+test('a deferred move stays pending until the host resumes the same simulation tick',()=>{
+  const e=sim();e.enqueue(pause(1,true));e.enqueue(order(2,9.5));
+  assert.deepEqual(e.step().results.map(r=>r.seq),[1]);
+  assert.equal(e.queue.size,1);
+  e.enqueue(pause(3,false));
+  assert.ok(e.step().results.find(r=>r.seq===2&&r.ok));
+  assert.equal(e.queue.size,0);
+});
+
+test('cell visibility and point-to-point sight must both allow an observation',()=>{
+  // A cell centre is just beyond 15m even though the enemy hugs the near edge.
+  const m=site();m.units.a.x=2.2;m.units.b.x=17.1;
+  const view=sim(m).snapshot('f');
+  assert.equal(view.factions.f.fogGrid[4*64+17],0);
+  assert.equal(view.entities.units.b,undefined);
+  const m2=site();m2.units.b.x=17.9;
+  assert.equal(sim(m2).snapshot('f').entities.units.b,undefined);
+  m2.units.b.x=17.1;
+  assert.equal(sim(m2).snapshot('f').entities.units.b.id,'b');
+});
+
+test('no cyclic inputs in command ledger, no covert orders in enemy snapshot',()=>{
+  const e=sim();
+  const cmd=order(1,7.5);
+  cmd.payload.cycle=cmd.payload;
+  assert.equal(e.enqueue(cmd).ok,false);
+  assert.ok(e.enqueue(order(1,14.5)).ok);
+  assert.equal(e.snapshot('g').meta.commands,undefined);
+  assert.equal(e.snapshot().meta.commands.pending.length,1);
+  assert.throws(()=>e.snapshot('not-a-faction'),RangeError);
 });
