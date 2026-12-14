@@ -61,7 +61,9 @@ export function contactMarks(units,factionId,project) {
 export function unitReadouts(rig,units) {
   return Object.values(units).filter(unit=>unit.hp>0).map(unit=>{
     const p = overhead(rig,unit,unit.kind==='hero' ? 2.7 : 2.3);
-    return {unit,x:Math.round(p.x)-20,y:Math.round(p.y)-5,foot:screen(rig,unit).y};
+    // A stretcher pair shares the same real footpoint, not the same health bar.
+    const lift = unit.transport?.phase==='escort' && unit.escortWith ? 15 : 0;
+    return {unit,x:Math.round(p.x)-20,y:Math.round(p.y)-5-lift,foot:screen(rig,unit).y};
   });
 }
 

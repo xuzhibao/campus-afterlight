@@ -28,6 +28,7 @@ export function addUnit(scene, marks, unit) {
   scene.add(foot);
   foot.add(suit);
   const legs = [];
+  let parcel;
   for (const side of [-1,1]) {
     const leg = new THREE.Group();
     leg.position.set(side*.16,.83,0);
@@ -57,6 +58,16 @@ export function addUnit(scene, marks, unit) {
   } else if (unit.kind==='logistics') {
     block(suit,0x957653,0,1.18,-.45,.87,.72,.43);
     for (const side of [-1,1]) block(suit,0xf1e5bd,side*.23,1.18,-.45,.085,.74,.46);
+    if (unit.transport) {
+      parcel = new THREE.Group();
+      parcel.name = 'sealed-cache';
+      parcel.position.set(0,1.29,-.87);
+      parcel.visible = Boolean(unit.transport.cargo);
+      suit.add(parcel);
+      block(parcel,0xd3ad65,0,0,0,1.02,.68,.44);
+      for (const side of [-1,1]) block(parcel,CHARCOAL,side*.31,0,0,.09,.72,.48);
+      block(parcel,trim,0,.02,-.23,.29,.19,.04);
+    }
   } else if (unit.kind==='vanguard') {
     block(suit,STEEL,0,1.3,.16,.64,.45,.23);
     block(suit,CHARCOAL,-.4,1.07,.36,.6,.92,.12);
@@ -83,7 +94,9 @@ export function addUnit(scene, marks, unit) {
     const x = a.x+(b.x-a.x)*t, z = a.z+(b.z-a.z)*t;
     const show = selected || b.kind==='hero';
     const walking = x!==foot.position.x || z!==foot.position.z;
-    const changed = walking || foot.position.y===0 || show!==select.visible;
+    const loaded = Boolean(b.transport?.cargo);
+    const changed = walking || foot.position.y===0 || show!==select.visible || (parcel && parcel.visible!==loaded);
+    if (parcel) parcel.visible = loaded;
     select.visible = show;
     foot.position.set(x,3.25,z);
     select.position.copy(foot.position);

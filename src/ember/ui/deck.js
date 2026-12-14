@@ -1,4 +1,5 @@
 import {FIXED_DT} from '../core/sim-engine.js';
+import {convoyStatus} from './convoy.js';
 import {RIVAL_START_TICK} from '../core/local-rival.js';
 import {blueprintStats,findBlueprint} from '../core/blueprint-system.js';
 import {pixelFromWorld} from '../tiled-campus.js';
@@ -86,7 +87,13 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     write(get('crew-name'),count>1 ? '混编 '+count+' 队' : first?.name ?? formats[structure?.kind] ?? '未选编组');
     const duty = structure ? (structure.retrofit ? '改装中' : structure.powered ? '通电' : '断链') :
       duties[first?.orders?.[0]?.order] ?? (first?.path.length ? '行进' : '待命');
-    write(get('crew-state'),frame.meta.paused ? '暂停' : duty);
+    const convoy = convoyStatus(frame,factionId,zone,selected);
+    const slip = get('convoy-signal');
+    visible(slip,Boolean(convoy.text));
+    visible(get('order-guide'),!convoy.text);
+    write(slip.querySelector('span'),convoy.text);
+    if (slip.title!==convoy.detail) slip.title=convoy.detail;
+    write(get('crew-state'),frame.meta.paused ? '暂停' : convoy.duty || duty);
     write(get('crew-position'),first ? position(first) : '');
     const zoneName = zone.node?.name ?? zone.name;
     write(get('focus-zone'),zoneName);
@@ -94,8 +101,11 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     write(get('zone-state'),owned ? '已接管' : zone.captureProgress>0 && zone.capturingFactionId===factionId ?
       Math.floor(zone.captureProgress*100)+'%' : zone.envState==='unknown' ? '需侦察' :
       zone.ownerFactionId ? '敌方控制' : '争夺中');
-    disable(get('capture'),owned ? '已接管此处，请切换节点。' : !selected.some(id=>team[id]?.hp>0) ?
-      '请先选中在场班组。' : '', '命令当前编组前往并占领'+zoneName);
+    const dispatch = get('capture');
+    write(dispatch,convoy.assist ? '接应' : '占领');
+    disable(dispatch,owned && !convoy.assist ? '已接管此处，选中运输班组接应或切换节点。' :
+      !selected.some(id=>team[id]?.hp>0) ? '请先选中在场班组。' : '',convoy.assist ?
+      '派运输班组前往'+zoneName+'，接应重伤队员或运回封箱。' : '命令当前编组前往并占领'+zoneName);
     disable(get('retrofit'),!structure?.blueprintId ? '请先选择己方已建工事。' :
       structure.retrofit ? '改装尚未完成，请等待班组交接。' : '', '派工程班组到场改装');
     disable(get('demolish'),!structure || structure.kind==='substation' ?

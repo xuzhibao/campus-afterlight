@@ -183,6 +183,13 @@ export function projection(view,nav,factionId) {
     }
     for (const {unit,x,y} of bars) {
       if (unit.id===targetId) circle(unit,1.45,danger);
+      if (unit.transport?.phase==='escort' && unit.escortWith) {
+        ctx.fillStyle=back;
+        ctx.fillRect(x-13,y-3,11,11);
+        ctx.fillStyle=brass;
+        ctx.fillRect(x-11,y+1,7,3);
+        ctx.fillRect(x-9,y-1,3,7);
+      }
       segments(ctx,x,y,unit.hp,unit.maxHp,unit.factionId===factionId ? green : danger,back);
       if (unit.shield>0) segments(ctx,x,y-6,unit.shield,Math.max(unit.shield,unit.maxShield ?? 0),cyan,back);
     }
