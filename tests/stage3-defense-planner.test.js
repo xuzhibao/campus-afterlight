@@ -241,3 +241,17 @@ test('a later manual command overrides a same-frame request before the planning 
   assert.equal(sim.queue.size,0);
   assert.equal(sim.snapshot(iron).entities.units[guard].orders[0].targetId,'teaching-corridor');
 });
+
+test('an unqualified repair verb never orders another structure or spends on top of an existing tower',()=>{
+  const {request,sim,build}=run();
+  build(0,'turret');
+  for(const text of ['在主站修炮塔','麻烦在主站修炮塔吧','请在南门修中继桩']) {
+    const {plan}=request(text);
+    assert.equal(plan.code,'AMBIGUOUS',text);
+    assert.equal(plan.tool,undefined);
+  }
+  assert.equal(sim.queue.size,0);
+  assert.equal(sim.snapshot(iron).factions[iron].resources.scrap,140);
+  for(const text of ['在主站修建炮塔','在主站修一座炮塔'])
+    assert.equal(request(text).plan.tool.arguments.blueprintId,'turret');
+});
