@@ -64,6 +64,8 @@ test('direct mode suspends only hero route and restores it from current feet aft
   send('UNIT_ORDER',go(['a','a1'],20.5,5.5,true));
   step(e,2);
   const paths=e.snapshot().entities.units.a.path;
+  const squadEnd=e.snapshot().entities.units.a1.path.at(-1);
+  assert.ok(Math.hypot(squadEnd[0]-20.5,squadEnd[1]-5.5)>1);
   send('HERO_CONTROL',{moveVec:{x:0,z:1}});step(e,12);
   const held=e.snapshot('a');
   assert.deepEqual(held.entities.units.a.path,paths);
@@ -80,8 +82,7 @@ test('direct mode suspends only hero route and restores it from current feet aft
   const result=e.snapshot('a');
   assert.equal(result.factions.a.controlMode,'macro');
   assert.deepEqual(prev,[20.5,5.5]);
-  assert.equal(result.entities.units.a1.x,20.5);
-  assert.equal(result.entities.units.a1.z,5.5);
+  assert.deepEqual([result.entities.units.a1.x,result.entities.units.a1.z],squadEnd);
 });
 
 test('blocked direct input cannot cross a wall; malformed, dead, hostile and mixed orders do not mutate',()=>{
@@ -183,4 +184,35 @@ test('beacon allocation is host-independent, owner-only, 10-unit stepped and fro
   assert.equal(e.snapshot().beacon.cooldownTicks,1);
   allocate(map.beacon.alloc); assert.equal(e.step().results[0].ok,true);
   assert.deepEqual(e.snapshot().beacon.alloc,map.beacon.alloc);
+});
+
+test('a four-unit move keeps one precise anchor, spreads the squad and never displaces a slot through a blocked flank',()=>{
+  function play(narrow) {
+    const map=field();
+    if(narrow) for(let j=0;j<map.nav.height;j++)for(let i=11;i<34;i++) {
+      if(j!==10 || i>20) map.nav.grid[j*64+i]=2;
+    }
+    const {e,send}=match(map);
+    assert.ok(send('UNIT_ORDER',go(['a','a1','a2','a3'],20.5,10.5)).ok);
+    assert.equal(e.step().results[0].ok,true);
+    const orders=Object.values(e.snapshot('a').entities.units);
+    const ends=orders.map(u=>u.path.at(-1));
+    assert.deepEqual(ends[0],[20.5,10.5]);
+    for(const end of ends)assert.ok(tiledLineClear(map.nav,ends[0],end));
+    step(e,165);
+    const endPositions=Object.values(e.snapshot('a').entities.units).map(u=>[u.x,u.z]);
+    assert.deepEqual(endPositions,ends);
+    return new Set(ends.map(String)).size;
+  }
+  assert.equal(play(false),4);
+  assert.ok(play(true)<4);
+});
+
+test('an aim update already in transit cannot steal control after an explicit handoff',()=>{
+  const {send,e}=match();
+  send('HERO_CONTROL',enter);
+  send('HERO_CONTROL',{});
+  send('HERO_CONTROL',{aimPos:{x:7.5,z:3.5}});
+  assert.deepEqual(e.step().results.map(r=>r.ok),[true,true,false]);
+  assert.equal(e.snapshot('a').factions.a.controlMode,'macro');
 });

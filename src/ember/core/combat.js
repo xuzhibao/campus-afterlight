@@ -5,7 +5,7 @@ import { canObserve } from './fog-of-war.js';
 import { refreshPowerGraph } from './power-graph.js';
 
 export const metres = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
-export const clear = (nav,a,b,range) => metres(a,b)<=range &&
+export const clear = (nav,a,b,range) => metres(a,b)<=range+1e-10 &&
   tiledLineClear(nav,[a.x,a.z],[b.x,b.z]);
 export const bodies = state => [...Object.values(state.entities.units),...Object.values(state.entities.structures)];
 
@@ -59,6 +59,7 @@ export function damage(state,nav,source,target,spec) {
   target.orders=[];
   target.path=[];
   delete target.focusId;
+  delete target.pendingPulse;
   cancelRetrofit(state,target.id);
   if (target.kind==='hero') {
     state.factions[target.factionId].controlMode='macro';

@@ -1,15 +1,13 @@
 import { tiledFootFree, tiledLineClear, tiledSubcellRoute } from '../tiled-campus.js';
 import { refreshPowerGraph } from './power-graph.js';
 import { castHero } from './hero-skills.js';
-import { targets } from './combat.js';
+import { targets, clear as inReach, metres as distance } from './combat.js';
 import { cancelRetrofit, affordable } from './blueprint-system.js';
 import { canObserve } from './fog-of-war.js';
 
 const fail = (code,message) => ({ok:false,code,message});
 const ok = () => ({ok:true});
 const feet = ({x,z}) => [x,z];
-const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
-const inReach = (nav,a,b,r) => distance(a,b)<=r && tiledLineClear(nav,feet(a),feet(b));
 const direct = (state,u) => state.factions[u.factionId].controlMode==='hero' &&
   state.factions[u.factionId].heroEntityId===u.id;
 
@@ -62,7 +60,7 @@ export function route(nav, start, goal) {
   return result?.every((p,i)=>tiledLineClear(nav,i?result[i-1]:start,p)) ? result : null;
 }
 
-// A non-empty standard HERO_CONTROL takes the helm. An empty one explicitly
+// A move vector takes the helm. An empty HERO_CONTROL explicitly
 // hands it back. During direct movement the hero's macro queue is suspended;
 // other units keep stepping. Rejoin from current feet, never from a stale pose.
 export function controlHero(state,nav,{factionId,actorId,payload}) {
@@ -72,7 +70,7 @@ export function controlHero(state,nav,{factionId,actorId,payload}) {
   }
   const {moveVec,aimPos}=payload;
   if (!Object.keys(payload).length) {
-    if (hero.path.length) {
+    if (hero.orders[0]?.points>0) {
       const path=route(nav,feet(hero),hero.path[0]);
       if (!path) return fail('UNREACHABLE','原路线受阻，请退回通道后交接。');
       hero.path.splice(0,1,...path);
@@ -83,12 +81,17 @@ export function controlHero(state,nav,{factionId,actorId,payload}) {
     delete hero.focusId;
     return ok();
   }
+  if (!direct(state,hero) && !moveVec) return fail('NOT_DIRECT','直控频道关闭，请先接入英雄。');
   if (payload.castSlot) {
     if (!direct(state,hero)) return fail('NOT_DIRECT','战技频道关闭，请先接入直控。');
     const result=castHero(state,nav,hero,payload);
     if (!result.ok) return result;
   }
-  if (aimPos) hero.aimPos=aimPos;
+  if (aimPos) {
+    hero.aimPos=aimPos;
+    // Returning the reticle to the hero releases a direct target lock.
+    if (aimPos.x===hero.x && aimPos.z===hero.z) delete hero.focusId;
+  } else if (!direct(state,hero)) hero.aimPos={x:hero.x,z:hero.z};
   if (moveVec) {
     const length=Math.max(1,Math.hypot(moveVec.x,moveVec.z));
     hero.moveVec={x:moveVec.x/length,z:moveVec.z/length};
@@ -115,11 +118,30 @@ function targetOf(state,nav,factionId,{order,targetId}) {
   return null;
 }
 
-function retreatRoute(state,nav,factionId,start) {
+// The lead unit lands on the selected point. A half-cell wing contracts
+// beside walls; no follower receives a slot on the other side of a shell.
+const formation=[[0,0],[-1,0],[1,0],[0,1],[0,-1]];
+function station(nav,target,slot) {
+  // Catch a moving leader first; spread out when the leader halts.
+  if (!slot || target.moveVec?.x || target.moveVec?.z) return target;
+  const [dx,dz]=formation[slot%formation.length];
+  for (const spacing of [3.2,1.6]) {
+    const point={x:target.x+dx*spacing,z:target.z+dz*spacing};
+    if (tiledFootFree(nav,point.x,point.z) && tiledLineClear(nav,feet(target),feet(point))) return point;
+  }
+  return target;
+}
+function approach(nav,start,target,slot) {
+  const point=station(nav,target,slot);
+  const path=route(nav,start,feet(point));
+  return !path && point!==target ? route(nav,start,feet(target)) : path;
+}
+
+function retreatRoute(state,nav,factionId,start,slot) {
   const roots=state.map.powerGraph.nodes.filter(n=>n.factionId===factionId && n.connected && n.root);
   const origin={x:start[0],z:start[1]};
   for (const n of roots.sort((a,b)=>distance(origin,a)-distance(origin,b))) {
-    const path=route(nav,start,feet(n));
+    const path=approach(nav,start,n,slot);
     if(path) return path;
   }
   return null;
@@ -151,15 +173,16 @@ export function orderUnits(state,nav,{factionId,payload}) {
     }
     const append=queue&&u.orders.length>0;
     const start=append&&u.path.length?u.path.at(-1):feet(u);
-    const path=order==='retreat' ? retreatRoute(state,nav,factionId,start) : route(nav,start,feet(target));
+    const slot=order==='repair'||(order==='attack_move' && targetId)?0:plans.length;
+    const path=order==='retreat' ? retreatRoute(state,nav,factionId,start,slot) : approach(nav,start,target,slot);
     if(!path) return fail('UNREACHABLE','落点被封锁，请改选可通行区域。');
-    plans.push({u,path,append});
+    plans.push({u,path,append,slot});
   }
-  for(const {u,path,append} of plans) {
+  for(const {u,path,append,slot} of plans) {
     if (u.kind==='engineer') cancelRetrofit(state,u.id);
     if (!append) { u.orders=[]; u.path=[]; }
     u.path.push(...path);
-    u.orders.push({order,points:path.length,...(targetId?{targetId}:{})});
+    u.orders.push({order,points:path.length,slot,...(targetId?{targetId}:{})});
   }
   return ok();
 }
@@ -232,8 +255,8 @@ function stepJob(state,nav,u,dt) {
   const target=targetOf(state,nav,u.factionId,job);
   if(!target) { resume(nav,u); return true; }
   if(job.order==='capture') {
-    if (target.ownerFactionId===u.factionId) resume(nav,u);
-    return inReach(nav,u,target,target.captureRadius);
+    if (target.ownerFactionId===u.factionId) {resume(nav,u);return true;}
+    return !job.points || (!job.slot && inReach(nav,u,target,target.captureRadius));
   }
   if(job.order==='repair') {
     if (!inReach(nav,u,target,u.repairRange)) return false;
@@ -249,13 +272,14 @@ function stepJob(state,nav,u,dt) {
     return true;
   }
   const follow=job.order==='follow';
-  if (inReach(nav,u,target,follow?2:u.range)) {
+  const destination=follow ? station(nav,target,job.slot) : target;
+  if (inReach(nav,u,destination,follow?(job.slot?1:2):u.range)) {
     if(follow && u.orders.length>1) resume(nav,u);
     return true;
   }
   const endpoint=u.path[job.points-1];
-  if (!endpoint || Math.hypot(target.x-endpoint[0],target.z-endpoint[1])>1) {
-    const path=route(nav,feet(u),feet(target));
+  if (!endpoint || Math.hypot(destination.x-endpoint[0],destination.z-endpoint[1])>1) {
+    const path=approach(nav,feet(u),target,job.slot);
     if (!path) {resume(nav,u);return true;}
     u.path.splice(0,job.points,...path);
     job.points=path.length;

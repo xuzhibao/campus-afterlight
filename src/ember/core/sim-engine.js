@@ -4,6 +4,7 @@ import { refreshPowerGraph, tickPower } from './power-graph.js';
 import { beginCombatTick, tickCombat } from './combat.js';
 import { findBlueprint, tickBlueprints } from './blueprint-system.js';
 import { updateEvents } from './campaign-events.js';
+import { tickBursts } from './hero-skills.js';
 import { tickOrders } from './unit-orders.js';
 import { updateFog, factionView } from './fog-of-war.js';
 
@@ -36,6 +37,7 @@ export class SimEngine {
     const results=resolveCommands(state,this.#nav,()=>{
       if(state.beacon.cooldownTicks>0) state.beacon.cooldownTicks--;
       beginCombatTick(state,this.#nav,dt);
+      tickBursts(state,this.#nav);
     });
     if(!state.meta.paused) {
       state.meta.tick++;

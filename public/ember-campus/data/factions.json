@@ -35,7 +35,7 @@
             "Q":{"id":"strike","name":"高频点射","range":16,"damage":35,"cost":12,"cooldownTicks":35},
             "E":{"id":"guard","name":"长音护盾","radius":9,"shield":45,"cost":25,"cooldownTicks":160},
             "R":{"id":"resonance","name":"频谱共振","range":18,"radius":6,"damage":35,"durationTicks":40,"exposeTicks":80,"bounceRate":1.2,"maxBounces":3,
-              "presetRates":{"bass":{"damage":1},"high":{"damage":0.8,"slow":1.25},"sustain":{"damage":0.65,"shield":25}},
+              "presetRates":{"bass":{"damage":1},"high":{"damage":0.8,"slow":1.25,"echoTicks":4},"sustain":{"damage":0.65,"shield":25}},
               "cost":50,"cooldownTicks":400},
             "Shift":{"id":"dash","name":"滑步","range":6,"cost":15,"cooldownTicks":60}
           }

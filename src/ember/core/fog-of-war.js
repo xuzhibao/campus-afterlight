@@ -28,7 +28,7 @@ function canSee(nav, grid, observers, {x,z}) {
   const j = Math.floor((z-nav.origin[1])/nav.cell);
   if (i<0 || i>=nav.width || j<0 || j>=nav.height || grid[j*nav.width+i] !== VISIBLE) return false;
   return observers.some(({at,radius}) =>
-    Math.hypot(at[0]-x,at[1]-z) <= radius && tiledLineClear(nav,at,[x,z]));
+    Math.hypot(at[0]-x,at[1]-z) <= radius+1e-10 && tiledLineClear(nav,at,[x,z]));
 }
 
 export function canObserve(state,nav,id,entity) {
@@ -49,7 +49,7 @@ function illuminate(grid, nav, {at,radius}) {
   for (let j=top; j<=bottom; j++) {
     for(let i=left; i<=right; i++) {
       const point = [x+(i+.5)*cell,z+(j+.5)*cell];
-      if (Math.hypot(at[0]-point[0],at[1]-point[1]) <= radius && tiledLineClear(nav,at,point)) {
+      if (Math.hypot(at[0]-point[0],at[1]-point[1]) <= radius+1e-10 && tiledLineClear(nav,at,point)) {
         grid[j*width+i] = VISIBLE;
       }
     }

@@ -77,18 +77,39 @@ function resonance(state,nav,hero,skill,aim,audio) {
   if(!path || !canObserve(state,nav,hero.factionId,aim)) return outOfRange();
   const modulation=skill.presetRates[audio?.band??'bass'];
   const amplitude=audio ? .75+.2*audio.rms+(audio.beat ? .05 : 0) : 1;
-  const strength=skill.damage*skill.bounceRate**(path.length-1)*modulation.damage*amplitude;
+  const strength=skill.damage*skill.bounceRate**(path.length-1)*modulation.damage*amplitude/(modulation.echoTicks?2:1);
+  const slowTicks=Math.round(skill.durationTicks*(modulation.slow??1));
   for(const [i,source] of path.entries()) {
     trace(state,'sonic_wave',hero.factionId,source,path[i+1]??aim,path[i+1]?0:skill.radius,12);
   }
-  for(const enemy of targets(state,nav,hero.factionId,aim,skill.radius)) {
-    damage(state,nav,hero,enemy,{kind:'sonic',delivery:'ring',damage:strength});
-    if (enemy.hp>0 && Object.hasOwn(state.entities.units,enemy.id)) {
-      enemy.slowTicks=Math.round(skill.durationTicks*(modulation.slow??1));
-    }
+  hitPulse(state,nav,hero,aim,skill.radius,strength,slowTicks);
+  if (modulation.echoTicks) {
+    hero.pendingPulse={remainingTicks:modulation.echoTicks,aim,strength,slowTicks};
   }
   if (modulation.shield) guard(state,nav,hero,{radius:skill.radius,shield:modulation.shield});
   hero.exposeTicks=skill.exposeTicks;
+}
+
+function hitPulse(state,nav,hero,aim,radius,strength,slowTicks) {
+  for(const enemy of targets(state,nav,hero.factionId,aim,radius)) {
+    damage(state,nav,hero,enemy,{kind:'sonic',delivery:'ring',damage:strength});
+    if (enemy.hp>0 && Object.hasOwn(state.entities.units,enemy.id)) enemy.slowTicks=slowTicks;
+  }
+}
+
+// The second high-band pulse spends half of the same shot budget. Losing
+// the transmitter, a required relay or sight breaks the remaining burst.
+export function tickBursts(state,nav) {
+  for (const hero of Object.values(state.entities.units)) {
+    const pulse=hero.pendingPulse;
+    if (!pulse || --pulse.remainingTicks>0) continue;
+    delete hero.pendingPulse;
+    const {aim,strength,slowTicks}=pulse, skill=hero.skills.R;
+    const path=pulseRoute(state,nav,hero,skill,aim);
+    if(!path || !canObserve(state,nav,hero.factionId,aim)) continue;
+    trace(state,'sonic_wave',hero.factionId,path.at(-1),aim,skill.radius,8);
+    hitPulse(state,nav,hero,aim,skill.radius,strength,slowTicks);
+  }
 }
 
 const casts={strike,guard,dash,overdrive,resonance};

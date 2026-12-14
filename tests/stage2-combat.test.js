@@ -179,3 +179,40 @@ test('changing delivery on a live powered turret changes hit count; sound trigge
     }
   }
 });
+
+test('high and sustain presets change the timed combat result without exceeding the legal pulse budget',()=>{
+  function run(band) {
+    const {send,step,view,hero}=play(arena());
+    send({...resonance,audioMod:{rms:1,beat:true,band}});
+    assert.equal(step()[0].ok,true);
+    const first=100-view(I).entities.units[I].shield;
+    step(3);
+    assert.equal(100-view(I).entities.units[I].shield,first);
+    step();
+    const last=100-view(I).entities.units[I].shield;
+    assert.equal(hero().cooldowns.R,396);
+    assert.equal(view(I).entities.units[F].pendingPulse,undefined);
+    return {first,last,shield:hero().shield};
+  }
+  const bass=run('bass'), echo=run('high'), sustained=run('sustain');
+  assert.equal(bass.first,bass.last);
+  assert.ok(echo.first<echo.last && echo.last<=bass.last);
+  assert.ok(sustained.shield>echo.shield && sustained.last<bass.last);
+});
+
+test('drawing the reticle back to the hero releases direct focus without cancelling movement or switching modes',()=>{
+  const a=arena(I);
+  Object.assign(a.map.units[F],{x:12.5,shield:0});
+  const {hero,send,step,view}=play(a);
+  send({order:'attack_move',unitIds:[I],targetId:F},I,'UNIT_ORDER');
+  assert.ok(step()[0].ok);
+  const first=view(F).entities.units[F].hp;
+  assert.equal(hero().focusId,F);
+  send({moveVec:{x:0,z:1}});
+  send({aimPos:{x:hero().x,z:hero().z}});
+  step(hero().attackTicks+1);
+  assert.equal(hero().focusId,undefined);
+  assert.equal(view().factions[I].controlMode,'hero');
+  assert.ok(hero().z>10.5);
+  assert.equal(view(F).entities.units[F].hp,first);
+});
