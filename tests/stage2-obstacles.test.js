@@ -192,3 +192,96 @@ test('two seats on opposite sides see the near face but not each other; stable s
   }
   assert.deepEqual(race(false),race(true));
 });
+
+test('a hidden clearance does not update a shrouded sighting or provide a blind route/build/demolition oracle',()=>{
+  function trial(removed) {
+    const {map,view,worker,move,station,clear,send,step}=field(iron);
+    const obstacle=map.barriers[block];
+    const blind=previewBuild(view(),iron,'relay',obstacle,map.nav);
+    send('BUILD_BLUEPRINT',{blueprintId:'relay',rotation:0,pos:obstacle});
+    assert.equal(step().results[0].code,blind.code);
+    station(south);
+    station(map.units[engineer(iron)]);
+    station(north,band);
+    const before=view().map.barriers[block];
+    assert.ok(before.lastSeenTick<view().meta.tick);
+    assert.equal(view().factions[iron].barrierMemory,undefined);
+    if (removed) clear(band);
+    step(60);
+    const after=view();
+    assert.deepEqual(after.map.barriers[block],before);
+    assert.equal(after.factions[iron].fogGrid[38*88+33],1);
+    assert.equal(after.entities.units[engineer(band)],undefined);
+    clear();
+    move(obstacle);
+    send('BUILD_BLUEPRINT',{blueprintId:'relay',rotation:0,pos:obstacle});
+    const probes=step().results;
+    assert.deepEqual(probes.map(r=>r.code),['NO_TARGET','UNREACHABLE','BLOCKED']);
+    assert.deepEqual(worker().path,[]);
+    station(south);
+    assert.equal(Boolean(view().map.barriers[block]),!removed);
+    return {after,probes};
+  }
+  assert.deepEqual(trial(false),trial(true));
+});
+
+test('opening the lane reconnects the actual grid on the completion tick; blueprint work and surveying share one crew',()=>{
+  const scenario=structuredClone(config);
+  const owned=scenario.mvp.powerNodes.filter(n=>n.factionId===iron);
+  const generator=owned.find(n=>n.root), relay=owned.find(n=>!n.root);
+  generator.pixel=[1072,1200];
+  relay.pixel=[1072,1264];
+  const {map,view,station,worker,clear,send,step,ledger}=field(iron,scenario);
+  station(south);
+  const line=()=>view().map.powerGraph.edges.find(e=>e.from===generator.id && e.to===relay.id);
+  const modify=(moduleId='chain')=>send('MODIFY_BLUEPRINT_SLOT',{blueprintId:'relay',slot:'delivery',moduleId,
+    targetStructureId:relay.id});
+  assert.equal(line(),undefined);
+  assert.equal(view().entities.structures[relay.id].powered,false);
+  assert.equal(ledger().powerUsed,0);
+  modify();
+  clear();
+  assert.deepEqual(step().results.map(r=>r.code??r.ok),[true,'ENGINEER_BUSY']);
+  assert.equal(worker().clearance,undefined);
+  step(79);
+  clear();
+  modify('direct');
+  assert.deepEqual(step().results.map(r=>r.code??r.ok),[true,'NO_ENGINEER']);
+  step(58);
+  assert.equal(line(),undefined);
+  assert.equal(ledger().powerUsed,0);
+  const before=ledger().scrap;
+  step();
+  assert.ok(line());
+  assert.equal(view().entities.structures[relay.id].powered,true);
+  assert.equal(ledger().powerUsed,10);
+  assert.equal(ledger().scrap-before,12);
+  const site=map.barriers[block];
+  const quote=previewBuild(view(),iron,'relay',site,map.nav);
+  assert.ok(quote.ok,quote.message);
+  send('BUILD_BLUEPRINT',{blueprintId:'relay',rotation:0,pos:site});
+  const [built]=step().results;
+  assert.ok(built.ok);
+  assert.deepEqual(built.spent,quote.cost);
+  send('DEMOLISH_STRUCTURE',{structureId:built.structureId},iron,iron+'-hero');
+  const [removed]=step().results;
+  assert.equal(removed.refund,quote.cost.scrap*.75);
+  assert.equal(ledger().scrap,before+12-quote.cost.scrap*.25);
+});
+
+test('unscouted barrier and fringe reveal no obstruction via a blueprint quote; the surveyed wall stays blocked',()=>{
+  for(const seat of [iron,band]) {
+    const {map,view,ledger,send,step}=field(seat);
+    for(const [px,code] of [[1072,'NO_SIGHT'],[1055,'NO_SIGHT'],[1040,'NO_SIGHT'],[1089,'BLOCKED'],[1104,'BLOCKED']]) {
+      const pos=point(px,1232);
+      const quote=previewBuild(view(),seat,'relay',pos,map.nav);
+      send('BUILD_BLUEPRINT',{blueprintId:'relay',pos,rotation:0});
+      const receipt=step().results[0];
+      assert.equal(receipt.code,code);
+      assert.equal(receipt.message,quote.message);
+      assert.equal(receipt.code,quote.code);
+      assert.deepEqual(view().map.barriers,{});
+      assert.equal(ledger().scrap,180);
+    }
+  }
+});

@@ -10,7 +10,13 @@ export function navigationFor(baseNav,barriers) {
     if (grid===baseNav.grid) grid=grid.slice();
     grid[index]=BLOCKED;
   }
-  return grid===baseNav.grid ? baseNav : {...baseNav,grid};
+  return grid===baseNav.grid ? baseNav : {...baseNav,grid,survey:baseNav.survey??baseNav};
+}
+
+// Both the field projection and the authoritative quote see exactly these
+// surveyed contacts. A hidden change cannot be queried through a build quote.
+export function observedBarriers(memory) {
+  return Object.fromEntries(Object.entries(memory).filter(([,b])=>b.lastSeenTick>=0));
 }
 
 // A closed cell cannot be sighted through its centre. Look at the exposed

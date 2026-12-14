@@ -1,5 +1,5 @@
 import { tiledLineClear } from '../tiled-campus.js';
-import { seesFace, cancelClearance } from './obstacles.js';
+import { seesFace, cancelClearance, observedBarriers } from './obstacles.js';
 
 export const UNEXPLORED = 0, SHROUD = 1, VISIBLE = 2;
 export const sightRadius = (source, structure = false) => structure
@@ -123,7 +123,7 @@ export function factionView(state, nav, id) {
     (canSee(nav,faction.fogGrid,observers,e) && canSee(nav,faction.fogGrid,observers,e.from)));
   const {commands,...meta} = state.meta;
   const {barrierMemory,...side}=faction;
-  const barriers=Object.fromEntries(Object.entries(barrierMemory).filter(([,b])=>b.lastSeenTick>=0));
+  const barriers=observedBarriers(barrierMemory);
   return {...state, meta, campaign, factions:{[id]:side}, map:{...state.map,zones,barriers,powerGraph:{nodes,edges}},
     entities:{...state.entities,units,structures,effects}};
 }

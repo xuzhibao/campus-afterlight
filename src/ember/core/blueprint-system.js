@@ -1,6 +1,6 @@
 import catalog from '../../../public/ember-campus/data/blueprints.json' with {type:'json'};
 import { immutable } from './world-state.js';
-import { navigationFor } from './obstacles.js';
+import { navigationFor, observedBarriers } from './obstacles.js';
 import { LINK_RANGE, linkable, refreshPowerGraph } from './power-graph.js';
 import { canObserve } from './fog-of-war.js';
 import { tiledFootFree, tiledLineClear } from '../tiled-campus.js';
@@ -101,7 +101,8 @@ export function previewBuild(state,factionId,blueprintId,pos,nav,engineerId) {
   const cost = {scrap:stats.scrapCost,emberCore:stats.emberCoreCost};
   const shortage = affordable(state,factionId,cost);
   if (shortage) return shortage;
-  nav=navigationFor(nav,faction.barrierMemory ?? state.map.barriers);
+  const surveyed=faction.barrierMemory ? observedBarriers(faction.barrierMemory) : state.map.barriers;
+  nav=navigationFor(nav.survey??nav,surveyed);
   const {x,z} = pos, half = stats.footprint/2;
   if (!tiledFootFree(nav,x,z) || ![-half,half].every(dx=>[-half,half].every(dz=>
       tiledFootFree(nav,x+dx,z+dz) && tiledLineClear(nav,[x,z],[x+dx,z+dz])))) {
