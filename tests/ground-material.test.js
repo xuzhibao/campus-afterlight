@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {groundTexel,groundTriangle,groundSurfaceName,prepareGroundMaterial} from '../src/ember/ground-material.js';
-import {bindThreeGroundMaterial} from '../src/ember/renderer.js';
+import {bindThreeGroundMaterial} from '../src/ember/render/ground-material.js';
 
 const square={format:'ember-local-ground-material/v1',mapRevision:'R277',cropPx:[50,80,52,82],worldXZ:[-12,40,-8,46]};
 const samples=new Uint8Array([32,81,45,255,64,86,42,0,128,89,39,255,243,63,55,255]);

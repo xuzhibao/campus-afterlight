@@ -6,21 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "build:campus-play": "vite build --mode campus-play",
-    "preview:campus-play": "vite preview --mode campus-play --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/*.test.js",
-    "audit:economy": "node scripts/audit-economy.mjs",
-    "audit:campaign": "node scripts/audit-campaign.mjs",
-    "audit:research": "node scripts/audit-research.mjs",
-    "audit:community": "node scripts/audit-community.mjs",
-    "audit:plans": "node scripts/audit-plans.mjs",
-    "audit:readiness": "node scripts/audit-readiness.mjs",
-    "audit:combat": "node scripts/audit-enemy-traits.mjs",
-    "audit:market": "node scripts/audit-market.mjs",
-    "audit:carry": "node scripts/audit-carry.mjs",
-    "audit:schedule": "node scripts/audit-schedule.mjs",
-    "audit:tasks": "node scripts/audit-task-routes.mjs"
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "three": "0.180.0"

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {EAST_BANK_BANDS} from '../src/ember/tiled-east-bank-mask.js';
-import {resolveGroundPick} from '../src/ember/world-ground-pick.js';
+const EAST_BANK_BANDS=[[2752,96,2816,2073],[2756,2073,2816,2088],[2752,2088,2816,2426],[2755,2426,2816,2436],[2752,2436,2816,2752]];
+import {createGroundPicker} from '../src/ember/render/ground-pick.js';
+const {pickMasks}=JSON.parse(readFileSync(new URL('../public/ember-campus/data/maps/r277_south.mesh.json',import.meta.url)));
+const resolveGroundPick=createGroundPicker(pickMasks);
 import {TILED_BOUNDS,worldFromPixel} from '../src/ember/tiled-campus.js';
 import {CameraRig} from '../src/ember/camera-rig.js';
 

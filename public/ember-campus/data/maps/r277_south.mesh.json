@@ -1,0 +1,2350 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "4ca484c60a0a956a9aac07e7c5c2f8a82f3de976",
+  "assetRoot": "../../tiled-r277/",
+  "buffer": "r277_south.mesh.bin",
+  "byteLength": 48041024,
+  "sha256": "409cb6da98fe02d7961ef4a48ce7914b45c4fda3bf00c6f775d482c86368d7bb",
+  "triangles": 525378,
+  "volumeCount": 33,
+  "sourceSpriteCount": 668,
+  "materials": {
+    "ground": 1,
+    "stone": 2,
+    "glass": 3,
+    "metal": 4,
+    "wood": 5,
+    "leaf": 6,
+    "linen": 7
+  },
+  "sun": [
+    -0.6449464716641857,
+    0.7539374257903814,
+    0.12498962629150885
+  ],
+  "sources": {
+    "art/building-materials.png": "8806123b8b01814ba5ec47f6e97bc02931aea0e7802e025de6b0585eaffec940",
+    "art/ground-oblique.png": "5c06dcfcb54c8bf9ab255da3834831aef1faa9b511a6345c2512e30f9dba58a8",
+    "art/look/east-dorm-twin-canopy.png": "754d91d1a8df5e99e32134615129d3cb2ccccdcdda3a526df5f2cadd2b9dff3f",
+    "art/look/ground-material-cafeteria.png": "8c9e5f78bb6335d42ef01b5884d4dc0c9947e2043b01d461d76f9a8d513a9c28",
+    "art/look/ground-material-east.png": "bb144f48593327e91dc68455532c9798f4ad9ee78fa4ef067f677f66c0e7ca0e",
+    "art/look/ground-materials.json": "ff84505ee47c985bcee308c9a8540c46831753312768fdac83e4e5a8697831ed",
+    "art/look/r277-dorm-crosscourts.png": "62246794c928c1ac710ea444cb734f72fd5517afaa06330ec546e6fb41c4c6df",
+    "art/look/r277-dorm-promenade.png": "4d22be3ede0a108300e900f60673fba3e31a6bd4243d0876504ba6947d32d5ea",
+    "art/look/r277-east-cabinet-ground.png": "9605f16629c11d4c8d285d81458579dbf9c06bd5496da383788ab3128fbf0de3",
+    "art/look/r277-weathering.json": "aff916a7b6929a134dc259601cfbb099e2624d5499de61141f07571020bccb6f",
+    "art/look/r277-weathering.png": "b9fc08b690583fcdb5680770ffe8ae522f78462ebdefc4276afbbfaf0aebd44b",
+    "art/look/r277-west-stand-a.png": "e0a90572be97b52bffe17b8c544c6884d8ae2b6220d40a83589f8db696b931b8",
+    "art/look/r277-west-stand-b.png": "3c199a9bbebded64409c1164c8384287e8c7f52139de04572fbf43d7f1e84d28",
+    "art/look/south-verge.png": "a8aed45cdb27eb6b3046e2e0f9d35e48868cf92eaa19b7079dc2272d7d9a01a6",
+    "art/look/west-duty-floor.png": "93a4142a25efce6ba5925ca5f416072d7fb02ad09434c8490086f0441cd64dc7",
+    "art/north-reference.png": "5a047d0f11820743cdf871b48357d2b536c4e3ac6313c0e4ac1ad5b3c2b806a7",
+    "art/sprites/page-00.png": "5ed45eaf5ba8853fe5c9bdf7c9c8d289279e9ef3d0ceeacf777e48d522dd15eb",
+    "art/sprites/page-01.png": "54bd4a7926785764d0d31f958da8bdac9bb1baeb6ed5c1057aa6ae6f16647ce9",
+    "art/unraised-architecture.png": "7941408bb57977fd5c93d1e68613eea5e0ff5cb987dbc71954bb0b794f4a6193",
+    "buildings.json": "6ddddb1c91eb44741a3fb8d51d7bfebe6c2d626d69f4a1e37002519c20203cb7",
+    "game-bindings.json": "4d7a11282bd0da11ccc5e4513e0a07ac89da3849bc045beeffded18b80b711e1",
+    "r277-world.json": "fd3169f07b3f6297e41f499eb856bbd97bcad63862a7cc3d73cda7f4af4c2bdc",
+    "sprites.json": "fcfe05e1d800224801e6de2c82d2325a6238e73f95562b5c6b6d1eb636ec0671"
+  },
+  "groups": [
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 0,
+        "length": 124092
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 496368,
+        "length": 124092
+      },
+      "weather": {
+        "type": "Float32Array",
+        "offset": 992736,
+        "length": 165456
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 1654560,
+        "length": 41364
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 1820016,
+        "length": 124092
+      },
+      "name": "r277-rebuilt-depth",
+      "tiledView": "angled",
+      "tiledMaterial": 2,
+      "tiledStructure": false,
+      "tiledCoverRuns": [
+        [
+          0,
+          40968,
+          1
+        ],
+        [
+          40968,
+          72,
+          0
+        ],
+        [
+          41040,
+          324,
+          1
+        ]
+      ]
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 2316384,
+        "length": 123552
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 2810592,
+        "length": 123552
+      },
+      "weather": {
+        "type": "Float32Array",
+        "offset": 3304800,
+        "length": 164736
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 3963744,
+        "length": 41184
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 4128480,
+        "length": 123552
+      },
+      "name": "r277-rebuilt-depth",
+      "tiledView": "angled",
+      "tiledMaterial": 4,
+      "tiledStructure": false,
+      "tiledCoverRuns": [
+        [
+          0,
+          36504,
+          1
+        ],
+        [
+          36504,
+          3816,
+          0
+        ],
+        [
+          40320,
+          864,
+          1
+        ]
+      ]
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 4622688,
+        "length": 24948
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 4722480,
+        "length": 24948
+      },
+      "weather": {
+        "type": "Float32Array",
+        "offset": 4822272,
+        "length": 33264
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 4955328,
+        "length": 8316
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 4988592,
+        "length": 24948
+      },
+      "name": "r277-rebuilt-depth",
+      "tiledView": "angled",
+      "tiledMaterial": 3,
+      "tiledStructure": false,
+      "tiledCoverRuns": [
+        [
+          0,
+          7956,
+          1
+        ],
+        [
+          7956,
+          216,
+          0
+        ],
+        [
+          8172,
+          144,
+          1
+        ]
+      ]
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 5088384,
+        "length": 108
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 5088816,
+        "length": 108
+      },
+      "weather": {
+        "type": "Float32Array",
+        "offset": 5089248,
+        "length": 144
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 5089824,
+        "length": 36
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 5089968,
+        "length": 108
+      },
+      "name": "r277-rebuilt-depth",
+      "tiledView": "angled",
+      "tiledMaterial": 5,
+      "tiledStructure": true
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 5090400,
+        "length": 864
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 5093856,
+        "length": 864
+      },
+      "weather": {
+        "type": "Float32Array",
+        "offset": 5097312,
+        "length": 1152
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 5101920,
+        "length": 288
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 5103072,
+        "length": 864
+      },
+      "name": "r277-rebuilt-depth",
+      "tiledView": "angled",
+      "tiledMaterial": 7,
+      "tiledStructure": false
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 5106528,
+        "length": 3780
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 5121648,
+        "length": 3780
+      },
+      "weather": {
+        "type": "Float32Array",
+        "offset": 5136768,
+        "length": 5040
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 5156928,
+        "length": 1260
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 5161968,
+        "length": 3780
+      },
+      "name": "r277-circuit-light",
+      "tiledView": "angled",
+      "tiledMaterial": 3,
+      "tiledSignal": "east-distribution",
+      "tiledStructure": false
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 5177088,
+        "length": 70872
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 5460576,
+        "length": 70872
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 5744064,
+        "length": 47248
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 5933056,
+        "length": 28596
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/ground-oblique.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": false,
+      "tiledMaterial": 1,
+      "tiledStructure": false
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 6047440,
+        "length": 12
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 6047488,
+        "length": 12
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 6047536,
+        "length": 8
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 6047568,
+        "length": 6
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/north-reference.png",
+      "tiledView": "north",
+      "tiledTextureMode": 1,
+      "tiledCastShadow": false,
+      "tiledMaterial": 0,
+      "tiledStructure": false
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 6047592,
+        "length": 12
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 6047640,
+        "length": 12
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 6047688,
+        "length": 8
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 6047720,
+        "length": 6
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/unraised-architecture.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": false,
+      "tiledMaterial": 1,
+      "tiledStructure": false
+    },
+    {
+      "name": "r277-north-teaching-2",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 6047744,
+        "length": 134346
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 6585128,
+        "length": 134346
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 7122512,
+        "length": 89564
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 7480768,
+        "length": 67074
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/north-reference.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 2,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-north-teaching-3",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 7749064,
+        "length": 38490
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 7903024,
+        "length": 38490
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 8056984,
+        "length": 25660
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 8159624,
+        "length": 19236
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/north-reference.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 3,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-north-teaching-4",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 8236568,
+        "length": 336390
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 9582128,
+        "length": 336390
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 10927688,
+        "length": 224260
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 11824728,
+        "length": 169686
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/north-reference.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 4,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 12503472,
+        "length": 60
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 12503712,
+        "length": 60
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 12503952,
+        "length": 40
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 12504112,
+        "length": 30
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/building-materials.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": true,
+      "tiledMaterial": 4,
+      "tiledStructure": true
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 12504232,
+        "length": 12
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 12504280,
+        "length": 12
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 12504328,
+        "length": 8
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 12504360,
+        "length": 6
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/building-materials.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": true,
+      "tiledMaterial": 2,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-stand-a-concourse",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 12504384,
+        "length": 12
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 12504432,
+        "length": 12
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 12504480,
+        "length": 8
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 12504512,
+        "length": 6
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/look/r277-west-stand-a.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 1,
+      "tiledCastShadow": false,
+      "tiledStructure": false
+    },
+    {
+      "name": "r277-west-stand-a-structure",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 12504536,
+        "length": 18336
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 12577880,
+        "length": 18336
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 12651224,
+        "length": 12224
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 12700120,
+        "length": 9276
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/look/r277-west-stand-a.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 2,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-stand-a-structure",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 12737224,
+        "length": 82206
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 13066048,
+        "length": 82206
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 13394872,
+        "length": 54804
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 13614088,
+        "length": 42420
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/look/r277-west-stand-a.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 4,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-stand-a-structure",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 13783768,
+        "length": 168
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 13784440,
+        "length": 168
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 13785112,
+        "length": 112
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 13785560,
+        "length": 96
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/look/r277-west-stand-a.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 3,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-stand-a-structure",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 13785944,
+        "length": 384
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 13787480,
+        "length": 384
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 13789016,
+        "length": 256
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 13790040,
+        "length": 192
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/look/r277-west-stand-a.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 5,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-stand-b-concourse",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 13790808,
+        "length": 12
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 13790856,
+        "length": 12
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 13790904,
+        "length": 8
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 13790936,
+        "length": 6
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/look/r277-west-stand-b.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 1,
+      "tiledCastShadow": false,
+      "tiledStructure": false
+    },
+    {
+      "name": "r277-west-stand-b-structure",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 13790960,
+        "length": 18792
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 13866128,
+        "length": 18792
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 13941296,
+        "length": 12528
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 13991408,
+        "length": 9492
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/look/r277-west-stand-b.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 2,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-stand-b-structure",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 14029376,
+        "length": 60624
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 14271872,
+        "length": 60624
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 14514368,
+        "length": 40416
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 14676032,
+        "length": 31068
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/look/r277-west-stand-b.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 4,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-stand-b-structure",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 14800304,
+        "length": 5976
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 14824208,
+        "length": 5976
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 14848112,
+        "length": 3984
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 14864048,
+        "length": 3312
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/look/r277-west-stand-b.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 5,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 14877296,
+        "length": 12
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 14877344,
+        "length": 12
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 14877392,
+        "length": 8
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 14877424,
+        "length": 6
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/look/west-duty-floor.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": false,
+      "tiledMaterial": 1,
+      "tiledStructure": false
+    },
+    {
+      "name": "r277-masonry-print",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 14877448,
+        "length": 36
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 14877592,
+        "length": 36
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 14877736,
+        "length": 24
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 14877832,
+        "length": 18
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/sprites/page-01.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 1,
+      "tiledCastShadow": false,
+      "tiledStructure": false
+    },
+    {
+      "name": "r277-gallery-windfall",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 14877904,
+        "length": 7722
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 14908792,
+        "length": 7722
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 14939680,
+        "length": 5148
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 14960272,
+        "length": 2574
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 14970568,
+        "length": 7722
+      },
+      "tiledView": "angled",
+      "tiledAsset": "art/sprites/page-00.png",
+      "tiledTextureMode": 3,
+      "tiledMaterial": 5,
+      "tiledCastShadow": true,
+      "tiledStructure": false
+    },
+    {
+      "name": "r277-east-exhibit-578-4",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15001456,
+        "length": 17154
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15070072,
+        "length": 17154
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15138688,
+        "length": 11436
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15184432,
+        "length": 8832
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/sprites/page-00.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 4,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-east-exhibit-578-5",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15219760,
+        "length": 4761
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15238804,
+        "length": 4761
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15257848,
+        "length": 3174
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15270544,
+        "length": 2403
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/sprites/page-00.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 5,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-gallery-banner-705-7",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15280156,
+        "length": 8856
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15315580,
+        "length": 8856
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15351004,
+        "length": 5904
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15374620,
+        "length": 3348
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/north-reference.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 7,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-gallery-banner-705-7-reverse",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15388012,
+        "length": 6480
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15413932,
+        "length": 6480
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15439852,
+        "length": 4320
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15457132,
+        "length": 2160
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/sprites/page-00.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 7,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-gallery-crowns",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15465772,
+        "length": 15408
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15527404,
+        "length": 15408
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15589036,
+        "length": 10272
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15630124,
+        "length": 5136
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 15650668,
+        "length": 15408
+      },
+      "tiledView": "angled",
+      "tiledAsset": "art/sprites/page-00.png",
+      "tiledTextureMode": 3,
+      "tiledMaterial": 6,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-gallery-crowns",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15712300,
+        "length": 4320
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15729580,
+        "length": 4320
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15746860,
+        "length": 2880
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15758380,
+        "length": 1440
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 15764140,
+        "length": 4320
+      },
+      "tiledView": "angled",
+      "tiledAsset": "art/sprites/page-01.png",
+      "tiledTextureMode": 3,
+      "tiledMaterial": 6,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-gallery-stems",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15781420,
+        "length": 1404
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15787036,
+        "length": 1404
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15792652,
+        "length": 936
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15796396,
+        "length": 720
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/sprites/page-01.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 5,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15799276,
+        "length": 3684
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15814012,
+        "length": 3684
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15828748,
+        "length": 2456
+      },
+      "billboard": {
+        "type": "Float32Array",
+        "offset": 15838572,
+        "length": 1228
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15843484,
+        "length": 1842
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/sprites/page-00.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": false,
+      "tiledMaterial": 6,
+      "tiledStructure": false
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15850852,
+        "length": 1632
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15857380,
+        "length": 1632
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15863908,
+        "length": 1088
+      },
+      "billboard": {
+        "type": "Float32Array",
+        "offset": 15868260,
+        "length": 544
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15870436,
+        "length": 816
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/sprites/page-01.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": false,
+      "tiledMaterial": 6,
+      "tiledStructure": false
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15873700,
+        "length": 24
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15873796,
+        "length": 24
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15873892,
+        "length": 16
+      },
+      "billboard": {
+        "type": "Float32Array",
+        "offset": 15873956,
+        "length": 8
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15873988,
+        "length": 12
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/look/east-dorm-twin-canopy.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": false,
+      "tiledMaterial": 6,
+      "tiledStructure": false
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15874036,
+        "length": 1548
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15880228,
+        "length": 1548
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15886420,
+        "length": 1032
+      },
+      "billboard": {
+        "type": "Float32Array",
+        "offset": 15890548,
+        "length": 516
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15892612,
+        "length": 774
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/sprites/page-00.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": false,
+      "tiledMaterial": 5,
+      "tiledStructure": false
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15895708,
+        "length": 600
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15898108,
+        "length": 600
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15900508,
+        "length": 400
+      },
+      "billboard": {
+        "type": "Float32Array",
+        "offset": 15902108,
+        "length": 200
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15902908,
+        "length": 300
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/sprites/page-01.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": false,
+      "tiledMaterial": 5,
+      "tiledStructure": false
+    },
+    {
+      "name": "r277-east-tree-bark",
+      "tiledAsset": "art/north-reference.png",
+      "tiledView": "angled",
+      "tiledMaterial": 5,
+      "tiledTextureMode": 2,
+      "tiledCastShadow": true,
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15904108,
+        "length": 6384
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15929644,
+        "length": 6384
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15955180,
+        "length": 4256
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15972204,
+        "length": 3120
+      }
+    },
+    {
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15984684,
+        "length": 12
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 15984732,
+        "length": 12
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 15984780,
+        "length": 8
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 15984812,
+        "length": 6
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "name": "r277-authored",
+      "tiledAsset": "art/look/r277-east-cabinet-ground.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": false,
+      "tiledMaterial": 1,
+      "tiledStructure": false
+    },
+    {
+      "name": "r277-dorm-street-stone",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 15984836,
+        "length": 99864
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 16384292,
+        "length": 99864
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 16783748,
+        "length": 66576
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 17050052,
+        "length": 54924
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledAsset": "art/look/r277-dorm-promenade.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 1,
+      "tiledCastShadow": false
+    },
+    {
+      "name": "r277-dorm-crosscourt-repairs",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 17269748,
+        "length": 38622
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 17424236,
+        "length": 38622
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 17578724,
+        "length": 25748
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 17681716,
+        "length": 16554
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledAsset": "art/look/r277-dorm-crosscourts.png",
+      "tiledTextureMode": 2,
+      "tiledView": "angled",
+      "tiledMaterial": 1,
+      "tiledCastShadow": false
+    },
+    {
+      "name": "r277-dorm-grassward-kerbs",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 17747932,
+        "length": 23496
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 17841916,
+        "length": 23496
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 17935900,
+        "length": 15664
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 17998556,
+        "length": 10680
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledAsset": "art/ground-oblique.png",
+      "tiledMaterial": 2,
+      "tiledTextureMode": 2,
+      "tiledView": "angled",
+      "tiledCastShadow": false
+    },
+    {
+      "name": "r277-dorm08-paving",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 18041276,
+        "length": 7452
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 18071084,
+        "length": 7452
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 18100892,
+        "length": 4968
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 18120764,
+        "length": 2484
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledAsset": "art/ground-oblique.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 1,
+      "tiledCastShadow": false
+    },
+    {
+      "name": "r277-east-court-rooted-grass",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 18130700,
+        "length": 69345
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 18408080,
+        "length": 69345
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 18685460,
+        "length": 69345
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 18962840,
+        "length": 23115
+      },
+      "tiledMaterial": 6,
+      "tiledView": "angled",
+      "tiledCastShadow": true
+    },
+    {
+      "name": "r277-dorm-courtyard-material-2",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 19055300,
+        "length": 768930
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 22131020,
+        "length": 768930
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 25206740,
+        "length": 512620
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 27257220,
+        "length": 384306
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledAsset": "art/north-reference.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": true,
+      "tiledMaterial": 2,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-dorm-courtyard-material-3",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 28794444,
+        "length": 24900
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 28894044,
+        "length": 24900
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 28993644,
+        "length": 16600
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 29060044,
+        "length": 12450
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledAsset": "art/north-reference.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": true,
+      "tiledMaterial": 3,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-dorm-courtyard-material-4",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 29109844,
+        "length": 294783
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 30288976,
+        "length": 294783
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 31468108,
+        "length": 196522
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 32254196,
+        "length": 147165
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledAsset": "art/north-reference.png",
+      "tiledView": "angled",
+      "tiledTextureMode": 2,
+      "tiledCastShadow": true,
+      "tiledMaterial": 4,
+      "tiledStructure": false,
+      "tiledCoverRuns": [
+        [
+          0,
+          144318,
+          1
+        ],
+        [
+          144318,
+          2847,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "r277-south-verge-earth",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 32842856,
+        "length": 41604
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 33009272,
+        "length": 41604
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 33175688,
+        "length": 27736
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 33286632,
+        "length": 20802
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledAsset": "art/look/south-verge.png",
+      "tiledTextureMode": 2,
+      "tiledView": "angled",
+      "tiledCastShadow": false,
+      "tiledMaterial": 1
+    },
+    {
+      "name": "r277-south-verge-relief",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 33369840,
+        "length": 200775
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 34172940,
+        "length": 200775
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 34976040,
+        "length": 133850
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 35511440,
+        "length": 93819
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledAsset": "art/look/south-verge.png",
+      "tiledTextureMode": 2,
+      "tiledView": "angled",
+      "tiledCastShadow": true,
+      "tiledMaterial": 5
+    },
+    {
+      "name": "r277-north-verge-earth",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 35886716,
+        "length": 37716
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 36037580,
+        "length": 37716
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 36188444,
+        "length": 25144
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 36289020,
+        "length": 18858
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 36364452,
+        "length": 37716
+      },
+      "tiledAsset": "art/look/south-verge.png",
+      "tiledTextureMode": 3,
+      "tiledView": "angled",
+      "tiledCastShadow": false,
+      "tiledMaterial": 1
+    },
+    {
+      "name": "r277-north-verge-relief",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 36515316,
+        "length": 140922
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 37079004,
+        "length": 140922
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 37642692,
+        "length": 93948
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 38018484,
+        "length": 61842
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 38265852,
+        "length": 140922
+      },
+      "tiledAsset": "art/look/south-verge.png",
+      "tiledTextureMode": 3,
+      "tiledView": "angled",
+      "tiledCastShadow": true,
+      "tiledMaterial": 5
+    },
+    {
+      "name": "r277-nursery-verge-relief",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 38829540,
+        "length": 143088
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 39401892,
+        "length": 143088
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 39974244,
+        "length": 95392
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 40355812,
+        "length": 57798
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 40587004,
+        "length": 143088
+      },
+      "tiledAsset": "art/look/south-verge.png",
+      "tiledTextureMode": 3,
+      "tiledView": "angled",
+      "tiledCastShadow": true,
+      "tiledMaterial": 5
+    },
+    {
+      "name": "r277-west-verge-earth",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 41159356,
+        "length": 34380
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 41296876,
+        "length": 34380
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 41434396,
+        "length": 22920
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 41526076,
+        "length": 17190
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 41594836,
+        "length": 34380
+      },
+      "tiledAsset": "art/look/south-verge.png",
+      "tiledTextureMode": 3,
+      "tiledView": "angled",
+      "tiledCastShadow": false,
+      "tiledMaterial": 1
+    },
+    {
+      "name": "r277-west-verge-relief",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 41732356,
+        "length": 151230
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 42337276,
+        "length": 151230
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 42942196,
+        "length": 100820
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 43345476,
+        "length": 59934
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 43585212,
+        "length": 151230
+      },
+      "tiledAsset": "art/look/south-verge.png",
+      "tiledTextureMode": 3,
+      "tiledView": "angled",
+      "tiledCastShadow": true,
+      "tiledMaterial": 5
+    },
+    {
+      "name": "r277-east-verge-earth",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 44190132,
+        "length": 35076
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 44330436,
+        "length": 35076
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 44470740,
+        "length": 23384
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 44564276,
+        "length": 17484
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 44634212,
+        "length": 35076
+      },
+      "tiledAsset": "art/look/south-verge.png",
+      "tiledTextureMode": 3,
+      "tiledView": "angled",
+      "tiledCastShadow": false,
+      "tiledMaterial": 1
+    },
+    {
+      "name": "r277-east-verge-relief",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 44774516,
+        "length": 139161
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 45331160,
+        "length": 139161
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 45887804,
+        "length": 92774
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 46258900,
+        "length": 57177
+      },
+      "color": {
+        "type": "Float32Array",
+        "offset": 46487608,
+        "length": 139161
+      },
+      "tiledAsset": "art/look/south-verge.png",
+      "tiledTextureMode": 3,
+      "tiledView": "angled",
+      "tiledCastShadow": true,
+      "tiledMaterial": 5
+    },
+    {
+      "name": "r277-west-command-2",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 47044252,
+        "length": 600
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 47046652,
+        "length": 600
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 47049052,
+        "length": 400
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 47050652,
+        "length": 330
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/north-reference.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 2,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-command-4",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 47051972,
+        "length": 15768
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 47115044,
+        "length": 15768
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 47178116,
+        "length": 10512
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 47220164,
+        "length": 8232
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/north-reference.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 4,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-command-3",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 47253092,
+        "length": 732
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 47256020,
+        "length": 732
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 47258948,
+        "length": 488
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 47260900,
+        "length": 366
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/north-reference.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 3,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-command-5",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 47262364,
+        "length": 4968
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 47282236,
+        "length": 4968
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 47302108,
+        "length": 3312
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 47315356,
+        "length": 2484
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/north-reference.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 5,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    },
+    {
+      "name": "r277-west-command-7",
+      "pos": {
+        "type": "Float32Array",
+        "offset": 47325292,
+        "length": 3111
+      },
+      "normal": {
+        "type": "Float32Array",
+        "offset": 47337736,
+        "length": 3111
+      },
+      "uv": {
+        "type": "Float32Array",
+        "offset": 47350180,
+        "length": 2074
+      },
+      "idx": {
+        "type": "Uint32Array",
+        "offset": 47358476,
+        "length": 1677
+      },
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "tiledView": "angled",
+      "tiledAsset": "art/north-reference.png",
+      "tiledTextureMode": 2,
+      "tiledMaterial": 7,
+      "tiledCastShadow": true,
+      "tiledStructure": true
+    }
+  ],
+  "contact": {
+    "rgba": {
+      "type": "Uint8Array",
+      "offset": 47365184,
+      "length": 675840
+    },
+    "width": 352,
+    "height": 480,
+    "bounds": [
+      -253.25,
+      -263.2,
+      309.95000000000005,
+      504.8
+    ]
+  },
+  "details": [
+    {
+      "image": {
+        "file": "art/look/ground-material-cafeteria.png",
+        "width": 390,
+        "height": 122
+      },
+      "bounds": [
+        -189.25,
+        460.2000000000001,
+        -111.25,
+        484.6000000000001
+      ],
+      "height": 0.22
+    },
+    {
+      "image": {
+        "file": "art/look/ground-material-east.png",
+        "width": 745,
+        "height": 604
+      },
+      "bounds": [
+        137.55,
+        58.80000000000001,
+        286.55000000000007,
+        179.60000000000002
+      ],
+      "height": 0.19
+    }
+  ],
+  "weather": {
+    "image": {
+      "file": "art/look/r277-weathering.png",
+      "width": 96,
+      "height": 128
+    },
+    "tileSize": 32
+  },
+  "pickMasks": {
+    "margins": [
+      [
+        0,
+        0,
+        2816,
+        96
+      ],
+      [
+        0,
+        96,
+        64,
+        2752
+      ],
+      [
+        2752,
+        96,
+        2816,
+        2752
+      ],
+      [
+        0,
+        3828,
+        2816,
+        3840
+      ],
+      [
+        0,
+        2752,
+        64,
+        3828
+      ],
+      [
+        2752,
+        2752,
+        2816,
+        3828
+      ]
+    ],
+    "occupiedRows": [
+      [
+        3230,
+        3232,
+        2304,
+        2336
+      ],
+      [
+        3232,
+        3262,
+        2112,
+        2528
+      ],
+      [
+        3262,
+        3263,
+        2112,
+        2157,
+        2158,
+        2166,
+        2167,
+        2175,
+        2176,
+        2436,
+        2437,
+        2445,
+        2446,
+        2528
+      ],
+      [
+        3414,
+        3446,
+        2112,
+        2528
+      ],
+      [
+        3446,
+        3447,
+        2112,
+        2157,
+        2158,
+        2166,
+        2167,
+        2436,
+        2437,
+        2528
+      ]
+    ]
+  }
+}

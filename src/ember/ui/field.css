@@ -1,0 +1,97 @@
+#world, #hud, #loading { position: fixed; inset: 0; width: 100%; height: 100%; }
+#world { z-index: 0; cursor: crosshair; touch-action: none; }
+#loading:not([hidden]) {
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  color: var(--brass);
+  background: var(--noise-bg), var(--bg);
+  letter-spacing: .06em;
+}
+#hud { pointer-events: none; user-select: none; }
+#hud .sectionlabel { font-size: 13px; letter-spacing: .04em; color: var(--brass); text-shadow: 0 1px var(--frame-outer); }
+#hud :is(#power, #crew-position, #bearing, #turn-step) {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+#hud :is(#top-bar, #command-deck, #toast) {
+  position: absolute;
+  left: 16px;
+  z-index: 30;
+  max-width: calc(100vw - 32px);
+  background: var(--noise-bg), var(--panel);
+  border: 1px solid var(--frame-mid);
+  border-top-color: var(--frame-hi);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+}
+#top-bar, #command-deck, #selection-deck, #command-deck nav, #resource-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#top-bar {
+  height: 42px;
+  top: 12px;
+  padding: 4px 8px 4px 16px;
+  clip-path: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+}
+#top-bar .sectionlabel span { color: var(--text); margin-left: 8px; }
+#resource-strip { border-left: 1px solid var(--line); padding-left: 12px; gap: 8px; color: var(--muted); }
+#resource-strip #power { font-size: 16px; color: var(--bio); }
+#hud:not([data-power-state='ok']) #power { color: var(--text); box-shadow: inset 0 -2px var(--danger); }
+#command-deck {
+  bottom: 12px;
+  width: min(640px, 100% - 32px);
+  padding: 8px 12px;
+  gap: 8px;
+  clip-path: polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));
+}
+#selection-deck {
+  flex: 1;
+  min-width: 0;
+  container: selection / inline-size;
+  gap: 8px;
+}
+#selection-deck #crew-plate { image-rendering: pixelated; background: var(--panel-recessed); }
+#selection-deck #crew-state { font-size: 12px; color: var(--ember); margin-left: 4px; }
+#selection-deck #crew-position { font-size: 13px; }
+#selection-deck .guide {
+  margin-left: auto;
+  padding: 0 12px;
+  border-left: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+#command-deck nav { gap: 4px; }
+#command-deck #camera-turn { min-width: 100px; }
+#hud #toast {
+  top: 64px;
+  z-index: 3500;
+  padding: 8px 12px;
+  clip-path: polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);
+}
+#hud #toast::before { content: '〘 战术电台 〙 '; color: var(--brass); }
+@container selection (width < 270px) {
+  #selection-deck .guide { display: none; }
+}
+@container selection (width < 146px) {
+  #selection-deck #crew-plate { display: none; }
+}
+@media (max-height: 720px) {
+  #hud :is(#top-bar, #command-deck, #toast) { left: 8px; max-width: calc(100vw - 16px); }
+  #top-bar { height: 38px; top: 8px; }
+  #command-deck { bottom: 8px; padding-block: 4px; width: min(604px, 100% - 16px); }
+  #hud #toast { top: 52px; }
+}
+@media (max-width: 620px) {
+  #hud button { padding-inline: 6px; }
+  #command-deck { padding-inline: 8px; }
+  #top-bar { padding-inline: 8px; gap: 8px; }
+  #top-bar .sectionlabel span { display: none; }
+}
+@media (max-width: 400px) {
+  #command-deck { flex-wrap: wrap; }
+  #selection-deck { flex: 1 0 100%; }
+}

@@ -1,0 +1,2556 @@
+{
+  "baseline": "4ca484c60a0a956a9aac07e7c5c2f8a82f3de976",
+  "restore": "git worktree add --detach ../r277-source 4ca484c60a0a956a9aac07e7c5c2f8a82f3de976",
+  "entries": [
+    {
+      "path": ".gitignore",
+      "status": "M",
+      "blob": "71815bda3a14f4f7b5e3c7179eecbd208c110101",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "AGENTS.md",
+      "status": "M",
+      "blob": "e564c4b4ec4f8eb4d5be4e83c7c5d9b3cc3b923a",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "README.md",
+      "status": "M",
+      "blob": "5afe16f3c57f5dcef4c33e4c2c23142cfd2956fb",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "dungeon.html",
+      "status": "D",
+      "blob": "9b102af175bc46ab340d58859d562c7fdbbe5d9f",
+      "scope": "independent dungeon"
+    },
+    {
+      "path": "index.html",
+      "status": "M",
+      "blob": "9964cfbcc1151d5c3361286643c2adf3e4468f23",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "package.json",
+      "status": "M",
+      "blob": "662eca5f46e9308252835c5582a161032f1e83c6",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "scripts/__pycache__/prepare_assets.cpython-312.pyc",
+      "status": "D",
+      "blob": "58ff325e6a5eaa8b38545ae518880e4cb4312606",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-campaign.mjs",
+      "status": "D",
+      "blob": "eac7f0d757c777b2611a1444ebf71bd041c94f37",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-campus-play.mjs",
+      "status": "D",
+      "blob": "346039dc13e408cce1780f3f6191bc0de116fae6",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-carry.mjs",
+      "status": "D",
+      "blob": "f2b2cd95a2f090f6ec4fe7e6f6cffc3854f6957f",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-community.mjs",
+      "status": "D",
+      "blob": "e4a9093c59815ce16ce6ea7c6a935740f77275fb",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-depot.mjs",
+      "status": "D",
+      "blob": "1a7ef40c4b2d89220c1518efcb95260b36150489",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-economy.mjs",
+      "status": "D",
+      "blob": "16403c4477e1ed7ca8822624c6a658d10542e1d5",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-enemy-traits.mjs",
+      "status": "D",
+      "blob": "a91c901368bdb6488795e4c900f4b9b9990aad16",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-market.mjs",
+      "status": "D",
+      "blob": "beb02aa843a94ef1d054435379b0e4d933a28fcf",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-plans.mjs",
+      "status": "D",
+      "blob": "0af6c87aa16ca7d65765b0a5b032c639dae2684a",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-readiness.mjs",
+      "status": "D",
+      "blob": "34a1903eecf78ddada53c779ed4a5428d8983b17",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-research.mjs",
+      "status": "D",
+      "blob": "e6478be9ce652849935fa5d46f998f614b3f93e7",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-schedule.mjs",
+      "status": "D",
+      "blob": "25eed64a39e93d1f19b3bc6c12e48dae61c25175",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-shipment.py",
+      "status": "D",
+      "blob": "ebcae84d5df127302723f8283c8625480655ea28",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-task-routes.mjs",
+      "status": "D",
+      "blob": "e6d57b5dd474db76b31ca98d8636939c11ddbd11",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/audit-watch-art.py",
+      "status": "D",
+      "blob": "12f50eff82209648a60e31a670a0f61ba46ba090",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/campus-play-assets.mjs",
+      "status": "D",
+      "blob": "081ac55b7270f6191fe7caf0e7435f626b27c50f",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/check-dorm-roof-sources.py",
+      "status": "D",
+      "blob": "a351a0007f60fc09fb0ccf6077407cef3a17a0cc",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/check-playability.mjs",
+      "status": "D",
+      "blob": "cfb7ba97e2f1337f51a4a830e5dab30817810364",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/consult-content.py",
+      "status": "D",
+      "blob": "cf716ac379461247ff67084e925a554745f772ef",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-dorm-crosscourts.py",
+      "status": "D",
+      "blob": "de00789cfe9c064372a4822f8f693e01bd033ccd",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-dorm-first.py",
+      "status": "D",
+      "blob": "98f95d94e401e963e1885dd7bcd5ae0f69a1829e",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-dorm-grass-shoulders.py",
+      "status": "D",
+      "blob": "9c2a095d1b2e83b64dff0b0daae52991579ad616",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-dorm-middle.py",
+      "status": "D",
+      "blob": "b8762dc530d3bf1b62c6dfe7c963125ffc3b1600",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-dorm-pair.py",
+      "status": "D",
+      "blob": "bb7cd726fe5cb3cd0ef1463505d74a534d66a87f",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-dorm-promenade.py",
+      "status": "D",
+      "blob": "9c7aecc9f8ed4a4e9298ede1906895a998365636",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-dorm-south-windows.py",
+      "status": "D",
+      "blob": "b79215deb1d658f274c36b6e1e090d128402d4b7",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-dorm07-street.py",
+      "status": "D",
+      "blob": "3a54f60e3c5f7bdd0080c07a72a2104a5b761030",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-dorm09-court.py",
+      "status": "D",
+      "blob": "b1d9651c9e36c2ed5183dd15581a3a303759ef38",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-east-dorm-twin-canopy.py",
+      "status": "D",
+      "blob": "5c98c137af71598758740b6e9b24365ee4867c45",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-north-lawn.py",
+      "status": "D",
+      "blob": "b4559e3400ecb8b85931388b13e271a1acf80e23",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-west-duty-floor.py",
+      "status": "D",
+      "blob": "83d4245b3f7a027b4cc931080c7f00fe35caf4b3",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-west-stand-a.py",
+      "status": "D",
+      "blob": "392327e1704ae0aba4083dfabe45e582f32fb028",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/derive-west-stand-b.py",
+      "status": "D",
+      "blob": "d15d0060010a72fb7b60d4f068e559343acd9ef8",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/import-ember-source.py",
+      "status": "D",
+      "blob": "3938d0a965d014caf6df636cb10d7b9f0f7b7126",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/local-play/Play-Campus.cmd",
+      "status": "D",
+      "blob": "66a1b359705d3b8f017f8c81311eeb133adc2e0b",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/local-play/play.cjs",
+      "status": "D",
+      "blob": "0a87e227c279c2dd05b3bc5a5e86aa0dc34bc755",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/local-play/play.py",
+      "status": "D",
+      "blob": "f4d1239eab7e0d7b4baee34b77944df77d519288",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/p0-browser-check.mjs",
+      "status": "D",
+      "blob": "ffe5f1141c2554177b475d7f020c802c651bc62d",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/p0-verify.mjs",
+      "status": "D",
+      "blob": "c3d1688f92b5ae3135ae09da905cb071600b7083",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/package-local-play.py",
+      "status": "D",
+      "blob": "f8d1a3f95e00e9b70cbf9c908277ca6b3778cfad",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/paint-r277-south-verge.py",
+      "status": "D",
+      "blob": "25f7a32eca27f1881d9c33242081623c8e2ff064",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/progress-dashboard.mjs",
+      "status": "D",
+      "blob": "dad6ce14fea1aafc5e4517383b5bf91f47bc063c",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/progress-data.mjs",
+      "status": "D",
+      "blob": "201a32a2623885be6acc37e7742241f16036d362",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-r277-browser.mjs",
+      "status": "D",
+      "blob": "2768375889034ccc8908e7141b644cd756659c7c",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-aid-browser.mjs",
+      "status": "D",
+      "blob": "b45aac37fc918fdf931558ec4272f3422e50b3e8",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-archive-handoff.mjs",
+      "status": "D",
+      "blob": "aec8c98dcb1833b342d6731fb7c228682d7b6015",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-camera-rail.mjs",
+      "status": "D",
+      "blob": "b2aef10a87385a3e42bb51a3ddbe503714de9a7b",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-chestpack.mjs",
+      "status": "D",
+      "blob": "0b6ca6c902ac76019ba6444f486b55edd93b8533",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-dorm-browser.mjs",
+      "status": "D",
+      "blob": "9cafd03cd1e011defd131cb61881e918ba2d32fd",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-dorm-first-browser.mjs",
+      "status": "D",
+      "blob": "23593357b6d31c5a3dab378b9719f791850cace0",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-dorm-middle-browser.mjs",
+      "status": "D",
+      "blob": "9d8d85733a521d10685ae650fa940b093991c249",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-field-note-browser.mjs",
+      "status": "D",
+      "blob": "d3482dd29a41458c6b202434d6d886b13fb97ac2",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-folio-dressing.mjs",
+      "status": "D",
+      "blob": "a59c5d3084c753a93022c5039a12598e0a3938a5",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-grid-browser.mjs",
+      "status": "D",
+      "blob": "12cfd936c9beaca1f46e8f78fd498d21d09d3504",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-grid-inspect.mjs",
+      "status": "D",
+      "blob": "856d8772b5f1208e80507d88a5ddf244eb9153fb",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-ground-boundary.mjs",
+      "status": "D",
+      "blob": "a90793cc515691c0a188e7919dcbb71f40e188f4",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-r277-browser.mjs",
+      "status": "D",
+      "blob": "15117e12bedeea70889e77c7c20abbf65b3368e3",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-relay-dispatch.mjs",
+      "status": "D",
+      "blob": "eb551eeb492df6afeebff3ebbed8ded001552126",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-supply-slip.mjs",
+      "status": "D",
+      "blob": "2dad262685d17e31877fee0df1597b40455c20d3",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-tactical-map-browser.mjs",
+      "status": "D",
+      "blob": "8c52b2ba2856354bc1c07d3f37bf368886eef329",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-west-watch.mjs",
+      "status": "D",
+      "blob": "bb70970c05886311d5373cfe3b8f7a50d458aa43",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-tiled-wound-notice.mjs",
+      "status": "D",
+      "blob": "b623e55e49afd7e8fd6fed15a1fa02e6ceb7ff4c",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-watch-assets.mjs",
+      "status": "D",
+      "blob": "9987d33c5c4134b9b17b9da848e1d05f8f48a5c9",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "scripts/smoke-watch-inventory-fit.mjs",
+      "status": "D",
+      "blob": "f9d89aea997b9afe9489e2c1a47c8b40687f4e73",
+      "scope": "legacy tooling"
+    },
+    {
+      "path": "src/data/survival-data.json",
+      "status": "D",
+      "blob": "02c766cb9d590682e0ed93d88c2a22e651d785d2",
+      "scope": "survival"
+    },
+    {
+      "path": "src/dungeon-bridge.js",
+      "status": "D",
+      "blob": "f3f5d6ff4c503b08a94cf962cac782e81541f4ed",
+      "scope": "independent dungeon"
+    },
+    {
+      "path": "src/ember/app.js",
+      "status": "M",
+      "blob": "173e92dce098a15240bb6331418c85a5a3af8d42",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "src/ember/campus-atlas.css",
+      "status": "D",
+      "blob": "c7a08ebbabddc7b19e601ef3b8d435fddf7373ba",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/campus-atlas.js",
+      "status": "D",
+      "blob": "29a21dcf9dda4adb1d9a0bfdaa3e70fafc95988a",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/campus-journal.js",
+      "status": "D",
+      "blob": "f4c196d6bffdee580b01519972150f62ac2acf60",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/campus-layout.json",
+      "status": "D",
+      "blob": "786da05611e4c2727d33d800990c601772e5414b",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/campus-reconnect.js",
+      "status": "D",
+      "blob": "0b71c8b679ff4d9551746dbe06f061da9616b0f0",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/campus-recovery.js",
+      "status": "D",
+      "blob": "11777ecadce921f4fc210dc8f2018fcb9d8afe17",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/campus-restore-state.js",
+      "status": "D",
+      "blob": "861c21b7db08c5188e1ff56c452c469c7837a812",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/campus-restore-store.js",
+      "status": "D",
+      "blob": "de4ec8bf7284f5c6487c98823e57e4a149875e31",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/data-loader.js",
+      "status": "D",
+      "blob": "e620783933a359618df80931e559374077a1db23",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/dungeon-arena.js",
+      "status": "D",
+      "blob": "e84404894fe6c28a728d64cae19c7a045f926630",
+      "scope": "independent dungeon"
+    },
+    {
+      "path": "src/ember/dungeon-ledger.js",
+      "status": "D",
+      "blob": "e12ef4402adf4c8eac830bf2faf17a4986288099",
+      "scope": "independent dungeon"
+    },
+    {
+      "path": "src/ember/edition.js",
+      "status": "D",
+      "blob": "1d6074a516836a15c9746cbdcdae8d7d7bae07fd",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/field-session.js",
+      "status": "D",
+      "blob": "8d587a2d7f2a1f36ad7e5149d81f26d9a750dcbf",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/field-stories.js",
+      "status": "D",
+      "blob": "b3dafeab76c0029498091c68e7a1b374e1a5c01c",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/field-ui.js",
+      "status": "D",
+      "blob": "f6c2f6db3b8bd6308f880636a80a6695e6d6995b",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/field-view.js",
+      "status": "D",
+      "blob": "474e9a0ebda59fe9d0abd14907435d57ea072d51",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/folio-pulse.css",
+      "status": "D",
+      "blob": "dfef9267b8f7c66d9bc79613f58ca9900416c5d1",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/folio-pulse.js",
+      "status": "D",
+      "blob": "59825a28476d7c5cfe5c2b8ccf53bcc107a0a841",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/import-candidate.js",
+      "status": "D",
+      "blob": "27286034c444f1aca97b6d2c55f6f08ef2072888",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/journal-leaf.css",
+      "status": "D",
+      "blob": "02b0a4124c90f23d9528a7463c7d0d9c2e8aed61",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/journal-leaf.js",
+      "status": "D",
+      "blob": "3cb54123584adf6fc087945c7913412f0dde7c2e",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/locker-watch.css",
+      "status": "D",
+      "blob": "5df4138ab8f59fd3ad5bd2a29b43f32686e8430e",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/locker-watch.js",
+      "status": "D",
+      "blob": "460647c9d26c8ac08c30b84485a00eaef1579ca7",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/logic-tree.js",
+      "status": "D",
+      "blob": "6a58df2c2b836aed4f6357c9bdc2d0d7472efe02",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/model-loader.js",
+      "status": "D",
+      "blob": "672c4881f8069236aa8cc314f6c47985e0470e50",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/north-watch-actors.js",
+      "status": "D",
+      "blob": "b1e10af7acac43a8a61dd985b5bea33b43e83a8a",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/north-watch-map.js",
+      "status": "D",
+      "blob": "ad13ed32b3ab403f9c6c151476881b186322d69c",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/north-watch-ui.js",
+      "status": "D",
+      "blob": "4c436055112cce896f78185880e1b1627f90b35d",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/north-watch-view.js",
+      "status": "D",
+      "blob": "d07fade5754438d4bcb421ed2116a33e9f9f01f6",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/north-watch.css",
+      "status": "D",
+      "blob": "6813dd9875e20831c0fa345273829382cba65dce",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/north-watch.js",
+      "status": "D",
+      "blob": "b863fea8844ad37161c3f7e23dd3c1c5a328853e",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/persistence.js",
+      "status": "D",
+      "blob": "de998b25f1e33ae38d57eaf200fa0958228ff3ff",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/pz-audio.js",
+      "status": "D",
+      "blob": "d4147c8f8116e1253cf8553eb1df0241bee58114",
+      "scope": "survival"
+    },
+    {
+      "path": "src/ember/pz-interiors.js",
+      "status": "D",
+      "blob": "d9b33c2610c3a1a2c27e05cce6bfceaf6743e0a9",
+      "scope": "survival"
+    },
+    {
+      "path": "src/ember/pz-survival.js",
+      "status": "D",
+      "blob": "abd875c7b083c0eda896b0808eda137ae00bef98",
+      "scope": "survival"
+    },
+    {
+      "path": "src/ember/renderer.js",
+      "status": "D",
+      "blob": "42520dd5c064d75def75a3641159a97c2f941a83",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/rpg-bridge.js",
+      "status": "D",
+      "blob": "97f3d6d011ff680e87443490410a289f8b6b0ece",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/ember/schedule-ui.js",
+      "status": "D",
+      "blob": "7846080a5631242e881518c26a6dcc8c070b0f51",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/service-points.js",
+      "status": "D",
+      "blob": "bb52feab60d8aed4c5975726126d8ed5ebf51124",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/services-ui.js",
+      "status": "D",
+      "blob": "5496a42be980140bdfe26473c926d7c49f447e5c",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/source-manifest.json",
+      "status": "D",
+      "blob": "9943c84d9457cb54f2ce0f876cebd57d6ef93cdd",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/survivor-cover.js",
+      "status": "D",
+      "blob": "ad21e4ad4acbc30bf6ce8ffbf4eee4b8c105c2b2",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/theme.css",
+      "status": "M",
+      "blob": "891345637d0a8509e6741654abe365865b5a68a2",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "src/ember/tiled-aid-cache-marks.js",
+      "status": "D",
+      "blob": "78f89a4ed7696b0e9d0aeda701caf131b65373fb",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-aid-cache.js",
+      "status": "D",
+      "blob": "22948ffb587ff0933f549ca2330394f4be224cc6",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-airdrop.js",
+      "status": "D",
+      "blob": "f745e0abcd61f1d9c297e9a807ef2b1183533858",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-archive-handoff.js",
+      "status": "D",
+      "blob": "4b9ae1528fb17d30236f50d3c321dce01e84772d",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-building-orders.js",
+      "status": "D",
+      "blob": "90ca2ac1737a9dd45355746d32d83f8e330e0276",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-building-register.js",
+      "status": "D",
+      "blob": "b43f00b10ac9fc242133df723a56072727dc3dd6",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-callouts.js",
+      "status": "D",
+      "blob": "49b9a0f189d3b56edc4f8609806d6ad12ff41e30",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-campus.js",
+      "status": "M",
+      "blob": "5ce2e09c581aff5e54fec78ddc58f1b24f2602d2",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "src/ember/tiled-dorm-crosscourt-mask.js",
+      "status": "D",
+      "blob": "eaef458c78f716a3fb9995ab072b0e102274318b",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-crosscourt-registration.js",
+      "status": "D",
+      "blob": "5d1e2f724d0c1843ac75b60b895103f1372463f4",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-first-registration.js",
+      "status": "D",
+      "blob": "da79339117b9b39cd0efd04e0d76192a051166d0",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-floorplan.js",
+      "status": "D",
+      "blob": "7248472f62fc39ba1d5ace9486186a31c76ba508",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-grass-registration.js",
+      "status": "D",
+      "blob": "315aafa63ffff4a3aa8227f2bb8d73df4c320444",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-marks.js",
+      "status": "D",
+      "blob": "5314683db6e6b640c2dc69437c253616868e61ce",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-middle-registration.js",
+      "status": "D",
+      "blob": "56f327be40aa715c4170298f41d43afe6cfab440",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-pair-registration.js",
+      "status": "D",
+      "blob": "64c1d34fe606a22cf4cc995069bfbb4ed336c615",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-promenade-registration.js",
+      "status": "D",
+      "blob": "6620a35647b6449f10d69888809cedbcd19211cd",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-route.js",
+      "status": "D",
+      "blob": "45d2052e2f86d7e74bc5b1910ae1e504b5c7d237",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-south-registration.js",
+      "status": "D",
+      "blob": "11ae54bc515cd17ceee36f6f8f9abd9b1d6edb39",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-study.js",
+      "status": "D",
+      "blob": "0fdfefff424d8f697e6b9274fb5977926a736d3b",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-verge-registration.js",
+      "status": "D",
+      "blob": "edff438a9a39cff4babfe64f656b7a333c0363b6",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm-wayfinding.js",
+      "status": "D",
+      "blob": "cbfe9dc3f9d002dd78ec54fe51be1f450dd9be48",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm07-registration.js",
+      "status": "D",
+      "blob": "d0b9c09a496b54c8029c750e1bd70102ba6e4fe9",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-dorm09-registration.js",
+      "status": "D",
+      "blob": "c71de83e087206b335f2aa762d4c4a9bcab774f3",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-east-bank-mask.js",
+      "status": "D",
+      "blob": "1b1f45eee3b5c6a0cfcbb426eb3a31c8f4cbfeec",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-east-march.js",
+      "status": "D",
+      "blob": "cbd404a197b5bb131275fb90294eb57833c9b4e9",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-east-watch.css",
+      "status": "D",
+      "blob": "8e7dcc2d83dbbe52bdbf0bc0b061bfcca79d8b6a",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-east-watch.js",
+      "status": "D",
+      "blob": "2c7ffb1a4803e422cd013429f718b58bff61a729",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-field-note-marks.js",
+      "status": "D",
+      "blob": "43b97a763a425b9d078faa9fa720db416e3ae795",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-field-note.js",
+      "status": "D",
+      "blob": "bfb74b82d7074cb2a6e4edad02092edb76c81823",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-gallery-pick.js",
+      "status": "D",
+      "blob": "a5affcbda1396f084ea25bff4f8b3b2e140b9f79",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-grid-inspect.js",
+      "status": "D",
+      "blob": "f4c2be141fcacf95a928f08080ba35c660e3149a",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-grid-service.js",
+      "status": "D",
+      "blob": "2652c55696dd72f9a0a0d05c2a7edfc1ec3c02b1",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-grid-task-marks.js",
+      "status": "D",
+      "blob": "cbce10f27b52e786ae142e34bcb6b1721d011038",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-inspection-watch.css",
+      "status": "D",
+      "blob": "df4ab2026aac40ba064095ea92f5e2d51b008e8c",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-inspection-watch.js",
+      "status": "D",
+      "blob": "ed8ec0f55d7a145c4f18945cf3e60fa3cd2c26b4",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-light.js",
+      "status": "D",
+      "blob": "116db902b7091bc8c4f8c72b6084fe66464f3cfd",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-07-street.js",
+      "status": "D",
+      "blob": "77716da7b6319e371864c3803e038640a76c5e8f",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-annex-zinc.js",
+      "status": "D",
+      "blob": "e310a13f868152a872f264451227a73f14b927e9",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-distribution-cabinet.js",
+      "status": "D",
+      "blob": "01213144c98a79c4549c31309ebe661f78d8519d",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-distribution.js",
+      "status": "D",
+      "blob": "df47b1a0a4b34ef10c8967a05af3c1858dd0d35c",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-court.js",
+      "status": "D",
+      "blob": "3970e761927f06d3e83b2f3f372da136856f69e7",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-crosscourts.js",
+      "status": "D",
+      "blob": "a714ac979420b96f6579127fc4a0896eb61de7c8",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-endwalls.js",
+      "status": "D",
+      "blob": "2ef7fa06d7e8282290a4cae58d30324c130cf9f7",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-first-roofs.js",
+      "status": "D",
+      "blob": "16d6cb73f5e75e64210c146a5d958babaf9234d7",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-first.js",
+      "status": "D",
+      "blob": "af938ab7028c07d727fe4879de096dbaa1b3f04a",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-grass.js",
+      "status": "D",
+      "blob": "96584c1e68a71635231a86776ff6ead70773378f",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-middle-roofs.js",
+      "status": "D",
+      "blob": "6581408c1c847eef6db72b8a533563ee3de43cef",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-middle.js",
+      "status": "D",
+      "blob": "8a9eda3917da7fa497b205a89e5fa67a6cbcafdc",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-pair-roofs.js",
+      "status": "D",
+      "blob": "05fccb9e50ca41d4763cf6bed448fe7d06eae6fc",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-pair.js",
+      "status": "D",
+      "blob": "283a4a9956801cdbf63f4ca774a1c3ee86c34e5a",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-promenade.js",
+      "status": "D",
+      "blob": "cb3af9b2e5d98667085c91087fbd6876acca00f8",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-threshold.js",
+      "status": "D",
+      "blob": "76ad62cfcc40a10ef53136cb5ab79dc59e8a2ebd",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-verges.js",
+      "status": "D",
+      "blob": "0b980da0af9b9e4f2081a9952ef90432db966681",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm-window.js",
+      "status": "D",
+      "blob": "103ab54e0d8e2e4f5597ee1830cf1a54cec63929",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm07-roof.js",
+      "status": "D",
+      "blob": "b0f0df81122d205ecdf799a3f7091f212dc08b73",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm07-street.js",
+      "status": "D",
+      "blob": "cec3e5de81d8d615c2ba94c83bfb682d38a88862",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm08-north.js",
+      "status": "D",
+      "blob": "292496ea3aeb7e7aad1da6053eacc68761a9af80",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm08-roof.js",
+      "status": "D",
+      "blob": "141d5e5410d8ac6bd9f641e17222d2f143689847",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm09-court.js",
+      "status": "D",
+      "blob": "9976bdb5cf9ae7ec86a4611f019a70e95ca00711",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm09-ends.js",
+      "status": "D",
+      "blob": "2f77453e4299e4613847ec2c7f65e6ca7cf293d0",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-dorm09-roof.js",
+      "status": "D",
+      "blob": "ceef4822c4700e09794be922115e8efd5fc4eb9e",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-east-banners.js",
+      "status": "D",
+      "blob": "31e7d6e6b70164356b061b425120757631823a56",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-east-exhibits.js",
+      "status": "D",
+      "blob": "8b6752cf5d8ec9ce0aac0b424798690e376475ec",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-east-trail.js",
+      "status": "D",
+      "blob": "d88261bcf59b01f40e85f77a0eeca16a0115ed2e",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-east-tree-roots.js",
+      "status": "D",
+      "blob": "22edc0ab3c5628a4698eae860706f57816325baf",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-east-verge.js",
+      "status": "D",
+      "blob": "6c41d0873177901f5534508cf7f0c28db885e7fb",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-gallery-canopy.js",
+      "status": "D",
+      "blob": "05e39d9fc672eef0e4eb3077b2c6bf9720d7ad92",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-gallery-windfall.js",
+      "status": "D",
+      "blob": "a35e6bca55937d941f885025536d69590569620e",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-landmarks.js",
+      "status": "D",
+      "blob": "7276db1b196bc5c939ae4cefc7c38a65b129ecb1",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-north-lip.js",
+      "status": "D",
+      "blob": "af7b7d8e12e5814d4f0b942ba9da3b709b57c8cf",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-north-rail.js",
+      "status": "D",
+      "blob": "939f3e2468b923fa0e78c59aa1d387c2876f877c",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-north-teaching.js",
+      "status": "D",
+      "blob": "f59f5f86526407d01d20818e124d930fdef84bdc",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-north-verge.js",
+      "status": "D",
+      "blob": "8f6c944ccef0828aa7878a8b9c0fc60e3c41ed55",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-north-watch.js",
+      "status": "D",
+      "blob": "845ed6efc28c6ec30c138139b378068eb6f6171e",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-nursery.js",
+      "status": "D",
+      "blob": "8902246a5773920e05077ae5b70a96b4fc52848b",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-observatory.js",
+      "status": "D",
+      "blob": "4ef4cf2f15507e394ee9f0561f486aca29e31f98",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-south-teaching.js",
+      "status": "D",
+      "blob": "cff335b57a8c22cf8f869b046ba42044ee60aeb3",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-south-verge.js",
+      "status": "D",
+      "blob": "85f82117111575ef8ab8dfb87d3c9dd278d9f56f",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-stand-a.js",
+      "status": "D",
+      "blob": "a9ccdf189ed20cfcc152ffa14e547df3a901a101",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-stand-aid.js",
+      "status": "D",
+      "blob": "4c3f659197cdc64c3a69ed3ccfd92976f914c610",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-stand-b.js",
+      "status": "D",
+      "blob": "a487e8c2c62bde300536180df9518b98de3fdc05",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-west-command.js",
+      "status": "D",
+      "blob": "e75b68738a0a39a456f5f8fcc5f23d68e6429c7d",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-west-verge.js",
+      "status": "D",
+      "blob": "7f9e6a239908ab29eb52b689f68653d29a3014ce",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-look-yard-wrecks.js",
+      "status": "D",
+      "blob": "1a622fbbbb74e75ceb1d2dbe4001e3eb8d6b5050",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-north-lawn-registration.js",
+      "status": "D",
+      "blob": "f7ed3a2a707684f66f9906149fa7ef279e0c4ad4",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-north-matte.js",
+      "status": "D",
+      "blob": "500352e0d8d7ad51a3d7b290532845325a98570e",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-patrol-strip.css",
+      "status": "D",
+      "blob": "76eeaff3e91294fcd84e49b0e468ce69e57da300",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-patrol-strip.js",
+      "status": "D",
+      "blob": "e9c57b30c7cb0e00cb134071127f188aa99228a7",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-place-name.js",
+      "status": "D",
+      "blob": "5a02faf583f8cc646357495f918b1b45ea08d9c6",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-raised-pick.js",
+      "status": "D",
+      "blob": "a9927c13cba9d929f21f8cc0a1c6283a96e6b2b3",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-relay-dispatch.css",
+      "status": "D",
+      "blob": "403ccb08b29a9d95a9902b31578894ccd1662b3c",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-relay-dispatch.js",
+      "status": "D",
+      "blob": "8e0b84a5021dfaf291e096cb02e9acef3ccbe1c2",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-software-view.js",
+      "status": "D",
+      "blob": "900b3fa22049c56d8b68b3035f32ad1efc41bb01",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-south-approach.js",
+      "status": "D",
+      "blob": "cdfd036d3bb358531aae2ce3dbd98316d1af3df0",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-south-matte.js",
+      "status": "D",
+      "blob": "d7aae9e92d63868e7da2ba12223b89ab42384b83",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-stand-a-registration.js",
+      "status": "D",
+      "blob": "121f03a88f8f617c848c3c65a0bd75d4cc00c9ba",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-stand-b-registration.js",
+      "status": "D",
+      "blob": "32e2682d16ab3a28aa6b8d6be4b4addeadebe051",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-stand-structure.js",
+      "status": "D",
+      "blob": "b95dd02009da0a108295157dc1905ff7b8e4129d",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-structure-kit.js",
+      "status": "D",
+      "blob": "fa98ef628998b041a3c239231f1026f1f3dc16bc",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-tactical-icons.js",
+      "status": "D",
+      "blob": "b007e3f8ee1c7dd5ff29a09ce62aa71dcf7909c2",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-tactical-map.js",
+      "status": "D",
+      "blob": "8ae3556bb1470c5d06d0aa0f409ac16bc4b6a49e",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-verge-mesh.js",
+      "status": "D",
+      "blob": "053da2707c452f9d76ae59b789e9f8a091c59a89",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-west-matte.js",
+      "status": "D",
+      "blob": "904e76baf0ac6ca97833940537ed473a8d16d42c",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-west-retreat.js",
+      "status": "D",
+      "blob": "400f5e58dffd8dca6f988a4a3878edf1b6992136",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/tiled-west-watch.js",
+      "status": "D",
+      "blob": "1a4e3d526ceeeb7e2ed47bf8fe483e8b08585579",
+      "scope": "retired scene or interaction script"
+    },
+    {
+      "path": "src/ember/watch-engraving.js",
+      "status": "D",
+      "blob": "14b309af777e46b18f9445c4f5ddc7963e832243",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/watch-field.css",
+      "status": "D",
+      "blob": "ef26aee530eac0b616e8888f645f464c423e1880",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/watch-front.css",
+      "status": "D",
+      "blob": "94b44399c671860e87eacae055edca3d2e375279",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/watch-front.js",
+      "status": "D",
+      "blob": "4def6617a8150edbc6e02bc32c6c01df45ea2f1f",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/watch-locker.js",
+      "status": "D",
+      "blob": "7aee5c50bc32a58db7fec633795925d7e312e275",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/watch-radio.js",
+      "status": "D",
+      "blob": "3b3432a67c709eca67d743b3873d85b8404942bb",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/west-march.css",
+      "status": "D",
+      "blob": "78b5a58a1f42d81972cf7c0e5e175829cd91bd0e",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/west-watch-panel.css",
+      "status": "D",
+      "blob": "5c69da583b0c5aedeb194c949ea693b34515995e",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/west-watch-panel.js",
+      "status": "D",
+      "blob": "c774e0f27ed12c7244444b5a9564e804c53d5e83",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/world-ground-pick.js",
+      "status": "D",
+      "blob": "244ab6f23359207068dce71da93a80ff17b12f56",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/ember/wound-chart.css",
+      "status": "D",
+      "blob": "52bf380e40d0ac581d4d8195e57cf1791fac6841",
+      "scope": "survival"
+    },
+    {
+      "path": "src/ember/wound-chart.js",
+      "status": "D",
+      "blob": "175e88b1ff703c9de7b63c94f262d07eec6a43d3",
+      "scope": "survival"
+    },
+    {
+      "path": "src/expansion-maps.js",
+      "status": "D",
+      "blob": "0efbb4b9a6f8d534de9646fd75a1132b7d14b6cd",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/field-session.js",
+      "status": "D",
+      "blob": "f5a51f769771358c4b3ccbec22a317e717b6747b",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/main.js",
+      "status": "D",
+      "blob": "a441eccb57f66d6f4e734810c0138b150eb560ac",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/models.js",
+      "status": "D",
+      "blob": "faaa2b653ded67fb8eb751c59447bd3930cf135c",
+      "scope": "moved unchanged to art/reference/models.js"
+    },
+    {
+      "path": "src/mud-data.js",
+      "status": "D",
+      "blob": "c7f8f56427d4e1daee01e5a366679c3cd847f04a",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/mud-engine.js",
+      "status": "D",
+      "blob": "fde4875d6327be27cec612ba43c87c9e57a1350f",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/mud-storage.js",
+      "status": "D",
+      "blob": "2d23b4ecfb4a02d1e6d6ae70f45600e17e78bd76",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/progress-dashboard/dashboard.css",
+      "status": "D",
+      "blob": "f2c282fcd6ba8d260ba9550377fb625c14d92eed",
+      "scope": "separate site"
+    },
+    {
+      "path": "src/progress-dashboard/dashboard.js",
+      "status": "D",
+      "blob": "ab3769a430bac3d9d2c61f276498ee574f3bd7ce",
+      "scope": "separate site"
+    },
+    {
+      "path": "src/progress-dashboard/index.html",
+      "status": "D",
+      "blob": "e7d650f780900ed792cad1222e30bfc3112c0755",
+      "scope": "separate site"
+    },
+    {
+      "path": "src/rpg-approach.js",
+      "status": "D",
+      "blob": "a6130e83e413ccab40f5478865be32a499a9c3f6",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-art.js",
+      "status": "D",
+      "blob": "8dbf551620863382ad4d7f46d8d420d1b0d9aed3",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-carry.js",
+      "status": "D",
+      "blob": "c5e41629b98902a2d1d1fc257702bbbb39b1a079",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-classic.css",
+      "status": "D",
+      "blob": "329b1055993b795896c3fd5ab918a8c9a378e60d",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-community.js",
+      "status": "D",
+      "blob": "6611aebe7b8ffd3df213fce0a42e8044164a924e",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-compact.css",
+      "status": "D",
+      "blob": "9b471a2cf5462573dc25da6ef02c29ae5d7aae99",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-contracts.js",
+      "status": "D",
+      "blob": "ee8f65915ce9bdab3ed048bce567cc745cf9374b",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-desktop.css",
+      "status": "D",
+      "blob": "eda55ebf355ef03b515ae803e971c6c8d39783cd",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-dungeon-loadout.js",
+      "status": "D",
+      "blob": "6cb944baf8e1829892022a859ec8a051733dadd1",
+      "scope": "independent dungeon"
+    },
+    {
+      "path": "src/rpg-dungeon-rules.js",
+      "status": "D",
+      "blob": "c9ef24e8a453c5c0806787fa04e71ce0e754623f",
+      "scope": "independent dungeon"
+    },
+    {
+      "path": "src/rpg-dungeon-session.js",
+      "status": "D",
+      "blob": "d6ce00439c92fd97c2c89f1f6e3a29965d187cc6",
+      "scope": "independent dungeon"
+    },
+    {
+      "path": "src/rpg-enemy-traits.js",
+      "status": "D",
+      "blob": "469d57bcef753a8700c0dfed8bc9cfdbbeead756",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-field-objectives.js",
+      "status": "D",
+      "blob": "6481e0c3e038e52abad45ad884c9c438c72dbc89",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-interface.js",
+      "status": "D",
+      "blob": "8c19763876713271ba29c85b91098c89e35154aa",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-inventory-ui.js",
+      "status": "D",
+      "blob": "bd7ac1af03e0622a88d05d7f70e280f355e6d168",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-loot.js",
+      "status": "D",
+      "blob": "97cef725ebd9890639b2daa4bceb4d01226bb24e",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-maintenance.js",
+      "status": "D",
+      "blob": "02ef6132b428ab1dd8187ea220792601ccd91f60",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-map-events.js",
+      "status": "D",
+      "blob": "bd82dd184ce7ba5dd6d5362ba89ed090dbe43603",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-market-ui.js",
+      "status": "D",
+      "blob": "5422b3cce6a154d234a4790498b533c7cece0fab",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-market.js",
+      "status": "D",
+      "blob": "e57082458c6c608e287ceeec22bac9aab2a3855b",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-objective-plans.js",
+      "status": "D",
+      "blob": "8d5b5ccab86c9eb045af206cf844f7fe57e7200b",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-offline-report.js",
+      "status": "D",
+      "blob": "33cb4293b37a829fcc901391cd266eb5f6e4f253",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-progression.js",
+      "status": "D",
+      "blob": "fe2ae528dcc6e41a7124f5db2011e8d82ddb25f8",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-prototypes.js",
+      "status": "D",
+      "blob": "50ea6024150807bb2193e6cc0560c1fdd4249819",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-rewards.js",
+      "status": "D",
+      "blob": "5cadb851a0f9caea45ae97f24ed23a387213eda6",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-save.js",
+      "status": "D",
+      "blob": "534f45f926f1c0660a4e592a70659e270d181298",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-schedule-ui.js",
+      "status": "D",
+      "blob": "6dff939213285e0c187beaf251b71e97b090c37b",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-schedule.js",
+      "status": "D",
+      "blob": "055f9bdc6a563d682913a02632aafd4ad95ea2f1",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-storage.js",
+      "status": "D",
+      "blob": "320937d6376406e74fd558ee6593520a7741f1a9",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-story-content.js",
+      "status": "D",
+      "blob": "f643d9fc0bf27fc9c0caca7586d097c33a756596",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-system-menus.js",
+      "status": "D",
+      "blob": "59d0fcb80aab457e8bd0fb98c972e4d557b80bce",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-systems-ui.css",
+      "status": "D",
+      "blob": "0a92cbfb3d05f332cd54e5d714d7a816b06db24e",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-systems.js",
+      "status": "D",
+      "blob": "c393eea68a57d5c99280dcee4830e924f06c4a9c",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-task-routes.js",
+      "status": "D",
+      "blob": "901ed06b967518bf2e619f9b33879fc4a7352fda",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-ui-components.js",
+      "status": "D",
+      "blob": "f1eb6d9daf5f55dbb1e56fec1e3d84499516d7ab",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg-world.js",
+      "status": "D",
+      "blob": "ea1a72f9628464c9786de0a780757e039bd67b0b",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg.css",
+      "status": "D",
+      "blob": "8b83d30aa005a8fdcd88765fba9136ec657bb145",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/rpg.js",
+      "status": "D",
+      "blob": "b03d28f1449e353e9fd80bc0c5ba81e617314ece",
+      "scope": "MUD-RPG"
+    },
+    {
+      "path": "src/simulation.js",
+      "status": "D",
+      "blob": "52fc42eaa47251110a4b103af662d59e55df3875",
+      "scope": "independent dungeon"
+    },
+    {
+      "path": "src/style.css",
+      "status": "D",
+      "blob": "bea852c32615d4dc12a62557abb17d3f0e63b372",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/world-data.js",
+      "status": "D",
+      "blob": "f6e18c9694634a18a09a31cbcc46d66142c22ec6",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "src/world.js",
+      "status": "D",
+      "blob": "ec900c278127f329eb6fb5e41b108299c49aa96b",
+      "scope": "legacy game code"
+    },
+    {
+      "path": "tests/campus-atlas.test.js",
+      "status": "D",
+      "blob": "7f85d2d6de758f3972d036473202d208295312f4",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/campus-journal.test.js",
+      "status": "D",
+      "blob": "61f242882bce9023609db12d87ce2dcc50a50770",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/campus-play.test.js",
+      "status": "D",
+      "blob": "857cc660081db1e6412697fa4c02926e353a9868",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/campus-reconnect.test.js",
+      "status": "D",
+      "blob": "38680c82f3463a77c05bc4a3af914b3fc37dafe4",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/campus-recovery.test.js",
+      "status": "D",
+      "blob": "0f141bd8a963ab9cfeba8da602ab34abe51e0747",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/ember-camera-rig.test.js",
+      "status": "M",
+      "blob": "cf4c5badea066c7cde029b3b4751d34c0e626401",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "tests/ember-objective-actions.test.js",
+      "status": "D",
+      "blob": "5200725e5183b965a5e25abb64d060c814cce783",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/ember-objective-guidance.test.js",
+      "status": "D",
+      "blob": "485da33ee31da73e4c8274758ed9f46bb0245d30",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/enemy-traits.test.js",
+      "status": "D",
+      "blob": "74cb2321ffb911ecbf57929c9b7e07f59b89b3b6",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/expansion-maps.test.js",
+      "status": "D",
+      "blob": "8ca114bea859c34a380b24240b74c9309e29b4dc",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/field-safe-resume.test.js",
+      "status": "D",
+      "blob": "b75f185e7cb481f4ce891b14ee6e04066a895c51",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/field-snapshot-validation.test.js",
+      "status": "D",
+      "blob": "b223ade72376e687356ffc8feaef8132f11ba4d3",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/folio-pulse.test.js",
+      "status": "D",
+      "blob": "472851d668f5411169238e9ada976ec1b7bf13c7",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/ground-material.test.js",
+      "status": "M",
+      "blob": "8da36135ab08e93e4e57b3fe9b6a5f6e8839656a",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "tests/journal-leaf.test.js",
+      "status": "D",
+      "blob": "2e54db26b582b9f979523152d704d63279246c31",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/locker-watch.test.js",
+      "status": "D",
+      "blob": "720518f1ff32f8d37db8ac336544e7cca0b0e76f",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/logic-tree.test.js",
+      "status": "D",
+      "blob": "95a45655c6150f924c5f303e31b84107a292e596",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/models.test.js",
+      "status": "M",
+      "blob": "e09ba3bfcde9c6036fcad0ce214049f829c4ff9c",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "tests/mud-gear-workshop-prerequisite.test.js",
+      "status": "D",
+      "blob": "ecdf66ceda6bba8a2d9df6ea3f66a7369ea3ead0",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/mud.test.js",
+      "status": "D",
+      "blob": "7db6857438676636827bd2f3525b7dfcbc93e8db",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/north-watch-actors.test.js",
+      "status": "D",
+      "blob": "0c4b13be13feb89c857e0a7582ad45c8f77572ab",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/north-watch-map.test.js",
+      "status": "D",
+      "blob": "2247a1f9657cac0cea880f521fa193b6c3150d2d",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/north-watch-view.test.js",
+      "status": "D",
+      "blob": "0f85079de8657120f18480f047179aad240b2a88",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/north-watch.test.js",
+      "status": "D",
+      "blob": "9b03d968e46c0582e3cf6b4afed68e64d22d63f0",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/playability.test.js",
+      "status": "D",
+      "blob": "49232d22470465c67c9e7586ea6072404016b759",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/progress-dashboard-sources.test.js",
+      "status": "D",
+      "blob": "bd01c4227985f8c6ca6fa1531cba84552f4f5a13",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/progress-dashboard.test.js",
+      "status": "D",
+      "blob": "4a53c6cda6cd7ab15e5b858ccd13c551464febb7",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/pz-survival.test.js",
+      "status": "D",
+      "blob": "4fa618b3150055224fa3655b3c640ae67cb0d1dd",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/regression-dungeon-mitigation.test.js",
+      "status": "D",
+      "blob": "33debbbb661defbbd0bfef58154a1c78bff2f7b9",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rescue-slip.test.js",
+      "status": "D",
+      "blob": "b4f839112deb8d0ae94f8f2bb20516b27b2f2e44",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-approach.test.js",
+      "status": "D",
+      "blob": "0a373fe4f963f63361a7235d9a2a988bdbaf02e6",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-carry.test.js",
+      "status": "D",
+      "blob": "0f2c6fa18b85e2b75bf398e99ba96a951ee6b112",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-community.test.js",
+      "status": "D",
+      "blob": "b21ce97c49ee0192d9430f236abeaa5f5b141daf",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-dungeon-loadout.test.js",
+      "status": "D",
+      "blob": "378109ac755b55e118b5fb1f29135db8d6dbd3b6",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-dungeon-session.test.js",
+      "status": "D",
+      "blob": "b1f29a2889681c2e41ea705b3d3325ab70273e41",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-expedition-economy.test.js",
+      "status": "D",
+      "blob": "c6b2b21e82ec0252481ca989fecca979f48b503c",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-integration.test.js",
+      "status": "D",
+      "blob": "cc4285307bce2f8013dbc237440c89e75b52ab24",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-inventory-actions.test.js",
+      "status": "D",
+      "blob": "08880d0b5778a513a7a3f993b1a75f43878f12b5",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-maintenance.test.js",
+      "status": "D",
+      "blob": "de9152865f35a99988f926bfa36305dfb04811a9",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-map-events.test.js",
+      "status": "D",
+      "blob": "1701b31a29e4e4ddd102d3501f2a8c5cbb87bb30",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-market-actions.test.js",
+      "status": "D",
+      "blob": "d549d41f882f5f2fa800457434a19eb7b433e020",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-market.test.js",
+      "status": "D",
+      "blob": "5ab62820fb7a6a6c2b7e06bd84cf4692e5d2c6c1",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-navigation.test.js",
+      "status": "D",
+      "blob": "51aebbc2e3f3db9f5ff76a8812109bef156411d3",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-objective-plans.test.js",
+      "status": "D",
+      "blob": "8d504ed3b0c604e34a175283d690f28a8c21a03c",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-offline-expedition.test.js",
+      "status": "D",
+      "blob": "d86694fc92514d671cd169188e17522f548682d0",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-readiness.test.js",
+      "status": "D",
+      "blob": "5b1dd20c17c671ad052ac86f23f4981c6ed68e7a",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-research.test.js",
+      "status": "D",
+      "blob": "1c52ea2704698b3b6d17f1cd9992fd40e7c38597",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-save.test.js",
+      "status": "D",
+      "blob": "201452fb17d42ce9d09f309b35986c7cf55b6e14",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-schedule.test.js",
+      "status": "D",
+      "blob": "75308bd71eefb9c3b8c78ff6f955e2a7a3779a7e",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-storage.test.js",
+      "status": "D",
+      "blob": "fc4a038756bdd75d9c5e76eb778cbf78f0d63f0c",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/rpg-task-routes.test.js",
+      "status": "D",
+      "blob": "b9d18958e4992b85a515841e305ab85200a13d1a",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/simulation.test.js",
+      "status": "D",
+      "blob": "9a0d48a168b646f9f53d3fbdf88d10bb3991b9b1",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/software-raster.test.js",
+      "status": "D",
+      "blob": "5049b09db2eb8c2e3777a345d1c02d41ca287e7f",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-07-street-plates.test.js",
+      "status": "D",
+      "blob": "c347f75972f4290c528ce44cda25e74773485f25",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-aid-cache.test.js",
+      "status": "D",
+      "blob": "aa3e66fa6884697241dfa69c8bd6dd8de6597707",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-airdrop.test.js",
+      "status": "D",
+      "blob": "f3f0eb78d677d3e1011bce22d8f29c3fd39ce993",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-archive-handoff.test.js",
+      "status": "D",
+      "blob": "a9354c5f8c6d6075e3c8faded6b709289302517b",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-building-orders.test.js",
+      "status": "D",
+      "blob": "4d9c47c333a1dc18e1166da7bd3aaca392f1144b",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-building-register.test.js",
+      "status": "D",
+      "blob": "c9339c0b1c719e5ac15ee57912e54b0c36abe94f",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-callouts.test.js",
+      "status": "D",
+      "blob": "f375a474c34ecb77bfa23c11e305e4fe812f2241",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-campus.test.js",
+      "status": "M",
+      "blob": "2a7e13e3b800582dba57556dbb973f86e2caee3f",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "tests/tiled-dorm-03-unpowered-glass.test.js",
+      "status": "D",
+      "blob": "976a93a79c14c3f9abb1548e0ae77a7f1637ba6d",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-corner-collision.test.js",
+      "status": "M",
+      "blob": "b753696ee5d4753dab874e56887fee517acbe94a",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "tests/tiled-dorm-court.test.js",
+      "status": "D",
+      "blob": "08b2e2d97e1bc61a75b7f8f390d001053556cdbf",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-crosscourts.test.js",
+      "status": "D",
+      "blob": "9b30a719f894e957708d7f3304f0479b9918659a",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-endwalls-art.test.js",
+      "status": "D",
+      "blob": "8e733492bfbcfe17d97552745ccdc19d8a203ab3",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-facade-integration.test.js",
+      "status": "D",
+      "blob": "1c356fc45ab7928d76a4eabb1c2d702d4ee278ad",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-first.test.js",
+      "status": "D",
+      "blob": "75c052921ac179f86f7375c0101e3ec60d9e1f07",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-grass.test.js",
+      "status": "D",
+      "blob": "287072577e0aed4e523fcf0a92ab5d211d5b2e40",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-middle.test.js",
+      "status": "D",
+      "blob": "96c385ced6e406527c1b4055b722e4df30281b7f",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-pair.test.js",
+      "status": "D",
+      "blob": "dddc6caafb933e63c7bb6975e7426508789d6f33",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-promenade.test.js",
+      "status": "D",
+      "blob": "39fa5d69c9c66fb007a84d6195e335d97491d825",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-roof-integration.test.js",
+      "status": "D",
+      "blob": "f32244ade18a80462eb1ba7c2a5cfd4316699afe",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-route.test.js",
+      "status": "D",
+      "blob": "603d791323acf55ad39a253faa2922d666e3688d",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-study.test.js",
+      "status": "D",
+      "blob": "86665295225577305d9f0021f77290b04a44983f",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-verges.test.js",
+      "status": "D",
+      "blob": "461fd9b0431b1160c4fbd6b50efcad91e12a793d",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-wayfinding.test.js",
+      "status": "D",
+      "blob": "ffbdade8f82af800ffcee323d32145d0b7ae36d9",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm-window-art.test.js",
+      "status": "D",
+      "blob": "31164cd622dff0700f94eeb27e5ca93328de3934",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm0506-wall-collision.test.js",
+      "status": "M",
+      "blob": "7772788be348168be9985fc5a74578fb4ef8d831",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "tests/tiled-dorm07-street.test.js",
+      "status": "D",
+      "blob": "79cb831011644b9831c8c1541c82aa7ec6d8ec29",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm07-wall-collision.test.js",
+      "status": "M",
+      "blob": "ed6d33cc0595e036ea7322e4a5d0549386b34fd4",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "tests/tiled-dorm08-north-art.test.js",
+      "status": "D",
+      "blob": "b0f31a806b4fcee09f86bf2aac5e805aacb62ecd",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm08-roof.test.js",
+      "status": "D",
+      "blob": "77ebb13ff044a15cdbebed18907bafc71c41dcd4",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm09-court.test.js",
+      "status": "D",
+      "blob": "d8a91699098f1a2a470d88e8cbf1260d07556df3",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm09-endwalls.test.js",
+      "status": "D",
+      "blob": "40930fcd8afd02b87ae358ad578e75e4db02ab14",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-dorm09-roof.test.js",
+      "status": "D",
+      "blob": "c639fadd9547c8347b3b8522c20d5b3a91d6639b",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-east-banners.test.js",
+      "status": "D",
+      "blob": "fc6bbef36fd62af4689d5fb6792d4e13da306957",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-east-exhibits.test.js",
+      "status": "D",
+      "blob": "d85956a9ed44e92d5a137d838c20db2533352224",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-east-foot.test.js",
+      "status": "D",
+      "blob": "1c5d57c00984f882d2c95234690fe9e75098a35c",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-east-march.test.js",
+      "status": "D",
+      "blob": "dda8c6db66cef3934f40f4c92efc07f8f446c305",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-east-service-cover.test.js",
+      "status": "D",
+      "blob": "f2cbbfb9d5859a445af24853ea2a7dd2e7408596",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-east-trail.test.js",
+      "status": "D",
+      "blob": "f95f63a6d0064853f8bcc5b5f5fc284f834bc5a2",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-east-tree-roots.test.js",
+      "status": "D",
+      "blob": "6db915bfd8ed6824a5ce67d02c9bdf1705fc2e44",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-east-verge.test.js",
+      "status": "D",
+      "blob": "d05e8350e67308d9389be9a4c87c472349594b69",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-east-watch.test.js",
+      "status": "D",
+      "blob": "4e6335b22a44ac9aa095b08212ad94908f7fbd50",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-field-note.test.js",
+      "status": "D",
+      "blob": "8a511e7b5f9cee172a9d3c56c12ee3cfb94361cc",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-gallery-canopy.test.js",
+      "status": "D",
+      "blob": "c99b6948de5cff0ac1f801732ca569e60f870db6",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-gallery-pick.test.js",
+      "status": "D",
+      "blob": "9fa40cd3a16f44b53a7f739dca0be08334448779",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-gallery-windfall.test.js",
+      "status": "D",
+      "blob": "b56f3dac343dd1ff948b2f4bcf511b32af90326d",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-grid-inspect.test.js",
+      "status": "D",
+      "blob": "da175da67091d144ccdb768230c851dc4fbe9758",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-grid-service.test.js",
+      "status": "D",
+      "blob": "28b8b93b3452bb234f4b0eb79c4211e4ce9a7d57",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-ground-orders.test.js",
+      "status": "M",
+      "blob": "361f556fe27a70ea6326d25674fe5d3ff90740a6",
+      "scope": "revised in v3"
+    },
+    {
+      "path": "tests/tiled-inspection-watch.test.js",
+      "status": "D",
+      "blob": "089127a36f688bb0ef7b72f233f7521148931ff5",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-light.test.js",
+      "status": "D",
+      "blob": "141504fe4c94cf3fe92d5879a862bea3d1d794e7",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-north-lip.test.js",
+      "status": "D",
+      "blob": "e3504af30df16234310279e72b145e6436f4d6b4",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-north-rail.test.js",
+      "status": "D",
+      "blob": "7eb21e330e9b30a8a3398ececbb181ed2ba5261f",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-north-teaching.test.js",
+      "status": "D",
+      "blob": "0266fb6d736403bc787f77cac0daaf010c3d67e1",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-north-verge.test.js",
+      "status": "D",
+      "blob": "250b5d4a14ac32a1df2d4f1b07eee196e4b42edd",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-north-watch-art.test.js",
+      "status": "D",
+      "blob": "662fbe822dcc472cf66e5d5e32082844aa4decaf",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-nursery.test.js",
+      "status": "D",
+      "blob": "e5ab0a582bb88507daf569b4e785c5f28c226e43",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-observatory-pick.test.js",
+      "status": "D",
+      "blob": "677a84eaa1626e969adc4a09a9015a86fc9584e9",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-observatory-walk.test.js",
+      "status": "D",
+      "blob": "596c7e66c8bd39aa22af21a47182551a4b782e44",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-observatory.test.js",
+      "status": "D",
+      "blob": "ad4301f7e322415d31c371c509c9f4f8ebd8e419",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-patrol-strip.test.js",
+      "status": "D",
+      "blob": "277dd3d0509388aec849ac5b86253a2c825209dc",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-place-name.test.js",
+      "status": "D",
+      "blob": "4bae6ecc70d591f16754d427e56d36d7eb3a3570",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-r53-roof-marks.test.js",
+      "status": "D",
+      "blob": "cbe4ad516397842688429d6c6f593fb3c4bdb933",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-relay-dispatch.test.js",
+      "status": "D",
+      "blob": "f4896687fa96bffac84ded53ae1cf96673c9789f",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-software-survivor.test.js",
+      "status": "D",
+      "blob": "8b3407f7291b62244a5cedff7a7b70bb4eb371fe",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-software-view.test.js",
+      "status": "D",
+      "blob": "9f88da1df804b33dc2d97fd207d130044c40ea3f",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-south-approach.test.js",
+      "status": "D",
+      "blob": "f9f6511dd26d87cc831c2ab46965b1f492ebe12f",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-south-teaching.test.js",
+      "status": "D",
+      "blob": "4204364dfd26658796e6ee272ae6f562d1719246",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-south-verge.test.js",
+      "status": "D",
+      "blob": "23a7500caed45f73491aec819fd0b4a3a94e690a",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-spawn-labels.test.js",
+      "status": "D",
+      "blob": "8cdc46ad41c70fa7e6e1cee4cf5292d21a406f49",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-survivor-cover.test.js",
+      "status": "D",
+      "blob": "94aa281aa98151c9279f9157943db3043a010836",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-tactical-map.test.js",
+      "status": "D",
+      "blob": "58c358f7d0694cfe076a7c94907947bdf6413f45",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-west-command.test.js",
+      "status": "D",
+      "blob": "71840e77be0678cd12400373a9d9931fd7aa2a48",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-west-retreat.test.js",
+      "status": "D",
+      "blob": "4b87c6c6c2c41cb0960f87d099c9ddbe29ee4d66",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-west-stand-a.test.js",
+      "status": "D",
+      "blob": "88fab8ada0c31268ac54329e4e4a9cda787f362d",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-west-stand-b.test.js",
+      "status": "D",
+      "blob": "d562df6122854d88594eb23e85f858e3bf4bfcde",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-west-verge.test.js",
+      "status": "D",
+      "blob": "ccaf640deba2f986967ed02d60053393f931159c",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-west-watch.test.js",
+      "status": "D",
+      "blob": "4d8cdd6815d63fa938772ec896037c79cf3d747e",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/tiled-yard-wrecks.test.js",
+      "status": "D",
+      "blob": "273c656ae01003996fc4c48878e7107658d1acc5",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/watch-locker.test.js",
+      "status": "D",
+      "blob": "d135fc67b471985fec6274f775a4bcef2c2ffa4a",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/watch-radio.test.js",
+      "status": "D",
+      "blob": "05b0365d041a28f12b5a5126443973911f1f3603",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/watch-title.test.js",
+      "status": "D",
+      "blob": "00491d383af093ab4193370c58ca937ae1732c58",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/world-pointer-gesture.test.js",
+      "status": "D",
+      "blob": "3814f1d4b5402764112852e26223d71d32f05030",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "tests/wound-chart.test.js",
+      "status": "D",
+      "blob": "95f8659b56d303b55413866ccec6a0e7e81f2187",
+      "scope": "legacy system tests"
+    },
+    {
+      "path": "vite.config.js",
+      "status": "M",
+      "blob": "172029a5b1d6c2d62a0f0e44976487dfe8e25e40",
+      "scope": "revised in v3"
+    }
+  ]
+}

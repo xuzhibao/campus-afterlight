@@ -1,9 +1,10 @@
+import {MapLoader} from '../src/ember/core/map-loader.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {prepareTiledWorld,tiledNavClass,tiledFootFree,tiledShellClear,tiledLineClear,tiledSubcellRoute,worldFromPixel as pt} from '../src/ember/tiled-campus.js';
+import {tiledNavClass,tiledFootFree,tiledShellClear,tiledLineClear,tiledSubcellRoute,worldFromPixel as pt} from '../src/ember/tiled-campus.js';
 const read=name=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+name,import.meta.url)));
-const book=read('r277-world.json'),w=prepareTiledWorld(book,read('buildings.json'),read('game-bindings.json')),nav=w.nav;
+const book=read('r277-world.json'),w=MapLoader.load(read('../data/maps/r277_south.json'),book,read('buildings.json')),nav=w.nav;
 test('only the southeastern tip of each surveyed WALK cell overlaps the physical footprint, never a changed nav cell',()=>{
  assert.deepEqual([...nav.grid],book.navigation.cells);
  assert.deepEqual(nav.dormClips.filter(c=>!c.fullFootprint).map(c=>c.id).sort(),['dorm-08','dorm-09']);

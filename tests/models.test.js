@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createActor, createCrate, createBarricade, createSupplyCase } from '../src/models.js';
+import { createActor, createCrate, createBarricade, createSupplyCase } from '../art/reference/models.js';
 
 function bounds(model) { model.updateMatrixWorld(true); return new THREE.Box3().setFromObject(model); }
 function near(actual, expected, tolerance = .006) { assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} != ${expected}`); }

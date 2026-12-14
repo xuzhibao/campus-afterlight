@@ -1,11 +1,12 @@
+import {MapLoader} from '../src/ember/core/map-loader.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {prepareTiledWorld,tiledNavClass,tiledFootFree,tiledShellClear,tiledLineClear,tiledSubcellRoute,worldFromPixel as pt} from '../src/ember/tiled-campus.js';
+import {tiledNavClass,tiledFootFree,tiledShellClear,tiledLineClear,tiledSubcellRoute,worldFromPixel as pt} from '../src/ember/tiled-campus.js';
 
 const read=f=>JSON.parse(readFileSync(new URL('../public/ember-campus/tiled-r277/'+f,import.meta.url)));
-const book=read('r277-world.json'), w=prepareTiledWorld(book,read('buildings.json'),read('game-bindings.json')), nav=w.nav;
-const dorm=w.getBuilding('dorm-07'), [west,north,east,south]=dorm.footprintPx;
+const book=read('r277-world.json'), w=MapLoader.load(read('../data/maps/r277_south.json'),book,read('buildings.json')), nav=w.nav;
+const dorm=w.buildings.find(b=>b.id==='dorm-07'), [west,north,east,south]=dorm.footprintPx;
 const old={...nav,dormClips:nav.dormClips.filter(c=>c.id!=='dorm-07')};
 
 test('the 07 shell clips exactly 29 surveyed partial cells; all 10560 native centres remain the same',()=>{
@@ -20,7 +21,7 @@ test('the 07 shell clips exactly 29 surveyed partial cells; all 10560 native cen
   if(x0>=x1||z0>=z1||book.navigation.cells[j*nav.width+i]===2)continue;
   const mid=pt((x0+x1)/2,(z0+z1)/2);assert.ok(tiledFootFree(old,...mid));assert.ok(!tiledFootFree(nav,...mid));partial++;
  }
- assert.equal(partial,29);assert.equal(dorm.playableInterior,false);
+ assert.equal(partial,29);assert.equal(dorm.playableInterior,undefined);
 });
 
 test('W and D stop before the southern and western faces, and old feet may slide or leave but never enter deeper',()=>{

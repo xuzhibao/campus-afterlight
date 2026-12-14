@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {TILED_ID,worldFromPixel,pixelFromWorld,prepareTiledWorld,tiledNavClass,tiledLineClear,buildTiledModel} from '../src/ember/tiled-campus.js';
-import {makeBox,mapLayerVisible} from '../src/ember/renderer.js';
-import {TILED_CAMPUS_SAVE_KEY,LEGACY_CAMPUS_SAVE_KEY} from '../src/ember/persistence.js';
+import {pixelFromWorld, tiledNavClass, tiledLineClear} from '../src/ember/tiled-campus.js';
+import {MapLoader} from '../src/ember/core/map-loader.js';
+import {mapLayerVisible} from '../src/ember/render/scene-data.js';
 
 const root=new URL('../public/ember-campus/tiled-r277/',import.meta.url);
 const file=p=>readFileSync(new URL(p,root));
 const json=p=>JSON.parse(file(p));
 const sha=p=>createHash('sha256').update(file(p)).digest('hex');
-const manifest=json('r277-world.json'),buildings=json('buildings.json'),bindings=json('game-bindings.json'),sprites=json('sprites.json');
-const world=prepareTiledWorld(manifest,buildings,bindings);
+const manifest=json('r277-world.json'),buildings=json('buildings.json'),sprites=json('sprites.json');
+const world=MapLoader.load(json('../data/maps/r277_south.json'),manifest,buildings);
 
 test('all 10,560 R277 cell classes and six tactical centers are preserved',()=>{
   assert.equal(manifest.sourceZipSha256,'f624b3d348a411b5c869bc5e82a04a7708cbc2ab09ad45066f3afd5169e3a5bb');
@@ -19,8 +19,8 @@ test('all 10,560 R277 cell classes and six tactical centers are preserved',()=>{
   for(const n of world.nav.grid)counts[n]++;
   assert.deepEqual(counts,[5797,687,4076]);
   assert.equal(world.nav.grid.length,10560);
-  assert.deepEqual(world.tactical.map(p=>p.id),[351,352,353,354,355,356]);
-  for(const p of world.tactical){
+  assert.deepEqual(world.landmarks.map(p=>p.id),[351,352,353,354,355,356]);
+  for(const p of world.landmarks){
     assert.equal(tiledNavClass(world.nav,p.x,p.z),0);
     const px=pixelFromWorld(p.x,p.z);
     assert.ok(px.every((n,i)=>Math.abs(n-p.pixel[i])<1e-9));
@@ -35,7 +35,7 @@ test('all 10,560 R277 cell classes and six tactical centers are preserved',()=>{
     }
   }
   assert.equal(seen.size,6448);
-  for(const p of world.tactical)assert.ok(seen.has(p.tileY*88+p.tileX));
+  for(const p of world.landmarks)assert.ok(seen.has(p.tileY*88+p.tileX));
 });
 
 test('grid supercover does not squeeze between diagonal boundaries or skip slow texels',()=>{
@@ -46,18 +46,6 @@ test('grid supercover does not squeeze between diagonal boundaries or skip slow 
   assert.equal(tiledLineClear(nav,[.5,2.5],[2.5,2.5],true),false);
   assert.equal(tiledLineClear(world.nav,[-173.25,162.4],[-141.25,85.6]),false);
 });
-test('Tiled indoor bindings reach a verified walk cell, never an old projected door',()=>{
-  const cafeteria=world.getBuilding('dining-01');
-  const admitted=bindings.entries.map(x=>x.id);
-  for(const b of world.buildings){
-    assert.equal(b.playableInterior,admitted.includes(b.id));
-    if(b.playableInterior)assert.equal(tiledNavClass(world.nav,b.entrance[0],b.entrance[2]),0);
-  }
-  assert.equal(cafeteria.playableInterior,true);
-  assert.notDeepEqual([cafeteria.entrance[0],cafeteria.entrance[2]],worldFromPixel(521.25,3643));
-  assert.notEqual(TILED_CAMPUS_SAVE_KEY,LEGACY_CAMPUS_SAVE_KEY);
-});
-
 test('native plan, oblique art and atlas stay separate with exact build assets',()=>{
   const png=file(manifest.art.northReference);
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[2816,3840]);
@@ -66,10 +54,14 @@ test('native plan, oblique art and atlas stay separate with exact build assets',
   for(const p of sprites.pages)assert.equal(sha(p.file),p.sha256);
   assert.equal(sprites.sprites.length,668);
   for(const item of sprites.sprites)assert.ok(item.footPx.every(Number.isFinite)&&item.crop[2]>0&&item.crop[3]>0);
-  const names=[manifest.art.northReference,manifest.art.ground,manifest.art.unraisedArchitecture,'art/building-materials.png',...sprites.pages.map(p=>p.file)];
-  const mock=Object.fromEntries(names.map(p=>[p,{width:1024,height:1024}]));
-  const model=buildTiledModel(world,mock,makeBox,{buildingAtlas:'art/building-materials.png',atlasSize:buildings.materialAtlas.size,sprites:sprites.sprites});
-  assert.equal(model.kind,TILED_ID);
+  const model=json('../data/maps/'+world.sceneGeometry);
+  assert.equal(model.sourceCommit,'4ca484c60a0a956a9aac07e7c5c2f8a82f3de976');
+  assert.equal(model.sha256,'409cb6da98fe02d7961ef4a48ce7914b45c4fda3bf00c6f775d482c86368d7bb');
+  assert.equal(sha('../data/maps/'+model.buffer),model.sha256);
+  assert.equal(model.triangles,525378);
+  assert.equal(model.groups.length,62);
+  assert.equal(Object.keys(model.sources).length,23);
+  for (const [file,hash] of Object.entries(model.sources)) assert.equal(sha(file),hash);
   assert.equal(model.volumeCount,33);
   assert.equal(model.sourceSpriteCount,668);
   assert.equal(model.groups.filter(g=>g.tiledView==='north').length,1);

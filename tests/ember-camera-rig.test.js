@@ -123,7 +123,7 @@ test('四个转台方向循环；俯瞰禁用转台且返回斜角时保留方�
 test('Three 正投影与默认 WebGL/兼容渲染基底在五机位对齐',async()=>{
   const [{OrthographicCamera,Matrix4,Vector3},{configureThreeCamera}]=await Promise.all([
     import('three'),
-    import('../src/ember/renderer.js'),
+    import('../src/ember/render/camera.js'),
   ]);
   const view=canvas(1920,1080),rig=new CameraRig(view);
   const camera=new OrthographicCamera(),basis=new Matrix4();
