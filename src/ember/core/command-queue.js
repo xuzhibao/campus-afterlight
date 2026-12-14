@@ -1,3 +1,4 @@
+import { resolveEvent } from './campaign-events.js';
 import { readBlueprintPayload, executeBlueprint } from './blueprint-system.js';
 import { controlHero, orderUnits, quickOrder, route } from './unit-orders.js';
 import { refreshPowerGraph } from './power-graph.js';
@@ -38,6 +39,10 @@ function readPayload(type, input) {
         fields('unitIds','order','targetId','queue') && id(targetId)) return {...p,targetId};
     if (order==='retreat' && fields('unitIds','order','queue')) return p;
     return null;
+  }
+  if (type === 'RESOLVE_EVENT') {
+    const {eventId,choiceId}=input;
+    return fields('eventId','choiceId') && id(eventId) && id(choiceId) ? {eventId,choiceId} : null;
   }
   if (type === 'ALLOCATE_BEACON') {
     const {lifeSupport,overdrive,beacon}=input;
@@ -127,6 +132,7 @@ function execute(state,nav,cmd) {
   if(state.meta.paused) return fail('PAUSED','会话已暂停，请恢复后再下令。');
   switch(type) {
     case 'UNIT_ORDER': return orderUnits(state,nav,cmd);
+    case 'RESOLVE_EVENT': return resolveEvent(state,nav,cmd);
     case 'ALLOCATE_BEACON': return allocate(state,cmd);
     case 'HERO_CONTROL': return controlHero(state,nav,cmd);
     case 'SQUAD_QUICK_ORDER': return quickOrder(state,nav,cmd);

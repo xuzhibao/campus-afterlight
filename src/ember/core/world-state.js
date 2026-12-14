@@ -41,7 +41,7 @@ export class WorldState {
         unit.cooldowns = {Q:0,E:0,R:0,Shift:0};
       }
     }
-    this.campaign = {act:1, activeEvents:[], choicesMade:{}, endingState:null};
+    this.campaign = {act:1, activeEvents:[], choicesMade:{}, choiceOwners:{}, endingState:null};
   }
 }
 

@@ -40,7 +40,7 @@ export function updateEvents(state, events = []) {
 
 export function resolveEvent(state, nav, {factionId,payload:{eventId,choiceId}}) {
   const {activeEvents, choicesMade} = state.campaign;
-  if (Object.hasOwn(choicesMade,eventId)) {
+  if (state.campaign.choiceOwners[eventId]===factionId) {
     return {ok:false,code:'EVENT_RESOLVED',message:'广播记录已封存，请转往下一个节点。'};
   }
   const event = activeEvents.find(entry => entry.id === eventId && entry.factionId === factionId);
@@ -61,6 +61,7 @@ export function resolveEvent(state, nav, {factionId,payload:{eventId,choiceId}})
     refreshPowerGraph(state,nav);
   }
   choicesMade[eventId] = choiceId;
+  state.campaign.choiceOwners[eventId] = factionId;
   state.campaign.activeEvents = activeEvents.filter(item => item.id !== eventId);
   return {ok:true,eventId,choiceId,tags:outcome.tags};
 }

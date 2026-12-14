@@ -90,7 +90,10 @@ export function factionView(state, nav, id) {
     zones[zone.id] = ownerFactionId===id || canSee(nav,faction.fogGrid,observers,zone)
       ? zone : {...known,ownerFactionId:null,captureProgress:0,powered:false,envState:'unknown'};
   }
+  const {choiceOwners,choicesMade,activeEvents,...record}=state.campaign;
+  const campaign={...record,activeEvents:activeEvents.filter(event=>event.factionId===id),
+    choicesMade:Object.fromEntries(Object.entries(choicesMade).filter(([key])=>choiceOwners[key]===id))};
   const {commands,...meta} = state.meta;
-  return {...state, meta, factions:{[id]:faction}, map:{...state.map,zones,powerGraph:{nodes,edges}},
+  return {...state, meta, campaign, factions:{[id]:faction}, map:{...state.map,zones,powerGraph:{nodes,edges}},
     entities:{...state.entities,units,structures}};
 }
