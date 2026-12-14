@@ -1,0 +1,47 @@
+/* Green book cloth, a ruled paper edge and a live brass watch in the spine.
+   The page alone scrolls. Leave the resize tooth outside the last line. */
+.tiled-campus .win[data-win=log] {
+ max-height:calc(100vh - 16px);
+ min-height:min(175px,calc(100vh - 16px));
+ min-width:min(300px,calc(100vw - 16px));
+ background:var(--noise-bg),linear-gradient(125deg,#243831,#121f1c 86%);
+ border-color:#81876e;
+}
+.tiled-campus .win[data-win=log].minimized {min-height:36px;}
+.tiled-campus .win[data-win=log].focus {border-color:#d1af70;}
+.tiled-campus .win[data-win=log] > header {
+ background:var(--noise-bg),linear-gradient(165deg,#3d5146,#203632);
+ border-bottom-color:#a28b5b;
+ touch-action:none;
+}
+.tiled-campus .win[data-win=log] > .resize {touch-action:none;}
+.tiled-campus .win[data-win=log] .sheet {
+ min-height:0; overscroll-behavior:contain; scrollbar-gutter:stable;
+ padding:10px 10px 16px 14px;
+ background:linear-gradient(90deg,transparent 6px,#ad91564d 6px 7px,transparent 7px);
+}
+.tiled-campus .win[data-win=log] :is(.sheet,button):focus-visible {
+ outline:2px solid #efd397; outline-offset:-3px;
+}
+.tiled-campus .win[data-win=log] .logentry {
+ font-size:calc(12px * var(--ui-scale)); overflow-wrap:anywhere; color:#e0e2d3;
+}
+.tiled-campus .win[data-win=log] .logentry.warning {color:#ffc193;}
+.tiled-campus .win[data-win=log] time {
+ font-size:calc(10px * var(--ui-scale)); white-space:nowrap;
+}
+/* Keep a live radio call off the receipt being read and clear of HP. */
+.tiled-campus #windows:has(> [data-win=log][data-beside-rig].focus:not(.hidden,.minimized)) + #care-dock #toast {
+ left:10px; right:auto; top:10px; bottom:auto; width:min(248px,36vw);
+ margin:0; transform:none; padding:6px 9px;
+}
+.tiled-campus .win[data-win=log] > header .folio-pulse {
+ min-width:0; max-width:calc(100% - 52px);
+}
+.tiled-campus .win[data-win=log] > header .folio-pulse > span {
+ white-space:normal; line-height:13px;
+}
+@container watch-bar (max-width:355px) {
+ .tiled-campus .win[data-win=log] > header:has(.folio-pulse:not([hidden])) > b {display:none;}
+ .tiled-campus .win[data-win=log] > header .folio-pulse {font-size:11px;}
+}

@@ -23,6 +23,8 @@ import {buildingWatch,returnKey} from './tiled-inspection-watch.js';
 import './tiled-inspection-watch.css';
 import {attachFolioPulse,receiptWatchCue,firstBleedingSite} from './folio-pulse.js';
 import './folio-pulse.css';
+import {journalDesk,fitJournal,journalKey,writeJournal} from './journal-leaf.js';
+import './journal-leaf.css';
 import {arrangeTiledCallouts,HOVER_GAP} from './tiled-callouts.js';
 import {tiledBuildingBadge,teachingWallNotice} from './tiled-place-name.js';
 import {patrolAction,patrolStrip} from './tiled-patrol-strip.js';
@@ -237,21 +239,22 @@ function shell(){document.title=TXT.title;document.body.innerHTML=`<canvas id="w
  };
  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))closeMenu();if(!e.target.closest('.itemrow'))hideTooltip()});document.addEventListener('contextmenu',e=>{if(e.target.closest('.win'))e.preventDefault()});window.addEventListener('resize',()=>{clampWindows();ui.dirty=true});window.addEventListener('beforeunload',persist);document.addEventListener('visibilitychange',handleVisibility);window.addEventListener('pagehide',suspendCampus);window.addEventListener('pageshow',handleVisibility);window.addEventListener('blur',()=>ui.keys.clear());document.addEventListener('keydown',keyDown);document.addEventListener('keyup',e=>ui.keys.delete(e.code));window.addEventListener('storage',handleStorageEvent);for(const type of ['pointerdown','pointerup','click','contextmenu','keydown','drop','change','input'])document.addEventListener(type,event=>{if((!restoreTransition&&!casualtyModal())||event.target?.closest?.('#dialog'))return;event.stopPropagation();event.preventDefault();},true);
 }
-function win(id,title,x,y,w,h){const el=document.createElement('section');el.className='win hidden';el.dataset.win=id;el.setAttribute('role','dialog');el.setAttribute('aria-label',title);el.innerHTML=`<header><b>${title}</b><button class="mini" aria-label="${TXT.minimize}">&#8722;</button><button class="close" aria-label="${TXT.close}">&#215;</button></header><div class="body"></div><span class="resize"></span>`;const layout=state.layouts[id]||{x,y,w,h};el.style.cssText=`left:${layout.x}px;top:${layout.y}px;width:${layout.w}px;height:${layout.h}px`;$('#windows').append(el);ui.windows[id]=el;el.addEventListener('pointerdown',()=>focusWindow(el));el.querySelector('.close').onclick=()=>hideWindow(el);el.querySelector('.mini').onclick=()=>{el.classList.toggle('minimized');if(id==='expedition'&&el.classList.contains('minimized'))endStoryReading();if(keepSheetVisible(id))clampFolio(el);remember(el)};
- const start=(e,resizing)=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();const r=el.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);const node=e.currentTarget;const move=e=>{if(resizing){el.style.width=Math.max(290,Math.min(innerWidth-r.x-6,r.width+e.clientX-sx))+'px';el.style.height=Math.max(165,Math.min(innerHeight-r.y-25,r.height+e.clientY-sy))+'px'}else{el.style.left=Math.max(0,Math.min(innerWidth-r.width,e.clientX-sx+r.x))+'px';el.style.top=Math.max(0,Math.min(innerHeight-55,e.clientY-sy+r.y))+'px'}};const end=()=>{node.removeEventListener('pointermove',move);node.removeEventListener('pointerup',end);if(id==='map')renderMap();if(keepSheetVisible(id))clampFolio(el);remember(el)};node.addEventListener('pointermove',move);node.addEventListener('pointerup',end)};el.querySelector('header').onpointerdown=e=>start(e,false);el.querySelector('.resize').onpointerdown=e=>start(e,true);return el}
+function win(id,title,x,y,w,h){const el=document.createElement('section');el.className='win hidden';el.dataset.win=id;el.setAttribute('role','dialog');el.setAttribute('aria-label',title);el.innerHTML=`<header><b>${title}</b><button class="mini" aria-label="${TXT.minimize}">&#8722;</button><button class="close" aria-label="${TXT.close}">&#215;</button></header><div class="body"></div><span class="resize"></span>`;const layout=state.layouts[id]||{x,y,w,h};el.style.cssText=`left:${layout.x}px;top:${layout.y}px;width:${layout.w}px;height:${layout.h}px`;$('#windows').append(el);ui.windows[id]=el;el.addEventListener('pointerdown',()=>focusWindow(el));el.querySelector('.close').onclick=()=>hideWindow(el);el.querySelector('.mini').onclick=()=>{el.classList.toggle('minimized');if(id==='expedition'&&el.classList.contains('minimized'))endStoryReading();if(keepSheetVisible(id))clampFolio(el);if(!tiledWorld||id!=='log')remember(el)};
+ const start=(e,resizing)=>{if(e.button!==0||e.target.closest('button'))return;e.preventDefault();const r=el.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);const node=e.currentTarget;const move=e=>{if(resizing){el.style.width=Math.max(290,Math.min(innerWidth-r.x-6,r.width+e.clientX-sx))+'px';el.style.height=Math.max(165,Math.min(innerHeight-r.y-25,r.height+e.clientY-sy))+'px'}else{el.style.left=Math.max(0,Math.min(innerWidth-r.width,e.clientX-sx+r.x))+'px';el.style.top=Math.max(0,Math.min(innerHeight-55,e.clientY-sy+r.y))+'px'}if(tiledWorld&&id==='log')clampFolio(el);};const end=()=>{node.removeEventListener('pointermove',move);node.removeEventListener('pointerup',end);if(id==='map')renderMap();if(keepSheetVisible(id))clampFolio(el);remember(el)};node.addEventListener('pointermove',move);node.addEventListener('pointerup',end)};el.querySelector('header').onpointerdown=e=>start(e,false);el.querySelector('.resize').onpointerdown=e=>start(e,true);return el}
 function endStoryReading(){if(field?.stories.endReading()){ui.dirty=true;updateQueue();fieldUI?.render();saveSoon();}}
 function syncToolRail(){$$('#toolrail button[data-tool]').forEach(b=>{const id=b.dataset.tool,w=ui.windows[id];b.classList.toggle('active-win',!!(w&&!w.classList.contains('hidden')));});}
 function hideWindow(el){
  folioPulses.get(el)?.close();
  if(el.dataset.win==='expedition')endStoryReading();
  const active=document.activeElement;
- const opener=el.dataset.win==='map'?ui.tacticalMapOpener:el.dataset.win==='buildings'?ui.buildingRegisterOpener:null;
+ const opener=el.dataset.win==='map'?ui.tacticalMapOpener:el.dataset.win==='buildings'?ui.buildingRegisterOpener:el.dataset.win==='log'?ui.journalOpener:null;
  const restoreFocus=(active===document.body||el.contains(active))?opener:null;
  if(el.dataset.win==='buildings'){
   ui.buildingRegisterOpener=null;
   const sheet=el.querySelector('.sheet');if(tiledWorld&&sheet)sheet.scrollTop=0;
  }
  if(el.dataset.win==='map')ui.tacticalMapOpener=null;
+ if(el.dataset.win==='log')ui.journalOpener=null;
  el.classList.add('hidden');hideTooltip();syncToolRail();
  if(el.dataset.win==='settings'&&!$('#start-screen').classList.contains('hidden'))$('#btn-start-opt')?.focus();
  if(restoreFocus)(restoreFocus.isConnected?restoreFocus:$('#world')).focus({preventScroll:true});
@@ -260,11 +263,12 @@ function focusWindow(el){$$('.win.focus').forEach(x=>x.classList.remove('focus')
 // The inventory buttons are below the list. Keep both sheets on screen
 // after opening, dragging, restoring a folded window or resizing the game.
 function keepSheetVisible(id){
- return id==='character'||(tiledWorld&&(id==='bag'||id==='nearby'));
+ return id==='character'||(tiledWorld&&(id==='bag'||id==='nearby'||id==='log'));
 }
-function clampFolio(el){
+function clampFolio(el,place){
  const {win}=el.dataset;
  if(el.classList.contains('hidden')||(!keepSheetVisible(win)&&!(tiledWorld&&win==='buildings')&&!el.querySelector('.tiled-map-body')))return;
+ if(tiledWorld&&win==='log')return fitJournal(el,$('#bottomhud'),place);
  const r=el.getBoundingClientRect();
  const x=Math.max(0,Math.min(r.left,innerWidth-r.width-8)),y=Math.max(0,Math.min(r.top,innerHeight-r.height-8));
  if(x!==r.left)el.style.left=x+'px';
@@ -277,16 +281,18 @@ function clampFolio(el){
 }
 function clampWindows(){
  Object.values(ui.windows).forEach(el=>{
+  if(tiledWorld&&el.dataset.win==='log')return clampFolio(el,state.layouts.log||journalDesk);
   el.style.left=Math.max(0,Math.min(parseFloat(el.style.left),innerWidth-Math.min(parseFloat(el.style.width),innerWidth-12)))+'px';
   el.style.top=Math.max(0,Math.min(parseFloat(el.style.top),innerHeight-170))+'px';
   if(keepSheetVisible(el.dataset.win)||el.dataset.win==='map'||el.dataset.win==='buildings')clampFolio(el);
  });
 }
-function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimized');focusWindow(el);if(folioPulses.has(el))syncFolioPulses();clampWindows();syncToolRail();if(id==='character')renderCharacter();if(id==='craft')renderCraft();if(id==='buildings')renderBuildings();if(id==='log')renderLog();if(id==='settings')renderSettings();if(id==='map')renderMap();if(id==='services')services.render();if(id==='schedule')scheduleUI.render(true);if(id==='expedition')fieldUI.render()}
+function show(id){const el=ui.windows[id];el.classList.remove('hidden','minimized');focusWindow(el);if(folioPulses.has(el))syncFolioPulses();clampWindows();syncToolRail();if(id==='character')renderCharacter();if(id==='craft')renderCraft();if(id==='buildings')renderBuildings();if(id==='log')openJournal();if(id==='settings')renderSettings();if(id==='map')renderMap();if(id==='services')services.render();if(id==='schedule')scheduleUI.render(true);if(id==='expedition')fieldUI.render()}
 function toggle(id){if(!ready)return;if(id==='bag'){hideTooltip();const open=ui.windows.bag.classList.contains('hidden');for(const n of ['bag','nearby']){if(open)show(n);else ui.windows[n].classList.add('hidden')}syncToolRail();renderInventories();return}if(ui.windows[id].classList.contains('hidden'))show(id);else hideWindow(ui.windows[id])}
-function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby,Math.max(78,innerWidth-390),260,356,340);win('character',TXT.character,Math.max(650,innerWidth-448),182,428,488);win('craft',TXT.craft,520,126,460,520);win('buildings',TXT.buildings,Math.max(620,innerWidth-364),165,332,484);win('map',TXT.map,175,115,620,520);win('log',TXT.log,100,200,430,335);ui.windows.character.id='wound-chart';win('settings',TXT.settings,180,160,420,442);win('services',TXT.services,Math.max(78,innerWidth-600),118,540,540);win('schedule',TXT.schedule,Math.max(78,innerWidth-450),130,420,500);win('expedition',TXT.expedition,Math.max(78,innerWidth-600),125,540,540);
+function setupWindows(){win('bag',TXT.bag,68,96,356,340);win('nearby',TXT.nearby,Math.max(78,innerWidth-390),260,356,340);win('character',TXT.character,Math.max(650,innerWidth-448),182,428,488);win('craft',TXT.craft,520,126,460,520);win('buildings',TXT.buildings,Math.max(620,innerWidth-364),165,332,484);win('map',TXT.map,175,115,620,520);win('log',TXT.log,journalDesk.x,journalDesk.y,journalDesk.w,journalDesk.h);ui.windows.character.id='wound-chart';win('settings',TXT.settings,180,160,420,442);win('services',TXT.services,Math.max(78,innerWidth-600),118,540,540);win('schedule',TXT.schedule,Math.max(78,innerWidth-450),130,420,500);win('expedition',TXT.expedition,Math.max(78,innerWidth-600),125,540,540);
  if(tiledWorld)paintLockerWatch=attachLockerWatch(ui.windows,ui.queue,()=>stopActions(TXT.interrupted));
- if(tiledWorld)for(const win of [ui.windows.buildings,ui.windows.map])
+ if(tiledWorld)new ResizeObserver(()=>clampFolio(ui.windows.log)).observe($('#bottomhud'));
+ if(tiledWorld)for(const win of [ui.windows.buildings,ui.windows.map,ui.windows.log])
   folioPulses.set(win,attachFolioPulse(win,returnFromFolio,()=>{updateHUD();openWoundChart();},bandageFromFolio));
  fieldUI=new CampusFieldUI(field,{element:ui.windows.expedition.querySelector('.body'),esc,changed:rpgChanged,dungeon:dungeonLedger,confirm:infoDialog,request:requestService,investigate:requestStory,icon:img,move:p=>{moveTo(p.x,p.z,p.name);return{ok:true,message:'正在前往现场目标；抵达后R交互或F拆除。'};}});
  scheduleUI=new CampusScheduleUI(rpg,{element:ui.windows.schedule.querySelector('.body'),esc,start:startSchedule,pause:pauseSchedule,changed:rpgChanged});
@@ -1771,14 +1777,17 @@ function renderBuildings(){
   if(e.target.dataset.focus)focusBuilding(b);else moveTo(b.entrance[0],b.entrance[2],buildingName(b));
  };
 }
+function openJournal(){
+ const sheet=renderLog();
+ if(!tiledWorld)return;
+ ui.journalOpener=document.activeElement===document.body?$('#world'):document.activeElement;
+ sheet.focus({preventScroll:true});
+}
 function renderLog(){
- const body=ui.windows.log.querySelector('.body'),scroll=body.querySelector('.sheet')?.scrollTop||0;
- const line=row=>journalLine(state,row,esc);
- body.innerHTML='<div class="sheet"><div class="sectionlabel">角色记录</div>'+
-  [...rpg.game.state.logs].reverse().map(line).join('')+
-  '<div class="sectionlabel">场景与操作</div>'+state.logs.map(line).join('')+'</div>';
- body.querySelector('.sheet').scrollTop=scroll;
+ const sheet=writeJournal(ui.windows.log.querySelector('.body'),[...rpg.game.state.logs].reverse(),
+  state.logs,row=>journalLine(state,row,esc),tiledWorld);
  ui.lastJournalEntry=state.logs[0];
+ return sheet;
 }
 // In-memory preview survives settings re-render; seq only invalidates on new select, clear or cancel.
 const importPreview={seq:0,status:'idle',file:'',bytes:0,result:null,message:'',prepared:null};
@@ -3217,6 +3226,7 @@ function keyDown(e){
  if(e.code==='Escape'){e.preventDefault();const pm=$('#pause-menu');if(pm&&!pm.classList.contains('hidden')){pm.classList.add('hidden');return;}if(!$('#dialog').classList.contains('hidden'))return $('#dialog').classList.add('hidden');if(!$('#menu').classList.contains('hidden'))return closeMenu();const top=Object.values(ui.windows).filter(w=>!w.classList.contains('hidden')).sort((a,b)=>(+b.style.zIndex||0)-(+a.style.zIndex||0))[0];if(top){hideWindow(top);return;}if(ui.queue.current||rpg.game.state.schedule.status==='running'){stopActions(TXT.interrupted);return;}showPauseMenu();return;}
  if(returnKey(e)&&$('#menu').classList.contains('hidden')&&returnFromInjury()){e.preventDefault();return;}
  if(e.target?.closest?.('input,select,textarea')||!$('#dialog').classList.contains('hidden'))return;
+ if(tiledWorld&&journalKey(e,ui.windows.log))return;
  const shortcuts={KeyI:'bag',KeyC:'character',KeyK:'craft',KeyM:'map',KeyB:'buildings',KeyJ:'log',KeyO:'settings',KeyT:'services',KeyY:'schedule',KeyV:'expedition'};
  if(shortcuts[e.code]&&!e.repeat){
   e.preventDefault();
