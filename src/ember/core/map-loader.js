@@ -138,7 +138,7 @@ function openingBeacon(input,ownerFactionId) {
   check(positive(life.careTicks) && positive(life.hpPerCare) &&
     Number.isFinite(life.careRange) && life.careRange>0, '主站救护');
   check(positive(grid.bonusPower) && positive(grid.turretShield) &&
-    Number.isFinite(grid.turretRate) && grid.turretRate>1, '工业增容');
+    [grid.buildRate,grid.turretRate].every(rate=>Number.isFinite(rate) && rate>1), '工业增容');
   const {operator,...beacon}=input;
   return {...beacon,ownerFactionId};
 }

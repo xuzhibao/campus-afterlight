@@ -1,5 +1,6 @@
 {
   "engineerRange": 12,
+  "buildTicks": 60,
   "retrofitRange": 3,
   "retrofitTicks": 80,
   "standards": {
