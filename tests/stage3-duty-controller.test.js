@@ -191,3 +191,18 @@ test('An authentic survey from a different match never becomes an order or a rep
   assert.equal((await controller.turn(seq)).code,'SCOPE_MISMATCH');
   assert.equal(writes().length,0);
 });
+
+test('The new duty line stays silent on a patrol order already reclaimed by the commander',async t=>{
+  const {controller,sim,chat,writes,log,step,scrap}=await field(t);
+  const seq=chat(tower);
+  const patrol=sim.submit('ironhearth','UNIT_ORDER',{
+    unitIds:['ironhearth-vanguard'],order:'capture',targetId:'teaching-corridor'
+  });
+  assert.ok(patrol.ok);
+  step();
+  assert.equal(log()[0].superseded,true);
+  await controller.disconnect();
+  assert.equal((await controller.turn(seq)).code,'CANCELLED');
+  assert.equal(writes().length,0);
+  assert.equal(scrap(),180);
+});

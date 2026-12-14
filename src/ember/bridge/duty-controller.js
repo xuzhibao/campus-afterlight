@@ -1,7 +1,7 @@
 import {planDefense} from '../core/defense-planner.js';
 import {MCP_TIMEOUT_MS} from './mcp-channel.js';
 
-const silent=new Set(['NO_REQUEST','WRONG_SEAT','SCOPE_MISMATCH','ALREADY_HANDLED','PAUSED']);
+const silent=new Set(['NO_REQUEST','WRONG_SEAT','SCOPE_MISMATCH','ALREADY_HANDLED','PAUSED','CANCELLED']);
 const lost=code=>code==='TIMEOUT' || code==='CLOSED';
 const fault=code=>Object.assign(new Error(code),{code});
 
