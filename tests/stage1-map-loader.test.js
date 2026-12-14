@@ -46,6 +46,11 @@ test('R277: native IDs survive separately from the six v3 planning anchors; sour
 
 test('registration rejects wrong revisions, width, pins, footprints, sources, ownership, blocked sites and duplicate IDs', () => {
   for (const edit of [
+    m=>delete m.mapId,
+    m=>m.sceneGeometry='../other.json',
+    m=>m.factions.constructor={type:'human'},
+    m=>m.units[0].kind='unknown',
+    m=>m.powerNodes[0].kind='unknown',
     m=>m.source.tmxSha256='',
     m=>m.source.columns=87,
     m=>m.source.landmarkIds[0]=352,

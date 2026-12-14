@@ -5,6 +5,10 @@ function check(condition, section) {
   if (!condition) throw new Error('地图登记不符：' + section);
 }
 
+function validId(id) {
+  return typeof id === 'string' && /^[a-z][a-z0-9_-]*$/.test(id) && !Object.hasOwn(Object.prototype,id);
+}
+
 function freezeTree(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     for (const item of Object.values(value)) freezeTree(item);
@@ -66,7 +70,8 @@ function footClips(nav, buildings, clips) {
 export class MapLoader {
   static load(config, manifest, buildingData) {
     const { source, mapId, sceneGeometry } = config;
-    check(config.schemaVersion === 3 && /^[a-z][a-z0-9_-]+$/.test(mapId), '格式版本与地图编号');
+    check(config.schemaVersion === 3 && validId(mapId), '格式版本与地图编号');
+    check(typeof sceneGeometry === 'string' && /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.json$/.test(sceneGeometry), '场景资源');
     check(source.id === TILED_ID && manifest.id === source.id && manifest.schemaVersion === 1 &&
       manifest.revision === source.revision && buildingData.mapRevision === source.revision &&
       source.tmxSha256 === manifest.sourceTmxSha256 && source.tmxSha256 === buildingData.sourceTMXSHA256, '底图版本');
@@ -95,11 +100,13 @@ export class MapLoader {
     });
     const ids = new Set();
     function register(id) {
-      check(typeof id === 'string' && /^[a-z][a-z0-9_-]*$/.test(id) && !Object.hasOwn(Object.prototype,id)
-        && !ids.has(id), '局内编号 ' + id);
+      check(validId(id) && !ids.has(id), '局内编号 ' + id);
       ids.add(id);
     }
-    const factions = structuredClone(config.factions);
+    const {factions} = config;
+    for (const [id, faction] of Object.entries(factions)) {
+      check(validId(id) && ['human','local_ai','mcp_ai'].includes(faction.type), '阵营 ' + id);
+    }
     const zones = {}, units = {}, structures = {};
     const objects = [], spawns = [], nodes = [];
     const sourceObjects = new Map(manifest.authoredObjects.map(a => [a.id,a]));
@@ -133,11 +140,13 @@ export class MapLoader {
     for (const unit of config.units) {
       register(unit.id);
       const spawn = spawns.find(p => p.id === unit.spawnId);
+      check(['hero','vanguard','engineer','logistics','drone'].includes(unit.kind), '单位类型 ' + unit.id);
       check(spawn && Number.isFinite(unit.speed) && unit.speed > 0 && Number.isFinite(unit.hp) && unit.hp > 0, '班组 ' + unit.id);
       units[unit.id] = { ...unit, factionId: spawn.factionId, x: spawn.x, z: spawn.z };
     }
     for (const row of config.powerNodes) {
       const { id, x, z, factionId, kind, hp, scrapCost, production, load, root } = fixture(row);
+      check(['turret','relay','cover','substation','beacon'].includes(kind), '设施类型 ' + id);
       check(Object.hasOwn(factions,factionId) && typeof root === 'boolean' && hp > 0 &&
         [hp, production, load, scrapCost].every(n => Number.isFinite(n) && n >= 0) &&
         (root ? production > 0 : production === 0), '配电节点 ' + id);
