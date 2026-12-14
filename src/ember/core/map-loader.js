@@ -117,9 +117,30 @@ function deployment(config, {factions: roster, events, playerFactionId = config.
       diplomacy: Object.fromEntries(sides.filter(id => id !== factionId).map(id => [id,'hostile']))
     };
   }
-  const {operator,...allocation} = config.mvp.beacon;
-  const beacon = {...allocation, ownerFactionId:operator === 'player' ? playerFactionId : null};
+  const beacon = openingBeacon(config.mvp.beacon,playerFactionId);
   return {zones, factions, spawns, units, powerNodes, barriers, beacon, events: events.events};
+}
+
+function openingBeacon(input,ownerFactionId) {
+  check(input?.operator==='player' && input.totalCompute===100 &&
+    input.cooldownTicks===0 && input.decayProgress===0, '灯塔初始状态');
+  const {alloc,policy}=input;
+  const channels=['lifeSupport','overdrive','beacon'];
+  check(alloc && Object.keys(alloc).length===channels.length &&
+    channels.every(k=>Number.isSafeInteger(alloc[k]) && alloc[k]>=0 && alloc[k]%10===0) &&
+    channels.reduce((sum,k)=>sum+alloc[k],0)===input.totalCompute, '灯塔算力');
+  // These breakpoints belong to v3. The relief cadence and grid bonuses are
+  // tuning for this scenario, not additional rates in the simulation clock.
+  const life=policy?.lifeSupport, grid=policy?.overdrive;
+  check(life?.lowBelow===20 && life.lowRate===.6 && grid?.highAbove===60 &&
+    policy.beacon?.highAbove===40, '灯塔警戒线');
+  const positive=n=>Number.isSafeInteger(n) && n>0;
+  check(positive(life.careTicks) && positive(life.hpPerCare) &&
+    Number.isFinite(life.careRange) && life.careRange>0, '主站救护');
+  check(positive(grid.bonusPower) && positive(grid.turretShield) &&
+    Number.isFinite(grid.turretRate) && grid.turretRate>1, '工业增容');
+  const {operator,...beacon}=input;
+  return {...beacon,ownerFactionId};
 }
 
 function checkEvents(events, zones, factions, register) {

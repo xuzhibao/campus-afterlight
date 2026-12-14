@@ -29,6 +29,7 @@
     "distribution": "新配电枢纽位于中轴广场西翼；原东区应急电站、西侧指挥所和校核灯塔均独立。",
     "deployment": "双方前哨、移动班组及中继桩采用开局布阵像素。原地标与西侧设备基线独立保留。",
     "supply": "南门、配电各存一箱既有战备物资。接管后由运输班组送回己方后方主站，补给登记为编制上限；营地与货箱独立于校核灯塔。",
+    "beacon": "按 v3：维生低于 20 时补给产出降为六成，工业高于 60、广域高于 40 越过警戒线。本阶段调校：主站 2.5 米内按需制备救护补给，标准每 100 步恢复 10 点生命；工业越线后全网容量加 20，联网炮塔攻速提高 10%、护盾加 10。广域仅登记警戒线。",
     "props": "sourceObjectId 指向 TMX 原景片；供电端子只取景片内通行点，保留原素材脚点。无源对象的设计锚点仅登记，不改变网格。",
     "power": "西侧指挥所原有小型发电机和中继设备，初始供需及工程班组数值均为本地图开局配置。"
   },
@@ -66,7 +67,16 @@
   ],
   "mvp": {
     "defaultFactionId":"ironhearth",
-    "beacon":{"operator":"player","totalCompute":100,"alloc":{"lifeSupport":40,"overdrive":30,"beacon":30},"cooldownTicks":0,"decayProgress":0},
+    "beacon":{
+      "operator":"player","totalCompute":100,
+      "alloc":{"lifeSupport":40,"overdrive":30,"beacon":30},
+      "cooldownTicks":0,"decayProgress":0,
+      "policy":{
+        "lifeSupport":{"lowBelow":20,"lowRate":0.6,"careTicks":100,"hpPerCare":10,"careRange":2.5},
+        "overdrive":{"highAbove":60,"bonusPower":20,"turretRate":1.1,"turretShield":10},
+        "beacon":{"highAbove":40}
+      }
+    },
     "zoneIds":["south-gate","teaching-corridor","distribution"],
     "barriers":[
       {"id":"courtyard-blockade","kind":"barricade","name":"侧廊路障","zoneId":"teaching-corridor","pixel":[1072,1232],"clearTicks":60,"salvageScrap":12,"workRange":5}
