@@ -19,7 +19,7 @@
   width: 320px;
   height: min(432px,100vh - 248px);
   display: grid;
-  grid-template-rows: auto minmax(0,1fr) auto auto;
+  grid-template-rows: auto minmax(0,1fr) auto auto auto;
   gap: 8px;
   padding: 12px;
   container: mcp / inline-size;
@@ -32,7 +32,7 @@
 }
 #mcp-status::before { content: '◆ '; }
 #mcp-status[data-line='waiting'] { color: var(--cyber); }
-#mcp-status:is([data-line='late'],[data-line='offline']) { color: var(--ember); }
+#mcp-status:is([data-line='late'],[data-line='offline'],[data-line='local']) { color: var(--ember); }
 @media (prefers-reduced-motion:no-preference) {
   #mcp-status[data-line='waiting']::before { animation: radio-call 1s steps(2,end) infinite; }
 }
@@ -64,7 +64,29 @@
 #mcp-log button { font: 11px var(--mono); color: var(--brass); min-height: 20px; margin-left: 4px; padding: 0 4px; }
 #mcp-terminal .dispatch-strip, #mcp-chat { display: grid; gap: 8px; align-items: center; }
 #mcp-terminal .dispatch-strip { grid-template-columns: auto 1fr; }
-#mcp-chat { grid-template-columns: auto 1fr auto; color: var(--brass); }
+#mcp-chat { grid-template-columns: minmax(0,1fr) auto auto; color: var(--brass); }
+#mcp-terminal .watch-slip {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+#mcp-duty {
+  padding-left: 4px;
+  color: var(--brass);
+  font: 11.5px/1.3 var(--mono),var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#mcp-duty[data-stage='online'] { color: var(--bio); }
+#mcp-duty[data-stage='building'] { color: var(--cyber); }
+#mcp-duty[data-stage='alert'] { color: var(--text); background: var(--danger-soft); }
+#mcp-terminal #mcp-line { min-height: 24px; padding-block: 1px; }
+#mcp-terminal #mcp-line[aria-pressed='true'] { border-color: var(--ember); color: var(--ember); }
+#mcp-log .player[data-request] span { color: var(--ember); }
+#mcp-log :is(.order,.report,.alert) { font-family: var(--mono),var(--font); font-variant-numeric: tabular-nums; }
 #mcp-input {
   min-width: 0;
   color: var(--text);
@@ -79,6 +101,7 @@
 @container mcp (width < 310px) {
   #mcp-terminal button { padding-inline: 8px; }
   #mcp-terminal .dispatch-strip, #mcp-chat { gap: 4px; }
+  #mcp-terminal .dispatch-strip button { padding-inline: 4px; }
 }
 @container mcp (width < 256px) {
   #mcp-terminal .dispatch-strip { grid-template-columns: 1fr; }

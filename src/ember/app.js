@@ -7,6 +7,7 @@ import {chooseArchive} from './ui/archives.js';
 import {sessionStore} from './bridge/session-store.js';
 import {fieldHost} from './bridge/field-host.js';
 import {installMCP,connectMCP} from './bridge/mcp-channel.js';
+import {createDutyController} from './bridge/duty-controller.js';
 
 async function read(url) {
   const result = await fetch(url);
@@ -41,8 +42,11 @@ async function start() {
     new URL(map.sceneGeometry,registration), map.nav, actor);
   const submit=({factionId,type,payload,actorId})=>sim.submit(factionId,type,payload,actorId);
   const host=fieldHost(shelf,sim);
-  const {port1,port2}=new MessageChannel();
-  const client=connectMCP(port2,installMCP(sim,port1,factionId));
+  function connect() {
+    const {port1,port2}=new MessageChannel();
+    return connectMCP(port2,installMCP(sim,port1,factionId));
+  }
+  const client=createDutyController({connect,factionId,matchId:current.meta.matchId});
   const hud = mountField(view,current,actor,map.nav,factions.factions,submit,{client,host});
   view.draw(previous,current,1,hud.selected());
   document.querySelector('#loading').hidden = true;
@@ -71,8 +75,9 @@ async function start() {
     accumulator = 0;
   });
   window.addEventListener('pagehide',event=>{
+    if(event.persisted) client.cancel();
+    else client.close();
     host.leave();
-    if(!event.persisted) client.close();
   });
   requestAnimationFrame(frame);
 }

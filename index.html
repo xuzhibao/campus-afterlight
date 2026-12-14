@@ -151,9 +151,15 @@
       <header><img alt="" data-stamp="mcp_ai"><strong class="sectionlabel">战术副官</strong>
         <span id="mcp-status" role="status"></span><button id="mcp-close" data-close>收起</button></header>
       <ul id="mcp-log" role="log" aria-label="本队战报" tabindex="0"></ul>
+      <div class="watch-slip">
+        <span id="mcp-duty"></span>
+        <button type="button" id="mcp-line" aria-pressed="false">切本地</button>
+      </div>
       <div class="dispatch-strip"><button id="mcp-check">盘点物资</button><button id="mcp-dispatch"></button></div>
       <form id="mcp-chat" autocomplete="off">
-        <label for="mcp-input">发报</label><input id="mcp-input" type="text" aria-label="本队电文"><button id="mcp-send" class="primary">发送</button>
+        <input id="mcp-input" type="text" aria-label="本队电文" aria-describedby="mcp-duty">
+        <button type="submit" id="mcp-send">发送</button>
+        <button type="button" id="mcp-defense" class="primary">请求布防</button>
       </form>
     </aside>
     <div id="toast" class="rig" role="status" hidden></div>

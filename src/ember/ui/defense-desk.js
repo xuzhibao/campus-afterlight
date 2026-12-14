@@ -1,43 +1,36 @@
 import {siteStatus} from './worksite.js';
-import {teamRequest} from '../core/team-orders.js';
-
-function takesPriority({type,payload},frame) {
-  if (type==='UNIT_ORDER') return payload.unitIds.some(id=>{
-    const unit=frame.entities.units[id];
-    return unit?.kind==='vanguard' || unit?.kind==='engineer';
-  });
-  return type==='SQUAD_QUICK_ORDER' || type==='BUILD_BLUEPRINT' || type==='DEMOLISH_STRUCTURE' ||
-    (type==='MODIFY_BLUEPRINT_SLOT' && !!payload.targetStructureId);
-}
+import {teamRequest,takesPriority} from '../core/team-orders.js';
 
 // This desk tracks input receipts only. A settled player transmission is the
 // sole authority to launch a plan, even if its original callback was lost when
 // a paused match closed. Opening the journal never invokes a tool.
 export function defenseDesk({client,factionId,frame,submit}) {
-  let pending, superseded;
+  // Guard consecutive clicks before the next fixed step publishes the order.
+  let pending;
   function issue(command) {
     const result=submit(command);
     if(!result.ok) return result;
     if(command.type==='SEND_TEAM_CHAT' && command.payload.targetAgentId==='adjutant') {
       pending=result.seq;
     } else if(takesPriority(command,frame())) {
-      if(pending) superseded=pending;
       client.cancel();
     }
     return result;
   }
   function settle(results) {
+    const snapshot=frame(), side=snapshot.factions[factionId];
+    if(side.pendingAdjutantSeq===pending) pending=undefined;
     if(!results.length) return;
-    const snapshot=frame(), log=snapshot.factions[factionId].eventLog;
+    const log=side.eventLog;
     const own=results.filter(r=>r.factionId===factionId);
     if(own.some(r=>r.seq===pending)) pending=undefined;
     const fresh=log.findLast(e=>e.tick===snapshot.meta.tick && teamRequest(e) && !e.dispatch && !e.reply &&
       own.some(r=>r.ok && r.seq===e.seq));
     if(!fresh) return;
-    if(fresh.seq===superseded) return Promise.resolve({ok:false,seq:fresh.seq,code:'CANCELLED'});
+    if(fresh.superseded) return Promise.resolve({ok:false,seq:fresh.seq,code:'CANCELLED'});
     return client.turn(fresh.seq);
   }
-  return {submit:issue,settle,queued:()=>pending};
+  return {submit:issue,settle,queued:()=>pending??frame().factions[factionId].pendingAdjutantSeq};
 }
 
 export function defenseTicket(frame,id) {

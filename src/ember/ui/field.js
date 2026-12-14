@@ -13,6 +13,7 @@ import {deck} from './deck.js';
 import {workshop} from './workshop.js';
 import {dispatchPanels} from './dispatch.js';
 import {terminal} from './terminal.js';
+import {defenseDesk} from './defense-desk.js';
 import {archivePanel} from './archives.js';
 
 const movementKeys = new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
@@ -48,7 +49,8 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
     timeout = setTimeout(() => {toast.hidden = true;},2800);
   }
   const read = () => frame;
-  const {request,receive} = commandPort(read,factionId,submit,radio);
+  const desk=defenseDesk({client,factionId,frame:read,submit});
+  const {request,receive} = commandPort(read,factionId,desk.submit,radio);
   const works = workOrders(request,radio);
   const site = () => siteStatus(frame,factionId,selected)?.site;
   const work = id => clearanceStatus(frame,factionId,selected,id);
@@ -61,7 +63,7 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
   const plans = workshop({faction:side,entities,request,bind,radio,close:closePanels});
   const panels = dispatchPanels({factionId,rosters,frame:read,request,radio,close:closePanels});
   const archives = archivePanel(host,rosters,read);
-  const channel = terminal({client,frame:read,factionId,objective,request,radio,close:closePanels,
+  const channel = terminal({client,desk,frame:read,factionId,objective,request,radio,close:closePanels,
     focus:pos=>{reportFocus=pos;}});
   const tray = deck({factionId,units,hero,select,swap,build,quick,cast,pending:works.pending});
 
@@ -441,7 +443,7 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
     tray.project(frame,selected,objective(),binding,placement);
     panels.project();
     archives.project();
-    channel.project();
+    channel.project(results);
     if (placement && cursor && !overHud()) needsPick = true;
   }
   function pan(dt) {
