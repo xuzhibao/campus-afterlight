@@ -18,15 +18,20 @@ export function commandPort(frame,factionId,submit,radio) {
     const heroId = factions[factionId].heroEntityId;
     const actorId = type==='HERO_CONTROL' || type==='SQUAD_QUICK_ORDER' ? heroId :
       assignedActor ?? Object.values(entities.units).find(u=>u.factionId===factionId && u.hp>0)?.id ?? heroId;
-    const result = submit({factionId,actorId,type,payload});
-    if (!result.ok) {
-      radio(result.message);
-      onReply?.(result);
-    } else {
-      if (onReply) replies.set(result.seq,onReply);
-      if (meta.paused && type!=='SET_PAUSED') radio('指令已排队，继续后执行。');
+    const receipt = submit({factionId,actorId,type,payload});
+    function admitted(result) {
+      if (!result.ok) {
+        radio(result.message);
+        onReply?.(result);
+      } else {
+        if (onReply) replies.set(result.seq,onReply);
+        if (meta.paused && type!=='SET_PAUSED') radio('指令已排队，继续后执行。');
+      }
+      return result;
     }
-    return result;
+    // The private room port acknowledges admission before broadcasting the
+    // next seat frame. Only that frame may settle an accepted command.
+    return receipt instanceof Promise ? receipt.then(admitted) : admitted(receipt);
   }
   function receive(results) {
     for (const result of results) if (result.factionId===factionId) {
