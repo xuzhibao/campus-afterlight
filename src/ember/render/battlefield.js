@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {CameraRig} from '../camera-rig.js';
 import {configureThreeCamera} from './camera.js';
-import {createGroundPicker} from './ground-pick.js';
+import {createGroundPicker,createCoverTest} from './ground-pick.js';
 import {mapLayerVisible,attribute} from './scene-data.js';
 import {makeMapMaterials} from './map-material.js';
 import {addEngineer} from './engineer.js';
@@ -27,7 +27,7 @@ async function loadScene(url) {
   return {index,buffer,textures:new Map(textures)};
 }
 
-function geometry(group,buffer) {
+export function geometry(group,buffer) {
   const shape = new THREE.BufferGeometry();
   const bind = (name,prop,size) => {
     if (prop && !Array.isArray(prop)) {
@@ -87,13 +87,13 @@ function createTerrain(renderer,{index,buffer,textures},nav) {
     materials.rightXZ.set(rig.right[0],rig.right[2]);
     for (const {group,mesh} of layers) mesh.visible = mapLayerVisible(group,rig);
   }
-  return {ground,update,sync:materials.sync};
+  const pick = createGroundPicker(index.pickMasks,createCoverTest(layers,index.materials));
+  return {ground,update,sync:materials.sync,pick};
 }
 
 export async function createBattlefield(canvas,url,nav,actor) {
   const data = await loadScene(url);
   const bounds = data.index.contact.bounds;
-  const pick = createGroundPicker(data.index.pickMasks);
   const renderer = new THREE.WebGLRenderer({canvas,alpha:false,antialias:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.setClearColor(0x0b1419);
@@ -142,7 +142,7 @@ export async function createBattlefield(canvas,url,nav,actor) {
     invalidate();
   }
   function ground(x,y) {
-    return pick(null,rig.ground(x,y),bounds)?.pos;
+    return terrain.pick(null,rig.ground(x,y),bounds,rig);
   }
   let lastFrame;
   function draw(prev,next,alpha) {

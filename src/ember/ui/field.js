@@ -63,9 +63,10 @@ export function mountField(view, initial, actor, submit) {
 
   canvas.addEventListener('contextmenu', event => {
     event.preventDefault();
-    const pos = view.ground(event.clientX,event.clientY);
-    if (!pos) return radio('落点越过警戒线，请在校内选点。');
-    const [x,,z] = pos;
+    const hit = view.ground(event.clientX,event.clientY);
+    if (!hit) return radio('落点越过警戒线，请在校内选点。');
+    if (hit.kind==='cover') return radio('建筑遮住落点，请改选空地或切至正北。');
+    const [x,,z] = hit.pos;
     request('UNIT_ORDER',{unitIds:[actorId],order:'move',targetPos:{x,z},queue:event.shiftKey});
   });
   canvas.addEventListener('wheel', event => {
