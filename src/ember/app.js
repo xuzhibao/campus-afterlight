@@ -39,6 +39,7 @@ import {EAVE_ROUTE_MARK,DORM_APPROACH_COPY,dormApproachInSightline} from './tile
 import {pitchToSeeDormTread,fitDormFloor,canStandOnDormFloor,dormFloorRoute,approachDormProp} from './tiled-dorm-route.js';
 import {drawDormFloorplan} from './tiled-dorm-floorplan.js';
 import {DORM_STUDY,isDormStudy,dormStudySearched,searchDormStudy} from './tiled-dorm-study.js';
+import {AIRDROP_REACH,tiledAirdrops,dropTarget} from './tiled-airdrop.js';
 import {tiledBuildingOrders} from './tiled-building-orders.js';
 import {buildingWalkTarget} from './tiled-south-approach.js';
 import {tiledRegisterSites,tiledRegisterFolio,tiledRegisterEntry,latestRegisterReceipt,frameTiledBuilding} from './tiled-building-register.js';
@@ -629,7 +630,7 @@ function itemMenu(e,i,side){
  entries.push({name:TXT.inspect,run:()=>infoDialog(name,rpg.itemDescription(i)+' / '+formatWeight(d.weight)+' / '+TXT.condition+' '+Math.ceil(i.dur)+'%')});
  const more=entries.splice(entries.findIndex(x=>x.name===TXT.split));entries.push({name:'更多操作',children:more});showMenu(e.clientX,e.clientY,name,entries);
 }
-function showMenu(x,y,title,entries){const m=$('#menu');m.innerHTML='<h4>'+esc(title)+'</h4>';m.classList.remove('hidden');function fill(parent,rows){rows.forEach(a=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.disabled=!!a.reason;b.innerHTML=esc(a.name)+(a.children?' <span style="float:right">&#8250;</span>':'')+(a.reason?'<small>'+esc(a.reason)+'</small>':'');parent.append(b);const expand=()=>{m.querySelectorAll('.submenu').forEach(el=>{if(!el.contains(b))el.remove()});if(!a.children)return;const sub=document.createElement('div');sub.className='submenu';sub.setAttribute('role','menu');m.append(sub);fill(sub,a.children);const r=b.getBoundingClientRect();sub.style.left=(r.right+sub.offsetWidth+8<innerWidth?r.right+5:Math.max(4,r.left-sub.offsetWidth-5))+'px';sub.style.top=Math.max(4,Math.min(r.top,innerHeight-sub.offsetHeight-8))+'px'};b.onpointerenter=()=>{if(parent===m||a.children)expand()};b.onclick=e=>{e.stopPropagation();if(a.reason)return;if(a.children){expand();return}closeMenu();a.run()};b.onkeydown=e=>{if(e.code==='ArrowRight'&&a.children){e.preventDefault();expand();m.querySelector('.submenu button')?.focus()}}})}fill(m,entries);m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
+function showMenu(x,y,title,entries){const m=$('#menu');delete m.dataset.airdropRef;m.innerHTML='<h4>'+esc(title)+'</h4>';m.classList.remove('hidden');function fill(parent,rows){rows.forEach(a=>{const b=document.createElement('button');b.setAttribute('role','menuitem');b.disabled=!!a.reason;b.innerHTML=esc(a.name)+(a.children?' <span style="float:right">&#8250;</span>':'')+(a.reason?'<small>'+esc(a.reason)+'</small>':'');parent.append(b);const expand=()=>{m.querySelectorAll('.submenu').forEach(el=>{if(!el.contains(b))el.remove()});if(!a.children)return;const sub=document.createElement('div');sub.className='submenu';sub.setAttribute('role','menu');m.append(sub);fill(sub,a.children);const r=b.getBoundingClientRect();sub.style.left=(r.right+sub.offsetWidth+8<innerWidth?r.right+5:Math.max(4,r.left-sub.offsetWidth-5))+'px';sub.style.top=Math.max(4,Math.min(r.top,innerHeight-sub.offsetHeight-8))+'px'};b.onpointerenter=()=>{if(parent===m||a.children)expand()};b.onclick=e=>{e.stopPropagation();if(a.reason)return;if(a.children){expand();return}closeMenu();a.run()};b.onkeydown=e=>{if(e.code==='ArrowRight'&&a.children){e.preventDefault();expand();m.querySelector('.submenu button')?.focus()}}})}fill(m,entries);m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-8))+'px'}
 function closeMenu(){$('#menu')?.classList.add('hidden')}
 function showTooltip(e,i,el){
  if(!i||ui.drag||el.classList.contains('hidden'))return;
@@ -729,6 +730,8 @@ function campusContextInteract(){
  const nearCont=rpg.visibleContainers().find(c=>distance(c)<=3.2);
  if(nearCont){if(nearCont.locked){requestContainer(nearCont.id,'unlock');return{ok:true,message:'开始撬锁：'+nearCont.name};}if(nearCont.searched===false){requestContainer(nearCont.id,'search');return{ok:true,message:'开始搜刮：'+nearCont.name};}ui.container=nearCont.id;show('bag');show('nearby');renderInventories();return{ok:true,message:'已打开附近容器：'+nearCont.name};}
  if(tiledWorld&&!ui.indoor&&!field?.active){
+  const drop=!isWorldPaused()&&dropTarget(campusDrops());
+  if(drop)return campusLootAirdrop(drop.id);
   const message=teachingWallNotice(tiledWorld,p);
   if(message){notify(message);return {ok:false,message};}
  }
@@ -969,15 +972,26 @@ function campusTriggerEvent(kind){
  if(ui.windows.buildings&&!ui.windows.buildings.classList.contains('hidden'))renderBuildings();
  ui.dirty=true;saveSoon();return res;
 }
+function campusDrops(){
+ if(tiledWorld)return tiledAirdrops(state,nav,!ui.indoor&&!field?.active);
+ return (state.pz?.airdrops||[]).filter(d=>!d.looted);
+}
+function approachDrop(id){
+ const drop=campusDrops().find(d=>d.id===id);
+ if(drop&&!isWorldPaused())moveTo(drop.x,drop.z,drop.name);
+}
 function campusLootAirdrop(dropId){
- const pz=ensurePzState(state,LAYOUT.buildings),drop=(pz.airdrops||[]).find(d=>d.id===dropId);
+ const pz=ensurePzState(state,LAYOUT.buildings);
+ const drop=tiledWorld?dropTarget(campusDrops(),dropId):(pz.airdrops||[]).find(d=>d.id===dropId);
+ if(tiledWorld&&(!drop||isWorldPaused()||!ready||!playOwner||restoreTransition||rpg.suspendedSave||!authorStillHoldsArchive()))
+  return {ok:false,message:'走近补给箱再开箱。'};
  if(!drop)return{ok:false,message:'未找到空投补给箱。'};
- if(Math.hypot(drop.x-state.player.x,drop.z-state.player.z)>5.5){
+ if(!tiledWorld&&distance(drop)>AIRDROP_REACH){
   moveTo(drop.x,drop.z,drop.name);
   const msg='正在前往「'+drop.name+'」落点，抵达后即可开启补给箱。';
   say(msg);return{ok:true,approaching:true,message:msg};
  }
- const res=lootAirdropCrate(state,dropId,(type,qty)=>{
+ const res=lootAirdropCrate(state,drop.id,(type,qty)=>{
   const existing=state.bag.find(i=>i.type===type&&!i.coreGear&&!i.equipped);
   if(existing)existing.qty+=qty;else state.bag.push(stack(type,qty,100,false));
   return true;
@@ -1630,7 +1644,7 @@ function renderCraft(){
   return `<div class="statrow"><div class="grow"><div><b>${esc(r.name)}</b> <span class="wound-tag ${canCraft?'ok':'bandaged'}">${esc(r.costText)}</span></div><small>${esc(r.desc)}</small></div><button data-craft-id="${r.id}" ${canCraft?'':'disabled'}>制作 / 架设</button></div>`;
  }).join('');
  const w=WEATHER_PRESETS[pz.weather||'clear']||WEATHER_PRESETS.clear;
- body.innerHTML=`<div class="weightline"><span>已激活改装：${mods.length?mods.join(' · '):'尚无武器/护甲改装'}</span><b>场内陷阱 ${(pz.traps||[]).length} · 空投 ${(pz.airdrops||[]).filter(d=>!d.looted).length}</b></div><div class="tabs">${[['all','全部配方'],['medical','医疗与净水'],['weapon','武器与护甲改装'],['trap','拒马与声学陷阱']].map(([k,n])=>`<button data-ctab="${k}" class="${ui.craftTab===k?'active':''}">${n}</button>`).join('')}</div><div class="sheet"><div class="sectionlabel">手工制作与武器改装台 [K]</div>${rows}${(!CAMPUS_PLAY&&(location.search.includes('debug=1')||state.options?.qaTools))?`<div class="sectionlabel">开发者沙盒事件调控</div><div class="statrow"><div class="grow"><div><b>当前气象：${w.name} (${w.temp}°C)</b></div><small>动态事件：${esc(pz.metaEvent?.label||'街区平静')}</small></div><div style="display:flex;gap:4px;flex-wrap:wrap"><button data-meta-event="airdrop">呼叫空投</button><button data-meta-event="helicopter">直升机盘旋</button><button data-meta-event="weather">切换气象</button></div></div>`:`<div class="sectionlabel">环境与气象状态</div><div class="statrow"><div class="grow"><div><b>当前气象：${w.name} (${w.temp}°C) · 应急供电维持中</b></div><small>高阶武器改装与弹药复装需靠近实训车间维修工具柜操作。</small></div></div>`}</div><footer><span class="muted">制作与改装可提升「木工/急救/搜刮」熟练度；架设拒马可致残尸群</span></footer>`;
+ body.innerHTML=`<div class="weightline"><span>已激活改装：${mods.length?mods.join(' · '):'尚无武器/护甲改装'}</span><b>场内陷阱 ${(pz.traps||[]).length} · ${tiledWorld?'视野内空投':'空投'} <span data-drop-count>${campusDrops().length}</span></b></div><div class="tabs">${[['all','全部配方'],['medical','医疗与净水'],['weapon','武器与护甲改装'],['trap','拒马与声学陷阱']].map(([k,n])=>`<button data-ctab="${k}" class="${ui.craftTab===k?'active':''}">${n}</button>`).join('')}</div><div class="sheet"><div class="sectionlabel">手工制作与武器改装台 [K]</div>${rows}${(!CAMPUS_PLAY&&(location.search.includes('debug=1')||state.options?.qaTools))?`<div class="sectionlabel">开发者沙盒事件调控</div><div class="statrow"><div class="grow"><div><b>当前气象：${w.name} (${w.temp}°C)</b></div><small>动态事件：${esc(pz.metaEvent?.label||'街区平静')}</small></div><div style="display:flex;gap:4px;flex-wrap:wrap"><button data-meta-event="airdrop">呼叫空投</button><button data-meta-event="helicopter">直升机盘旋</button><button data-meta-event="weather">切换气象</button></div></div>`:`<div class="sectionlabel">环境与气象状态</div><div class="statrow"><div class="grow"><div><b>当前气象：${w.name} (${w.temp}°C) · 应急供电维持中</b></div><small>高阶武器改装与弹药复装需靠近实训车间维修工具柜操作。</small></div></div>`}</div><footer><span class="muted">制作与改装可提升「木工/急救/搜刮」熟练度；架设拒马可致残尸群</span></footer>`;
  body.querySelector('.tabs').onclick=e=>{if(e.target.dataset.ctab){ui.craftTab=e.target.dataset.ctab;renderCraft();}};
  body.querySelectorAll('[data-craft-id]').forEach(btn=>{btn.onclick=()=>{const rid=btn.dataset.craftId,rec=CRAFT_RECIPES.find(r=>r.id===rid);enqueueActivity('craft','craft:'+rid,'制作 '+(rec?.name||rid),()=>campusCraftRecipe(rid));};});
  body.querySelectorAll('[data-meta-event]').forEach(btn=>{btn.onclick=()=>campusTriggerEvent(btn.dataset.metaEvent);});
@@ -1694,7 +1708,7 @@ function renderBuildings(){
  body.innerHTML='<div class="weightline"><span>'+(tiledWorld?heading:'南生活区楼宇防线与营地设施')+'</span><b>'+registerSummary+'</b></div><div class="sheet" style="padding:0">'+indBanner+atlasRows+(sites?renderRegisterSites(sites,pz):LAYOUT.buildings.map(b=>{
   const info=pz.barricades[b.id]||{planks:0,maxPlanks:4,scavengedFloors:0,maxFloors:b.floors};
   return `<div class="buildingrow"><span><b>${buildingName(b)} ${ui.indoor?.buildingId===b.id?'<span style="color:var(--accent)">['+ui.indoor.floor+'F室内]</span>':''}</b><small>防暴板 ${info.planks}/${info.maxPlanks} · 已搜 ${info.scavengedFloors}/${b.floors}F</small></span><button data-enter-b="${b.id}" style="border-color:var(--accent);color:#fff" title="进入校舍室内">进楼</button><button data-barricade="${b.id}">钉板</button><button data-scavenge="${b.id}">速搜</button><button data-focus="${b.id}">${TXT.focus}</button></div>`;
- }).join(''))+(folio?(ui.indoor?'':renderRegisterReceipts(folio.receipts,latest)):('<div class="sectionlabel" style="margin:12px 12px 6px">校园特种载具与农耕菜畦 (PZ 载具/农耕体系)</div>'+(pz.vehicles||[]).map(v=>`<div class="buildingrow"><span><b>🚗 ${esc(v.name)} ${pz.drivingVehicleId===v.id?'<span style="color:var(--accent)">[驾驶中]</span>':''}</b><small>坐标 (${Math.round(v.x)}, ${Math.round(v.z)}) · 车况 ${Math.round(v.hp)}% · 燃油 ${Math.round(v.fuel)}% ${v.siren?'· 🚨警笛鸣响':''}</small></span><button data-veh-drive="${v.id}">${pz.drivingVehicleId===v.id?'下车':'驾驶'}</button><button data-veh-repair="${v.id}" title="消耗2份金属废料检修引擎">检修</button><button data-veh-siren="${v.id}">警笛</button></div>`).join('')+(pz.crops||[]).map(c=>`<div class="buildingrow"><span><b>🌱 ${esc(c.name)}</b><small>生长进度 ${c.growth}% · 状态：${c.growth>=100?'已成熟可收获':'生长中'}</small></span><button data-crop-tend="${c.id}">${c.growth>=100?'收获作物':'浇水催熟'}</button></div>`).join('')+'<div class="sectionlabel" style="margin:12px 12px 6px">空投补给与同区幸存者小队</div>'+(pz.airdrops||[]).filter(d=>!d.looted).map(d=>`<div class="buildingrow"><span><b>📦 ${esc(d.name)}</b><small>坐标 (${d.x}, ${d.z}) · 内含急救包、口粮与电池</small></span><button data-loot-drop="${d.id}">开启空投</button><button data-focus-drop="${d.id}">定位</button></div>`).join('')+(pz.rivalAgents||[]).map(ag=>`<div class="buildingrow"><span><b>${esc(ag.name)} · <span style="color:${ag.hostile?'var(--danger)':'var(--teal)'}">${esc(ag.faction)} (${ag.diplomacy==='following'?'随行护卫':ag.hostile?'敌对':'中立/同盟'})</span></b><small>${esc(ag.intent)} · 击杀 ${ag.kills} / 搜刮 ${ag.lootCount}</small></span><button data-agent-ally="${ag.id}">${ag.diplomacy==='following'?'已随行':'招募护卫'}</button><button data-agent-trade="${ag.id}" title="用2份金属废料交换2卷洁净绷带">交易</button><button data-agent-focus="${ag.id}">定位</button></div>`).join('')))+'</div><footer><span class="muted">'+(tiledWorld?(ui.indoor?'回到室外，可在册上查阅楼外路线。':'查看只移动镜头。选择「前往」后，幸存者会步行至标注位置。'):'走近入口可「钉板」加固防线或「搜楼」翻找物资；敲击声会惊动附近尸群')+'</span></footer>';
+ }).join(''))+(folio?(ui.indoor?'':renderRegisterReceipts(folio.receipts,latest)):('<div class="sectionlabel" style="margin:12px 12px 6px">校园特种载具与农耕菜畦 (PZ 载具/农耕体系)</div>'+(pz.vehicles||[]).map(v=>`<div class="buildingrow"><span><b>🚗 ${esc(v.name)} ${pz.drivingVehicleId===v.id?'<span style="color:var(--accent)">[驾驶中]</span>':''}</b><small>坐标 (${Math.round(v.x)}, ${Math.round(v.z)}) · 车况 ${Math.round(v.hp)}% · 燃油 ${Math.round(v.fuel)}% ${v.siren?'· 🚨警笛鸣响':''}</small></span><button data-veh-drive="${v.id}">${pz.drivingVehicleId===v.id?'下车':'驾驶'}</button><button data-veh-repair="${v.id}" title="消耗2份金属废料检修引擎">检修</button><button data-veh-siren="${v.id}">警笛</button></div>`).join('')+(pz.crops||[]).map(c=>`<div class="buildingrow"><span><b>🌱 ${esc(c.name)}</b><small>生长进度 ${c.growth}% · 状态：${c.growth>=100?'已成熟可收获':'生长中'}</small></span><button data-crop-tend="${c.id}">${c.growth>=100?'收获作物':'浇水催熟'}</button></div>`).join('')+'<div class="sectionlabel" style="margin:12px 12px 6px">空投补给与同区幸存者小队</div>'+campusDrops().map(d=>`<div class="buildingrow"><span><b>📦 ${esc(d.name)}</b><small>坐标 (${d.x}, ${d.z}) · 内含急救包、口粮与电池</small></span><button data-loot-drop="${d.id}">开启空投</button><button data-focus-drop="${d.id}">定位</button></div>`).join('')+(pz.rivalAgents||[]).map(ag=>`<div class="buildingrow"><span><b>${esc(ag.name)} · <span style="color:${ag.hostile?'var(--danger)':'var(--teal)'}">${esc(ag.faction)} (${ag.diplomacy==='following'?'随行护卫':ag.hostile?'敌对':'中立/同盟'})</span></b><small>${esc(ag.intent)} · 击杀 ${ag.kills} / 搜刮 ${ag.lootCount}</small></span><button data-agent-ally="${ag.id}">${ag.diplomacy==='following'?'已随行':'招募护卫'}</button><button data-agent-trade="${ag.id}" title="用2份金属废料交换2卷洁净绷带">交易</button><button data-agent-focus="${ag.id}">定位</button></div>`).join('')))+'</div><footer><span class="muted">'+(tiledWorld?(ui.indoor?'回到室外，可在册上查阅楼外路线。':'查看只移动镜头。选择「前往」后，幸存者会步行至标注位置。'):'走近入口可「钉板」加固防线或「搜楼」翻找物资；敲击声会惊动附近尸群')+'</span></footer>';
  if(sites){
   const sheet=body.querySelector('.sheet');
   sheet.scrollTop=sheetTop;
@@ -1743,7 +1757,7 @@ function renderBuildings(){
   if(e.target.dataset.vehSiren){campusVehicleAction(e.target.dataset.vehSiren,'siren');return;}
   if(e.target.dataset.cropTend){campusTendCrop(e.target.dataset.cropTend);return;}
   if(e.target.dataset.lootDrop){campusLootAirdrop(e.target.dataset.lootDrop);return;}
-  if(e.target.dataset.focusDrop){const d=(pz.airdrops||[]).find(x=>x.id===e.target.dataset.focusDrop);if(d){rig.follow=false;rig.target=[d.x,6,d.z];rig.height=105;rig.update();ui.dirty=true;}return;}
+  if(e.target.dataset.focusDrop){const d=campusDrops().find(x=>x.id===e.target.dataset.focusDrop);if(d){rig.follow=false;rig.target=[d.x,6,d.z];rig.height=105;rig.update();ui.dirty=true;}return;}
   if(e.target.dataset.agentAlly){campusSetAgentDiplomacy(e.target.dataset.agentAlly,'following');return;}
   if(e.target.dataset.agentTrade){campusSetAgentDiplomacy(e.target.dataset.agentTrade,'trade');return;}
   if(e.target.dataset.agentFocus){const ag=(pz.rivalAgents||[]).find(a=>a.id===e.target.dataset.agentFocus);if(ag){rig.follow=false;rig.target=[ag.x,6,ag.z];rig.height=110;rig.update();ui.dirty=true;}return;}
@@ -2516,10 +2530,10 @@ function currentNorth(){
  if(!IS_NORTH_WATCH||!state.northWatch||!rpg||field?.active||ui.indoor)return null;
  return northView(state.northWatch,northSituation());
 }
-function renderCampusFrame(){
+function renderCampusFrame(liveDrops=campusDrops()){
  renderer.gridRestored=gridRestored(state);
  if(IS_NORTH_WATCH)renderer.centralGrid=currentNorth()?.circuit;
- renderer.render();updateLabels();
+ renderer.render();updateLabels(liveDrops);
 }
 function northOnDuty(){
  return IS_NORTH_WATCH&&ready&&playOwner&&!restoreTransition&&!document.hidden&&!isWorldPaused()&&
@@ -2987,7 +3001,7 @@ function pickWorld(x,y){
   for(const zed of state.pz.zombies||[]){if(zed.hp>0||zed.burned)continue;screenCandidate('corpse',zed,3.5);boxes.push({kind:'corpse',obj:zed,min:[zed.x-.9,3.1,zed.z-.9],max:[zed.x+.9,4.2,zed.z+.9]});}
   for(const veh of (ui.indoor?[]:state.pz.vehicles||[])){screenCandidate('vehicle',veh,4.8);boxes.push({kind:'vehicle',obj:veh,min:[veh.x-1.8,3.2,veh.z-1.2],max:[veh.x+1.8,5.8,veh.z+1.2]});}
   for(const cr of (ui.indoor?[]:state.pz.crops||[])){screenCandidate('crop',cr,3.6);boxes.push({kind:'crop',obj:cr,min:[cr.x-1.0,3.2,cr.z-1.0],max:[cr.x+1.0,4.5,cr.z+1.0]});}
-  for(const dr of (ui.indoor?[]:state.pz.airdrops||[])){if(dr.looted)continue;screenCandidate('airdrop',dr,4.5);boxes.push({kind:'airdrop',obj:dr,min:[dr.x-1.1,3.2,dr.z-1.1],max:[dr.x+1.1,5.6,dr.z+1.1]});}
+  for(const dr of campusDrops()){screenCandidate('airdrop',dr,4.5);boxes.push({kind:'airdrop',obj:dr,min:[dr.x-1.1,3.2,dr.z-1.1],max:[dr.x+1.1,5.6,dr.z+1.1]});}
  }
  for(const pt of (field?.active||ui.indoor?[]:MAP_EDGE_PORTALS)){screenCandidate('portal',pt,4.5);boxes.push({kind:'portal',obj:pt,min:[pt.x-1.8,3.2,pt.z-1.8],max:[pt.x+1.8,5.5,pt.z+1.8]});}
  for(const c of (ui.indoor?[]:rpg.visibleContainers())){screenCandidate('container',c,4);boxes.push({kind:'container',obj:c,min:[c.x-.9,3,c.z-.7],max:[c.x+.9,5.5,c.z+.7]});}
@@ -3040,6 +3054,14 @@ function inspectExhibit(obj){
 function worldMenu(e){
  const hit=pickWorld(e.clientX,e.clientY);
  if(!hit)return;
+ if(tiledWorld&&hit.kind==='airdrop'){
+  const {id,name,near}=hit.obj;
+  showMenu(e.clientX,e.clientY,name,[near
+   ?{name:'开启空投补给箱',run:()=>campusLootAirdrop(id)}
+   :{name:'走近补给箱',run:()=>approachDrop(id)}]);
+  $('#menu').dataset.airdropRef=id;
+  return;
+ }
  if(hit.kind==='exhibit'){
   showMenu(e.clientX,e.clientY,hit.obj.name,[{name:'查看展具',run:()=>inspectExhibit(hit.obj)}]);
   return;
@@ -3073,7 +3095,12 @@ function setupWorld(){
   }else if(!drag&&!ui.path.length&&!ui.keys.size){
    const lookYaw=Math.atan2(ui.mouseWorld[0]-state.player.x,ui.mouseWorld[2]-state.player.z);
    state.player.yaw=lerpAngle(state.player.yaw??0,lookYaw,0.18);
-   const hov=$('#world-hover');if(hov&&performance.now()-(ui.lastHoverAt||0)>90){ui.lastHoverAt=performance.now();const hh=pickWorld(e.clientX,e.clientY);if(hh&&hh.kind!=='ground'&&hh.obj){const nm=tiledWorld&&hh.kind==='vehicle'?vehicleCallsign(hh.obj):hh.obj.name||buildingName(hh.obj);const tip=hh.kind==='exhibit'?'左键查看展具':hh.kind==='zed'?'按住右键瞄准 + 左键挥砍':hh.kind==='container'?'左键走近 / [E] 搜刮':hh.kind==='portal'?'走近按 [E] 穿过边界':'右键菜单 / 左键交互';hov.innerHTML=`<b>${esc(nm)}</b><span>${tip}</span>`;hov.style.left=(e.clientX+HOVER_GAP)+'px';hov.style.top=(e.clientY+HOVER_GAP)+'px';hov.style.translate='';hov.classList.remove('hidden');}else hov.classList.add('hidden');}
+   const hov=$('#world-hover');if(hov&&performance.now()-(ui.lastHoverAt||0)>90){ui.lastHoverAt=performance.now();const hh=pickWorld(e.clientX,e.clientY);
+   delete hov.dataset.airdropRef;
+   if(hh&&hh.kind!=='ground'&&hh.obj){
+    const drop=tiledWorld&&hh.kind==='airdrop'&&hh.obj;
+    if(drop)hov.dataset.airdropRef=drop.id;
+    const nm=tiledWorld&&hh.kind==='vehicle'?vehicleCallsign(hh.obj):hh.obj.name||buildingName(hh.obj);const tip=drop?(drop.near?(dropTarget(campusDrops())?.id===drop.id?'[E] 开箱 · 左键开启':'左键开启'):'左键走近补给箱'):hh.kind==='exhibit'?'左键查看展具':hh.kind==='zed'?'按住右键瞄准 + 左键挥砍':hh.kind==='container'?'左键走近 / [E] 搜刮':hh.kind==='portal'?'走近按 [E] 穿过边界':'右键菜单 / 左键交互';hov.innerHTML=`<b>${esc(nm)}</b><span>${tip}</span>`;hov.style.left=(e.clientX+HOVER_GAP)+'px';hov.style.top=(e.clientY+HOVER_GAP)+'px';hov.style.translate='';hov.classList.remove('hidden');}else hov.classList.add('hidden');}
    ui.dirty=true;
   }
   if(!drag)return;
@@ -3116,6 +3143,10 @@ function setupWorld(){
     if(distance(hit.obj)<=4.2)campusMeleeSwing();else moveTo(hit.obj.x,hit.obj.z,hit.obj.name);
    }else if(hit.kind==='service'){openService(hit.obj.id);requestService(hit.obj.id,game=>game.talk(game.getNpcStatus(hit.obj.id).name),'交谈');}
    else if(hit.kind==='container'){const o=hit.obj;if(accessible(o)){ui.container=o.id;show('bag');show('nearby');renderInventories();}else moveTo(o.x,o.z,o.name,o.id);}
+   else if(hit.kind==='airdrop'){
+    const d=hit.obj;
+    if(!tiledWorld||d.near)campusLootAirdrop(d.id);else approachDrop(d.id);
+   }
    else if(hit.kind==='portal'){const pt=hit.obj;showMenu(e.clientX,e.clientY,pt.name,[{name:'🚶 走向该地图边界/门廊并交互进入',run:()=>walkToPortalAndEnter(pt.id)},{name:'⚡ 立即穿过边界进入目标场景',run:()=>switchScene(pt.targetScene)}]);}
    else if(hit.kind==='indoor_prop'&&tiledWorld&&isDormStudy(ui.indoor)){
     const reach=hit.obj.kind==='exit'?DORM_STUDY.exitReach:DORM_STUDY.reach;
@@ -3198,7 +3229,7 @@ function keyDown(e){
  if((e.code==='BracketLeft'||e.code==='BracketRight')&&!e.repeat){releaseNorthSheet();rig.yaw+=(e.code==='BracketLeft'?-.18:.18);rig.update();ui.dirty=true;}
  if(/^Digit[1-5]$/.test(e.code)&&!e.repeat)quickUse(['knife','water','food','bandage','medkit'][+e.code.slice(-1)-1]);
 }
-function dynamicParts(){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v/255,2.2)),tpl=getExistingAssetTemplates(),nowMs=performance.now();const box=(x,y,z,w,h,d,c)=>parts.push(makeBox(x,y,z,w,h,d,col(c)));const makeRing=(x,y,z,rIn,rOut,c,segs=28)=>{const pos=[],normal=[],rgb=col(c),color=[];for(let i=0;i<segs;i++){const a0=i/segs*Math.PI*2,a1=(i+1)/segs*Math.PI*2,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);const p0=[x+c0*rIn,y,z+s0*rIn],p1=[x+c0*rOut,y,z+s0*rOut],p2=[x+c1*rIn,y,z+s1*rIn],p3=[x+c1*rOut,y,z+s1*rOut];for(const v of [p0,p1,p2,p1,p3,p2]){pos.push(...v);normal.push(0,1,0);color.push(...rgb);}}parts.push({pos:new Float32Array(pos),normal:new Float32Array(normal),color:new Float32Array(color)});};const makeFan=(x,y,z,yaw,len,spread,c,segs=10)=>{const pos=[],normal=[],rgb=col(c),color=[];for(let i=0;i<segs;i++){const a0=yaw-spread/2+(i/segs)*spread,a1=yaw-spread/2+((i+1)/segs)*spread;for(const v of [[x,y,z],[x+Math.sin(a0)*len,y,z+Math.cos(a0)*len],[x+Math.sin(a1)*len,y,z+Math.cos(a1)*len]]){pos.push(...v);normal.push(0,1,0);color.push(...rgb);}}parts.push({pos:new Float32Array(pos),normal:new Float32Array(normal),color:new Float32Array(color)});};const pYaw=Number.isFinite(p.yaw)?p.yaw:(ui.indoor?(ui.indoor.roomMode==='bathroom'?2.4:-0.75):rig.yaw+Math.PI);const activeWalls=ui.indoor?(ui.indoor.wallSegments||[]):ui.seamlessScene?(ui.seamlessScene.wallSegments||[]):[];if(renderer){renderer.playerPos=[p.x,3.5,p.z];renderer.facing=[Math.sin(pYaw),Math.cos(pYaw)];renderer.visionActive=true;renderer.walls=activeWalls;}const isMoving=ui.path.length>0||['KeyW','KeyA','KeyS','KeyD'].some(k=>ui.keys.has(k));const pTpl=(ui.swingAnimUntil||0)>nowMs?tpl.survivorSwing:ui.aiming?(isMoving?tpl.survivorAimWalk[Math.floor(nowMs/95)%tpl.survivorAimWalk.length]:tpl.survivorAim):isMoving?tpl.survivorWalk[Math.floor(nowMs/95)%tpl.survivorWalk.length]:tpl.survivor;const survivor=stampTemplate(pTpl,p.x,3.32,p.z,pYaw,1.0);
+function dynamicParts(liveDrops=campusDrops()){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v/255,2.2)),tpl=getExistingAssetTemplates(),nowMs=performance.now();const box=(x,y,z,w,h,d,c)=>parts.push(makeBox(x,y,z,w,h,d,col(c)));const makeRing=(x,y,z,rIn,rOut,c,segs=28)=>{const pos=[],normal=[],rgb=col(c),color=[];for(let i=0;i<segs;i++){const a0=i/segs*Math.PI*2,a1=(i+1)/segs*Math.PI*2,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);const p0=[x+c0*rIn,y,z+s0*rIn],p1=[x+c0*rOut,y,z+s0*rOut],p2=[x+c1*rIn,y,z+s1*rIn],p3=[x+c1*rOut,y,z+s1*rOut];for(const v of [p0,p1,p2,p1,p3,p2]){pos.push(...v);normal.push(0,1,0);color.push(...rgb);}}parts.push({pos:new Float32Array(pos),normal:new Float32Array(normal),color:new Float32Array(color)});};const makeFan=(x,y,z,yaw,len,spread,c,segs=10)=>{const pos=[],normal=[],rgb=col(c),color=[];for(let i=0;i<segs;i++){const a0=yaw-spread/2+(i/segs)*spread,a1=yaw-spread/2+((i+1)/segs)*spread;for(const v of [[x,y,z],[x+Math.sin(a0)*len,y,z+Math.cos(a0)*len],[x+Math.sin(a1)*len,y,z+Math.cos(a1)*len]]){pos.push(...v);normal.push(0,1,0);color.push(...rgb);}}parts.push({pos:new Float32Array(pos),normal:new Float32Array(normal),color:new Float32Array(color)});};const pYaw=Number.isFinite(p.yaw)?p.yaw:(ui.indoor?(ui.indoor.roomMode==='bathroom'?2.4:-0.75):rig.yaw+Math.PI);const activeWalls=ui.indoor?(ui.indoor.wallSegments||[]):ui.seamlessScene?(ui.seamlessScene.wallSegments||[]):[];if(renderer){renderer.playerPos=[p.x,3.5,p.z];renderer.facing=[Math.sin(pYaw),Math.cos(pYaw)];renderer.visionActive=true;renderer.walls=activeWalls;}const isMoving=ui.path.length>0||['KeyW','KeyA','KeyS','KeyD'].some(k=>ui.keys.has(k));const pTpl=(ui.swingAnimUntil||0)>nowMs?tpl.survivorSwing:ui.aiming?(isMoving?tpl.survivorAimWalk[Math.floor(nowMs/95)%tpl.survivorAimWalk.length]:tpl.survivorAim):isMoving?tpl.survivorWalk[Math.floor(nowMs/95)%tpl.survivorWalk.length]:tpl.survivor;const survivor=stampTemplate(pTpl,p.x,3.32,p.z,pYaw,1.0);
  survivor.localSurvivor=!!(tiledWorld&&!field?.active&&!ui.indoor&&!ui.seamlessScene&&!state.pz?.fallenSurvivor);
  parts.push(survivor);if(!field?.active&&state.pz){
   for(const d of (ui.indoor?[]:state.pz.doors||[])){
@@ -3264,8 +3295,7 @@ function dynamicParts(){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v
     box(tr.x,3.6,tr.z,0.65,0.45,0.65,[235,168,68]);
    }
   }
-  for(const dr of (ui.indoor?[]:state.pz.airdrops||[])){
-   if(dr.looted)continue;
+  for(const dr of (ui.indoor?[]:liveDrops)){
    parts.push(stampTemplate(tpl.furniture.airdropCrate,dr.x,3.32,dr.z,0,1.0));
   }
   if(state.pz.flashlightOn&&(renderer?.lightness??1)<0.82){
@@ -3300,7 +3330,7 @@ function dynamicParts(){const p=state.player,parts=[],col=c=>c.map(v=>Math.pow(v
  }
  if(!field?.active&&!ui.indoor){if(tiledWorld&&rig.height<480)for(const point of tiledWorld.tactical){makeRing(point.x,3.344,point.z,.85,1.1,[171,141,94],4);}for(const pt of MAP_EDGE_PORTALS){const c=pt.kind==='edge'?[82,209,184]:[235,178,72];box(pt.x,3.36,pt.z,3.2,0.08,3.2,c);box(pt.x-1.5,4.1,pt.z,0.22,1.5,0.22,c);box(pt.x+1.5,4.1,pt.z,0.22,1.5,0.22,c);}}if(ui.mark){const[x,y,z]=ui.mark;box(x,3.35,z,1.8,.08,.12,[211,208,154]);box(x,3.35,z,.12,.08,1.8,[211,208,154])}for(const v of ui.path.slice(0,20))box(v[0],3.35,v[1],.55,.06,.55,[154,172,130]);if(field?.active)parts.push(...field.parts());return parts}
 const vehicleCallsign=v=>v.name+' · 油'+Math.round(v.fuel)+'%';
-function updateLabels(){
+function updateLabels(liveDrops){
  renderGridSiteLabel();renderFieldNoteSite();renderAidSite();
  const tags=tiledWorld&&!field?.active&&!ui.indoor?[]:null;
  const marker=$('#playerlabel'),sheet=!!(tags&&ui.atlasLens);
@@ -3324,10 +3354,10 @@ function updateLabels(){
       !tiledLineClear(tiledWorld.nav,[state.player.x,state.player.z],[p[0],p[2]]))){
      el.style.display='none';return;
    }
-   const kind=el===marker?'survivor':d.veh?'vehicle':pri===2&&d.service?'service':null;
+   const kind=el===marker?'survivor':d.veh?'vehicle':pri===2&&d.service&&!d.drop?'service':null;
    const active=(kind==='service'||kind==='vehicle')&&
     ((ui.mark?.[0]===p[0]&&ui.mark[2]===p[2])||(d.veh&&d.veh===state.pz.drivingVehicleId));
-   const rank=el===marker?5:d.zed?4:active?3.5:pri===2?3:d.veh?2:d.agent?1:0;
+   const rank=el===marker?5:d.zed?4:d.drop?pri:active?3.5:pri===2?3:d.veh?2:d.agent?1:0;
    el.style.display='';el.style.left=s.x+'px';el.style.top=s.y+'px';
    tags.push({el,x:s.x,y:s.y,rank,kind,active});return;
   }
@@ -3354,10 +3384,10 @@ function updateLabels(){
   $('#playerlabel').style.display='none';return;
  }
  $('#playerlabel').style.display='';
- const pz=ensurePzState(state,LAYOUT.buildings),px0=state.player.x,pz0=state.player.z,liveZeds=pz.zombies.filter(z=>z.hp>0&&(z.state==='chase'||z.state==='alert'||z.hp<z.maxHp||(z.knockedDown||0)>0||Math.hypot(z.x-px0,z.z-pz0)<14)).sort((a,b)=>Math.hypot(a.x-px0,a.z-pz0)-Math.hypot(b.x-px0,b.z-pz0)).slice(0,6),liveDrops=(pz.airdrops||[]).filter(d=>!d.looted),nearPortals=MAP_EDGE_PORTALS.filter(pt=>Math.hypot(pt.x-px0,pt.z-pz0)<36),nearLms=OUTDOOR_LANDMARKS.filter(lm=>Math.hypot(lm.x-px0,lm.z-pz0)<45),nearBlds=LAYOUT.buildings.filter(b=>rig.height>110||Math.hypot(b.x-px0,b.z-pz0)<55),cKey='campus:'+liveZeds.map(z=>z.id+':'+z.state+':'+Math.ceil(z.hp)).join(',')+':'+nearPortals.map(x=>x.id).join(',')+':'+(tiledWorld?nearBlds.map(b=>b.id).join(','):nearBlds.length)+':'+(pz.rivalAgents||[]).map(a=>a.id+':'+a.kills+':'+a.diplomacy).join(',');
- if(holder.dataset.scene!==cKey){holder.dataset.scene=cKey;holder.innerHTML=nearBlds.map(b=>`<div class="worldlabel" data-b="${b.id}"${tiledWorld&&b.clusterId&&b.type!=='grandstand'?' data-venue="'+b.clusterId+'"':''}>${buildingName(b)} <span class="muted">${tiledWorld?tiledBuildingBadge(b):b.floors+'F'}</span></div>`).join('')+Object.values(SERVICE_POINTS).filter(sp=>Math.hypot(sp.x-px0,sp.z-pz0)<50).map(p=>`<div class="worldlabel" data-service="${p.id}">${esc(p.npc)}<span> · ${esc(p.service)}</span></div>`).join('')+liveZeds.map(z=>`<div class="worldlabel zedlabel" data-zed="${z.id}">${SVG_HUD_ICONS.zedSkull} ${esc(z.name)} · ${Math.ceil(z.hp)}HP</div>`).join('')+(pz.rivalAgents||[]).filter(a=>Math.hypot(a.x-px0,a.z-pz0)<45).map(a=>`<div class="worldlabel agentlabel" data-agent="${a.id}">${SVG_HUD_ICONS.agentBadge} ${esc(a.name)}</div>`).join('')+liveDrops.map(d=>`<div class="worldlabel" data-service="airdrop" data-drop="${d.id}">${SVG_HUD_ICONS.airdrop} ${esc(d.name)}</div>`).join('')+(pz.vehicles||[]).filter(v=>Math.hypot(v.x-px0,v.z-pz0)<50).map(v=>`<div class="worldlabel" data-agent="veh" data-veh="${v.id}">${SVG_HUD_ICONS.vehicle}<span> ${esc(vehicleCallsign(v))}</span></div>`).join('')+nearLms.map(lm=>`<div class="worldlabel" data-service="lm" data-lm="${lm.id}">${esc(lm.name)}</div>`).join('')+nearPortals.map(pt=>`<div class="worldlabel edge-portal" data-pt="${pt.id}">${esc(pt.name)}</div>`).join('');}
+ const pz=ensurePzState(state,LAYOUT.buildings),px0=state.player.x,pz0=state.player.z,liveZeds=pz.zombies.filter(z=>z.hp>0&&(z.state==='chase'||z.state==='alert'||z.hp<z.maxHp||(z.knockedDown||0)>0||Math.hypot(z.x-px0,z.z-pz0)<14)).sort((a,b)=>Math.hypot(a.x-px0,a.z-pz0)-Math.hypot(b.x-px0,b.z-pz0)).slice(0,6),pickup=dropTarget(liveDrops),nearPortals=MAP_EDGE_PORTALS.filter(pt=>Math.hypot(pt.x-px0,pt.z-pz0)<36),nearLms=OUTDOOR_LANDMARKS.filter(lm=>Math.hypot(lm.x-px0,lm.z-pz0)<45),nearBlds=LAYOUT.buildings.filter(b=>rig.height>110||Math.hypot(b.x-px0,b.z-pz0)<55),cKey='campus:'+lastDropScene+':'+liveZeds.map(z=>z.id+':'+z.state+':'+Math.ceil(z.hp)).join(',')+':'+nearPortals.map(x=>x.id).join(',')+':'+(tiledWorld?nearBlds.map(b=>b.id).join(','):nearBlds.length)+':'+(pz.rivalAgents||[]).map(a=>a.id+':'+a.kills+':'+a.diplomacy).join(',');
+ if(holder.dataset.scene!==cKey){holder.dataset.scene=cKey;holder.innerHTML=nearBlds.map(b=>`<div class="worldlabel" data-b="${b.id}"${tiledWorld&&b.clusterId&&b.type!=='grandstand'?' data-venue="'+b.clusterId+'"':''}>${buildingName(b)} <span class="muted">${tiledWorld?tiledBuildingBadge(b):b.floors+'F'}</span></div>`).join('')+Object.values(SERVICE_POINTS).filter(sp=>Math.hypot(sp.x-px0,sp.z-pz0)<50).map(p=>`<div class="worldlabel" data-service="${p.id}">${esc(p.npc)}<span> · ${esc(p.service)}</span></div>`).join('')+liveZeds.map(z=>`<div class="worldlabel zedlabel" data-zed="${z.id}">${SVG_HUD_ICONS.zedSkull} ${esc(z.name)} · ${Math.ceil(z.hp)}HP</div>`).join('')+(pz.rivalAgents||[]).filter(a=>Math.hypot(a.x-px0,a.z-pz0)<45).map(a=>`<div class="worldlabel agentlabel" data-agent="${a.id}">${SVG_HUD_ICONS.agentBadge} ${esc(a.name)}</div>`).join('')+liveDrops.map(d=>`<div class="worldlabel" data-service="airdrop" data-drop="${esc(d.id)}">${SVG_HUD_ICONS.airdrop} ${esc(d.name)}${d===pickup?" · [E] 开箱":""}</div>`).join('')+(pz.vehicles||[]).filter(v=>Math.hypot(v.x-px0,v.z-pz0)<50).map(v=>`<div class="worldlabel" data-agent="veh" data-veh="${v.id}">${SVG_HUD_ICONS.vehicle}<span> ${esc(vehicleCallsign(v))}</span></div>`).join('')+nearLms.map(lm=>`<div class="worldlabel" data-service="lm" data-lm="${lm.id}">${esc(lm.name)}</div>`).join('')+nearPortals.map(pt=>`<div class="worldlabel edge-portal" data-pt="${pt.id}">${esc(pt.name)}</div>`).join('');}
  holder.style.display=state.options.labels&&rig.height<600?'':'none';
- if(holder.style.display!=='none')for(const el of holder.children){if(el.dataset.pt){const pt=MAP_EDGE_PORTALS.find(x=>x.id===el.dataset.pt);if(pt)place(el,[pt.x,5.0,pt.z],2);continue;}if(el.dataset.lm){const lm=OUTDOOR_LANDMARKS.find(x=>x.id===el.dataset.lm);if(lm)place(el,[lm.x,8.2,lm.z]);continue;}if(el.dataset.veh){const v=(pz.vehicles||[]).find(x=>x.id===el.dataset.veh);if(v)place(el,[v.x,6.3,v.z]);continue;}if(el.dataset.drop){const dr=liveDrops.find(x=>x.id===el.dataset.drop);if(dr)place(el,[dr.x,7.2,dr.z]);continue;}const p=SERVICE_POINTS[el.dataset.service];if(p){place(el,[p.x,7.8,p.z],2);continue;}const z=liveZeds.find(x=>x.id===el.dataset.zed);if(z){place(el,[z.x,6.2,z.z],3);continue;}const ag=(pz.rivalAgents||[]).find(x=>x.id===el.dataset.agent);if(ag){place(el,[ag.x,6.4,ag.z]);continue;}const b=LAYOUT.buildings.find(b=>b.id===el.dataset.b);if(b)place(el,[b.x,b.h+7,b.z]);}
+ if(holder.style.display!=='none')for(const el of holder.children){if(el.dataset.pt){const pt=MAP_EDGE_PORTALS.find(x=>x.id===el.dataset.pt);if(pt)place(el,[pt.x,5.0,pt.z],2);continue;}if(el.dataset.lm){const lm=OUTDOOR_LANDMARKS.find(x=>x.id===el.dataset.lm);if(lm)place(el,[lm.x,8.2,lm.z]);continue;}if(el.dataset.veh){const v=(pz.vehicles||[]).find(x=>x.id===el.dataset.veh);if(v)place(el,[v.x,6.3,v.z]);continue;}if(el.dataset.drop){const dr=liveDrops.find(x=>x.id===el.dataset.drop);if(dr)place(el,[dr.x,7.2,dr.z],dr===pickup?6:2);continue;}const p=SERVICE_POINTS[el.dataset.service];if(p){place(el,[p.x,7.8,p.z],2);continue;}const z=liveZeds.find(x=>x.id===el.dataset.zed);if(z){place(el,[z.x,6.2,z.z],3);continue;}const ag=(pz.rivalAgents||[]).find(x=>x.id===el.dataset.agent);if(ag){place(el,[ag.x,6.4,ag.z]);continue;}const b=LAYOUT.buildings.find(b=>b.id===el.dataset.b);if(b)place(el,[b.x,b.h+7,b.z]);}
  if(rig.height<20){$('#playerlabel').style.display='none';}else{place($('#playerlabel'),[state.player.x,6.35,state.player.z],3);}
  if(tags){
   // Reserve only the five lit glass faces. The actual tag can move up
@@ -3367,7 +3397,21 @@ function updateLabels(){
   arrangeTiledCallouts(tags,rig,state.player,glass);
  }
 }
-let lastDynamicUpload=0;
+// Key only the contacts the survivor can see. A pickup or a step past
+// cover invalidates the model, tag, K tally and any menu on that frame.
+let lastDynamicUpload=0,lastDropScene='';
+function syncDropContacts(live){
+ const key=JSON.stringify(live.map(({id,x,z,name,near})=>[id,x,z,name,near]));
+ if(lastDropScene===key)return false;
+ lastDropScene=key;
+ const tally=$('[data-drop-count]');
+ if(tally)tally.textContent=live.length;
+ for(const el of $$('#world-hover[data-airdrop-ref],#menu[data-airdrop-ref]')){
+  delete el.dataset.airdropRef;
+  el.classList.add('hidden');el.replaceChildren();
+ }
+ return true;
+}
 function computeDaylight(mins){
  const diff=getDifficultyMods(state);
  const nf=diff.powerOut?0.12:diff.nightDarkness;
@@ -3429,8 +3473,9 @@ function tick(now){
   }
   if(ui.dirty&&now-lastPaint>(renderer instanceof SoftwareRenderer?110:renderer?.isSwiftShader?220:16)){
    rig.update();
-   if(now-lastDynamicUpload>65){renderer.setDynamic(dynamicParts());lastDynamicUpload=now;}
-   renderCampusFrame();syncCameraAngles();lastPaint=now;ui.dirty=false;
+   const drops=campusDrops();
+   if(syncDropContacts(drops)||now-lastDynamicUpload>65){renderer.setDynamic(dynamicParts(drops));lastDynamicUpload=now;}
+   renderCampusFrame(drops);syncCameraAngles();lastPaint=now;ui.dirty=false;
   }
  }catch(err){
   console.error('[Ember tick error]',err);
@@ -3515,8 +3560,8 @@ async function boot(){
  if(rpg.game.state.roomId==='stadium'&&rpg.game.state.activity&&distance(SERVICE_POINTS.stadium)>4.5){rpg.toggleActivityPause();rpg.note='运动场服务已映射到包内实际模型；原训练/排程进度保留，请抵达后继续。';}
  renderer.shadows=state.options.shadows;
  dungeonLedger=new CampusDungeonLedger(rpg,{storage:localStorage,writeCampus:writeCampusState,canWrite:()=>playOwner&&ready&&!loadFailure&&!restoreTransition,arena,notify:say,onSettled:()=>field.finishDungeon(),onPhase:phase=>{if(fieldUI&&['ready','upgrade','won','dead'].includes(phase)){fieldUI.tab='dungeon';show('expedition');}}});
- field=new CampusFieldSession(rpg,{sceneChanged:fieldSceneChanged,notify:say,dungeon:dungeonLedger,canAct:()=>playOwner&&ready&&!loadFailure&&!restoreTransition,onStoryOpen:()=>{ui.keys.clear();ui.path=[];ui.queue.current=null;ui.queue.jobs=[];ui.queue.paused=false;if(fieldUI){fieldUI.tab='investigate';show('expedition');}ui.dirty=true;saveSoon();}});fieldRestorePending=!playOwner&&!!(state.activeDungeon||state.activeField);if(playOwner){const restored=field.restore();if(!restored.ok)throw Error(restored.message);}setupWindows();setupWorld();setView(field.active?'follow':'south');$('#world').dataset.zone=field.zone;$('#engine').textContent=renderer.name+(tiledWorld?' / TILED R277':' / '+Math.round(renderer.model.triangles/1000)+'k TRI');renderer.setDynamic(dynamicParts());renderCampusFrame();ready=true;if(playOwner&&!persist())say(loadFailure||TXT.notSaved,true);$('#loading').classList.add('hidden');lastTick=performance.now();ui.dirty=false;requestAnimationFrame(tick);ensurePzState(state,LAYOUT.buildings);
- const _mcpApi=CAMPUS_PLAY?null:createMcpBridge({getState:()=>state,getRpg:()=>rpg,getLayout:()=>LAYOUT,moveTo,toggleStance:togglePzStance,toggleFlashlight:togglePzFlashlight,shout:campusShoutLure,swing:campusMeleeSwing,fireWeapon:campusFireWeapon,interactVehicle:campusVehicleAction,tendCrop:campusTendCrop,handleCorpse:campusCorpseAction,bandage:campusBandagePart,clinicalTreat:campusClinicalTreat,craftRecipe:campusCraftRecipe,triggerEvent:campusTriggerEvent,lootAirdrop:campusLootAirdrop,setAgentDiplomacy:campusSetAgentDiplomacy,barricade:campusBarricadeBuilding,scavengeFloor:campusScavengeFloor,enterBuilding:enterBuildingInterior,exitBuilding:exitBuildingInterior,interactIndoor:interactIndoorProp,switchScene,walkToPortal:walkToPortalAndEnter,switchModelLod,shoveOrStomp:campusShoveOrStomp,campusDodgeRoll,toggleDoor:campusToggleDoor});
+ field=new CampusFieldSession(rpg,{sceneChanged:fieldSceneChanged,notify:say,dungeon:dungeonLedger,canAct:()=>playOwner&&ready&&!loadFailure&&!restoreTransition,onStoryOpen:()=>{ui.keys.clear();ui.path=[];ui.queue.current=null;ui.queue.jobs=[];ui.queue.paused=false;if(fieldUI){fieldUI.tab='investigate';show('expedition');}ui.dirty=true;saveSoon();}});fieldRestorePending=!playOwner&&!!(state.activeDungeon||state.activeField);if(playOwner){const restored=field.restore();if(!restored.ok)throw Error(restored.message);}setupWindows();setupWorld();setView(field.active?'follow':'south');$('#world').dataset.zone=field.zone;$('#engine').textContent=renderer.name+(tiledWorld?' / TILED R277':' / '+Math.round(renderer.model.triangles/1000)+'k TRI');const drops=campusDrops();syncDropContacts(drops);renderer.setDynamic(dynamicParts(drops));renderCampusFrame(drops);ready=true;if(playOwner&&!persist())say(loadFailure||TXT.notSaved,true);$('#loading').classList.add('hidden');lastTick=performance.now();ui.dirty=false;requestAnimationFrame(tick);ensurePzState(state,LAYOUT.buildings);
+ const _mcpApi=CAMPUS_PLAY?null:createMcpBridge({getState:()=>state,getRpg:()=>rpg,getLayout:()=>LAYOUT,getVisibleDrops:tiledWorld?campusDrops:null,moveTo,toggleStance:togglePzStance,toggleFlashlight:togglePzFlashlight,shout:campusShoutLure,swing:campusMeleeSwing,fireWeapon:campusFireWeapon,interactVehicle:campusVehicleAction,tendCrop:campusTendCrop,handleCorpse:campusCorpseAction,bandage:campusBandagePart,clinicalTreat:campusClinicalTreat,craftRecipe:campusCraftRecipe,triggerEvent:campusTriggerEvent,lootAirdrop:campusLootAirdrop,setAgentDiplomacy:campusSetAgentDiplomacy,barricade:campusBarricadeBuilding,scavengeFloor:campusScavengeFloor,enterBuilding:enterBuildingInterior,exitBuilding:exitBuildingInterior,interactIndoor:interactIndoorProp,switchScene,walkToPortal:walkToPortalAndEnter,switchModelLod,shoveOrStomp:campusShoveOrStomp,campusDodgeRoll,toggleDoor:campusToggleDoor});
  const _emberApi=CAMPUS_PLAY?null:{get pz(){return state.pz;},spawnFloater,showPauseMenu,audio:pzAudio,mcp:_mcpApi,scenes:ALL_SCENES_ATLAS,portals:MAP_EDGE_PORTALS,walkToPortalAndEnter,switchScene,switchModelLod,enterBuildingInterior,exitBuildingInterior,interactIndoorProp,landmarks:OUTDOOR_LANDMARKS,togglePzStance,togglePzFlashlight,campusShoutLure,campusMeleeSwing,campusShoveOrStomp,campusDodgeRoll,campusToggleDoor,campusContextInteract,campusFireWeapon,campusVehicleAction,campusTendCrop,campusCorpseAction,campusBandagePart,campusClinicalTreat,campusCraftRecipe,campusTriggerEvent,campusLootAirdrop,campusSetAgentDiplomacy,campusBarricadeBuilding,campusScavengeFloor,source:tiledWorld?.manifest??SOURCE_MANIFEST,tiledWorld,nav,get state(){return state},ui,model,rig,renderer,layout:LAYOUT,owner,weight,transferError,queueTransfers,stopActions,moveTo,findPath,isFree,show,setView,focusBuilding,renderInventories,refresh:()=>{ui.dirty=true},initialState,rpg,services,scheduleUI,field,fieldUI,dungeonLedger,startSchedule,pauseSchedule,servicePoints:SERVICE_POINTS,reset:resetCampus,project:p=>rig.project(p),get ready(){return ready}};
  log(IS_NORTH_WATCH?'北楼归灯 · 公告栏前场至北教学楼南廊。':field.active?'电台重连成功：当前身处校外危险区，按 [V] 打开战地指挥，[G] 切换自主迎敌。':'电台重连成功：当前位于'+(tiledWorld?tiledWorld.start.name:'南生活区避难营地')+'，按 [I] 整理行囊，[T] 联络营地伙伴，[V] 开拔出征。');if(rpg.note)say(rpg.note);if(field.isDungeon&&field.simulation.state.phase!=='playing'){fieldUI.tab='dungeon';show('expedition');}driveSchedule();updateQueue();
  if(!CAMPUS_PLAY&&(location.search.includes('debug=1')||state.options?.qaTools)){window.CAMPUS_MCP=_mcpApi;window.EMBER=_emberApi;$$('.qa-only').forEach(x=>x.classList.remove('qa-hidden'));}

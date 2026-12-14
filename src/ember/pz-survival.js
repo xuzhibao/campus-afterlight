@@ -2027,6 +2027,7 @@ export function createMcpBridge({
   getState,
   getRpg,
   getLayout,
+  getVisibleDrops,
   moveTo,
   toggleStance,
   toggleFlashlight,
@@ -2130,7 +2131,7 @@ export function createMcpBridge({
         vehicles: structuredClone(pz.vehicles || []),
         crops: structuredClone(pz.crops || []),
         traps: structuredClone(pz.traps || []),
-        airdrops: structuredClone(pz.airdrops || []),
+        airdrops: structuredClone(getVisibleDrops ? getVisibleDrops() : pz.airdrops || []),
         rivalAgents: (pz.rivalAgents || []).map(a => ({ ...a, distance: Math.round(Math.hypot(a.x - p.x, a.z - p.z) * 10) / 10 })),
         buildings: getLayout().buildings.map(b => ({
           id: b.id,
@@ -2155,9 +2156,19 @@ export function createMcpBridge({
       if (toolName === 'craft_recipe') return craftRecipe ? craftRecipe(args.recipeId || 'rip-bandage') : { ok: false };
       if (toolName === 'barricade_building') return barricade(args.buildingId || 'dorm-08');
       if (toolName === 'scavenge_building_floor') return scavengeFloor(args.buildingId || 'dorm-08');
-      if (toolName === 'loot_airdrop') return lootAirdrop ? lootAirdrop(args.dropId || 'drop-1') : { ok: false };
+      if (toolName === 'loot_airdrop') {
+        if (!lootAirdrop) return { ok: false };
+        if (!getVisibleDrops) return lootAirdrop(args.dropId || 'drop-1');
+        const live = getVisibleDrops();
+        const drop = args.dropId === undefined ? live[0] : live.find(d => d.id === args.dropId);
+        return drop?.near ? lootAirdrop(drop.id) : { ok: false, message: '走近补给箱再开箱。' };
+      }
       if (toolName === 'set_agent_diplomacy') return setAgentDiplomacy ? setAgentDiplomacy(args.agentId || 'agent-alpha', args.mode || 'following') : { ok: false };
-      if (toolName === 'trigger_meta_event') return triggerEvent ? triggerEvent(args.kind || 'airdrop') : { ok: false };
+      if (toolName === 'trigger_meta_event') {
+        const result = triggerEvent ? triggerEvent(args.kind || 'airdrop') : { ok: false };
+        // Keep the public landing report, not the private inventory row.
+        return getVisibleDrops && result.drop ? { ok: result.ok, message: result.message } : result;
+      }
       if (toolName === 'fire_weapon') return fireWeapon ? fireWeapon() : { ok: false };
       if (toolName === 'interact_vehicle') return interactVehicle ? interactVehicle(args.vehicleId || 'veh-ambulance', args.action || 'toggle_drive') : { ok: false };
       if (toolName === 'tend_crop') return tendCrop ? tendCrop(args.cropId || 'crop-1') : { ok: false };
