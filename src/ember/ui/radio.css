@@ -186,7 +186,8 @@
 #start-screen p { margin: 0; color: var(--muted); }
 #start-screen small, #session-title { color: var(--brass); }
 #session-title { border-top: 1px dashed var(--line-strong); padding-top: 12px; }
-#session-continue { background: var(--accent-soft); border-color: var(--brass); }
+#session-continue, #session-watch { background: var(--accent-soft); border-color: var(--brass); }
+#session-watch { color: var(--cyber); background: var(--cyber-soft); border-color: var(--cyber); }
 @media (max-width:800px) {
   #top-bar .file-mark { display: none; }
   #hud #mcp-open, #hud #mcp-terminal.open { right: 4px; }

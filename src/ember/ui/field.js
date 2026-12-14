@@ -15,13 +15,14 @@ import {dispatchPanels} from './dispatch.js';
 import {terminal} from './terminal.js';
 import {defenseDesk} from './defense-desk.js';
 import {archivePanel} from './archives.js';
+import {seatPanel,offerRoom} from './seats.js';
 
 const movementKeys = new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
 const pointer = event => ({x:event.clientX,y:event.clientY});
 const quickOrders = ['focus_target','follow_hero','retreat_safe'];
 const editable = () => document.activeElement.matches('input,textarea,select,[contenteditable=true]');
 
-export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) {
+export function mountField(view,initial,actor,nav,rosters,submit,{client,host,room}) {
   const {rig,canvas} = view, {factionId} = actor;
   const hud = get('hud'), turn = get('camera-turn'), north = get('camera-north'), toast = get('toast');
   const held = new Set(), groups = new Map();
@@ -49,8 +50,8 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
     timeout = setTimeout(() => {toast.hidden = true;},2800);
   }
   const read = () => frame;
-  const desk=defenseDesk({client,factionId,frame:read,submit});
-  const {request,receive} = commandPort(read,factionId,desk.submit,radio);
+  const desk=client && defenseDesk({client,factionId,frame:read,submit});
+  const {request,receive} = commandPort(read,factionId,desk?.submit??submit,radio);
   const works = workOrders(request,radio);
   const site = () => siteStatus(frame,factionId,selected)?.site;
   const work = id => clearanceStatus(frame,factionId,selected,id);
@@ -62,8 +63,9 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
   const bind = (kind,id) => {binding[kind]=id;};
   const plans = workshop({faction:side,entities,request,bind,radio,close:closePanels});
   const panels = dispatchPanels({factionId,rosters,frame:read,request,radio,close:closePanels});
-  const archives = archivePanel(host,rosters,read);
-  const channel = terminal({client,desk,frame:read,factionId,objective,request,radio,close:closePanels,
+  const archives = room ? seatPanel(room,read,factionId,rosters) : archivePanel(host,rosters,read);
+  if(!room) offerRoom(factionId);
+  const channel = client && terminal({client,desk,frame:read,factionId,objective,request,radio,close:closePanels,
     focus:pos=>{reportFocus=pos;}});
   const tray = deck({factionId,units,hero,select,swap,build,quick,cast,pending:works.pending});
 
@@ -96,9 +98,9 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
     canvas.style.cursor = '';
   }
   function closePanels() {
-    if (channel.panel.contains(document.activeElement)) document.activeElement.blur();
+    if (channel?.panel.contains(document.activeElement)) document.activeElement.blur();
     for (const win of hud.querySelectorAll('.win')) win.hidden = true;
-    channel.panel.classList.remove('open');
+    channel?.panel.classList.remove('open');
     for (const key of hud.querySelectorAll('[aria-expanded]')) key.setAttribute('aria-expanded','false');
     if (editable()) document.activeElement.blur();
   }
@@ -121,7 +123,7 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
         toast.hidden=true;
         archives.show();
       }
-      if (win===channel.panel) {
+      if (win===channel?.panel) {
         win.classList.add('open');
         channel.open();
       }
@@ -244,7 +246,7 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
   get('site-cancel').onclick = () => removeStructure(true);
   get('demolish').onclick = () => removeStructure(false);
   get('deployment').onclick = () => panel('deployment-panel','deployment');
-  get('mcp-open').onclick = () => panel('mcp-terminal','mcp-open');
+  if(channel) get('mcp-open').onclick = () => panel('mcp-terminal','mcp-open');
   get('beacon-mini').onclick = () => panel('beacon-popover','beacon-mini');
   get('next-zone').onclick = () => {
     zoneId = objectives[(objectives.indexOf(zoneId)+1)%objectives.length];
@@ -355,16 +357,16 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
   window.addEventListener('keydown',event => {
     const code = event.code;
     if (event.isComposing || event.altKey || event.metaKey) return;
-    if (archives.dialog.open) return;
+    if (hud.hidden || archives.dialog?.open) return;
     if (code==='Escape' && !event.repeat) {
       if (placement) cancelPlacement();
-      else if (!channel.panel.hidden) closePanels();
+      else if (channel && !channel.panel.hidden) closePanels();
       else if (direct() && (sighted || hero().focusId) && !frame.meta.paused && !editable() && !overHud()) lowerSight();
       else if (inPanel()) closePanels();
       else if (!overHud() && !editable()) get('pause').click();
       return;
     }
-    if (!channel.panel.hidden) {
+    if (channel && !channel.panel.hidden) {
       if (/^F[123]$/.test(code) || code==='Tab') event.preventDefault();
       if (code==='KeyT' && !editable() && !event.repeat) closePanels();
       return;
@@ -380,7 +382,7 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
     }
     if (code==='KeyB') return panel('blueprint-workshop');
     if (code==='KeyL') return panel('beacon-popover','beacon-mini');
-    if (code==='KeyT' && !event.ctrlKey) {
+    if (channel && code==='KeyT' && !event.ctrlKey) {
       event.preventDefault();
       return panel('mcp-terminal','mcp-open');
     }
@@ -443,7 +445,7 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
     tray.project(frame,selected,objective(),binding,placement);
     panels.project();
     archives.project();
-    channel.project(results);
+    channel?.project(results);
     if (placement && cursor && !overHud()) needsPick = true;
   }
   function pan(dt) {
@@ -471,5 +473,5 @@ export function mountField(view,initial,actor,nav,rosters,submit,{client,host}) 
   }
   project(initial,[]);
   updateDial();
-  return {project,pan,paint,selected:()=>selected};
+  return {project,pan,paint,release,radio,selected:()=>selected};
 }

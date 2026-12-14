@@ -61,7 +61,7 @@ export function terminal({client,desk,frame,factionId,objective,request,radio,cl
     let slip=defenseTicket(snapshot,factionId);
     if(state.busy) slip={stage:'working',text:'副官核对中 · 手动指令优先'};
     if(desk.queued()) slip={stage:'queued',text:snapshot.meta.paused?'布防已排队 · 继续后交办':'布防已排队 · 等候接令'};
-    const note=slip?.text??'写明地点和工事，点「请求布防」';
+    const note=slip?.text??'回车发电文 · 点「请求布防」下令';
     const stage=slip?.stage??'ready';
     if(duty.dataset.stage!==stage) duty.dataset.stage=stage;
     if(duty.title!==note) duty.title=note;

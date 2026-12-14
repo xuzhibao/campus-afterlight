@@ -1,0 +1,48 @@
+#hud[data-link='room'] #mcp-open,
+#hud[data-link='room'] #deployment-panel > :is(.records,.transfer,nav) { display: none; }
+#hud #seat-status:not([hidden]) {
+  top: 62px;
+  right: 12px;
+  border-left: 2px solid var(--cyber);
+  color: var(--text);
+  padding: 4px 8px;
+}
+#hud:has(.win:not([hidden]), #event-banner:not([hidden]), #build-hint:not([hidden])) #seat-status { display: none; }
+#seat-records { padding-top: 12px; }
+#seat-records strong { color: var(--brass); }
+#seat-records b { font: 12px var(--mono); float: right; }
+#seat-watch { color: var(--brass); font-size: 12px; }
+#seat-records #seat-log {
+  background: var(--panel-recessed);
+  padding: 8px;
+  border-left: 2px solid var(--cyber);
+  max-height: 4.4em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#seat-records div { display: flex; gap: 8px; }
+#seat-brief { color: var(--muted); font-size: 12px; }
+#seat-hall:not([hidden]) {
+  position: fixed;
+  z-index: 220;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--noise-bg),var(--bg);
+}
+#seat-hall article {
+  width: min(376px,100vw - 24px);
+  padding: 24px;
+  box-shadow: var(--shadow-lg);
+  background: var(--panel-solid);
+  border-top: 4px solid var(--cyber);
+}
+#seat-hall :is(small,h1) { color: var(--brass); }
+#seat-return { border-color: var(--cyber); margin-right: 8px; }
+@media (max-width:800px) {
+  #hud #seat-status:not([hidden]) { right: 4px; }
+}
+@media (max-height:480px) {
+  #hud #seat-status:not([hidden]) { top: 48px; }
+  #seat-records { padding-top: 8px; }
+}

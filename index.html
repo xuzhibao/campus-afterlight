@@ -16,8 +16,18 @@
       <h1>余烬校园</h1>
       <p>南校区 · 单席值守　/　对方巡逻队在场</p>
       <strong id="session-title"></strong>
+      <button id="session-watch" hidden></button>
       <button id="session-continue">继续会话档案</button>
       <button id="session-new">从集结点重新出发</button>
+    </article>
+  </section>
+  <section id="seat-hall" hidden>
+    <article>
+      <small>2042　/　南校区 · 双席约战</small>
+      <h1>值守交接</h1>
+      <p id="seat-notice" role="status"></p>
+      <button id="seat-return">重返本席</button>
+      <button id="seat-solo">返回单席</button>
     </article>
   </section>
   <main id="hud" data-control-mode="macro" hidden>
@@ -42,17 +52,29 @@
       <button type="button" id="pause" aria-pressed="false"></button>
     </nav>
     <aside class="win" id="deployment-panel" hidden>
-      <header><strong class="sectionlabel">南校区 · 行动档案</strong><button type="button" data-close>返回指挥</button></header>
+      <header><strong class="sectionlabel">南校区 · 行动档案</strong>
+        <button type="button" id="seat-create" hidden>双席约战</button>
+        <button type="button" data-close>返回指挥</button></header>
       <section class="records">
         <span>本局</span><b id="session-live"></b><button id="session-save" class="primary">封存本局</button>
         <span>封存</span><b id="session-slot"></b><button id="session-load">读回档案</button>
         <span>备份</span><b id="session-prev"></b><button id="session-backup">回到备份</button>
+        <span id="session-extra" hidden>上次手动档</span><b id="session-kept" hidden></b>
+        <button id="session-reserve" hidden>读回原档</button>
       </section>
       <section class="transfer"><button id="session-export">导出本局</button>
         <label>导入文件<input type="file" id="session-import" accept=".json,application/json" aria-label="导入行动档案"></label>
         <span id="session-status" role="status"></span>
       </section>
       <nav><span title="选择阵营将结束当前战局，从集结点重新出发。">新开战局</span></nav>
+      <section id="seat-records" hidden>
+        <strong id="seat-role"></strong><b id="seat-tick"></b>
+        <p id="seat-peer"></p>
+        <p id="seat-watch" hidden></p>
+        <p id="seat-log"></p>
+        <p id="seat-brief" role="status"></p>
+        <div><button id="seat-invite" class="primary">邀请对席</button><button id="seat-away">暂时离席</button></div>
+      </section>
     </aside>
     <aside id="beacon-popover" class="win" hidden>
       <header><strong class="sectionlabel">校核灯塔 · 算力分配</strong><b id="beacon-total"></b><button data-close>收起</button></header>
@@ -147,6 +169,7 @@
     <button id="mcp-open" class="rig" aria-controls="mcp-terminal" aria-expanded="false" title="战术副官 · 本队频道 [T]">
       <img alt="" data-stamp="mcp_ai">副官 <kbd>T</kbd>
     </button>
+    <button type="button" id="seat-status" class="rig" hidden aria-controls="deployment-panel"></button>
     <aside id="mcp-terminal" class="win" aria-label="战术副官终端" hidden>
       <header><img alt="" data-stamp="mcp_ai"><strong class="sectionlabel">战术副官</strong>
         <span id="mcp-status" role="status"></span><button id="mcp-close" data-close>收起</button></header>

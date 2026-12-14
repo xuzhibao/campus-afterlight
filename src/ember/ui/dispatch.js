@@ -9,10 +9,11 @@ export function dispatchPanels({factionId,rosters,frame,request,radio,close}) {
   const drafts = [], outputs = [], warnings = [];
   let shownEvent, allocation;
 
-  for (const [id,roster] of Object.entries(rosters)) {
+  if(!frame().meta.humanSeats) for (const [id,roster] of Object.entries(rosters)) {
     const item = key(roster.name+' · '+roster.units.hero.name,() => {
       const url = new URL(location.href);
       url.searchParams.set('faction',id);
+      url.searchParams.set('redeploy','1');
       location.assign(url);
     });
     deployment.querySelector('nav').append(item);

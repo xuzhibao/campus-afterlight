@@ -73,7 +73,7 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast,pending}
     // Opening time is public. Once it lapses, show only contacts actually in
     // this seat's sight; neither the rival's orders nor its position are public.
     const signal = get('field-signal');
-    const seconds = Math.ceil((RIVAL_START_TICK-1-frame.meta.tick)*FIXED_DT);
+    const seconds = frame.meta.humanSeats ? 0 : Math.ceil((RIVAL_START_TICK-1-frame.meta.tick)*FIXED_DT);
     const contacts = Object.values(team).filter(u=>u.hp>0 && side.diplomacy[u.factionId]==='hostile').length;
     visible(signal,contacts>0 || seconds>0);
     signal.classList.toggle('contact',contacts>0);
