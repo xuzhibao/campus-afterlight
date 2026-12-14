@@ -1,0 +1,128 @@
+import {FIXED_DT} from '../core/sim-engine.js';
+import {blueprintStats,findBlueprint} from '../core/blueprint-system.js';
+import {pixelFromWorld} from '../tiled-campus.js';
+import {get,element,key,stamp,write,visible,disable,pressed,quantity} from './primitives.js';
+
+const position = unit => pixelFromWorld(unit.x,unit.z).map(Math.round).join(' · ');
+const plates = {hero:'person',engineer:'engineer',vanguard:'vanguard',logistics:'logistics'};
+const duties = {move:'行进',capture:'夺点',repair:'抢修',follow:'跟随',retreat:'撤回',attack_move:'迎击'};
+const formats = {substation:'供电站',turret:'守路炮塔',relay:'中继节点',cover:'移动掩体'};
+const shortcuts = ['Q','E','R','Shift'];
+
+export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
+  const hud = get('hud'), roster = get('roster');
+  const hotkeys = get('action-grid').querySelectorAll('[data-build]');
+  const options = [['bass','重低音破甲'],['high','高频连射'],['sustain','长音护盾']];
+  let beat = 0;
+  hud.dataset.faction = factionId;
+  for (const u of units()) {
+    const button = key('',event => select([u.id],event.shiftKey));
+    button.dataset.unitId = u.id;
+    button.append(stamp(plates[u.kind]),element('span',u.name),element('b'));
+    roster.append(button);
+  }
+  for (const item of hotkeys) item.onclick = () => build(item.dataset.build);
+  get('enter-hero').onclick = swap;
+  get('exit-hero').onclick = swap;
+  get('squad-all').onclick = () => select(units().filter(u=>u.hp>0).map(u=>u.id));
+  for (const item of get('squad-quickbar').querySelectorAll('[data-order]')) {
+    item.onclick = () => quick(item.dataset.order);
+  }
+  for (const slot of shortcuts) {
+    const item = key('',() => cast(slot));
+    item.dataset.skill = slot;
+    item.append(element('kbd',slot),element('span',hero().skills[slot].name),element('b'));
+    get('skill-tray').append(item);
+  }
+  if (hero().skills.R.id==='resonance') {
+    const preset = key(options[0][1],() => {
+      beat = (beat+1)%options.length;
+      write(preset,options[beat][1]);
+    });
+    preset.title = '切换战术节拍';
+    preset.id = 'beat-preset';
+    get('cadence').append(stamp('sonic_wave'),preset);
+  } else {
+    write(get('cadence'),'移动 · WASD　左键索敌');
+  }
+  const audio = () => ({rms:1,band:options[beat][0],beat:true});
+
+  function project(frame,selected,zone,binding,placement) {
+    const side = frame.factions[factionId], direct = side.controlMode==='hero';
+    const ledger = side.resources;
+    if (hud.dataset.controlMode!==side.controlMode) hud.dataset.controlMode=side.controlMode;
+    const power = side.powerRate<1 ? 'overload' : ledger.powerProduced ? 'ok' : 'low';
+    if (hud.dataset.powerState!==power) hud.dataset.powerState = power;
+    visible(get('hero-deck'),direct);
+    visible(get('hero-vignette'),direct);
+    visible(get('macro-deck'),!direct);
+    write(get('faction-name'),side.name);
+    write(get('power'),quantity(ledger.powerUsed)+'/'+quantity(ledger.powerProduced));
+    write(get('scrap'),quantity(ledger.scrap));
+    write(get('rations'),ledger.rationsUsed+'/'+ledger.rationsCap);
+    write(get('ember-core'),quantity(ledger.emberCore));
+    write(get('pause'),frame.meta.paused ? '继续' : '暂停');
+    pressed(get('pause'),frame.meta.paused);
+
+    const {units:team,structures} = frame.entities;
+    for (const item of roster.children) {
+      const unit = team[item.dataset.unitId];
+      pressed(item,selected.includes(unit.id));
+      disable(item,unit.hp<=0 ? '班组已撤离，请选择在场班组。' : '',unit.name+' · 点击选中，Shift 增选');
+      write(item.querySelector('b'),Math.ceil(unit.hp));
+    }
+    const structure = structures[selected[0]], first = team[selected[0]] ?? structure;
+    const count = selected.length;
+    write(get('crew-name'),count>1 ? '混编 '+count+' 队' : first?.name ?? formats[structure?.kind] ?? '未选编组');
+    const duty = structure ? (structure.retrofit ? '改装中' : structure.powered ? '通电' : '断链') :
+      duties[first?.orders?.[0]?.order] ?? (first?.path.length ? '行进' : '待命');
+    write(get('crew-state'),frame.meta.paused ? '暂停' : duty);
+    write(get('crew-position'),first ? position(first) : '');
+    const zoneName = zone.node?.name ?? zone.name;
+    write(get('focus-zone'),zoneName);
+    const owned = zone.ownerFactionId===factionId;
+    write(get('zone-state'),owned ? '已接管' : zone.captureProgress>0 && zone.capturingFactionId===factionId ?
+      Math.floor(zone.captureProgress*100)+'%' : zone.envState==='unknown' ? '需侦察' : '争夺中');
+    disable(get('capture'),owned ? '已接管此处，请切换节点。' : !selected.some(id=>team[id]?.hp>0) ?
+      '请先选中在场班组。' : '', '命令当前编组前往并占领'+zoneName);
+    disable(get('retrofit'),!structure?.blueprintId ? '请先选择己方已建工事。' :
+      structure.retrofit ? '改装尚未完成，请等待班组交接。' : '', '派工程班组到场改装');
+    disable(get('demolish'),!structure || structure.kind==='substation' ?
+      '请先选择己方外围工事。' : '', '拆除工事，回收 75% 建材');
+    for (const item of hotkeys) {
+      const base = item.dataset.build;
+      const spec = findBlueprint(side,binding[base]);
+      const rated = blueprintStats(spec);
+      pressed(item,placement===spec.id);
+      const label = item.querySelector('span');
+      const custom = Boolean(side.customBlueprints[spec.id]);
+      write(label,custom ? spec.name.slice(0,3) : {turret:'炮塔',relay:'中继',cover:'掩体'}[base]);
+      const help = spec.name+' · 建材 '+rated.scrapCost+' · 余烬核 '+rated.emberCoreCost+' · 负载 '+rated.power;
+      if (item.title!==help) item.title = help;
+    }
+
+    const unit = hero();
+    disable(get('enter-hero'),unit.hp>0 ? '' : '英雄正在重整，请等待归队。','切入'+unit.name+'直控');
+    write(get('hero-name'),unit.name);
+    write(get('hero-position'),position(unit));
+    const metrics = [[unit.hp,unit.maxHp],[unit.shield,unit.maxShield],[unit.energy,unit.maxEnergy]];
+    get('hero-status').querySelectorAll('.meter').forEach((row,i) => {
+      const [value,limit] = metrics[i];
+      const width = Math.min(100,Math.floor(value/limit*100))+'%';
+      const fill = row.querySelector('i');
+      if (fill.style.width !== width) fill.style.width = width;
+      write(row.querySelector('b'),Math.ceil(value)+'/'+limit);
+    });
+    write(get('regroup'),unit.respawnTicks>0 ? '重整 '+Math.ceil(unit.respawnTicks*FIXED_DT)+'s' : '');
+    for (const item of get('skill-tray').children) {
+      const slot = item.dataset.skill, skill = unit.skills[slot];
+      const seconds = Math.ceil(unit.cooldowns[slot]*FIXED_DT);
+      const cost = Math.ceil(skill.cost-unit.energy);
+      const reason = seconds>0 ? '冷却中，请等候 '+seconds+' 秒。' : cost>0 ?
+        '能量尚缺 '+cost+'，请等候回充。' : '';
+      disable(item,reason,skill.name+' · 消耗 '+skill.cost);
+      write(item.querySelector('b'),seconds>0 ? seconds+'s' : cost>0 ? '缺 '+cost : skill.cost);
+    }
+  }
+  return {project,audio};
+}

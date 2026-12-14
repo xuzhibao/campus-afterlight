@@ -8,29 +8,107 @@
   <title>余烬校园 · 南校区</title>
 </head>
 <body>
-  <canvas id="world" aria-label="南校区战场，右键移动工程班组，滚轮缩放，方向键平移"></canvas>
+  <canvas id="world" aria-label="南校区战场。左键选择，右键调度，滚轮缩放。"></canvas>
   <div id="loading" role="status">正在接入南校区指挥网…</div>
   <main id="hud" data-control-mode="macro" hidden>
-    <header id="top-bar">
-      <strong class="sectionlabel">余烬校园 <span>南校区</span></strong>
-      <div id="resource-strip">电力 <b id="power"></b></div>
-      <button id="pause" type="button" aria-pressed="false"></button>
-    </header>
-    <section id="command-deck" aria-label="战场指挥">
-      <div id="selection-deck">
-        <img id="crew-plate" alt="" width="32" height="32">
-        <div>
-          <strong class="sectionlabel">工程班组</strong>
-          <span id="crew-state"></span>
-          <div id="crew-position" aria-label="原图坐标"></div>
-        </div>
-        <span class="guide">右键移动<br>按住 Shift 追加路线</span>
+    <canvas id="field-marks" aria-hidden="true"></canvas>
+    <div id="hero-vignette" hidden></div>
+    <header id="top-bar" class="rig">
+      <button type="button" id="deployment" aria-expanded="false" title="换防，重新选择阵营"><b>余烬校园</b><span id="faction-name"></span></button>
+      <div id="resource-strip">
+        <span title="电网负载 / 产能"><img alt="电力" data-stamp="power"><small>电力</small><b id="power"></b></span>
+        <span title="建材"><img alt="建材" data-stamp="scrap"><small>建材</small><b id="scrap"></b></span>
+        <span title="补给占用 / 上限"><img alt="补给" data-stamp="rations"><small>补给</small><b id="rations"></b></span>
+        <span title="余烬核"><img alt="余烬核" data-stamp="ember_core"><small>余烬核</small><b id="ember-core"></b></span>
       </div>
-      <nav aria-label="观察方位">
-        <button type="button" id="camera-home">定位班组</button>
-        <button type="button" id="camera-north" aria-pressed="false"></button>
-        <button type="button" id="camera-turn"><span id="bearing"></span> <span id="turn-step"></span></button>
-      </nav>
+      <button type="button" id="beacon-mini" title="校核灯塔 · 调整算力 [L]" aria-expanded="false">
+        <img alt="灯塔" data-stamp="beacon"><span><small>维生</small> <b></b></span><span><small>工业</small> <b></b></span><span><small>信标</small> <b></b></span>
+      </button>
+    </header>
+    <nav id="camera-nav" aria-label="观察方位" class="rig">
+      <button type="button" id="camera-home" title="回到当前队伍">定位</button>
+      <button type="button" id="camera-north" aria-pressed="false"></button>
+      <button type="button" id="camera-turn"><span id="bearing"></span> <span id="turn-step"></span></button>
+      <button type="button" id="pause" aria-pressed="false"></button>
+    </nav>
+    <aside class="win" id="deployment-panel" hidden>
+      <strong class="sectionlabel">南校区 · 重新布阵</strong>
+      <p>选择阵营将结束当前战局，从集结点重新出发。</p>
+      <nav></nav>
+      <button type="button" data-close>返回指挥</button>
+    </aside>
+    <aside id="beacon-popover" class="win" hidden>
+      <header><strong class="sectionlabel">校核灯塔 · 算力分配</strong><button data-close>收起</button></header>
+      <section></section>
+      <footer><span id="beacon-state"></span><button type="button" id="beacon-commit" class="primary">执行调配</button></footer>
+    </aside>
+    <aside id="event-banner" class="rig" aria-live="polite" hidden>
+      <span class="sectionlabel">第一幕 · 孤岛残响</span>
+      <h2></h2><p></p><div></div>
+    </aside>
+    <div id="build-hint" class="rig" hidden></div>
+    <section id="command-deck" class="rig" aria-label="战场指挥">
+      <div id="macro-deck">
+        <canvas id="tactical-minimap" aria-label="南校区战术地图，点击定位" title="点击地图移动镜头"></canvas>
+        <section id="selection-deck">
+          <div class="objective"><button id="next-zone" title="切换战略节点">换点</button>
+            <button id="focus-zone" title="定位战略节点"></button><span id="zone-state"></span>
+          </div>
+          <div id="roster"></div>
+          <div class="selected"><strong id="crew-name"></strong><span id="crew-state"></span>
+            <b id="crew-position" aria-label="原图坐标"></b><span class="guide">右键派遣 · Shift 追加</span>
+          </div>
+        </section>
+        <section id="action-grid" aria-label="调度指令">
+          <button data-build="turret" title="守路炮塔"><kbd>Q</kbd><img alt="" data-stamp="turret"><span>炮塔</span></button>
+          <button data-build="relay" title="中继节点"><kbd>E</kbd><img alt="" data-stamp="relay"><span>中继</span></button>
+          <button data-build="cover" title="移动掩体"><kbd>R</kbd><img alt="" data-stamp="cover"><span>掩体</span></button>
+          <button id="capture" class="primary">占领</button>
+          <button id="blueprint-open" aria-expanded="false"><kbd>B</kbd>工坊</button>
+          <button id="enter-hero"><kbd>Tab</kbd>直控</button>
+          <button id="squad-all">全队</button>
+          <button id="retrofit">改装</button>
+          <button id="demolish">拆除</button>
+        </section>
+      </div>
+      <section id="hero-deck" hidden>
+        <div id="hero-status">
+          <div class="call-sign"><img alt="" data-stamp="person"><strong class="sectionlabel" id="hero-name"></strong><b id="hero-position"></b></div>
+          <div class="meter">生命<span class="bar"><i></i></span><b></b></div>
+          <div class="meter">护盾<span class="bar"><i></i></span><b></b></div>
+          <div class="meter">能量<span class="bar"><i></i></span><b></b></div>
+          <span id="regroup"></span>
+        </div>
+        <div id="hero-skills"><div id="skill-tray"></div><div id="cadence"></div></div>
+        <div id="squad-quickbar">
+          <button data-order="focus_target"><kbd>F1</kbd> 集火</button>
+          <button data-order="follow_hero"><kbd>F2</kbd> 跟随</button>
+          <button data-order="retreat_safe"><kbd>F3</kbd> 撤回</button>
+          <button id="exit-hero"><kbd>Tab</kbd> 返回编组</button>
+        </div>
+      </section>
+    </section>
+    <section class="win" id="blueprint-workshop" data-win="blueprint" hidden>
+      <header><strong class="sectionlabel">蓝图工坊</strong><span id="workshop-mode"></span><button data-close>收起</button></header>
+      <div class="workshop-body">
+        <div class="catalog"><strong class="sectionlabel">装备图册</strong><div id="blueprint-list"></div></div>
+        <div class="press">
+          <strong class="sectionlabel">装配台</strong>
+          <div id="chassis"></div>
+          <div id="slot-switch"></div>
+          <div id="module-list"></div>
+          <label for="blueprint-name">图纸名称<input type="text" id="blueprint-name" maxlength="24" autocomplete="off"></label>
+        </div>
+        <div class="comparison">
+          <strong class="sectionlabel">装配前后</strong>
+          <table aria-label="蓝图前后对比"><tbody id="blueprint-preview"></tbody></table>
+          <p id="synergy"></p>
+        </div>
+      </div>
+      <footer><span id="workshop-state" role="status"></span>
+        <button id="blueprint-bind">装入指令格</button>
+        <button id="blueprint-save" class="primary">保存图纸</button>
+      </footer>
     </section>
     <div id="toast" role="status" hidden></div>
   </main>

@@ -1,0 +1,41 @@
+// Input directions are expressed in the same ground basis as the real camera.
+// The command queue applies speed, obstruction checks and final normalisation.
+export function movement(held,rig) {
+  const key = (a,b) => Number(held.has(a) || held.has(b));
+  const right = key('KeyD','ArrowRight') - key('KeyA','ArrowLeft');
+  const up = key('KeyW','ArrowUp') - key('KeyS','ArrowDown');
+  const scale = 1/(Math.hypot(right,up)||1);
+  return {
+    x:(right*rig.right[0]+up*rig.up[0]/Math.sin(rig.pitch))*scale,
+    z:(right*rig.right[2]+up*rig.up[2]/Math.sin(rig.pitch))*scale
+  };
+}
+
+export function commandPort(frame,factionId,enqueue,radio) {
+  let serial = 0;
+  const replies = new Map();
+  function request(type,payload,onReply) {
+    const {meta,factions,entities} = frame();
+    const heroId = factions[factionId].heroEntityId;
+    const actorId = type==='HERO_CONTROL' || type==='SQUAD_QUICK_ORDER' ? heroId :
+      Object.values(entities.units).find(u=>u.factionId===factionId && u.hp>0)?.id ?? heroId;
+    const seq = ++serial;
+    const result = enqueue({seq,tick:meta.tick+1,factionId,actorId,type,payload});
+    if (!result.ok) {
+      radio(result.message);
+      onReply?.(result);
+    } else {
+      if (onReply) replies.set(seq,onReply);
+      if (meta.paused && type!=='SET_PAUSED') radio('指令已排队，继续后执行。');
+    }
+    return result;
+  }
+  function receive(results) {
+    for (const result of results) if (result.factionId===factionId) {
+      if (!result.ok) radio(result.message);
+      replies.get(result.seq)?.(result);
+      replies.delete(result.seq);
+    }
+  }
+  return {request,receive};
+}

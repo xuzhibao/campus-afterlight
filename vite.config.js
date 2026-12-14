@@ -23,6 +23,8 @@ function mapAssets() {
       const files = ['favicon.svg', 'THIRD_PARTY_NOTICES.md', 'licenses/three.txt',
         'ember-campus/LICENSE-THREE.txt', map, mesh, dir + scene.buffer,
         config.source.manifest, config.source.buildings,
+        'ember-campus/data/factions.json', 'ember-campus/data/events.json',
+        'ember-campus/data/blueprints.json',
         ...[...art].map(path => join(dir,scene.assetRoot,path).replaceAll('\\','/'))];
       for (const fileName of files) this.emitFile({type:'asset',fileName,source:read(fileName)});
     }
@@ -33,7 +35,7 @@ export default defineConfig({
   appType: 'mpa',
   plugins: [mapAssets()],
   build: {
-    outDir: 'output/stage1',
+    outDir: 'output/stage2',
     emptyOutDir: false,
     copyPublicDir: false,
     rollupOptions: { output: {manualChunks(id) {

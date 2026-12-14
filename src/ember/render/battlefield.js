@@ -4,7 +4,7 @@ import {configureThreeCamera} from './camera.js';
 import {createGroundPicker,createCoverTest} from './ground-pick.js';
 import {mapLayerVisible,attribute} from './scene-data.js';
 import {makeMapMaterials} from './map-material.js';
-import {addEngineer} from './engineer.js';
+import {addUnit,addStructure} from './actors.js';
 
 async function loadScene(url) {
   const index = await (await fetch(url)).json();
@@ -99,7 +99,10 @@ export async function createBattlefield(canvas,url,nav,actor) {
   renderer.setClearColor(0x0b1419);
   const terrain = createTerrain(renderer,data,nav);
   const actors = new THREE.Scene();
-  const crew = addEngineer(actors);
+  const marks = new THREE.Scene();
+  const models = new Map(), structures = new Map();
+  const silhouette = new THREE.MeshBasicMaterial({color:actor.factionId==='ironhearth' ? 0xff9e2c : 0x2ee6ff,
+    depthWrite:false,depthFunc:THREE.GreaterDepth,transparent:true,opacity:.82});
   const light = new THREE.DirectionalLight(0xffe5c1,2.1);
   light.position.fromArray(data.index.sun);
   actors.add(new THREE.HemisphereLight(0xfff6e6,0x95a7bd,1.7),light);
@@ -114,6 +117,14 @@ export async function createBattlefield(canvas,url,nav,actor) {
     configureThreeCamera(camera,basis,rig,canvas.clientWidth/canvas.clientHeight);
     terrain.update(rig);
     dirty = true;
+  }
+  function follow(unit,dt) {
+    const x = unit.x-rig.target[0], z = unit.z-rig.target[2];
+    if (Math.hypot(x,z)<.005) return;
+    const step = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1,dt*15);
+    rig.target[0] += x*step;
+    rig.target[2] += z*step;
+    invalidate();
   }
   function focus(unit) {
     rig.target = [unit.x,3.25,unit.z];
@@ -145,24 +156,50 @@ export async function createBattlefield(canvas,url,nav,actor) {
     return terrain.pick(null,rig.ground(x,y),bounds,rig);
   }
   let lastFrame;
-  function draw(prev,next,alpha) {
-    const from = prev.entities.units[actor.id], to = next.entities.units[actor.id];
-    const moved = crew.project(from,to,alpha,next.meta.tick);
-    const fogChanged = next!==lastFrame && terrain.sync(next.factions[actor.factionId].fogGrid);
+  function draw(prev,next,alpha,selection) {
+    const {units,structures:buildings} = next.entities;
+    const side = next.factions[actor.factionId];
+    let moved = false;
+    for (const [id,model] of models) if (!(units[id]?.hp>0)) {
+      model.remove();
+      models.delete(id);
+      moved = true;
+    }
+    for (const unit of Object.values(units)) {
+      if (!(unit.hp>0)) continue;
+      const {id} = unit;
+      if (!models.has(id)) models.set(id,addUnit(actors,marks,unit));
+      const direct = id===side.heroEntityId && side.controlMode==='hero';
+      const selected = side.controlMode==='hero' ? direct : selection.includes(id);
+      const changed = models.get(id).project(prev.entities.units[id] ?? unit,unit,alpha,next.meta.tick,selected,direct);
+      if (changed) moved = true;
+    }
+    for (const [id,model] of structures) if (!buildings[id]) {
+      model.remove();
+      structures.delete(id);
+      moved = true;
+    }
+    for (const building of Object.values(buildings)) {
+      // Source fixtures already have an authored R277 volume beneath their indicator.
+      if (building.sourceObjectId || !['relay','cover','turret'].includes(building.kind)) continue;
+      if (!structures.has(building.id)) {
+        structures.set(building.id,addStructure(actors,building));
+        moved = true;
+      }
+      if (structures.get(building.id).project(building)) moved = true;
+    }
+    const fogChanged = next!==lastFrame && terrain.sync(side.fogGrid);
     lastFrame = next;
     if (!dirty && !moved && !fogChanged) return;
     dirty = false;
     renderer.autoClear = true;
     renderer.render(terrain.ground,camera);
     renderer.autoClear = false;
-    const routeVisible = crew.route.visible;
-    crew.route.visible = crew.select.visible = false;
-    actors.overrideMaterial = crew.silhouette;
+    actors.overrideMaterial = silhouette;
     renderer.render(actors,camera);
     actors.overrideMaterial = null;
-    crew.route.visible = routeVisible;
-    crew.select.visible = true;
     renderer.render(actors,camera);
+    renderer.render(marks,camera);
   }
-  return {canvas,rig,focus,draw,zoom,ground,pan,invalidate};
+  return {canvas,rig,focus,follow,draw,zoom,ground,pan,invalidate};
 }

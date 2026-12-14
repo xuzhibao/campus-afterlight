@@ -46,6 +46,14 @@
   --t-fast: 100ms;
   --t-mid: 150ms;
   --t-bar: 200ms;
+  --map-now: #ada979;
+  --map-now-wall: #565c4b;
+  --map-past: #586552;
+  --map-past-wall: #38423b;
+  --map-dark: #2a3839;
+  --map-dark-wall: #192326;
+  --inset-shadow: inset 0 2px 4px rgba(0,0,0,.65);
+  --hero-rim: rgba(5,13,16,.46);
 }
 
 * { box-sizing: border-box; }

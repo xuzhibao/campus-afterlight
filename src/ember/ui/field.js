@@ -1,110 +1,371 @@
 import './field.css';
-import icons from '../icons.json';
+import {blueprintStats,findBlueprint,previewBuild} from '../core/blueprint-system.js';
 import {syncCameraBearing} from '../camera-bearing.js';
-import {pixelFromWorld} from '../tiled-campus.js';
+import {get,write,visible,printStamps} from './primitives.js';
+import {movement,commandPort} from './orders.js';
+import {hitTarget,rectangleUnits,projection} from './projection.js';
+import {deck} from './deck.js';
+import {workshop} from './workshop.js';
+import {dispatchPanels} from './dispatch.js';
 
-const get = id => document.getElementById(id);
-function write(node, value) {
-  if (node.textContent !== value) node.textContent = value;
-}
+const movementKeys = new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
+const pointer = event => ({x:event.clientX,y:event.clientY});
+const quickOrders = ['focus_target','follow_hero','retreat_safe'];
+const editable = () => document.activeElement.matches('input,textarea,select,[contenteditable=true]');
 
-export function mountField(view, initial, actor, submit) {
-  const {rig,canvas} = view;
-  const {id: actorId, factionId} = actor;
-  const hud = get('hud'), turn = get('camera-turn'), north = get('camera-north');
-  const pause = get('pause'), toast = get('toast'), position = get('crew-position');
-  const state = get('crew-state'), power = get('power');
-  const held = new Set();
-  let frame = initial, serial = 0, timeout;
-  hud.dataset.faction = factionId;
-  get('crew-plate').src = icons.wrench;
+export function mountField(view,initial,actor,nav,rosters,submit) {
+  const {rig,canvas} = view, {factionId} = actor;
+  const hud = get('hud'), turn = get('camera-turn'), north = get('camera-north'), toast = get('toast');
+  const held = new Set(), groups = new Map();
+  const binding = {turret:'turret',relay:'relay',cover:'cover'};
+  const objectives = Object.keys(initial.map.zones);
+  let zoneId = objectives.find(id=>initial.map.zones[id].node);
+  let selected = [actor.id], targetId, placement, preview, drag, cursor, aimDirty, needsPick;
+  let frame = initial, timeout, lastGroup, lastTap;
+  const side = () => frame.factions[factionId];
+  const direct = () => side().controlMode==='hero';
+  const entities = () => frame.entities;
+  const units = () => Object.values(entities().units).filter(u=>u.factionId===factionId);
+  const hero = () => entities().units[side().heroEntityId];
+  const objective = () => frame.map.zones[zoneId];
+  const unitIds = () => selected.filter(id=>entities().units[id]?.hp>0);
+  const primary = () => entities().units[selected[0]] ?? entities().structures[selected[0]];
+  printStamps(hud);
 
   function radio(text) {
     clearTimeout(timeout);
     write(toast,text);
     toast.hidden = false;
-    timeout = setTimeout(() => { toast.hidden = true; }, 2800);
+    timeout = setTimeout(() => {toast.hidden = true;},2800);
   }
-  function request(type,payload) {
-    const result = submit({seq: ++serial, tick: frame.meta.tick+1, factionId, actorId, type, payload});
-    if (!result.ok) radio(result.message);
-    else if (type === 'UNIT_ORDER' && frame.meta.paused) radio('指令已排队，继续后出发。');
+  const read = () => frame;
+  const {request,receive} = commandPort(read,factionId,submit,radio);
+  const layers = projection(view,nav,factionId);
+  const bind = (kind,id) => {binding[kind]=id;};
+  const plans = workshop({faction:side,entities,request,bind,radio,close:closePanels});
+  const panels = dispatchPanels({factionId,rosters,frame:read,request,radio,close:closePanels});
+  const tray = deck({factionId,units,hero,select,swap,build,quick,cast});
+
+  function select(ids,add=false) {
+    const allowed = ids.filter(id=>(entities().units[id] ?? entities().structures[id])?.factionId===factionId);
+    if (!allowed.length) return;
+    selected = add ? [...new Set([...unitIds(),...allowed])] : allowed;
   }
-  function project(snapshot, results) {
-    frame = snapshot;
-    const unit = frame.entities.units[actorId];
-    const {paused} = frame.meta;
-    const {powerUsed, powerProduced} = frame.factions[factionId].resources;
-    const status = frame.factions[factionId].powerRate < 1 ? 'overload' : powerProduced ? 'ok' : 'low';
-    if (hud.dataset.powerState !== status) hud.dataset.powerState = status;
-    write(power, powerUsed + ' / ' + powerProduced);
-    write(state, paused ? '暂停' : unit.path.length ? '行进' : '待命');
-    write(position,pixelFromWorld(unit.x,unit.z).map(Math.round).join(' · '));
-    write(pause,paused ? '继续' : '暂停');
-    if (pause.ariaPressed !== String(paused)) pause.setAttribute('aria-pressed',String(paused));
-    for (const result of results) {
-      if (result.factionId === factionId && !result.ok) radio(result.message);
+  function command(order,extra,queue=false) {
+    const ids = unitIds();
+    if (!ids.length) return radio('请先选择一个在场班组。');
+    request('UNIT_ORDER',{unitIds:ids,order,...extra,queue});
+  }
+  function release() {
+    if (held.size && direct()) request('HERO_CONTROL',{moveVec:{x:0,z:0}});
+    held.clear();
+    drag = null;
+    aimDirty = false;
+  }
+  function cancelPlacement() {
+    placement = null;
+    preview = null;
+    visible(get('build-hint'),false);
+    canvas.style.cursor = '';
+  }
+  function closePanels() {
+    for (const win of hud.querySelectorAll('.win')) win.hidden = true;
+    for (const key of hud.querySelectorAll('[aria-expanded]')) key.setAttribute('aria-expanded','false');
+    if (editable()) document.activeElement.blur();
+  }
+  function panel(id,button,target) {
+    release();
+    cancelPlacement();
+    const win = get(id), show = win.hidden;
+    closePanels();
+    if (!show) return;
+    if (win===plans.panel) plans.open(target);
+    else {
+      if (id==='beacon-popover') panels.reset();
+      win.hidden = false;
+      get(button).setAttribute('aria-expanded','true');
     }
   }
+  function swap() {
+    release();
+    cancelPlacement();
+    closePanels();
+    request('HERO_CONTROL',direct()?{}:{moveVec:{x:0,z:0}});
+  }
+  function aim() {
+    if (!cursor) return hero().aimPos;
+    const [x,,z] = rig.ground(cursor.x,cursor.y);
+    return {x,z};
+  }
+  function cast(slot) {
+    const payload = {castSlot:slot,aimPos:aim()};
+    if (slot==='R' && hero().skills.R.id==='resonance') payload.audioMod = tray.audio();
+    request('HERO_CONTROL',payload);
+  }
+  function quick(order) {
+    const payload = {order};
+    if (order==='focus_target') {
+      const hostile = entities().units[targetId] ?? entities().structures[targetId];
+      if (!hostile) return radio('尚未锁定敌方目标，请先点选视野内的敌军。');
+      payload.targetId = targetId;
+    }
+    request('SQUAD_QUICK_ORDER',payload);
+  }
+  function build(kind) {
+    if (placement===binding[kind]) return cancelPlacement();
+    closePanels();
+    placement = binding[kind];
+    preview = null;
+    needsPick = true;
+    visible(get('build-hint'),true);
+    write(get('build-hint'),findBlueprint(side(),placement).name+' · 左键部署，右键取消');
+    canvas.style.cursor = 'cell';
+  }
+  function pick(at) {
+    const hit = view.ground(at.x,at.y);
+    if (!hit) return {message:'落点越过警戒线，请在校内选点。'};
+    if (hit.kind==='cover') return {message:'建筑遮住落点，请改选空地或切至正北。'};
+    const [x,,z] = hit.pos;
+    return {pos:{x,z}};
+  }
+  function previewAt(at) {
+    const {pos,message} = pick(at);
+    if (pos) {
+      const spec = findBlueprint(side(),placement);
+      const stats = blueprintStats(spec);
+      const result = previewBuild(frame,factionId,placement,pos,nav);
+      preview = {pos,result,stats};
+      write(get('build-hint'),result.ok ? spec.name+' · 建材 '+stats.scrapCost+' · 负载 '+stats.power+' · 左键部署' : result.message);
+    } else {
+      preview = null;
+      write(get('build-hint'),message);
+    }
+    needsPick = false;
+  }
+  function deploy(at) {
+    const {pos,message} = pick(at);
+    if (!pos) return radio(message);
+    request('BUILD_BLUEPRINT',{blueprintId:placement,pos,rotation:0},result => {
+      if (!result.ok) return;
+      select([result.structureId]);
+      cancelPlacement();
+      radio('工事已部署。选中工事可派工程班组现场改装。');
+    });
+  }
   function updateDial() {
-    const top = syncCameraBearing(rig,turn,get('bearing'),get('turn-step')) === 'north';
+    const top = syncCameraBearing(rig,turn,get('bearing'),get('turn-step'))==='north';
     if (top) turn.title = '正北俯瞰固定方位，切回斜角后可转向。';
     north.setAttribute('aria-pressed',String(top));
     write(north,top ? '斜角' : '正北');
     view.invalidate();
+    needsPick = true;
   }
   north.onclick = () => {
-    rig.setAnglePreset(rig.anglePreset === 'north' ? 'dimetric' : 'north');
+    rig.setAnglePreset(rig.anglePreset==='north' ? 'dimetric' : 'north');
     updateDial();
   };
-  turn.onclick = () => { rig.turnDimetric(); updateDial(); };
-  get('camera-home').onclick = () => view.focus(frame.entities.units[actorId]);
-  pause.onclick = () => request('SET_PAUSED',{paused:!frame.meta.paused});
+  turn.onclick = () => {rig.turnDimetric();updateDial();};
+  get('camera-home').onclick = () => view.focus(direct() ? hero() : primary() ?? hero());
+  get('pause').onclick = () => {
+    release();
+    request('SET_PAUSED',{paused:!frame.meta.paused});
+  };
+  get('blueprint-open').onclick = () => panel('blueprint-workshop');
+  get('retrofit').onclick = () => panel('blueprint-workshop',null,selected[0]);
+  get('demolish').onclick = () => {
+    request('DEMOLISH_STRUCTURE',{structureId:selected[0]},result => {
+      if (result.ok) radio('工事已拆除，回收建材 '+result.refund+'。');
+    });
+  };
+  get('deployment').onclick = () => panel('deployment-panel','deployment');
+  get('beacon-mini').onclick = () => panel('beacon-popover','beacon-mini');
+  get('next-zone').onclick = () => {
+    zoneId = objectives[(objectives.indexOf(zoneId)+1)%objectives.length];
+  };
+  get('focus-zone').onclick = () => view.focus(objective());
+  get('capture').onclick = event => command('capture',{targetId:zoneId},event.shiftKey);
 
-  canvas.addEventListener('contextmenu', event => {
-    event.preventDefault();
-    const hit = view.ground(event.clientX,event.clientY);
-    if (!hit) return radio('落点越过警戒线，请在校内选点。');
-    if (hit.kind==='cover') return radio('建筑遮住落点，请改选空地或切至正北。');
-    const [x,,z] = hit.pos;
-    request('UNIT_ORDER',{unitIds:[actorId],order:'move',targetPos:{x,z},queue:event.shiftKey});
-  });
-  canvas.addEventListener('wheel', event => {
-    event.preventDefault();
-    view.zoom(event.deltaY,event.clientX,event.clientY);
-  }, {passive:false});
-
-  // The HUD root is transparent to the battlefield. Its visible children
-  // capture their own pointer events, including a wheel over a disabled key.
-  const clear = () => held.clear();
-  for (const panel of hud.children) panel.addEventListener('pointerenter',clear);
-  for (const type of ['wheel','contextmenu']) {
-    hud.addEventListener(type,event => event.preventDefault(),{passive:false});
+  function attack(enemy,queue=false) {
+    targetId = enemy.id;
+    if (!direct()) command('attack_move',{targetId},queue);
+    else request('UNIT_ORDER',{unitIds:[hero().id],order:'attack_move',targetId,queue:false});
   }
-  window.addEventListener('blur',clear);
-  document.addEventListener('visibilitychange',clear);
-  const movement = new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
-  const inputOwnsFocus = () => document.activeElement.matches('input,textarea,select,[contenteditable=true]') ||
-    hud.querySelector(':scope > :hover') !== null;
-  window.addEventListener('keydown',event => {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing || inputOwnsFocus()) return;
-    if (movement.has(event.code)) {
+  canvas.addEventListener('pointerdown', event => {
+    if (editable() || inPanel()) {
       event.preventDefault();
-      held.add(event.code);
+      if (event.button===0 && editable()) document.activeElement.blur();
+      return;
     }
-    if (event.code === 'Escape' && !event.repeat) pause.click();
+    if (event.button!==0) return;
+    const at = pointer(event);
+    if (placement) return deploy(at);
+    if (direct()) {
+      const {unit,structure} = hitTarget(rig,frame,at);
+      const enemy = unit ?? structure;
+      if (enemy && enemy.factionId!==factionId) attack(enemy);
+      else {
+        cursor = at;
+        request('HERO_CONTROL',{aimPos:aim()});
+      }
+      return;
+    }
+    drag = {start:at,end:at};
+    canvas.setPointerCapture(event.pointerId);
   });
-  window.addEventListener('keyup', event => held.delete(event.code));
+  canvas.addEventListener('pointermove',event => {
+    cursor = pointer(event);
+    if (drag) drag.end=cursor;
+    if (placement) needsPick = true;
+    else if (direct()) aimDirty = true;
+  });
+  canvas.addEventListener('pointercancel',release);
+  canvas.addEventListener('pointerup',event => {
+    if (!drag || event.button!==0) return;
+    const {start} = drag, end = pointer(event);
+    drag = null;
+    if (Math.hypot(end.x-start.x,end.y-start.y)>5) {
+      select(rectangleUnits(rig,units(),start,end),event.shiftKey);
+      return;
+    }
+    const {unit,structure,zone} = hitTarget(rig,frame,end);
+    const entity = unit ?? structure;
+    if (entity?.factionId===factionId) select([entity.id],!structure && event.shiftKey);
+    else if (entity) targetId = entity.id;
+    else if (zone) zoneId = zone.id;
+  });
+  canvas.addEventListener('contextmenu',event => {
+    event.preventDefault();
+    if (editable() || inPanel()) return;
+    if (placement) return cancelPlacement();
+    if (direct()) {targetId = null;return;}
+    const at = pointer(event);
+    const {unit,structure,zone} = hitTarget(rig,frame,at);
+    const target = unit ?? structure;
+    if (target && target.factionId!==factionId) return attack(target,event.shiftKey);
+    if (zone) return command('capture',{targetId:zone.id},event.shiftKey);
+    if (structure && structure.hp<structure.maxHp) return command('repair',{targetId:structure.id},event.shiftKey);
+    if (unit && !selected.includes(unit.id)) return command('follow',{targetId:unit.id},event.shiftKey);
+    const {pos,message} = pick(at);
+    if (pos) command('move',{targetPos:pos},event.shiftKey);
+    else radio(message);
+  });
+  canvas.addEventListener('wheel',event => {
+    event.preventDefault();
+    if (editable() || inPanel()) return;
+    view.zoom(event.deltaY,event.clientX,event.clientY);
+    needsPick = true;
+  },{passive:false});
+
+  function recall(number,set,time) {
+    if (set) return groups.set(number,unitIds());
+    const preset = groups.get(number) ?? [units()[number-1]?.id];
+    select(preset);
+    if (!direct() && number===lastGroup && time-lastTap<330 && primary()) view.focus(primary());
+    lastGroup = number;
+    lastTap = time;
+  }
+  const overHud = () => hud.querySelector(':scope > :hover')!==null;
+  const inPanel = () => hud.querySelector('.win:not([hidden])')!==null;
+  function moveHero() {
+    const vector = movement(held,rig);
+    request('HERO_CONTROL',{moveVec:vector});
+  }
+  for (const item of hud.children) item.addEventListener('pointerenter',release);
+  hud.addEventListener('focusin',() => {if (editable()) release();});
+  hud.addEventListener('contextmenu',event => event.preventDefault());
+  hud.addEventListener('wheel',event => {
+    event.stopPropagation();
+    if (!event.target.closest('.win')) event.preventDefault();
+  },{passive:false});
+  window.addEventListener('blur',release);
+  document.addEventListener('visibilitychange',release);
+  window.addEventListener('keydown',event => {
+    const code = event.code;
+    if (event.isComposing || event.altKey || event.metaKey) return;
+    if (code==='Escape' && !event.repeat) {
+      if (placement) cancelPlacement();
+      else if (inPanel()) closePanels();
+      else if (!overHud() && !editable()) get('pause').click();
+      return;
+    }
+    if (editable()) return;
+    if (overHud()) {
+      if (code==='Space') event.preventDefault();
+      return;
+    }
+    if (event.repeat) {
+      if (code==='Tab' || code==='Space' || /^F[123]$/.test(code)) event.preventDefault();
+      return;
+    }
+    if (code==='KeyB') return panel('blueprint-workshop');
+    if (code==='KeyL') return panel('beacon-popover','beacon-mini');
+    if (inPanel()) return;
+    if (/^Digit[1-4]$/.test(code)) {
+      event.preventDefault();
+      return recall(Number(code.at(-1)),event.ctrlKey,event.timeStamp);
+    }
+    if (event.ctrlKey) return;
+    if (movementKeys.has(code)) {
+      event.preventDefault();
+      held.add(code);
+      if (direct()) moveHero();
+      return;
+    }
+    if (code==='Tab' || code==='Space') {
+      event.preventDefault();
+      swap();
+    } else if (/^Key[QER]$/.test(code)) {
+      if (direct()) cast(code.at(-1));
+      else build({KeyQ:'turret',KeyE:'relay',KeyR:'cover'}[code]);
+    } else if (code.startsWith('Shift') && direct()) cast('Shift');
+    else if (/^F[123]$/.test(code)) {
+      event.preventDefault();
+      const n = Number(code.at(-1));
+      if (direct()) quick(quickOrders[n-1]);
+      else recall(n,false,event.timeStamp);
+    }
+  });
+  window.addEventListener('keyup',event => {
+    if (held.delete(event.code) && direct()) moveHero();
+  });
+
+  function project(snapshot,results) {
+    const wasDirect = direct();
+    frame = snapshot;
+    if (direct()!==wasDirect) {
+      held.clear();
+      drag=null;
+      aimDirty=false;
+      if (!direct() && primary()) view.focus(primary());
+    }
+    selected = selected.filter(id=>(entities().units[id] ?? entities().structures[id])?.hp>0);
+    if (!selected.length) selected = units().filter(u=>u.hp>0).slice(0,1).map(u=>u.id);
+    receive(results);
+    tray.project(frame,selected,objective(),binding,placement);
+    panels.project();
+    if (placement && cursor && !overHud()) needsPick = true;
+  }
   function pan(dt) {
-    if (!held.size) return;
-    if (inputOwnsFocus()) return clear();
-    const key = (a,b) => Number(held.has(a) || held.has(b));
-    const x = key('KeyA','ArrowLeft') - key('KeyD','ArrowRight');
-    const y = key('KeyW','ArrowUp') - key('KeyS','ArrowDown');
-    const length = Math.hypot(x,y);
-    if (length) view.pan(x*dt/length, y*dt/length);
+    if (direct()) {
+      view.follow(hero(),dt);
+      if (aimDirty && !frame.meta.paused && !inPanel() && !overHud()) {
+        aimDirty=false;
+        request('HERO_CONTROL',{aimPos:aim()});
+      }
+    } else if (held.size) {
+      if (overHud() || editable()) return release();
+      const key = (a,b) => Number(held.has(a)||held.has(b));
+      const x = key('KeyA','ArrowLeft')-key('KeyD','ArrowRight');
+      const y = key('KeyW','ArrowUp')-key('KeyS','ArrowDown');
+      const length = Math.hypot(x,y);
+      if (length) view.pan(x*dt/length,y*dt/length);
+    }
+    if (placement && cursor && needsPick && !overHud()) previewAt(cursor);
+  }
+  function paint() {
+    layers.render(frame,{drag,build:preview,selected,targetId});
   }
   project(initial,[]);
   updateDial();
-  return {project,pan};
+  return {project,pan,paint,selected:()=>selected};
 }

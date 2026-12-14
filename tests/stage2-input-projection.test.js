@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {MapLoader} from '../src/ember/core/map-loader.js';
+import {SimEngine,FIXED_DT} from '../src/ember/core/sim-engine.js';
+import {CommandQueue} from '../src/ember/core/command-queue.js';
+import {movement,commandPort} from '../src/ember/ui/orders.js';
+import {CameraRig} from '../src/ember/camera-rig.js';
+import {worldFromPixel} from '../src/ember/tiled-campus.js';
+
+const base = new URL('../public/ember-campus/',import.meta.url);
+const read = path => JSON.parse(readFileSync(new URL(path,base)));
+const config = read('data/maps/r277_south.json');
+const data = [config,read('tiled-r277/r277-world.json'),read('tiled-r277/buildings.json')];
+
+for (const factionId of ['ironhearth','freeband']) {
+  test(factionId+' input port dispatches an actual order, switches hero and retains the field route',()=>{
+    const map = MapLoader.load(...data,{factions:read('data/factions.json'),
+      events:read('data/events.json'),playerFactionId:factionId});
+    const sim = new SimEngine({map,seed:2042});
+    assert.ok(sim.queue instanceof CommandQueue);
+    let frame = sim.snapshot(factionId);
+    const outcomes = [];
+    const port = commandPort(()=>frame,factionId,c=>sim.enqueue(c),msg=>assert.fail(msg));
+    function step() {
+      const {results} = sim.step(FIXED_DT);
+      frame = sim.snapshot(factionId);
+      port.receive(results);
+    }
+    const id = frame.factions[factionId].heroEntityId;
+    const vanguard = Object.values(frame.entities.units).find(u=>u.kind==='vanguard'&&u.factionId===factionId);
+    const crew = () => frame.entities.units[vanguard.id];
+    const hero = () => frame.entities.units[id];
+    const original = hero();
+    const zone = Object.values(frame.map.zones).find(z=>z.node);
+    port.request('UNIT_ORDER',{unitIds:[vanguard.id],order:'capture',targetId:zone.id},r=>outcomes.push(r));
+    step();
+    const assigned = crew();
+    assert.ok(assigned.path.length>0);
+    const rig = new CameraRig({clientWidth:1280,clientHeight:720});
+    rig.setAnglePreset('north');
+    const keys = new Set(['KeyD']);
+    port.request('HERO_CONTROL',{moveVec:movement(keys,rig)},r=>outcomes.push(r));
+    assert.equal(frame.factions[factionId].controlMode,'macro');
+    for (let i=0;i<5;i++) step();
+    assert.equal(frame.factions[factionId].controlMode,'hero');
+    assert.ok(hero().x>original.x);
+    assert.notDeepEqual([crew().x,crew().z],[assigned.x,assigned.z]);
+    const stopped = hero().x;
+    keys.clear();
+    port.request('HERO_CONTROL',{moveVec:movement(keys,rig)});
+    step();
+    assert.equal(hero().x,stopped);
+    port.request('HERO_CONTROL',{},r=>outcomes.push(r));
+    step();
+    assert.equal(frame.factions[factionId].controlMode,'macro');
+    assert.equal(crew().orders[0].targetId,zone.id);
+    assert.deepEqual(outcomes.map(r=>r.seq),[1,2,4]);
+    assert.ok(Object.isFrozen(frame.entities.units));
+  });
+}
+
+test('all four diagonal bearings share screen-right and ground-forward with the camera',()=>{
+  const rig = new CameraRig({clientWidth:720,clientHeight:405});
+  const [x,z] = worldFromPixel(1456,1552);
+  rig.target = [x,3.25,z];
+  rig.setAnglePreset('dimetric');
+  for (let i=0;i<4;i++) {
+    const d = movement(new Set(['KeyD']),rig);
+    const w = movement(new Set(['KeyW']),rig);
+    const p = rig.project(rig.target), r = rig.project([x+d.x,3.25,z+d.z]), u = rig.project([x+w.x,3.25,z+w.z]);
+    assert.ok(r.x>p.x && Math.abs(r.y-p.y)<.001);
+    assert.ok(u.y<p.y && Math.abs(u.x-p.x)<.001);
+    const diagonal = movement(new Set(['ArrowUp','ArrowRight']),rig);
+    assert.ok(Math.abs(Math.hypot(diagonal.x,diagonal.z)-1)<1e-7);
+    rig.turnDimetric();
+  }
+});

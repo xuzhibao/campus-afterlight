@@ -14,20 +14,26 @@ async function start() {
   const registration = new URL('/ember-campus/data/maps/r277_south.json', location.href);
   const config = await read(registration);
   const {manifest, buildings} = config.source;
-  const source = await Promise.all([read('/'+manifest), read('/'+buildings)]);
-  const map = MapLoader.load(config, ...source);
+  const [world,volumes,factions,events] = await Promise.all([
+    read('/'+manifest), read('/'+buildings),
+    read('/ember-campus/data/factions.json'), read('/ember-campus/data/events.json')
+  ]);
+  const requested = new URLSearchParams(location.search).get('faction');
+  const playerFactionId = Object.hasOwn(factions.factions,requested) ? requested : config.mvp.defaultFactionId;
+  const map = MapLoader.load(config,world,volumes,{factions,events,playerFactionId});
   const sim = new SimEngine({map, seed:1});
   const {factionId} = map.spawns.find(p => map.factions[p.factionId].type === 'human');
   const snapshot = () => sim.snapshot(factionId);
   let current = snapshot(), previous = current;
-  const actor = Object.values(current.entities.units).find(unit => unit.factionId === factionId);
+  const actor = Object.values(current.entities.units).find(unit => unit.factionId === factionId && unit.kind==='vanguard');
   const view = await createBattlefield(document.querySelector('#world'),
     new URL(map.sceneGeometry,registration), map.nav, actor);
-  const hud = mountField(view, current, actor, command => sim.enqueue(command));
-  view.draw(previous,current,1);
+  const hud = mountField(view,current,actor,map.nav,factions.factions,command=>sim.enqueue(command));
+  view.draw(previous,current,1,hud.selected());
   document.querySelector('#loading').hidden = true;
   document.querySelector('#hud').hidden = false;
 
+  hud.paint();
   let previousTime = performance.now(), accumulator = 0;
   function frame(time) {
     const elapsed = Math.max(0, Math.min(.25,(time-previousTime)/1000));
@@ -41,7 +47,8 @@ async function start() {
       accumulator -= FIXED_DT;
     }
     hud.pan(elapsed);
-    view.draw(previous,current,accumulator/FIXED_DT);
+    view.draw(previous,current,accumulator/FIXED_DT,hud.selected());
+    hud.paint();
     requestAnimationFrame(frame);
   }
   document.addEventListener('visibilitychange', () => {
