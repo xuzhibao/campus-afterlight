@@ -7,6 +7,7 @@ import {sessionInfo} from '../src/ember/core/persistence.js';
 import {sessionStore,FIELD_ARCHIVE} from '../src/ember/bridge/session-store.js';
 import {commandPort} from '../src/ember/ui/orders.js';
 import {connectMCP,installMCP} from '../src/ember/bridge/mcp-channel.js';
+import {worldFromPixel} from '../src/ember/tiled-campus.js';
 
 const read=path=>JSON.parse(readFileSync(new URL('../public/'+path,import.meta.url)));
 const folder='ember-campus/data/', cfg=read(folder+'maps/r277_south.json');
@@ -98,4 +99,36 @@ test('invalid input and failed writes leave the live match, stored pair and inco
   assert.equal(memory.cells.get(FIELD_ARCHIVE),archived);
   assert.equal(a.exportSession(),before);
   assert.equal(b.exportSession(),incoming);
+});
+
+test('import backs up the live commissioned work, not just the last seal; a full cabinet never pauses the running match',()=>{
+  const memory=isolated(), shelf=sessionStore(memory,loadMap);
+  const a=start(wave), b=start(fire);
+  advance(a,17);
+  assert.ok(shelf.save(a).ok);
+  const [x,z]=worldFromPixel(1184,912);
+  a.submit(wave,'SET_PAUSED',{paused:false});
+  a.submit(wave,'BUILD_BLUEPRINT',{blueprintId:'turret',rotation:0,pos:{x,z}});
+  advance(a,60); advance(b,13);
+  const live=a.exportSession(), sealed=memory.cells.get(FIELD_ARCHIVE);
+  const commit=memory.setItem;
+  memory.setItem=()=>{throw new DOMException('full','QuotaExceededError');};
+  for(const op of [()=>shelf.save(a),()=>shelf.freeze(a),()=>shelf.restore(b.exportSession(),a)]) {
+    assert.equal(op().ok,false);
+    assert.equal(memory.cells.get(FIELD_ARCHIVE),sealed);
+    assert.equal(a.exportSession(),live);
+    assert.equal(a.snapshot(wave).meta.paused,false);
+  }
+  memory.setItem=commit;
+  const entered=shelf.restore(b.exportSession(),a);
+  assert.ok(entered.ok);
+  assert.equal(shelf.backup(),live);
+  const returned=shelf.restore(shelf.backup(),entered.engine);
+  const view=returned.engine.snapshot(wave);
+  assert.equal(view.meta.tick,77);
+  assert.equal(view.factions[wave].resources.scrap,140);
+  assert.ok(Object.values(view.entities.structures).some(s=>s.kind==='turret' && !s.construction && s.powered));
+  memory.setItem=()=>{throw new DOMException('full','QuotaExceededError');};
+  assert.equal(shelf.save(a).ok,false);
+  assert.equal(a.exportSession(),live);
 });

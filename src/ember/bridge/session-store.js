@@ -60,7 +60,8 @@ export function sessionStore(storage,loadMap) {
     if(!result.ok) return result;
     const pair=load();
     if(!pair.ok) return pair;
-    const prior=pair.current??currentSim.exportSession();
+    if(active===currentSim && pair.raw!==revision) return conflict();
+    const prior=active===currentSim || !pair.current ? currentSim.exportSession() : pair.current;
     const frozen=result.engine.freezeSession();
     const receipt=write(pair,frozen,prior);
     if(!receipt.ok) return receipt;
@@ -68,25 +69,28 @@ export function sessionStore(storage,loadMap) {
     active=result.engine;
     return {...result,info:sessionInfo(frozen)};
   }
-  function save(sim) {
+  function seal(sim,automatic) {
     const pair=load();
     if(!pair.ok) return pair;
-    const current=sim.freezeSession();
-    const receipt=write(pair,current,pair.current===current?pair.backup:pair.current);
-    if(!receipt.ok) return receipt;
+    if(active===sim && pair.raw!==revision) return conflict();
+    // Stage the host pause on a validated import. A denied storage write
+    // cannot consume a sequence number, settle an order or freeze gameplay.
+    const candidate=inspect(sim.exportSession());
+    if(!candidate.ok) return candidate;
+    const current=candidate.engine.freezeSession();
+    if(!automatic || current!==pair.current) {
+      const receipt=write(pair,current,automatic || current===pair.current ? pair.backup : pair.current);
+      if(!receipt.ok) return receipt;
+    } else revision=pair.raw;
+    sim.freezeSession();
     active=sim;
     return sessionInfo(current);
   }
   function freeze(sim) {
     if(active!==sim) return failed('UNBOUND','本局未封存。');
-    const pair=load();
-    if(!pair.ok) return pair;
-    if(pair.raw!==revision) return conflict();
-    const current=sim.freezeSession();
-    if(current===pair.current) return {ok:true};
-    return write(pair,current,pair.backup);
+    return seal(sim,true);
   }
   return {read:()=>summary('current'),previous:()=>summary('backup'),
     current:()=>load().current,backup:()=>load().backup,
-    resume,restore,save,freeze};
+    resume,restore,save:sim=>seal(sim,false),freeze};
 }
