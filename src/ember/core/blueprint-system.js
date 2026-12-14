@@ -1,0 +1,234 @@
+import catalog from '../../../public/ember-campus/data/blueprints.json' with {type:'json'};
+import { immutable } from './world-state.js';
+import { LINK_RANGE, refreshPowerGraph } from './power-graph.js';
+import { VISIBLE } from './fog-of-war.js';
+import { tiledFootFree, tiledLineClear } from '../tiled-campus.js';
+
+export const BLUEPRINTS = immutable(catalog);
+const {standards,chassis,triggers,effects,deliveries,engineerRange,retrofitRange,retrofitTicks} = BLUEPRINTS;
+const own = (obj,key) => Object.hasOwn(obj,key) ? obj[key] : undefined;
+const fail = (code,message,missing) => missing === undefined ? {ok:false,code,message} : {ok:false,code,message,missing};
+const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+const visibleLine = (nav,a,b) => tiledLineClear(nav,[a.x,a.z],[b.x,b.z]);
+
+export function findBlueprint(faction,id) {
+  return own(standards,id) ?? own(faction.customBlueprints,id);
+}
+
+// Both the workbench and installed structures read the same four-part spec.
+// Keep the shot multiplier separate from the change in attack interval.
+export function blueprintStats(spec) {
+  const base = chassis[spec.chassis], trigger = triggers[spec.trigger];
+  const effect = effects[spec.effect], delivery = deliveries[spec.delivery];
+  const damage = effect.damage*trigger.strengthPercent/100;
+  const cooldownTicks = effect.cooldownTicks + delivery.extraTicks;
+  return {
+    kind:spec.chassis, trigger:spec.trigger, effect:spec.effect, delivery:spec.delivery,
+    hp:base.hp, footprint:base.footprint, power:base.power*trigger.powerPercent/100,
+    scrapCost:base.scrapCost + trigger.scrapCost + delivery.scrapCost,
+    emberCoreCost:base.emberCoreCost + delivery.emberCoreCost,
+    damage, cooldownTicks, range:effect.range + delivery.rangeDelta, maxTargets:delivery.maxTargets,
+    dps:damage*20/cooldownTicks, description:trigger.description+' · '+delivery.description
+  };
+}
+
+export function retrofitCost(before,after) {
+  const a = blueprintStats(before), b = blueprintStats(after);
+  return {scrap:Math.max(0,b.scrapCost-a.scrapCost),emberCore:Math.max(0,b.emberCoreCost-a.emberCoreCost)};
+}
+
+const text = value => typeof value === 'string' && value.trim().length > 0;
+const only = (input,keys) => Object.keys(input).every(key=>keys.includes(key));
+
+export function readBlueprintPayload(type,input) {
+  if (!text(input.blueprintId)) return null;
+  if (type==='BUILD_BLUEPRINT') {
+    const {blueprintId,pos,rotation,engineerId} = input;
+    if (!only(input,['blueprintId','pos','rotation','engineerId']) ||
+        !Number.isFinite(pos?.x) || !Number.isFinite(pos?.z) || !Number.isFinite(rotation) ||
+        (engineerId!==undefined && !text(engineerId))) return null;
+    return {blueprintId,pos:{x:pos.x,z:pos.z},rotation,...(engineerId ? {engineerId} : {})};
+  }
+  if (type==='MODIFY_BLUEPRINT_SLOT') {
+    const {blueprintId,slot,moduleId,targetStructureId,saveAs} = input;
+    if (!only(input,['blueprintId','slot','moduleId','targetStructureId','saveAs']) ||
+        !['trigger','delivery','effect'].includes(slot) || !text(moduleId) ||
+        (targetStructureId !== undefined && (!text(targetStructureId) || saveAs!==undefined)) ||
+        (targetStructureId === undefined && !text(saveAs))) return null;
+    return {blueprintId,slot,moduleId,...(targetStructureId ? {targetStructureId} : {saveAs:saveAs.trim()})};
+  }
+  return null;
+}
+
+function structures(state) { return Object.values(state.entities.structures); }
+
+function engineers(state,factionId,pos,engineerId) {
+  const engaged = new Set(structures(state).map(b => b.retrofit?.engineerId));
+  return Object.values(state.entities.units).filter(u => u.kind==='engineer' && u.hp>0 &&
+    u.factionId===factionId && (!engineerId || u.id===engineerId) && !engaged.has(u.id))
+    .sort((a,b)=>distance(a,pos)-distance(b,pos));
+}
+
+// Work orders reserve the positive difference, without touching the ledger
+// before completion. Changing assignment or demolishing releases it in full.
+function affordable(state,factionId,cost) {
+  const resources = state.factions[factionId].resources;
+  let scrap = resources.scrap, emberCore = resources.emberCore;
+  for (const b of structures(state)) if (b.factionId===factionId && b.retrofit) {
+    scrap -= b.retrofit.cost.scrap;
+    emberCore -= b.retrofit.cost.emberCore;
+  }
+  if (scrap<cost.scrap) return fail('NO_SCRAP','建材缺 '+(cost.scrap-scrap)+'，请回收旧工事。',{scrap:cost.scrap-scrap});
+  if (emberCore<cost.emberCore) return fail('NO_CORE','余烬核缺 '+(cost.emberCore-emberCore)+'，请改用单体直射。',{emberCore:cost.emberCore-emberCore});
+  return null;
+}
+
+function spend(resources,cost) {
+  resources.scrap -= cost.scrap;
+  resources.emberCore -= cost.emberCore;
+}
+
+export function previewBuild(state,factionId,blueprintId,pos,nav,engineerId) {
+  const faction = own(state.factions,factionId);
+  const spec = faction && findBlueprint(faction,blueprintId);
+  if (!spec) return fail('NO_BLUEPRINT','本队没有此图纸，请重选蓝图。');
+  const stats = blueprintStats(spec);
+  const cost = {scrap:stats.scrapCost,emberCore:stats.emberCoreCost};
+  const shortage = affordable(state,factionId,cost);
+  if (shortage) return shortage;
+  const {x,z} = pos, half = stats.footprint/2;
+  const i = Math.floor((x-nav.origin[0])/nav.cell), j = Math.floor((z-nav.origin[1])/nav.cell);
+  if (!tiledFootFree(nav,x,z) || ![-half,half].every(dx=>[-half,half].every(dz=>
+      tiledFootFree(nav,x+dx,z+dz) && tiledLineClear(nav,[x,z],[x+dx,z+dz])))) {
+    return fail('BLOCKED','地面受阻，请在空地落桩。');
+  }
+  if (faction.fogGrid[j*nav.width+i]!==VISIBLE) return fail('NO_SIGHT','落点不在视野内，请先派班组侦察。');
+  for (const b of structures(state)) {
+    const margin = half + (own(chassis,b.kind)?.footprint ?? 2)/2;
+    if (Math.abs(x-b.x)<margin && Math.abs(z-b.z)<margin) {
+      return fail('OCCUPIED','工位已占用，请移至空地。');
+    }
+  }
+  const node = state.map.powerGraph.nodes.filter(n=>n.factionId===factionId && n.connected &&
+    distance(n,pos)<=LINK_RANGE && visibleLine(nav,n,pos)).sort((a,b)=>distance(a,pos)-distance(b,pos))[0];
+  if (!node) return fail('NO_LINK','通电节点超出 16 米或线路受阻，请先铺设中继。');
+  const worker = engineers(state,factionId,pos,engineerId).find(u => distance(u,pos)<=engineerRange && visibleLine(nav,u,pos));
+  if (!worker) return fail('NO_ENGINEER','工程班组忙碌或超出 12 米，请调至工位附近。');
+  return {ok:true,link:{id:node.id,x:node.x,z:node.z},engineerId:worker.id,cost};
+}
+
+function build(state,nav,{factionId,seq,payload}) {
+  const {blueprintId,pos,rotation,engineerId} = payload;
+  const preview = previewBuild(state,factionId,blueprintId,pos,nav,engineerId);
+  if (!preview.ok) return preview;
+  const faction = state.factions[factionId], spec = findBlueprint(faction,blueprintId);
+  const stats = blueprintStats(spec);
+  const id = factionId+'-built-'+seq;
+  if (Object.hasOwn(state.entities.structures,id)) return fail('DUPLICATE','该工位已有登记，请重选落点。');
+  spend(faction.resources,preview.cost);
+  state.entities.structures[id] = {
+    id,factionId,kind:stats.kind,...pos,rotation,hp:stats.hp,scrapCost:stats.scrapCost,
+    blueprintId,blueprint:{...spec},cooldownTicks:0
+  };
+  state.map.powerGraph.nodes.push({id,structureId:id,factionId,...pos,load:stats.power,production:0,root:false});
+  refreshPowerGraph(state,nav);
+  return {ok:true,structureId:id,blueprintId,spent:preview.cost};
+}
+
+function saveVariant(faction,source,after,name) {
+  if (Array.from(name).length>24 || /[\x00-\x1f<>]/u.test(name)) {
+    return fail('BAD_NAME','图纸名称限 24 字，请调整呼号。');
+  }
+  const variants = faction.customBlueprints;
+  const existing = [...Object.values(standards),...Object.values(variants)].find(v=>v.name===name);
+  if (existing && (existing.id!==source.id || Object.hasOwn(standards,existing.id))) {
+    return fail('NAME_TAKEN','图纸名称已登记，请另取呼号。');
+  }
+  const id = existing?.id ?? 'custom-'+(Object.keys(variants).length+1);
+  const custom = {...after,id,name};
+  variants[id] = custom;
+  return {ok:true,blueprintId:id,custom:{...custom}};
+}
+
+function modify(state,nav,{factionId,payload},route) {
+  const {blueprintId,slot,moduleId,targetStructureId,saveAs} = payload;
+  if (slot==='effect') return fail('LOCKED_SLOT','核心效应已铆定，请调整触发器或传导形态。');
+  if (!Object.hasOwn(slot==='trigger' ? triggers : deliveries,moduleId)) {
+    return fail('NO_MODULE','模块与插槽不符，请重选模块。');
+  }
+  const faction = state.factions[factionId];
+  const target = targetStructureId && own(state.entities.structures,targetStructureId);
+  if (targetStructureId && (target?.factionId!==factionId || !(target.hp>0))) {
+    return fail('NOT_OWNER','工事不受调度，请选己方设施。');
+  }
+  if (target?.retrofit) return fail('IN_PROGRESS','工程班组正在作业，请等候交接。');
+  const source = target?.blueprint ?? findBlueprint(faction,blueprintId);
+  if (!source || source.id!==blueprintId ||
+      (target && (target.kind!==source.chassis || (target.blueprintId ?? target.kind)!==blueprintId))) {
+    return fail('NO_BLUEPRINT','图纸与工事不符，请重选蓝图。');
+  }
+  if (source[slot]===moduleId) return fail('NO_CHANGE','模块已经装配，请重选模块。');
+  const after = {...source,[slot]:moduleId};
+  if (!target) return saveVariant(faction,source,after,saveAs);
+  const cost = retrofitCost(source,after);
+  const shortage = affordable(state,factionId,cost);
+  if (shortage) return shortage;
+  for (const worker of engineers(state,factionId,target)) {
+    const close = distance(worker,target)<=retrofitRange && visibleLine(nav,worker,target);
+    const path = close ? [] : route(nav,[worker.x,worker.z],[target.x,target.z]);
+    if (!path) continue;
+    worker.orders=[];
+    worker.path=path;
+    target.retrofit = {engineerId:worker.id,remainingTicks:retrofitTicks,totalTicks:retrofitTicks,
+      approaching:!close,blueprint:after,cost};
+    return {ok:true,structureId:target.id,engineerId:worker.id,remainingTicks:retrofitTicks,cost};
+  }
+  return fail('NO_ENGINEER','工程班组忙碌或通路受阻，请调派其他班组。');
+}
+
+export function executeBlueprint(state,nav,cmd,route) {
+  return cmd.type==='BUILD_BLUEPRINT' ? build(state,nav,cmd) : modify(state,nav,cmd,route);
+}
+
+export function cancelRetrofit(state,unitId) {
+  for (const target of structures(state)) {
+    if (target.retrofit?.engineerId===unitId) delete target.retrofit;
+  }
+}
+
+export function tickBlueprints(state,nav) {
+  let changed = false;
+  for (const target of structures(state)) {
+    const job = target.retrofit;
+    if (!job) continue;
+    const worker = state.entities.units[job.engineerId];
+    if (!(worker?.hp>0) || worker.factionId!==target.factionId || !(target.hp>0)) {
+      delete target.retrofit;
+      continue;
+    }
+    const close = distance(worker,target)<=retrofitRange && visibleLine(nav,worker,target);
+    if (job.approaching && worker.path.length && !close) continue;
+    if (!close) {
+      delete target.retrofit;
+      continue;
+    }
+    if (job.approaching) {
+      worker.path=[];
+      job.approaching=false;
+      continue;
+    }
+    if (--job.remainingTicks>0) continue;
+    const resources = state.factions[target.factionId].resources;
+    const node = state.map.powerGraph.nodes.find(n=>n.structureId===target.id);
+    delete target.retrofit;
+    if (!node || resources.scrap<job.cost.scrap || resources.emberCore<job.cost.emberCore) continue;
+    const stats = blueprintStats(job.blueprint);
+    spend(resources,job.cost);
+    target.blueprint = job.blueprint;
+    target.blueprintId = job.blueprint.id;
+    target.scrapCost = stats.scrapCost;
+    node.load = stats.power;
+    changed = true;
+  }
+  if (changed) refreshPowerGraph(state,nav);
+}

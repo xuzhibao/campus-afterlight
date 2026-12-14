@@ -1,0 +1,28 @@
+{
+  "engineerRange": 12,
+  "retrofitRange": 3,
+  "retrofitTicks": 80,
+  "standards": {
+    "turret": {"id":"turret","name":"守路炮塔","chassis":"turret","trigger":"auto","effect":"electric","delivery":"direct"},
+    "relay": {"id":"relay","name":"中继节点","chassis":"relay","trigger":"auto","effect":"sonic","delivery":"direct"},
+    "cover": {"id":"cover","name":"移动掩体","chassis":"cover","trigger":"auto","effect":"harden","delivery":"direct"}
+  },
+  "chassis": {
+    "turret": {"name":"固定炮塔座","hp":200,"footprint":2,"power":25,"scrapCost":40,"emberCoreCost":0},
+    "relay": {"name":"中继节点桩","hp":100,"footprint":1.5,"power":10,"scrapCost":20,"emberCoreCost":0},
+    "cover": {"name":"移动掩体底盘","hp":300,"footprint":2.5,"power":5,"scrapCost":30,"emberCoreCost":0}
+  },
+  "triggers": {
+    "auto": {"name":"自动索敌","powerPercent":100,"strengthPercent":100,"scrapCost":0,"description":"自动响应"},
+    "sonic": {"name":"声波共振","powerPercent":80,"strengthPercent":135,"scrapCost":4,"description":"声波触发，功耗 −20%，单次威力 +35%"}
+  },
+  "effects": {
+    "electric": {"name":"高压电击","range":16,"damage":40,"cooldownTicks":20},
+    "sonic": {"name":"声波震荡","range":12,"damage":20,"cooldownTicks":30},
+    "harden": {"name":"余烬硬化","range":5,"damage":20,"cooldownTicks":40}
+  },
+  "deliveries": {
+    "direct": {"name":"单体直射","maxTargets":1,"rangeDelta":0,"extraTicks":0,"scrapCost":0,"emberCoreCost":0,"description":"集中单个目标"},
+    "chain": {"name":"连锁跳跃","maxTargets":3,"rangeDelta":-1,"extraTicks":10,"scrapCost":8,"emberCoreCost":1,"description":"最多连锁 3 个目标，装填延长 0.5 秒"}
+  }
+}
