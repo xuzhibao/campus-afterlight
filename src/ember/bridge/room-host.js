@@ -25,11 +25,20 @@ export function createRoomHost({loadMap,store}) {
       port.postMessage({frame,results:results.filter(r=>r.factionId===lease.factionId)});
     }
   }
-  function save(room) {
-    const archive=room.engine.exportSession();
+  async function save(room,{archive=room.engine.exportSession(),frozen=room.engine.frozen,
+    auth=room.auth,online=room.seats.size}={}) {
     const {checksum,world:{meta:{tick,paused}}}=JSON.parse(archive);
-    return store.write(room.id,{archive,auth:room.auth,tick,paused,checksum,
-      online:room.seats.size,frozen:room.engine.frozen});
+    try {
+      await store.write(room.id,{archive,auth,tick,paused,checksum,online,frozen});
+      return true;
+    } catch {return false;}
+  }
+  // Hold the exact frozen world in memory if the last journal write failed.
+  // A later checkpoint can finish sealing it without advancing a single tick.
+  async function checkpointRoom(room) {
+    if(!await save(room)) return false;
+    if(!room.seats.size) rooms.delete(room.id);
+    return true;
   }
 
   async function create(id,host) {
@@ -66,20 +75,19 @@ export function createRoomHost({loadMap,store}) {
     const ticket=room.id+'.'+random(), prior=room.auth;
     const keys={...prior.keys,[seat]:await digest(ticket)};
     const invitation=invite ? await digest(invite) : seat===prior.guest ? null : prior.invite;
-    const claim=room.engine.claimSeat(seat);
-    if(!claim.ok) return claim;
-    room.auth={...prior,keys,invite:invitation};
-    room.seats.set(seat,peer);
+    // Only a committed pass may start play, rotate a key or release held input.
+    // The live clock and peer operations stay at the preview boundary until then.
+    const draft=room.engine.previewSeat(seat);
+    if(!draft.ok) return draft;
+    const grants={...prior,keys,invite:invitation};
     room.changing=true;
-    try { await save(room); }
-    catch {
-      room.engine.releaseSeat(claim.lease);
-      room.seats.delete(seat);
-      room.auth=prior;
-      return unavailable();
+    try {
+      if(!await save(room,{...draft,auth:grants,online:room.seats.size+1})) return unavailable();
+      peer.lease=room.engine.claimSeat(seat).lease;
+      peer.room=room;
+      room.auth=grants;
+      room.seats.set(seat,peer);
     } finally {room.changing=false;}
-    peer.room=room;
-    peer.lease=claim.lease;
     rooms.set(room.id,room);
     const {frame}=room.engine.seatSnapshot(peer.lease);
     return {ok:true,roomId:room.id,factionId:seat,ticket,...(invite?{invite}:{}),
@@ -88,10 +96,10 @@ export function createRoomHost({loadMap,store}) {
   async function invite(room,lease) {
     if (lease.factionId!==room.auth.host) return denied('NO_AUTHORITY','请由房主联络对席。');
     if (room.seats.has(room.auth.guest)) return denied('SEAT_OCCUPIED','对席已接入。');
-    const invite=room.id+'.'+random(), prior=room.auth;
-    room.auth={...prior,invite:await digest(invite)};
-    try {await save(room);}
-    catch {room.auth=prior;return unavailable();}
+    const invite=room.id+'.'+random();
+    const auth={...room.auth,invite:await digest(invite)};
+    if(!await save(room,{auth})) return unavailable();
+    room.auth=auth;
     return {ok:true,invite};
   }
   async function leave(peer) {
@@ -101,9 +109,7 @@ export function createRoomHost({loadMap,store}) {
     room.seats.delete(lease.factionId);
     const result=room.engine.releaseSeat(lease);
     publish(room);
-    await save(room);
-    if(!room.seats.size) rooms.delete(room.id);
-    return result;
+    return await checkpointRoom(room) ? result : unavailable();
   }
   function process(peer,{op,auth,command}) {
     if (stopped || !peers.has(peer)) return closed();
@@ -119,12 +125,14 @@ export function createRoomHost({loadMap,store}) {
     }
     return room.engine.submitSeat(lease,command.type,command.payload,command.actorId);
   }
+  async function disconnect(peer) {
+    await leave(peer);
+    peer.port.postMessage({disconnect:true});
+    peer.port.close();
+  }
   function attach(port) {
     const peer={port,last:0,seen:Date.now()};
     peers.add(peer);
-    function drop() {
-      ordered(()=>leave(peer)).finally(()=>port.close());
-    }
     port.onmessage=({data})=>{
       peer.seen=Date.now();
       if (data?.op==='pong') return;
@@ -142,13 +150,13 @@ export function createRoomHost({loadMap,store}) {
         }
       });
     };
-    port.addEventListener('close',drop,{once:true});
+    port.addEventListener('close',()=>{if(peers.has(peer)) ordered(()=>disconnect(peer));},{once:true});
     port.start();
   }
   function heartbeat() {
     const now=Date.now();
     for(const peer of peers) {
-      if (now-peer.seen>12000) ordered(()=>leave(peer)).finally(()=>peer.port.close());
+      if (now-peer.seen>12000) ordered(()=>disconnect(peer));
       else peer.port.postMessage({ping:true});
     }
   }
@@ -160,15 +168,12 @@ export function createRoomHost({loadMap,store}) {
     }
   }
   function checkpoint() {
-    return ordered(()=>Promise.all([...rooms.values()].map(save)));
+    return ordered(()=>Promise.all([...rooms.values()].map(checkpointRoom)));
   }
   function close() {
     stopped=true;
     return ordered(async()=>{
-      for(const peer of peers) {
-        await leave(peer);
-        peer.port.close();
-      }
+      for(const peer of peers) await disconnect(peer);
     });
   }
   return {attach,step,heartbeat,checkpoint,close};

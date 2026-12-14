@@ -5,13 +5,15 @@ const left=()=>({ok:false,code:'CLOSED',message:'席位已交还。'});
 // ticket. Subsequent orders have no seat selector, lease, tick or game seq.
 export function connectRoom(port,auth,owner) {
   const pending=new Map(), subscribers=new Set();
-  let id=0, closing, finished=false, current;
+  let id=0, closing, finished=false, current, report;
+  const disconnected=new Promise(resolve=>{report=resolve;});
   function finish(reason) {
     if(finished) return;
     finished=true;
     subscribers.clear();
     for(const resolve of pending.values()) resolve(reason);
     pending.clear();
+    report(reason);
     port?.close();
   }
   function submit(op,body={}) {
@@ -24,7 +26,8 @@ export function connectRoom(port,auth,owner) {
   }
   if(port) {
     port.onmessage=({data})=>{
-      if (data.ping) return port.postMessage({op:'pong'});
+      if(data.disconnect) return finish(unavailable());
+      if(data.ping) return port.postMessage({op:'pong'});
       if(data.frame) {
         current=data.frame;
         if(!closing) for(const project of subscribers) project(data);
@@ -33,7 +36,7 @@ export function connectRoom(port,auth,owner) {
         pending.delete(data.id);
       }
     };
-    port.addEventListener('close',()=>finish(left()),{once:true});
+    port.addEventListener('close',()=>finish(closing ? left() : unavailable()),{once:true});
     owner?.addEventListener('error',()=>finish(unavailable()),{once:true});
     port.start();
   }
@@ -53,10 +56,10 @@ export function connectRoom(port,auth,owner) {
     return ()=>subscribers.delete(project);
   }
   function close() {
-    if(!closing) closing=submit('leave').then(result=>{finish(left());return result;});
+    if(!closing) closing=submit('leave').then(result=>{finish(result.ok ? left() : result);return result;});
     return closing;
   }
-  return Object.freeze({ready,subscribe,close,
+  return Object.freeze({ready,disconnected,subscribe,close,
     invite:()=>submit('invite'),send:command=>submit('send',{command})});
 }
 

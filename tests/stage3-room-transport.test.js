@@ -29,7 +29,7 @@ function lab(t) {
     t.after(()=>client.close());
     return client;
   }
-  return {boot,seat,records};
+  return {boot,seat,records,store};
 }
 function frameAt(client,tick) {
   return new Promise(resolve=>{
@@ -119,4 +119,61 @@ test('Replacement invitations expire independently, do not displace a live guest
   assert.equal(ready.find(r=>r.status==='fulfilled').value.factionId,'freeband');
   await Promise.all(contenders.map(client=>client.close()));
   await player.close();
+});
+for(const factionId of pair) test(factionId+' remains frozen until guest admission is durable; denied rotation retains the old pass',{timeout:8000},async t=>{
+  const {boot,seat,records,store}=lab(t);
+  const host=boot(),a=seat({factionId}),one=await a.ready;
+  const first=records.get(one.roomId),write=store.write;
+  const refuse=async()=>{throw new DOMException('No room in the journal','QuotaExceededError');};
+  store.write=refuse;
+  await assert.rejects(seat({ticket:one.invite}).ready,{code:'ROOM_STORE'});
+  for(let i=0;i<44;i++) host.step();
+  store.write=write;
+  await host.checkpoint();
+  assert.deepEqual(records.get(one.roomId),first);
+  const b=seat({ticket:one.invite}),two=await b.ready;
+  assert.equal(two.frame.meta.tick,0);
+  assert.equal(two.frame.meta.started,true);
+  const firstTick=frameAt(a,1);
+  host.step();
+  assert.equal((await firstTick).frame.meta.tick,1);
+  assert.equal((await b.close()).frozen,false);
+  assert.equal((await b.disconnected).code,'CLOSED');
+  const absent=records.get(one.roomId);
+  store.write=refuse;
+  await assert.rejects(seat({ticket:two.ticket}).ready,{code:'ROOM_STORE'});
+  store.write=write;
+  await host.checkpoint();
+  assert.deepEqual(records.get(one.roomId),absent);
+  const back=seat({ticket:two.ticket}),readmitted=await back.ready;
+  assert.equal(readmitted.frame.meta.tick,1);
+  assert.notEqual(readmitted.ticket,two.ticket);
+  await back.close();
+  await a.close();
+});
+
+test('Closed authority reports a lost link; a delayed final checkpoint keeps the released seats frozen',{timeout:6000},async t=>{
+  const {boot,seat,records,store}=lab(t);
+  const host=boot(),a=seat({factionId:'ironhearth'}),one=await a.ready;
+  const b=seat({ticket:one.invite}),two=await b.ready;
+  const next=frameAt(a,1);
+  host.step();
+  await next;
+  const write=store.write;
+  store.write=async()=>{throw new DOMException('No room in the journal','QuotaExceededError');};
+  assert.equal((await a.close()).code,'ROOM_STORE');
+  assert.equal((await a.disconnected).code,'ROOM_STORE');
+  assert.equal((await b.close()).code,'ROOM_STORE');
+  for(let i=0;i<44;i++) host.step();
+  store.write=write;
+  await host.checkpoint();
+  const record=records.get(one.roomId);
+  assert.equal(record.tick,1);
+  assert.equal(record.frozen,true);
+  assert.equal(record.online,0);
+  const c=seat({ticket:two.ticket});
+  assert.equal((await c.ready).frame.meta.tick,1);
+  await host.close();
+  assert.equal((await c.disconnected).code,'NO_CHANNEL');
+  assert.equal((await c.send(project('freeband'))).code,'CLOSED');
 });
