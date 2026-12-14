@@ -35,6 +35,10 @@ export class WorldState {
     for (const unit of Object.values(this.entities.units)) {
       unit.path = [];
       unit.orders = [];
+      if (unit.transport) {
+        const service=unit.transport;
+        Object.assign(service,{phase:'idle',auto:true,charge:service.capacity,cooldownTicks:0});
+      }
       if (unit.kind === 'hero') {
         unit.moveVec = {x:0,z:0};
         unit.aimPos = {x:unit.x,z:unit.z};

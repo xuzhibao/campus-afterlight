@@ -97,9 +97,11 @@ export function factionView(state, nav, id) {
   const edges = graph.edges.filter(e => ids.has(e.from) && ids.has(e.to));
   const zones={};
   for (const zone of Object.values(state.map.zones)) {
-    const {ownerFactionId,captureProgress,powered,envState,capturingFactionId,captureElapsed,...known}=zone;
-    zones[zone.id] = ownerFactionId===id || canSee(nav,faction.fogGrid,observers,zone)
-      ? zone : {...known,ownerFactionId:null,captureProgress:0,powered:false,envState:'unknown'};
+    // Even observers on the site have no access to an opponent's manifest.
+    const {supplyCache,...publicZone}=zone;
+    const {ownerFactionId,captureProgress,powered,envState,capturingFactionId,captureElapsed,...known}=publicZone;
+    zones[zone.id] = ownerFactionId===id ? zone : canSee(nav,faction.fogGrid,observers,zone)
+      ? publicZone : {...known,ownerFactionId:null,captureProgress:0,powered:false,envState:'unknown'};
   }
   const {choiceOwners,choicesMade,activeEvents,...record}=state.campaign;
   const campaign={...record,activeEvents:activeEvents.filter(event=>event.factionId===id),

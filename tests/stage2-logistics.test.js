@@ -101,7 +101,7 @@ for (const seat of seats) {
           assert.ok(loaded<paid);
           assert.equal(service.cargo,undefined);
           assert.deepEqual(service.lastDelivery,{tick:t,zoneId:post,depotId:depot.id,...stock});
-          assert.ok(distance(cart,depot)<=2.5);
+          assert.ok(distance(cart,depot)<=2.5+1e-10);
           assert.deepEqual([ledger.scrap,ledger.rationsCap],[192,13]);
           break;
         }
@@ -235,5 +235,85 @@ for (const seat of seats) {
     assert.equal(unit(guard).shield,nominal);
     assert.equal(end.service.charge,service.capacity-nominal);
     assert.deepEqual([end.ledger.scrap,end.ledger.rationsCap],[180,12]);
+  });
+}
+
+// Both guards race from their actual posts. Unlike automatic relief at 35%,
+// two legal seats can keep the exchange going until either defender is hurt.
+function rendezvous(seat) {
+  const game=run(seat,{localRival:false});
+  const {step,order,guard,truck,view,radio,rival,unit,until}=game;
+  step(200);
+  order(guard,'capture',{targetId:radio});
+  order(rival+'-vanguard','capture',{targetId:radio},rival);
+  step(490);
+  while(view().meta.tick<780 && unit(guard).hp>=unit(guard).maxHp*.35) step();
+  const patient=unit(guard);
+  assert.ok(patient.hp>0 && patient.hp<patient.maxHp*.35);
+  order(rival+'-vanguard','retreat',{},rival);
+  step(200);
+  assert.equal(view().map.zones[radio].ownerFactionId,seat);
+  assert.deepEqual(unit(guard).orders,[]);
+  order(truck,'capture',{targetId:radio});
+  const at=until(f=>f.service.phase==='rendezvous');
+  assert.ok(distance(at.cart,patient)<=at.service.radius+1e-10);
+  assert.deepEqual(xy(unit(guard)),xy(patient));
+  const pickup=until(f=>f.service.phase==='escort',30);
+  assert.equal(pickup.service.patientId,guard);
+  assert.deepEqual(xy(unit(guard)),xy(pickup.cart));
+  assert.ok(distance(pickup.cart,patient)<=patient.speed*FIXED_DT+1e-10);
+  return {...game,patient,pickup};
+}
+
+for (const seat of seats) {
+  test(seat+': a critically wounded defender is brought back along a physical, speed-limited route, without free healing',()=>{
+    const {guard,truck,depot,map,patient,pickup,step,view,send,sim}=rendezvous(seat);
+    assert.ok(distance(pickup.cart,depot)>60);
+    let prev=pickup.cart;
+    for(let i=1;i<=600;i++) {
+      if (i===30) {
+        send('SET_PAUSED',{paused:true});
+        step();
+        const hold=sim.snapshot();
+        step(60);
+        assert.deepEqual(sim.snapshot(),hold);
+        send('SET_PAUSED',{paused:false});
+      }
+      step();
+      const frame=view(), cart=frame.entities.units[truck], ward=frame.entities.units[guard];
+      assert.deepEqual(xy(cart),xy(ward));
+      assert.ok(distance(prev,cart)<=Math.min(cart.speed,ward.speed)*FIXED_DT+1e-10);
+      assert.ok(tiledLineClear(map.nav,xy(prev),xy(cart)));
+      assert.equal(ward.hp,patient.hp);
+      assert.equal(ward.shield+cart.transport.charge,cart.transport.capacity);
+      if (cart.transport.lastEscort) {
+        assert.deepEqual(cart.transport.lastEscort,{tick:frame.meta.tick,unitId:guard,depotId:depot.id});
+        assert.ok(distance(ward,depot)<=2.5+1e-10);
+        assert.equal(ward.escortWith,undefined);
+        assert.equal(cart.escortWith,undefined);
+        assert.equal(frame.factions[seat].resources.scrap,180);
+        return;
+      }
+      prev=cart;
+    }
+    assert.fail('运输班组未护送到站');
+  });
+
+  test(seat+': recalling either escort member breaks the route, releases the other and never overwrites the new order',()=>{
+    const {truck,guard,order,step,unit,radio,map}=rendezvous(seat);
+    step(40);
+    const [selected,other]=seat==='ironhearth'?[truck,guard]:[guard,truck];
+    const before=unit(other);
+    order(selected,'move',{targetPos:map.zones[radio]});
+    assert.ok(step().results[0].ok);
+    assert.equal(unit(selected).orders[0].order,'move');
+    assert.equal(unit(selected).escortWith,undefined);
+    assert.equal(unit(other).escortWith,undefined);
+    assert.deepEqual(xy(unit(other)),xy(before));
+    assert.deepEqual(unit(other).path,[]);
+    step(8);
+    assert.ok(distance(unit(selected),before)>0);
+    assert.deepEqual(xy(unit(other)),xy(before));
+    assert.equal(unit(truck).transport.lastEscort,undefined);
   });
 }

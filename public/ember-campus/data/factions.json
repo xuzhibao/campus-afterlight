@@ -1,5 +1,9 @@
 {
   "schemaVersion": 3,
+  "logistics": {
+    "radius":4, "depotRadius":2.5, "rescueRatio":0.35,
+    "capacity":40, "shieldPerPulse":10, "intervalTicks":40, "maxRations":14
+  },
   "factions": {
     "ironhearth": {
       "name": "铸火联合",

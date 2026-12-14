@@ -69,6 +69,11 @@ function footClips(nav, buildings, clips) {
 function deployment(config, {factions: roster, events, playerFactionId = config.mvp.defaultFactionId}) {
   const {zoneIds, spawns, powerNodes} = config.mvp;
   check(roster?.schemaVersion === 3 && events?.schemaVersion === 3, '行动档案版本');
+  const supply = roster.logistics;
+  const count = n => Number.isSafeInteger(n) && n>0;
+  check(supply && [supply.shieldPerPulse,supply.intervalTicks,supply.capacity,supply.maxRations].every(count) &&
+    [supply.radius,supply.depotRadius].every(r=>Number.isFinite(r) && r>0) &&
+    supply.rescueRatio>0 && supply.rescueRatio<1, '运输编制');
   const factions = {}, units = [];
   const sides = spawns.map(s => s.factionId);
   check(new Set(sides).size === sides.length && sides.includes(playerFactionId), '出战阵营');
@@ -77,6 +82,8 @@ function deployment(config, {factions: roster, events, playerFactionId = config.
     check(zone && Number.isInteger(zone.captureTicks) && zone.captureTicks > 0 &&
       Number.isFinite(zone.captureRadius) && zone.captureRadius > 0 &&
       Number.isFinite(zone.production) && zone.production >= 0, '战略片区 ' + id);
+    const cache = zone.supplyCache;
+    if (cache) check(count(cache.scrap) && count(cache.rations), '战备封箱 ' + id);
     return zone;
   });
   const roles = ['hero', 'vanguard', 'engineer', 'logistics'];
@@ -85,7 +92,8 @@ function deployment(config, {factions: roster, events, playerFactionId = config.
       zoneIds.includes(zoneId), '出战席位 ' + factionId);
     const side = roster.factions[factionId];
     const {name, traits, talents, resources} = side;
-    check(roles.length === Object.keys(formation).length && resources.rationsCap >= roles.length &&
+    check(roles.length === Object.keys(formation).length && count(resources.rationsCap) &&
+      resources.rationsCap >= roles.length && resources.rationsCap <= supply.maxRations &&
       [resources.scrap, resources.emberCore].every(n => Number.isInteger(n) && n >= 0), '编制 ' + factionId);
     for (const kind of roles) {
       const profile = side.units[kind];
@@ -99,7 +107,8 @@ function deployment(config, {factions: roster, events, playerFactionId = config.
             skill.cost >= 0 && skill.cost <= profile.maxEnergy, '英雄战技 ' + slot);
         }
       }
-      units.push({...profile, id: factionId + '-' + kind, kind, spawnId, maxHp: profile.hp, pixel: formation[kind]});
+      units.push({...profile, id: factionId + '-' + kind, kind, spawnId, maxHp: profile.hp, pixel: formation[kind],
+        issuedShield:profile.shield, ...(kind==='logistics' ? {transport:{...supply}} : {})});
     }
     factions[factionId] = {
       name, traits, talents, heroEntityId: factionId + '-hero',

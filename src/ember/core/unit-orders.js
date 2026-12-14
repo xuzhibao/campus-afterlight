@@ -4,6 +4,7 @@ import { castHero } from './hero-skills.js';
 import { targets, clear as inReach, metres as distance } from './combat.js';
 import { cancelRetrofit, affordable } from './blueprint-system.js';
 import { canObserve } from './fog-of-war.js';
+import { tickLogistics } from './logistics.js';
 
 const fail = (code,message) => ({ok:false,code,message});
 const ok = () => ({ok:true});
@@ -180,6 +181,8 @@ export function orderUnits(state,nav,{factionId,payload}) {
   }
   for(const {u,path,append,slot} of plans) {
     if (u.kind==='engineer') cancelRetrofit(state,u.id);
+    // A posted truck stays posted. An explicit district order reopens its run.
+    if (u.transport) u.transport.auto = order==='capture';
     if (!append) { u.orders=[]; u.path=[]; }
     u.path.push(...path);
     u.orders.push({order,points:path.length,slot,...(targetId?{targetId}:{})});
@@ -255,7 +258,11 @@ function stepJob(state,nav,u,dt) {
   const target=targetOf(state,nav,u.factionId,job);
   if(!target) { resume(nav,u); return true; }
   if(job.order==='capture') {
-    if (target.ownerFactionId===u.factionId) {resume(nav,u);return true;}
+    if (target.ownerFactionId===u.factionId) {
+      if (u.transport && job.points) return false;
+      resume(nav,u);
+      return true;
+    }
     return !job.points || (!job.slot && inReach(nav,u,target,target.captureRadius));
   }
   if(job.order==='repair') {
@@ -320,9 +327,12 @@ function capture(state,nav,zone,units) {
 
 export function tickOrders(state,nav,dt) {
   const units=Object.values(state.entities.units);
+  tickLogistics(state,nav,route);
+  const speed=u=>u.speed*(u.slowTicks>0 ? .5 : 1);
   for(const u of units) {
     if(!(u.hp>0)) continue;
-    const budget=u.speed*dt*(u.slowTicks>0 ? .5 : 1);
+    const partner=state.entities.units[u.escortWith];
+    const budget=dt*(partner ? Math.min(speed(u),speed(partner)) : speed(u));
     if (direct(state,u)) directMove(nav,u,budget);
     else if (!stepJob(state,nav,u,dt)) walk(u,budget);
   }
