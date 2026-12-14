@@ -21,7 +21,7 @@ async function start() {
   const requested = new URLSearchParams(location.search).get('faction');
   const playerFactionId = Object.hasOwn(factions.factions,requested) ? requested : config.mvp.defaultFactionId;
   const map = MapLoader.load(config,world,volumes,{factions,events,playerFactionId});
-  const sim = new SimEngine({map, seed:1});
+  const sim = new SimEngine({map, seed:1, localRival:true});
   const {factionId} = map.spawns.find(p => map.factions[p.factionId].type === 'human');
   const snapshot = () => sim.snapshot(factionId);
   let current = snapshot(), previous = current;
@@ -43,7 +43,7 @@ async function start() {
       const {results} = sim.step(FIXED_DT);
       previous = current;
       current = snapshot();
-      hud.project(current,results);
+      hud.project(current,results.filter(result=>result.factionId===factionId));
       accumulator -= FIXED_DT;
     }
     hud.pan(elapsed);
