@@ -1,0 +1,46 @@
+const ground = 3.25;
+export const screen = (rig,p,h=0) => rig.project([p.x,ground+h,p.z]);
+const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+export function hitTarget(rig,frame,at) {
+  const nearest = (list,height,radius) => Object.values(list)
+    .map(entity => ({entity,distance:Math.min(distance(screen(rig,entity),at),
+      distance(screen(rig,entity,height),at))}))
+    .filter(item => item.distance<=radius)
+    .sort((a,b) => a.distance-b.distance)[0]?.entity;
+  const unit = nearest(Object.values(frame.entities.units).filter(u => u.hp>0),1.2,15);
+  if (unit) return {unit};
+  const structures = Object.values(frame.entities.structures)
+    .filter(b=>b.lastSeenTick===undefined || b.lastSeenTick===frame.meta.tick);
+  const structure = nearest(structures,1.6,18);
+  if (structure) return {structure};
+  const zone = nearest(frame.map.zones,0,15);
+  return zone ? {zone} : {};
+}
+
+export function rectangleUnits(rig,units,start,end) {
+  const x0 = Math.min(start.x,end.x), x1 = Math.max(start.x,end.x);
+  const y0 = Math.min(start.y,end.y), y1 = Math.max(start.y,end.y);
+  return units.filter(unit => {
+    const {x,y} = screen(rig,unit,.9);
+    return unit.hp>0 && x>=x0 && x<=x1 && y>=y0 && y<=y1;
+  }).map(u=>u.id);
+}
+
+// Under orthographic north, every point above the foot has exactly the same
+// screen position. Clear the projected shoulders and selection rim instead.
+export function overhead(rig,entity,altitude) {
+  const p = screen(rig,entity,altitude);
+  if (rig.anglePreset==='north') {
+    const extent = entity.kind==='hero' ? 1.52 : 1.1;
+    p.y -= Math.max(12,extent*rig.canvas.clientHeight/rig.height+3);
+  }
+  return p;
+}
+
+export function aimedPoint(rig,frame,factionId,at) {
+  const {unit,structure} = hitTarget(rig,frame,at);
+  const enemy = unit ?? structure;
+  if (enemy && enemy.factionId!==factionId) return {x:enemy.x,z:enemy.z};
+  const [x,,z] = rig.ground(at.x,at.y);
+  return {x,z};
+}

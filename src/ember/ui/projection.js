@@ -2,31 +2,7 @@ import {FIXED_DT} from '../core/sim-engine.js';
 import {SHROUD,VISIBLE} from '../core/fog-of-war.js';
 import {get} from './primitives.js';
 
-const ground = 3.25;
-const screen = (rig,p,h=0) => rig.project([p.x,ground+h,p.z]);
-const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
-export function hitTarget(rig,frame,at) {
-  const nearest = (list,height,radius) => Object.values(list)
-    .map(entity => ({entity,distance:Math.min(distance(screen(rig,entity),at),
-      distance(screen(rig,entity,height),at))}))
-    .filter(item => item.distance<=radius)
-    .sort((a,b) => a.distance-b.distance)[0]?.entity;
-  const unit = nearest(Object.values(frame.entities.units).filter(u => u.hp>0),1.2,15);
-  if (unit) return {unit};
-  const structure = nearest(frame.entities.structures,1.6,18);
-  if (structure) return {structure};
-  const zone = nearest(frame.map.zones,0,15);
-  return zone ? {zone} : {};
-}
-
-export function rectangleUnits(rig,units,start,end) {
-  const x0 = Math.min(start.x,end.x), x1 = Math.max(start.x,end.x);
-  const y0 = Math.min(start.y,end.y), y1 = Math.max(start.y,end.y);
-  return units.filter(unit => {
-    const {x,y} = screen(rig,unit,.9);
-    return unit.hp>0 && x>=x0 && x<=x1 && y>=y0 && y<=y1;
-  }).map(u=>u.id);
-}
+import {screen,overhead} from './field-geometry.js';
 
 function stroke(ctx,points,color,width=1) {
   if (!points.length) return;
@@ -178,8 +154,13 @@ export function projection(view,nav,factionId) {
       tag({x:at.x,y:at.y-zone.captureRadius*h/rig.height*Math.sin(rig.pitch)-4},title,mark);
     }
     for (const entity of Object.values(frame.entities.structures)) {
-      const p = screen(rig,entity,2.5);
+      const p = overhead(rig,entity,2.5);
       if (selected.includes(entity.id)) circle(entity,1.55,signal);
+      if (entity.lastSeenTick<frame.meta.tick) {
+        tag(p,'上次目击',brass);
+        continue;
+      }
+      if (entity.id===targetId) circle(entity,1.55,danger);
       if (entity.retrofit) {
         const job = entity.retrofit;
         segments(ctx,p.x-20,p.y,job.totalTicks-job.remainingTicks,job.totalTicks,cyan,back);
@@ -195,7 +176,7 @@ export function projection(view,nav,factionId) {
     }
     for (const unit of Object.values(frame.entities.units)) {
       if (!(unit.hp>0)) continue;
-      const p = screen(rig,unit,unit.kind==='hero'?2.7:2.3);
+      const p = overhead(rig,unit,unit.kind==='hero'?2.7:2.3);
       if (unit.id===targetId) circle(unit,1.45,danger);
       const x = Math.round(p.x)-20, y = Math.round(p.y)-5;
       segments(ctx,x,y,unit.hp,unit.maxHp,unit.factionId===factionId ? green : danger,back);

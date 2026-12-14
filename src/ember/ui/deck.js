@@ -102,7 +102,11 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
     }
 
     const unit = hero();
-    disable(get('enter-hero'),unit.hp>0 ? '' : '英雄正在重整，请等待归队。','切入'+unit.name+'直控');
+    const regroup = unit.respawnTicks>0 ? '重整 '+Math.ceil(unit.respawnTicks*FIXED_DT)+'s' : '';
+    const helm = get('enter-hero');
+    disable(helm,regroup ? unit.name+'正在重整，请等待归队。' : '','切入'+unit.name+'直控');
+    visible(helm.querySelector('kbd'),!regroup);
+    write(helm.querySelector('span'),regroup || '直控');
     write(get('hero-name'),unit.name);
     write(get('hero-position'),position(unit));
     const metrics = [[unit.hp,unit.maxHp],[unit.shield,unit.maxShield],[unit.energy,unit.maxEnergy]];
@@ -113,7 +117,7 @@ export function deck({factionId,units,hero,select,swap,build,quick,cast}) {
       if (fill.style.width !== width) fill.style.width = width;
       write(row.querySelector('b'),Math.ceil(value)+'/'+limit);
     });
-    write(get('regroup'),unit.respawnTicks>0 ? '重整 '+Math.ceil(unit.respawnTicks*FIXED_DT)+'s' : '');
+
     for (const item of get('skill-tray').children) {
       const slot = item.dataset.skill, skill = unit.skills[slot];
       const seconds = Math.ceil(unit.cooldowns[slot]*FIXED_DT);

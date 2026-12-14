@@ -3,7 +3,8 @@ import {blueprintStats,findBlueprint,previewBuild} from '../core/blueprint-syste
 import {syncCameraBearing} from '../camera-bearing.js';
 import {get,write,visible,printStamps} from './primitives.js';
 import {movement,commandPort} from './orders.js';
-import {hitTarget,rectangleUnits,projection} from './projection.js';
+import {projection} from './projection.js';
+import {hitTarget,rectangleUnits,aimedPoint} from './field-geometry.js';
 import {deck} from './deck.js';
 import {workshop} from './workshop.js';
 import {dispatchPanels} from './dispatch.js';
@@ -54,7 +55,13 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   function command(order,extra,queue=false) {
     const ids = unitIds();
     if (!ids.length) return radio('请先选择一个在场班组。');
-    request('UNIT_ORDER',{unitIds:ids,order,...extra,queue});
+    const feedback = order==='capture' ? result => {
+      if (!result.ok) return;
+      zoneId = extra.targetId;
+      const zone = objective();
+      radio((queue ? '后续目标' : '队伍出发')+' · '+(zone.node?.name ?? zone.name)+'。点节点名定位。');
+    } : undefined;
+    request('UNIT_ORDER',{unitIds:ids,order,...extra,queue},feedback);
   }
   function release() {
     if (held.size && direct()) request('HERO_CONTROL',{moveVec:{x:0,z:0}});
@@ -94,8 +101,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
   }
   function aim() {
     if (!cursor) return hero().aimPos;
-    const [x,,z] = rig.ground(cursor.x,cursor.y);
-    return {x,z};
+    return aimedPoint(rig,frame,factionId,cursor);
   }
   function cast(slot) {
     const payload = {castSlot:slot,aimPos:aim()};
@@ -106,7 +112,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     const payload = {order};
     if (order==='focus_target') {
       const hostile = entities().units[targetId] ?? entities().structures[targetId];
-      if (!hostile) return radio('尚未锁定敌方目标，请先点选视野内的敌军。');
+      if (!hostile || hostile.lastSeenTick<frame.meta.tick) return radio('尚未锁定敌方目标，请先点选视野内的敌军。');
       payload.targetId = targetId;
     }
     request('SQUAD_QUICK_ORDER',payload);
@@ -202,11 +208,9 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     if (direct()) {
       const {unit,structure} = hitTarget(rig,frame,at);
       const enemy = unit ?? structure;
+      cursor = at;
       if (enemy && enemy.factionId!==factionId) attack(enemy);
-      else {
-        cursor = at;
-        request('HERO_CONTROL',{aimPos:aim()});
-      }
+      else request('HERO_CONTROL',{aimPos:aim()});
       return;
     }
     drag = {start:at,end:at};
@@ -237,7 +241,13 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     event.preventDefault();
     if (editable() || inPanel()) return;
     if (placement) return cancelPlacement();
-    if (direct()) {targetId = null;return;}
+    if (direct()) {
+      targetId = null;
+      aimDirty = false;
+      const {x,z} = hero();
+      request('HERO_CONTROL',{aimPos:{x,z}});
+      return;
+    }
     const at = pointer(event);
     const {unit,structure,zone} = hitTarget(rig,frame,at);
     const target = unit ?? structure;
@@ -334,6 +344,7 @@ export function mountField(view,initial,actor,nav,rosters,submit) {
     frame = snapshot;
     if (direct()!==wasDirect) {
       held.clear();
+      targetId=null;
       drag=null;
       aimDirty=false;
       if (!direct() && primary()) view.focus(primary());

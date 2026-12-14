@@ -130,7 +130,20 @@ export function addStructure(scene, node) {
   base.position.set(node.x,3.16,node.z);
   base.rotation.y = node.rotation ?? 0;
   scene.add(base);
-  if (node.kind==='cover') {
+  if (node.kind==='substation') {
+    block(base,CHARCOAL,0,.18,0,1.9,.36,1.84);
+    block(base,STEEL,0,.96,0,1.62,1.36,1.48);
+    for (const side of [-1,1]) {
+      block(base,0x968a6a,side*.41,.99,.76,.72,1.04,.08);
+      block(base,CHARCOAL,side*.41,1.19,.82,.52,.28,.06);
+      block(base,0xcda656,side*.41,1.19,.86,.31,.07,.04);
+      for (let i=-2;i<=2;i++) block(base,CHARCOAL,side*.85,1,i*.24,.12,.92,.11);
+    }
+    block(base,CHARCOAL,0,1.73,0,1.79,.18,1.72);
+    for (let i=-2;i<=2;i++) block(base,0x897e60,i*.3,1.86,-.16,.21,.11,1.1);
+    light.scale.set(1.30,.12,.12);
+    light.position.set(0,1.84,.67);
+  } else if (node.kind==='cover') {
     for (const side of [-1,1]) {
       block(base,CHARCOAL,side*.91,.25,0,.33,.48,1.22);
       block(base,STEEL,side*.54,.77,0,1.09,1.25,.34);
@@ -141,8 +154,12 @@ export function addStructure(scene, node) {
     block(base,CHARCOAL,0,.28,0,1.65,.56,1.65);
     block(base,STEEL,0,1.04,0,1.27,1.08,1.27);
     block(base,0x9e9172,0,1.78,0,1.33,.53,1.18);
-    light.scale.set(1.29,.15,1.29);
-    light.position.y = 1.46;
+    for (const side of [-1,1]) {
+      block(base,CHARCOAL,side*.49,2.03,0,.21,.18,.97);
+      block(base,0xbaa988,side*.49,2.15,-.3,.14,.13,.21);
+    }
+    light.scale.set(.32,.14,.88);
+    light.position.y = 2.06;
   } else {
     block(base,STEEL,0,.15,0,1.1,.3,1.1);
     block(base,CHARCOAL,0,1.12,0,.27,2,.27);
@@ -150,7 +167,17 @@ export function addStructure(scene, node) {
     light.scale.set(.88,.14,.19);
     light.position.y = 2.09;
   }
-  function project(entity) {
+  const ghost = new THREE.MeshBasicMaterial({color:0x394849});
+  const live = new Map(base.children.map(part=>[part,part.material]));
+  let faded = false;
+  function project(entity,tick) {
+    const memory = entity.lastSeenTick<tick;
+    if (faded!==memory) {
+      for (const [part,material] of live) part.material=memory ? ghost : material;
+      faded=memory;
+      trim.color.setHex(entity.powered ? tint : 0x4c302e);
+      return true;
+    }
     const next = entity.powered ? tint : 0x4c302e;
     if (trim.color.getHex()===next) return false;
     trim.color.setHex(next);
@@ -159,6 +186,7 @@ export function addStructure(scene, node) {
   function remove() {
     scene.remove(base);
     trim.dispose();
+    ghost.dispose();
   }
   return {project,remove};
 }

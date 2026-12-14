@@ -85,3 +85,29 @@ button:disabled { background: var(--panel-recessed); color: var(--muted); cursor
 @media (prefers-reduced-motion: reduce) {
   button, button:active:enabled { transform: none; transition: none; }
 }
+
+#hud .rig, #hud .win {
+  position: absolute;
+  padding: 8px;
+  border: 1px solid var(--frame-mid);
+  border-top-color: var(--frame-hi);
+  box-shadow: var(--shadow-md);
+  background: var(--noise-bg),var(--panel);
+  pointer-events: auto;
+}
+#hud .rig { z-index: 30; }
+#hud .win {
+  z-index: 110;
+  padding: 16px;
+  box-shadow: var(--shadow-lg);
+  background: var(--noise-bg),var(--panel-solid);
+  max-width: calc(100vw - 16px);
+  clip-path: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+}
+#hud .win :is(header,footer) { display: flex; align-items: center; gap: 8px; }
+#hud .win header { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+#hud .win header [data-close] { margin-left: auto; }
+#hud .win footer { padding-top: 8px; border-top: 1px solid var(--line); }
+#hud .win .sectionlabel { letter-spacing: .04em; }
+#hud .win [data-close] { color: var(--brass); }
+#hud .win p { margin-block: 8px; }

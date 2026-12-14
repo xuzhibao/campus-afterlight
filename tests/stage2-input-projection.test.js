@@ -5,6 +5,9 @@ import {MapLoader} from '../src/ember/core/map-loader.js';
 import {SimEngine,FIXED_DT} from '../src/ember/core/sim-engine.js';
 import {CommandQueue} from '../src/ember/core/command-queue.js';
 import {movement,commandPort} from '../src/ember/ui/orders.js';
+import {BLUEPRINTS,blueprintStats} from '../src/ember/core/blueprint-system.js';
+import {draftForSlot} from '../src/ember/ui/blueprint-draft.js';
+import {screen,overhead} from '../src/ember/ui/field-geometry.js';
 import {CameraRig} from '../src/ember/camera-rig.js';
 import {worldFromPixel} from '../src/ember/tiled-campus.js';
 
@@ -77,9 +80,6 @@ test('all four diagonal bearings share screen-right and ground-forward with the 
   }
 });
 
-import {BLUEPRINTS,blueprintStats} from '../src/ember/core/blueprint-system.js';
-import {draftForSlot} from '../src/ember/ui/blueprint-draft.js';
-
 test('bench shows the exact ledger before committing either socket, leaving effect and source untouched',()=>{
   for (const source of Object.values(BLUEPRINTS.standards)) {
     const before = blueprintStats(source);
@@ -97,5 +97,28 @@ test('bench shows the exact ledger before committing either socket, leaving effe
     assert.equal(b.range,a.range-1);
     assert.equal(draftForSlot(chain,'effect','other'),chain);
     assert.deepEqual(blueprintStats(source),before);
+  }
+});
+
+test('north-up unit and worksite readouts clear projected bodies and the hero double ring through zoom',()=>{
+  const map = MapLoader.load(...data,{factions:read('data/factions.json'),events:read('data/events.json')});
+  const sim = new SimEngine({map});
+  sim.step(FIXED_DT);
+  const {units,structures} = sim.snapshot('ironhearth').entities;
+  for (const [w,h] of [[720,405],[854,480],[1280,720],[1920,1080]]) {
+    const rig = new CameraRig({clientWidth:w,clientHeight:h});
+    rig.setAnglePreset('north');
+    for (const height of [18,42,96,840]) {
+      rig.height=height;
+      rig.update();
+      for (const actor of [...Object.values(units),...Object.values(structures)]) {
+        const ground = screen(rig,actor);
+        const head = overhead(rig,actor,2.7);
+        const rim = actor.kind==='hero' ? 1.52 : 1.1;
+        assert.equal(head.x,ground.x);
+        assert.ok(ground.y-head.y>=rim*h/height+2);
+        assert.ok(ground.y-head.y>=11.99);
+      }
+    }
   }
 });

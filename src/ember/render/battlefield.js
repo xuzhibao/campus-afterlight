@@ -181,12 +181,12 @@ export async function createBattlefield(canvas,url,nav,actor) {
     }
     for (const building of Object.values(buildings)) {
       // Source fixtures already have an authored R277 volume beneath their indicator.
-      if (building.sourceObjectId || !['relay','cover','turret'].includes(building.kind)) continue;
+      if (building.sourceObjectId || !['relay','cover','turret','substation'].includes(building.kind)) continue;
       if (!structures.has(building.id)) {
         structures.set(building.id,addStructure(actors,building));
         moved = true;
       }
-      if (structures.get(building.id).project(building)) moved = true;
+      if (structures.get(building.id).project(building,next.meta.tick)) moved = true;
     }
     const fogChanged = next!==lastFrame && terrain.sync(side.fogGrid);
     lastFrame = next;

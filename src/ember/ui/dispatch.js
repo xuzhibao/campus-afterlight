@@ -45,7 +45,10 @@ export function dispatchPanels({factionId,rosters,frame,request,radio,close}) {
       }
       readout();
     };
-    wrap.append(element('span',label),input,value,risk);
+    const rail = element('span',undefined,'rail');
+    rail.dataset.channel=id;
+    rail.append(input);
+    wrap.append(element('span',label),rail,value,risk);
     controls.append(wrap);
     drafts.push(input); outputs.push(value); warnings.push(risk);
   });
@@ -60,6 +63,11 @@ export function dispatchPanels({factionId,rosters,frame,request,radio,close}) {
       const n = allocation[id];
       const hot = i===0 ? n<threshold : n>threshold;
       const input = drafts[i];
+      const track = input.parentElement;
+      const mark = threshold/state.totalCompute*100+'%';
+      const fill = n/state.totalCompute*100+'%';
+      if (track.style.getPropertyValue('--mark')!==mark) track.style.setProperty('--mark',mark);
+      if (track.style.getPropertyValue('--level')!==fill) track.style.setProperty('--level',fill);
       input.max = String(state.totalCompute);
       if (input.value!==String(n)) input.value=String(n);
       input.disabled = !!blocked;
