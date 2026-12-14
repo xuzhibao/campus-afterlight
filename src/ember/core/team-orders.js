@@ -36,6 +36,7 @@ export function checkTransmission(meta,log,cmd) {
   const key=slot(type),prior=claims[key];
   // A retransmission reports the existing ticket; it never mints another.
   if(prior?.type===type) return {ok:true,seq:prior.seq,tick:prior.tick};
+  if(entry.superseded) return cancelledOrder();
   if(prior || claims.reply) return fail('REQUEST_USED','该调令已有回执，请另发新令。');
   if(key==='reply' && claims.dispatch?.status==='pending') {
     return fail('AWAIT_SETTLEMENT','行动正在排队，请等候现场回执。');
@@ -51,4 +52,37 @@ export function guardAssignment(state,id,{unitIds,order,queue}) {
   if(guard.path.length || guard.orders.length || guard.escortWith) {
     return fail('SQUAD_BUSY','护卫正在执行任务，请等待班组归队。');
   }
+}
+
+// UI can stop a computation immediately; the command batch below remains
+// authoritative when there is no UI at all (pause, archive and late tools).
+export function takesPriority({type,payload},frame) {
+  if(payload.requestSeq) return false;
+  if(type==='UNIT_ORDER') return payload.unitIds.some(id=>{
+    const unit=frame.entities.units[id];
+    return unit?.factionId===frame.meta.hostFactionId && ['vanguard','engineer'].includes(unit.kind);
+  });
+  return type==='SQUAD_QUICK_ORDER' || type==='BUILD_BLUEPRINT' || type==='DEMOLISH_STRUCTURE' ||
+    (type==='MODIFY_BLUEPRINT_SLOT' && !!payload.targetStructureId);
+}
+
+export const cancelledOrder=()=>fail('CANCELLED','指挥员已接管本次布防。');
+
+// Due commands are sorted by sequence. Only open requests preceding the
+// last manual order are displaced; already signed receipts remain historical.
+export function supersededRequests(state,due) {
+  const id=state.meta.hostFactionId;
+  const last=due.findLast(c=>c.factionId===id && takesPriority(c,state));
+  if(!last) return;
+  const log=state.factions[id].eventLog;
+  const done=new Set(log.map(e=>e.requestSeq));
+  const cancelled=new Set();
+  for(const e of log) {
+    if(teamRequest(e) && e.seq<last.seq && !done.has(e.seq)) cancelled.add(e.seq);
+  }
+  for(const c of due) {
+    if(c.factionId===id && c.seq<last.seq && c.type==='SEND_TEAM_CHAT' &&
+       c.payload.targetAgentId==='adjutant') cancelled.add(c.seq);
+  }
+  return cancelled;
 }

@@ -188,3 +188,62 @@ test('only an acknowledged player-to-adjutant message can anchor a dispatch or a
   assert.equal(f.build(req).code,'REQUEST_USED');
   assert.equal(f.engine.queue.size,0);
 });
+
+for(const id of Object.keys(pads)) {
+  const manual=f=>f.put('UNIT_ORDER',{unitIds:[id+'-vanguard'],order:'capture',targetId:'teaching-corridor'});
+  test(id+': the later human field order wins on either side of a paused save boundary',()=>{
+    for(const humanLast of [true,false]) {
+      const original=field(id);
+      assert.ok(original.put('SET_PAUSED',{paused:true}).ok);
+      original.step();
+      if(!humanLast) assert.ok(manual(original).ok);
+      const req=original.ask();
+      if(humanLast) assert.ok(manual(original).ok);
+      const frozen=original.engine.freezeSession(),restored=field(id,frozen);
+      for(const f of [original,restored]) {
+        assert.equal(f.frame().factions[id].pendingAdjutantSeq,req);
+        assert.equal(f.engine.snapshot().factions[id].pendingAdjutantSeq,undefined);
+        f.step(4);
+        assert.equal(f.engine.exportSession(),frozen);
+        assert.ok(f.put('SET_PAUSED',{paused:false}).ok);
+        assert.equal(f.step().filter(r=>r.ok).length,3);
+        assert.equal(f.frame().factions[id].pendingAdjutantSeq,undefined);
+        assert.equal(f.row(req).superseded,humanLast?true:undefined);
+        const reservation=f.build(req);
+        assert.equal(reservation.ok,!humanLast);
+        if(humanLast) assert.equal(reservation.code,'CANCELLED');
+        f.step(60);
+        assert.equal(f.ledger().scrap,humanLast?180:140);
+        assert.equal(f.ledger().powerUsed,humanLast?10:35);
+        assert.equal(f.frame().entities.units[id+'-vanguard'].orders[0].targetId,'teaching-corridor');
+      }
+      assert.equal(original.engine.exportSession(),restored.engine.exportSession());
+      const after=field(id,restored.engine.exportSession());
+      assert.deepEqual(after.build(req),original.build(req));
+      assert.equal(after.engine.queue.size,0);
+    }
+  });
+
+  test(id+': a manual takeover after the tool reserved a ticket prevents any debit in the same batch',()=>{
+    const original=field(id),req=original.ask();
+    original.step();
+    const ticket=original.build(req);
+    assert.ok(ticket.ok && manual(original).ok);
+    const restored=field(id,original.engine.freezeSession());
+    for(const f of [original,restored]) {
+      f.put('SET_PAUSED',{paused:false});
+      const [,held,player]=f.step();
+      assert.equal(held.code,'CANCELLED');
+      assert.ok(player.ok);
+      assert.equal(f.row(req).superseded,true);
+      assert.equal(f.row(req).dispatch.status,'rejected');
+      assert.equal(f.row(req).dispatch.code,'CANCELLED');
+      assert.deepEqual(f.build(req),ticket);
+      assert.equal(f.engine.queue.size,0);
+      assert.equal(f.ledger().scrap,180);
+      assert.equal(f.ledger().powerUsed,10);
+      assert.equal(f.reply(req,'接管前的迟报').code,'CANCELLED');
+    }
+    assert.equal(original.engine.exportSession(),restored.engine.exportSession());
+  });
+}

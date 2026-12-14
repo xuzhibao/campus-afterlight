@@ -5,7 +5,7 @@ import { removeStructure } from './combat.js';
 import { settlePower } from './power-graph.js';
 import { startClearance } from './obstacles.js';
 import { readTeamChat, recordReceipt } from './team-log.js';
-import { checkTransmission, guardAssignment } from './team-orders.js';
+import { checkTransmission, guardAssignment, supersededRequests, cancelledOrder, teamRequest } from './team-orders.js';
 import { defenseBudget } from './defense-preview.js';
 
 const fail = (code, message, missing) => missing === undefined
@@ -207,17 +207,23 @@ export function resolveCommands(state,nav,beginTick) {
   // this very tick. A later control sequence never cancels a reserved order.
   const due=queue.pending.filter(c=>c.tick===next).sort(bySequence);
   const results=[];
-  function settle(cmd) {
+  function settle(cmd,cancelled) {
     const {seq,factionId}=cmd;
     queue.lastSeq[factionId]=Math.max(queue.lastSeq[factionId] ?? 0,seq);
-    const result=execute(state,nav,cmd);
+    const result=cancelled?.has(cmd.payload.requestSeq) ? cancelledOrder() : execute(state,nav,cmd);
     recordReceipt(state,cmd,result);
     results.push({seq,factionId,...result});
   }
   for(const cmd of due) if(cmd.type==='SET_PAUSED') settle(cmd);
   if(!state.meta.paused) {
     beginTick();
-    for(const cmd of due) if(cmd.type!=='SET_PAUSED') settle(cmd);
+    const cancelled=supersededRequests(state,due);
+    for(const cmd of due) if(cmd.type!=='SET_PAUSED') settle(cmd,cancelled);
+    if(cancelled?.size) {
+      for(const e of state.factions[state.meta.hostFactionId].eventLog) {
+        if(teamRequest(e) && cancelled.has(e.seq)) e.superseded=true;
+      }
+    }
   }
   queue.pending=queue.pending.filter(c=>c.tick>next || (state.meta.paused&&c.type!=='SET_PAUSED'));
   return results;

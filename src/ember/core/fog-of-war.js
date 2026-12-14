@@ -129,6 +129,11 @@ export function factionView(state, nav, id) {
   const {commands,...meta} = state.meta;
   const {barrierMemory,...side}=faction;
   side.eventLog=teamProjection(side.eventLog,commands.pending,id);
+  for(const c of commands.pending) {
+    if(c.factionId===id && c.type==='SEND_TEAM_CHAT' && c.payload.targetAgentId==='adjutant') {
+      side.pendingAdjutantSeq=Math.max(side.pendingAdjutantSeq??0,c.seq);
+    }
+  }
   const barriers=observedBarriers(barrierMemory);
   const {ownerFactionId}=state.beacon;
   const beacon=ownerFactionId===id ? state.beacon : {ownerFactionId};
